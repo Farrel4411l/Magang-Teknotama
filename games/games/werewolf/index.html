@@ -8,6 +8,9 @@
   <link rel="stylesheet" href="styles.css">
   <!-- Supabase JS SDK (Pengecualian khusus CDN untuk SDK Supabase) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <meta name="google-adsense-account" content="ca-pub-2185327779136938">
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2185327779136938"
+       crossorigin="anonymous"></script>
 </head>
 <body>
   <div id="gameApp">
@@ -18,11 +21,12 @@
           <span data-i18n="hud_status_label">STATUS:</span>
           <span id="hudStatusText" class="highlight" data-i18n="hud_main_menu">MENU UTAMA</span>
         </div>
-        <button id="hudMyRoleBadge" type="button" class="hud-badge hidden" style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; border-color:var(--border-strong);" title="Lihat detail peranmu" data-i18n-title="hud_role_popup_hint">
+        <button id="hudMyRoleBadge" type="button" class="hud-badge hidden" style="display:none; align-items:center; gap:6px; cursor:pointer; border-color:var(--border-strong);" title="Lihat detail peranmu" data-i18n-title="hud_role_popup_hint">
           <span id="hudMyRoleIcon" style="width:14px; height:14px; display:inline-flex; align-items:center; justify-content:center;"></span>
           <span data-i18n="hud_role_label">PERAN:</span>
           <span id="hudMyRoleValue" class="highlight"></span>
         </button>
+        <button id="btnToggleRolePrivacy" type="button" class="btn-role-privacy hidden" style="display:none;" title="Sembunyikan / Tampilkan Peran" data-i18n-title="role_hide_hint"></button>
       </div>
       <div class="hud-right">
         <button id="btnOpenRoomChat" type="button" class="btn-icon-hud hidden" style="display:none;" title="Room Chat" data-i18n-title="room_chat_title">
@@ -124,6 +128,14 @@
 
         <!-- Host Role Config Controls -->
         <div id="onlineHostRoleControls" class="hidden" style="margin-top:14px; border-top:1px solid var(--border-subtle); padding-top:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--border-subtle);">
+            <span style="font-size:12px; color:#fff; font-weight:800;" data-i18n="max_players_label">BATAS MAKSIMAL PEMAIN (5-30)</span>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <button id="btnOnlineMaxPlayersMinus" type="button" class="btn-icon-hud" style="width:26px; height:26px;">-</button>
+              <span id="onlineMaxPlayersValue" style="font-weight:900; min-width:24px; text-align:center; color:var(--rose-light);">15</span>
+              <button id="btnOnlineMaxPlayersPlus" type="button" class="btn-icon-hud" style="width:26px; height:26px;">+</button>
+            </div>
+          </div>
           <div style="font-size:12px; font-weight:800; color:var(--rose-light); margin-bottom:8px; display:flex; justify-content:space-between;">
             <span data-i18n="role_config_host">KONFIGURASI PERAN (HOST):</span>
             <span id="onlineRoleTotalSum" style="font-weight:900;">0 / 0</span>
@@ -430,7 +442,13 @@
       </div>
 
       <div class="panel">
-        <div class="panel-title" data-i18n="voting_panel_title">Pilih Warga untuk Digantung</div>
+        <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <span data-i18n="voting_panel_title">Pilih Warga untuk Digantung</span>
+          <div id="votingTimerBadge" class="hud-badge" style="border-color:var(--blood-glow); color:var(--rose-light);">
+            <span data-icon="clock" style="display:inline-flex; width:14px; height:14px;"></span>
+            <span><strong id="votingTimerDigits" style="font-family:monospace; font-size:13px;">45s</strong></span>
+          </div>
+        </div>
         <div id="votingTargetList" class="target-list">
           <!-- Target list rendered dynamically -->
         </div>
@@ -462,6 +480,9 @@
           <div style="font-size:12px; color:var(--text-muted);">
             <span data-i18n="vote_next_phase_in">Melanjutkan otomatis dalam</span>
             <strong id="voteResultTimerDigits" style="color:var(--rose-light); margin-left:4px;">6s</strong>
+          </div>
+          <div class="vote-progress-track">
+            <div id="voteResultProgressBar" class="vote-progress-fill"></div>
           </div>
         </div>
         <button id="btnContinueAfterVote" class="btn-primary">
@@ -497,9 +518,31 @@
         <div style="font-size:11px; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-muted);" data-i18n="role_popup_kicker">PERAN KAMU SAAT INI</div>
         <h3 id="roleModalTitle" style="font-size:20px; font-weight:900; margin-top:4px;">Role</h3>
         <p id="roleModalDesc" style="font-size:13px; color:var(--text-muted); margin:10px 0 18px; line-height:1.5;"></p>
-        <button id="btnCloseRoleModal" type="button" class="btn-primary">
-          <span data-i18n="close_btn">Tutup</span>
-        </button>
+        <div style="display:flex; gap:8px;">
+          <button id="btnModalToggleRolePrivacy" type="button" class="btn-secondary" style="flex:1; margin-top:0;">
+            <span data-i18n="role_hide_btn">Sembunyikan</span>
+          </button>
+          <button id="btnCloseRoleModal" type="button" class="btn-primary" style="flex:1;">
+            <span data-i18n="close_btn">Tutup</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- POPUP KONFIRMASI KELUAR ROOM -->
+    <div id="leaveRoomConfirmModal" class="hidden" style="position:fixed; inset:0; z-index:999; background:rgba(0,0,0,0.75); display:none; align-items:center; justify-content:center; padding:16px;">
+      <div class="panel" style="width:100%; max-width:340px; text-align:center; border-color:var(--border-strong); margin:0;">
+        <div style="width:44px; height:44px; margin:0 auto 10px; color:var(--blood-glow);" data-icon="logOut"></div>
+        <h3 style="font-size:18px; font-weight:900; color:#fff;" data-i18n="confirm_leave_title">Keluar dari Room?</h3>
+        <p style="font-size:13px; color:var(--text-muted); margin:8px 0 18px; line-height:1.5;" data-i18n="confirm_leave_room">Apakah kamu yakin ingin keluar dari room ini?</p>
+        <div style="display:flex; gap:8px;">
+          <button id="btnCancelLeaveRoom" type="button" class="btn-secondary" style="flex:1; margin-top:0;">
+            <span data-i18n="close_btn">Batal</span>
+          </button>
+          <button id="btnConfirmLeaveRoom" type="button" class="btn-primary" style="flex:1;">
+            <span data-i18n="confirm_leave_yes">Ya, Keluar</span>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -579,7 +622,7 @@
           room_code_alert: "Kode Room: {code}",
           confirm_leave_room: "Apakah kamu yakin ingin keluar dari room ini?",
           player_list: "Daftar Pemain",
-          player_count_max: "{count} / 30 Pemain",
+          player_count_max: "{count} / {max} Pemain",
           role_config_host: "KONFIGURASI PERAN (HOST):",
           role_comp_village: "KOMPOSISI PERAN DESA:",
           start_game_btn: "Mulai Permainan",
@@ -697,7 +740,7 @@
           invalid_room_code: "Masukkan 6 digit kode room yang valid!",
           room_not_found: "Room dengan kode {code} tidak ditemukan atau sudah ditutup.",
           room_already_started: "Permainan di room {code} sudah dimulai!",
-          room_full: "Room ini sudah penuh (maksimal 30 pemain)!",
+          room_full: "Room sudah penuh (maksimal {max} pemain)!",
           room_closed: "Room telah ditutup atau selesai.",
           you_tag: "(Kamu)",
           badge_host: "Host",
@@ -751,7 +794,17 @@
           chat_channel_dead: "Dead Chat",
           chat_dead_notice: "Mode Penonton / Dead Chat: pesanmu hanya terlihat oleh pemain yang sudah gugur.",
           chat_input_ph: "Tulis pesan...",
-          chat_empty: "Belum ada pesan di ruang chat."
+          chat_empty: "Belum ada pesan di ruang chat.",
+          max_players_label: "BATAS MAKSIMAL PEMAIN (5-30)",
+          hud_role_hidden: "TERSEMBUNYI",
+          role_hide_hint: "Sembunyikan peran",
+          role_show_hint: "Tampilkan peran",
+          role_hide_btn: "Sembunyikan",
+          role_show_btn: "Tampilkan",
+          role_hidden_modal_title: "PERAN TERSEMBUNYI",
+          role_hidden_modal_desc: "Mode anti-intip aktif. Tekan Tampilkan untuk melihat kembali peran dan tugasmu.",
+          confirm_leave_title: "Keluar dari Room?",
+          confirm_leave_yes: "Ya, Keluar"
         },
         en: {
           page_title: "Werewolf: Night & Village - TeknoGame",
@@ -787,7 +840,7 @@
           room_code_alert: "Room Code: {code}",
           confirm_leave_room: "Are you sure you want to leave this room?",
           player_list: "Player List",
-          player_count_max: "{count} / 30 Players",
+          player_count_max: "{count} / {max} Players",
           role_config_host: "ROLE CONFIGURATION (HOST):",
           role_comp_village: "VILLAGE ROLE COMPOSITION:",
           start_game_btn: "Start Game",
@@ -905,7 +958,7 @@
           invalid_room_code: "Please enter a valid 6-digit room code!",
           room_not_found: "Room with code {code} was not found or has been closed.",
           room_already_started: "Game in room {code} has already started!",
-          room_full: "This room is full (maximum 30 players)!",
+          room_full: "This room is full (maximum {max} players)!",
           room_closed: "The room has been closed or finished.",
           you_tag: "(You)",
           badge_host: "Host",
@@ -959,7 +1012,17 @@
           chat_channel_dead: "Dead Chat",
           chat_dead_notice: "Spectator / Dead Chat: your messages are only visible to eliminated players.",
           chat_input_ph: "Type a message...",
-          chat_empty: "No messages yet."
+          chat_empty: "No messages yet.",
+          max_players_label: "MAX PLAYERS LIMIT (5-30)",
+          hud_role_hidden: "HIDDEN",
+          role_hide_hint: "Hide role",
+          role_show_hint: "Show role",
+          role_hide_btn: "Hide",
+          role_show_btn: "Show",
+          role_hidden_modal_title: "ROLE HIDDEN",
+          role_hidden_modal_desc: "Anti-peek mode is active. Press Show to reveal your role and task.",
+          confirm_leave_title: "Leave Room?",
+          confirm_leave_yes: "Yes, Leave"
         }
       };
 
