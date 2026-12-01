@@ -67,84 +67,76 @@
   let roleAdjustDebounceTimer = null;
   let isLeavingRoom = false;
 
-  function getOrCreateDeviceId() {
-    try {
-      let devId = localStorage.getItem(DEVICE_ID_KEY);
-      if (!devId) {
-        devId = 'dev_' + Math.random().toString(36).substring(2, 10) + Date.now().toString(36);
-        localStorage.setItem(DEVICE_ID_KEY, devId);
-      }
-      return devId;
-    } catch {
-      return 'dev_' + Math.random().toString(36).substring(2, 10);
+  function updateSessionUrlParams(roomCode, playerId) {
+    const applyParams = (win) => {
+      try {
+        const url = new URL(win.location.href);
+        if (roomCode && playerId) {
+          url.searchParams.set('room', roomCode);
+          url.searchParams.set('pid', playerId);
+        } else {
+          url.searchParams.delete('room');
+          url.searchParams.delete('pid');
+        }
+        win.history.replaceState(null, '', url.pathname + url.search + url.hash);
+      } catch {}
+    };
+    applyParams(window);
+    if (window.parent && window.parent !== window) {
+      applyParams(window.parent);
     }
   }
 
-  async function getClientIdentityKey() {
-    const fallbackId = getOrCreateDeviceId();
+  function saveSessionCache(roomCode, playerId, playerName) {
     try {
-      const rawCache = localStorage.getItem(IP_CACHE_KEY);
-      if (rawCache) {
-        const parsed = JSON.parse(rawCache);
-        if (parsed && parsed.ip && Date.now() - (parsed.ts || 0) < 24 * 60 * 60 * 1000) {
-          return `ip_${parsed.ip}`;
-        }
-      }
-    } catch {
-      // ignore storage error
-    }
-
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 1800);
-      const res = await fetch('https://api.ipify.org?format=json', { signal: controller.signal });
-      clearTimeout(timer);
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.ip) {
-          try {
-            localStorage.setItem(IP_CACHE_KEY, JSON.stringify({ ip: data.ip, ts: Date.now() }));
-          } catch {}
-          return `ip_${data.ip}`;
-        }
-      }
-    } catch {
-      // Network/CORS blocked: fallback to persistent device ID
-    }
-    return fallbackId;
-  }
-
-  function saveSessionCache(roomCode, playerId, playerName, ipKey) {
-    try {
-      localStorage.setItem(SESSION_CACHE_KEY, JSON.stringify({
+      sessionStorage.setItem(SESSION_CACHE_KEY, JSON.stringify({
         room_code: roomCode,
         player_id: playerId,
         player_name: playerName,
-        ip_key: ipKey,
         saved_at: Date.now()
       }));
     } catch {}
+    updateSessionUrlParams(roomCode, playerId);
   }
 
   function clearSessionCache() {
     try {
+      sessionStorage.removeItem(SESSION_CACHE_KEY);
       localStorage.removeItem(SESSION_CACHE_KEY);
     } catch {}
+    updateSessionUrlParams(null, null);
   }
 
   async function restoreSessionOnLoad() {
     let session = null;
-    try {
-      const raw = localStorage.getItem(SESSION_CACHE_KEY);
-      if (raw) session = JSON.parse(raw);
-    } catch {}
+    const readParamsFromWin = (win) => {
+      try {
+        const params = new URLSearchParams(win.location.search);
+        const urlRoom = params.get('room');
+        const urlPid = params.get('pid');
+        if (urlRoom && urlPid) {
+          return { room_code: urlRoom.trim(), player_id: urlPid.trim() };
+        }
+      } catch {}
+      return null;
+    };
+
+    session = readParamsFromWin(window);
+    if (!session && window.parent && window.parent !== window) {
+      session = readParamsFromWin(window.parent);
+    }
+
+    if (!session) {
+      try {
+        const raw = sessionStorage.getItem(SESSION_CACHE_KEY);
+        if (raw) session = JSON.parse(raw);
+      } catch {}
+    }
 
     if (!session || !session.room_code || !session.player_id) return false;
 
     const client = initClient();
     if (!client) return false;
-
-    const ipKey = session.ip_key || await getClientIdentityKey();
 
     try {
       // 1x SELECT saat restore session
@@ -160,9 +152,7 @@
       }
 
       const players = room.game_state.players || [];
-      const matched = players.find(
-        p => p.id === session.player_id || (ipKey && p.player_ip === ipKey)
-      );
+      const matched = players.find(p => p.id === session.player_id);
 
       if (!matched) {
         clearSessionCache();
@@ -173,7 +163,7 @@
       myPlayerName = matched.name;
       currentRoomCode = room.room_code;
       isHost = Boolean(matched.is_host);
-      saveSessionCache(currentRoomCode, myPlayerId, myPlayerName, ipKey);
+      saveSessionCache(currentRoomCode, myPlayerId, myPlayerName);
 
       subscribeToRoom(currentRoomCode);
       handleRoomStateSync(room);
@@ -232,7 +222,6 @@
     }
 
     hostName = hostName.trim() || 'Host';
-    const ipKey = await getClientIdentityKey();
     myPlayerId = generateUUID();
     myPlayerName = hostName;
     isHost = true;
@@ -274,7 +263,6 @@
         {
           id: myPlayerId,
           name: hostName,
-          player_ip: ipKey,
           is_host: true,
           alive: true,
           role: null,
@@ -316,7 +304,7 @@
     }
 
     currentRoomData = insertedRoom || { room_code: code, status: 'lobby', game_state: initialGameState };
-    saveSessionCache(code, myPlayerId, hostName, ipKey);
+    saveSessionCache(code, myPlayerId, hostName);
     subscribeToRoom(code);
     handleRoomStateSync(currentRoomData);
   }
@@ -356,22 +344,6 @@
     }
 
     const gameState = room.game_state;
-    const ipKey = await getClientIdentityKey();
-
-    // Auto-rejoin jika IP sama dengan pemain yang sudah ada di lobi
-    const existingByIp = gameState.players.find(p => p.player_ip && p.player_ip === ipKey);
-    if (existingByIp) {
-      myPlayerId = existingByIp.id;
-      myPlayerName = existingByIp.name;
-      isHost = Boolean(existingByIp.is_host);
-      currentRoomCode = roomCode;
-      currentRoomData = room;
-      saveSessionCache(roomCode, myPlayerId, myPlayerName, ipKey);
-      subscribeToRoom(roomCode);
-      handleRoomStateSync(room);
-      return;
-    }
-
     const maxPlayers = getMaxPlayers(gameState);
     if (gameState.players.length >= maxPlayers) {
       alert(t('room_full', { max: maxPlayers }));
@@ -386,7 +358,6 @@
     gameState.players.push({
       id: myPlayerId,
       name: playerName,
-      player_ip: ipKey,
       is_host: false,
       alive: true,
       role: null,
@@ -410,7 +381,7 @@
       .single();
 
     currentRoomData = updatedRoom || { ...room, game_state: gameState };
-    saveSessionCache(roomCode, myPlayerId, myPlayerName, ipKey);
+    saveSessionCache(roomCode, myPlayerId, myPlayerName);
     subscribeToRoom(roomCode);
     handleRoomStateSync(currentRoomData);
   }
@@ -657,13 +628,39 @@
       .subscribe();
   }
 
+  function showOnlineNotice(message) {
+    const modal = document.getElementById('onlineNoticeModal');
+    const msgEl = document.getElementById('onlineNoticeText');
+    const btnClose = document.getElementById('btnCloseOnlineNotice');
+    if (!modal || !msgEl) return;
+    msgEl.textContent = message;
+    modal.classList.remove('hidden');
+    modal.style.display = 'flex';
+    const closeFn = () => {
+      modal.classList.add('hidden');
+      modal.style.display = 'none';
+    };
+    if (btnClose) btnClose.onclick = closeFn;
+    modal.onclick = (e) => {
+      if (e.target === modal) closeFn();
+    };
+  }
+
   function handleRoomStateSync(roomRecord) {
     currentRoomData = roomRecord;
     const state = roomRecord.game_state;
     const status = roomRecord.status;
 
-    // Sinkronisasi status Host
+    // Sinkronisasi status Host & deteksi jika pemain di-kick
     const me = state.players.find(p => p.id === myPlayerId);
+    if (!me && myPlayerId && currentRoomCode === roomRecord.room_code) {
+      const wasKicked = Array.isArray(state.kicked_ids) && state.kicked_ids.includes(myPlayerId);
+      leaveRoom(false);
+      if (wasKicked) {
+        showOnlineNotice(t('kicked_by_host'));
+      }
+      return;
+    }
     if (me) {
       isHost = Boolean(me.is_host);
     }
@@ -706,6 +703,7 @@
 
     state.players.forEach(p => {
       const isMe = (p.id === myPlayerId);
+      const canKick = isHost && !p.is_host && !isMe;
       const row = document.createElement('div');
       row.className = 'roster-item' + (isMe ? ' is-me' : '');
       row.innerHTML = `
@@ -713,10 +711,22 @@
           ${p.is_host ? `<span class="roster-host-icon">${window.WerewolfIcons.get('crown')}</span>` : ''}
           <span class="roster-name">${p.name} ${isMe ? t('you_tag') : ''}</span>
         </div>
-        <span class="roster-status-badge ${p.ready ? 'ready' : ''}">
-          ${p.is_host ? t('badge_host') : (p.ready ? t('badge_ready') : t('badge_waiting'))}
-        </span>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span class="roster-status-badge ${p.ready ? 'ready' : ''}">
+            ${p.is_host ? t('badge_host') : (p.ready ? t('badge_ready') : t('badge_waiting'))}
+          </span>
+          ${canKick ? `<button type="button" class="btn-kick-player" title="${t('kick_player_btn')}" aria-label="${t('kick_player_btn')}">${window.WerewolfIcons.get('cross')}</button>` : ''}
+        </div>
       `;
+      if (canKick) {
+        const kickBtn = row.querySelector('.btn-kick-player');
+        if (kickBtn) {
+          kickBtn.onclick = () => {
+            window.WerewolfAudio.play('click');
+            kickOnlinePlayer(p.id);
+          };
+        }
+      }
       rosterList.appendChild(row);
     });
 
@@ -860,6 +870,24 @@
         return { status: st, state: freshState };
       });
     }, 300);
+  }
+
+  async function kickOnlinePlayer(targetId) {
+    if (!isHost || !currentRoomData || !targetId || targetId === myPlayerId) return;
+    await updateRoomStateAtomically((freshState, st) => {
+      if (st !== 'lobby' || freshState.host_id !== myPlayerId) {
+        return { abort: 'not_allowed' };
+      }
+      const idx = freshState.players.findIndex(p => p.id === targetId && !p.is_host);
+      if (idx === -1) return { abort: 'player_not_found' };
+      freshState.players.splice(idx, 1);
+      if (!Array.isArray(freshState.kicked_ids)) freshState.kicked_ids = [];
+      if (!freshState.kicked_ids.includes(targetId)) {
+        freshState.kicked_ids.push(targetId);
+      }
+      autoBalanceOnlineRoles(freshState);
+      return { status: st, state: freshState };
+    });
   }
 
   let maxPlayersDebounceTimer = null;

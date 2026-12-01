@@ -546,6 +546,17 @@
       </div>
     </div>
 
+    <!-- POPUP PEMBERITAHUAN ONLINE -->
+    <div id="onlineNoticeModal" class="hidden" style="position:fixed; inset:0; z-index:999; background:rgba(0,0,0,0.75); display:none; align-items:center; justify-content:center; padding:16px;">
+      <div class="panel" style="width:100%; max-width:340px; text-align:center; border-color:var(--border-strong); margin:0;">
+        <h3 style="font-size:18px; font-weight:900; color:#fff;" data-i18n="notice_title">Pemberitahuan</h3>
+        <p id="onlineNoticeText" style="font-size:13px; color:var(--text-muted); margin:10px 0 18px; line-height:1.5;"></p>
+        <button id="btnCloseOnlineNotice" type="button" class="btn-primary">
+          <span data-i18n="close_btn">Tutup</span>
+        </button>
+      </div>
+    </div>
+
     <!-- DRAWER ROOM CHAT DISKUSI (EPHEMERAL REALTIME BROADCAST) -->
     <div id="roomChatDrawer" class="chat-drawer-backdrop hidden" style="display:none;">
       <div class="chat-drawer-panel">
@@ -804,7 +815,10 @@
           role_hidden_modal_title: "PERAN TERSEMBUNYI",
           role_hidden_modal_desc: "Mode anti-intip aktif. Tekan Tampilkan untuk melihat kembali peran dan tugasmu.",
           confirm_leave_title: "Keluar dari Room?",
-          confirm_leave_yes: "Ya, Keluar"
+          confirm_leave_yes: "Ya, Keluar",
+          kick_player_btn: "Keluarkan pemain",
+          kicked_by_host: "Kamu telah dikeluarkan oleh Host dari room.",
+          notice_title: "Pemberitahuan"
         },
         en: {
           page_title: "Werewolf: Night & Village - TeknoGame",
@@ -1022,7 +1036,10 @@
           role_hidden_modal_title: "ROLE HIDDEN",
           role_hidden_modal_desc: "Anti-peek mode is active. Press Show to reveal your role and task.",
           confirm_leave_title: "Leave Room?",
-          confirm_leave_yes: "Yes, Leave"
+          confirm_leave_yes: "Yes, Leave",
+          kick_player_btn: "Kick player",
+          kicked_by_host: "You have been kicked from the room by the Host.",
+          notice_title: "Notice"
         }
       };
 
