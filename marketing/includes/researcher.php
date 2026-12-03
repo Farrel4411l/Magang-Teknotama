@@ -487,7 +487,64 @@ function tkt_mkt_analyze_company_account($config, $business, $input, $crawlResul
 
 function tkt_mkt_default_signal_keywords()
 {
-    return 'kantor baru,pindah kantor,gudang baru,pabrik baru,kawasan industri,data center,fit-out,renovasi kantor,ekspansi cabang,tender jaringan,server,cctv,cikarang,karawang,jakarta selatan';
+    return 'kantor baru,pindah kantor,gudang baru,pabrik baru,resmikan pabrik,kawasan industri,data center,fit-out,renovasi kantor,ekspansi cabang,tender jaringan,server,cctv,cikarang,karawang,bekasi,tangerang,jakarta';
+}
+
+function tkt_mkt_preset_b2b_feeds()
+{
+    $kw = tkt_mkt_default_signal_keywords();
+    return array(
+        array(
+            'feed_id'      => 'RSS-PRESET-PABRIK',
+            'label'        => 'Google News: Pabrik & Gudang Baru RI',
+            'feed_url'     => 'https://news.google.com/rss/search?q=' . urlencode('("pabrik baru" OR "gudang baru" OR "resmikan pabrik" OR "kawasan industri") PT OR Tbk Indonesia') . '&hl=id&gl=ID&ceid=ID:id',
+            'keywords'     => $kw,
+            'last_scan_at' => '',
+            'active'       => true,
+        ),
+        array(
+            'feed_id'      => 'RSS-PRESET-KANTOR',
+            'label'        => 'Google News: Kantor Baru & Data Center Jabodetabek',
+            'feed_url'     => 'https://news.google.com/rss/search?q=' . urlencode('("pindah kantor" OR "kantor baru" OR "data center" OR "gedung baru") Jakarta OR Cikarang OR Karawang OR Tangerang') . '&hl=id&gl=ID&ceid=ID:id',
+            'keywords'     => $kw,
+            'last_scan_at' => '',
+            'active'       => true,
+        ),
+        array(
+            'feed_id'      => 'RSS-PRESET-ANTARA',
+            'label'        => 'ANTARA News: Ekonomi & Bisnis',
+            'feed_url'     => 'https://www.antaranews.com/rss/ekonomi-bisnis.xml',
+            'keywords'     => $kw,
+            'last_scan_at' => '',
+            'active'       => true,
+        ),
+        array(
+            'feed_id'      => 'RSS-PRESET-KONTAN',
+            'label'        => 'KONTAN: Berita Industri & Pabrik',
+            'feed_url'     => 'https://industri.kontan.co.id/rss',
+            'keywords'     => $kw,
+            'last_scan_at' => '',
+            'active'       => true,
+        ),
+    );
+}
+
+function tkt_mkt_extract_company_from_signal($title, $summary)
+{
+    // Buang nama media di belakang tanda " - Kompas.com / Bisnis.com" agar tidak salah deteksi
+    $cleanTitle = preg_replace('/\s+-\s+[^\-]{2,45}$/', '', (string) $title);
+    $text = trim($cleanTitle . ' ' . (string) $summary);
+
+    if (preg_match('/\b((?:PT|CV|UD)\s+[A-Z0-9][A-Za-z0-9&.\']*(?:\s+(?:[A-Z0-9][A-Za-z0-9&.\']*|Indonesia|Tbk|Persero)){0,4}(?:\s*\(?(?:Persero|Tbk)\)?\.?)?)/', $text, $m)) {
+        $cand = trim(preg_replace('/\s+(?:di|ke|dari|senilai|untuk|pada|yang|dorong|gelar|buka|resmikan)\b.*$/i', '', $m[1]));
+        if (strlen($cand) >= 5) {
+            return tkt_mkt_clean_text($cand, 90);
+        }
+    }
+    if (preg_match('/\b([A-Z][A-Za-z0-9&]{2,25}(?:\s+[A-Z][A-Za-z0-9&]{2,20}){0,2}\s+Tbk)\b/', $text, $m)) {
+        return tkt_mkt_clean_text($m[1], 90);
+    }
+    return '';
 }
 
 function tkt_mkt_parse_rss_xml($xmlString, $keywordsCsv, $sourceLabel)
@@ -576,6 +633,10 @@ function tkt_mkt_parse_rss_xml($xmlString, $keywordsCsv, $sourceLabel)
         }
 
         $relevance = 40 + (count($matched) * 18);
+        $detectedCompany = tkt_mkt_extract_company_from_signal($cleanTitle, $cleanSummary);
+        if ($detectedCompany !== '') {
+            $relevance += 12;
+        }
         $relevance = min(99, $relevance);
 
         $signals[] = array(
@@ -586,6 +647,7 @@ function tkt_mkt_parse_rss_xml($xmlString, $keywordsCsv, $sourceLabel)
             'summary'          => $cleanSummary,
             'source_label'     => tkt_mkt_clean_text($sourceLabel, 60),
             'matched_keywords' => array_slice($matched, 0, 5),
+            'detected_company' => $detectedCompany,
             'relevance_score'  => $relevance,
             'status'           => 'New Signal',
         );

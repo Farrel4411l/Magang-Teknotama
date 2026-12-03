@@ -44,13 +44,14 @@ $business = tkt_mkt_get_business_profile();
 
 if ($action === 'bootstrap' && $_SERVER['REQUEST_METHOD'] === 'GET') {
     $safeUsers = array();
-    if (isset($user['role']) && $user['role'] === 'admin') {
+    $userRole = isset($user['role']) ? $user['role'] : 'staff';
+    if (tkt_mkt_is_privileged_role($userRole)) {
         foreach (tkt_mkt_load_users() as $u) {
             $safeUsers[] = array(
                 'user_id'       => isset($u['user_id']) ? $u['user_id'] : '',
                 'username'      => isset($u['username']) ? $u['username'] : '',
                 'full_name'     => isset($u['full_name']) ? $u['full_name'] : '',
-                'role'          => isset($u['role']) ? $u['role'] : 'staff',
+                'role'          => tkt_mkt_normalize_role(isset($u['role']) ? $u['role'] : 'staff'),
                 'active'        => !empty($u['active']),
                 'last_login_at' => isset($u['last_login_at']) ? $u['last_login_at'] : '',
             );
@@ -224,9 +225,130 @@ function tkt_mkt_delete_item($storeKey, $idField, $idValue)
 
 function tkt_mkt_require_admin_role($user)
 {
-    if (!isset($user['role']) || $user['role'] !== 'admin') {
-        tkt_mkt_send_json(array('ok' => false, 'error' => 'Akses ditolak. Fitur ini khusus role Admin.'), 403);
+    $role = isset($user['role']) ? $user['role'] : 'staff';
+    if (!tkt_mkt_is_privileged_role($role)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Akses ditolak. Fitur ini khusus role Admin atau CEO / Direksi.'), 403);
     }
+}
+
+function tkt_mkt_count_active_privileged($users, $excludeUserId)
+{
+    $count = 0;
+    foreach ($users as $u) {
+        if ($excludeUserId !== '' && isset($u['user_id']) && $u['user_id'] === $excludeUserId) {
+            continue;
+        }
+        $r = tkt_mkt_normalize_role(isset($u['role']) ? $u['role'] : 'staff');
+        if (!empty($u['active']) && tkt_mkt_is_privileged_role($r)) {
+            $count++;
+        }
+    }
+    return $count;
+}
+
+function tkt_mkt_run_rss_scan($config, $business, $user, $autoQueueProspects)
+{
+    $feeds = tkt_mkt_read_json('rss_feeds', array());
+    $presetsLoaded = 0;
+    if (empty($feeds)) {
+        $feeds = tkt_mkt_preset_b2b_feeds();
+        $presetsLoaded = count($feeds);
+    }
+
+    $existingSignals = tkt_mkt_read_json('market_signals', array());
+    $byId = array();
+    foreach ($existingSignals as $sig) {
+        if (!empty($sig['signal_id'])) {
+            $byId[$sig['signal_id']] = $sig;
+        }
+    }
+
+    $newCount = 0;
+    $scanErrors = array();
+    foreach ($feeds as $idx => $feed) {
+        if (empty($feed['active'])) {
+            continue;
+        }
+        $resp = tkt_mkt_fetch_public_http($feed['feed_url'], 280000, 6);
+        if (empty($resp['ok'])) {
+            $scanErrors[] = $feed['label'] . ': ' . $resp['error'];
+            continue;
+        }
+        $parsed = tkt_mkt_parse_rss_xml($resp['body'], $feed['keywords'], $feed['label']);
+        foreach ($parsed as $sig) {
+            if (!isset($byId[$sig['signal_id']])) {
+                $newCount++;
+            }
+            $byId[$sig['signal_id']] = $sig;
+        }
+        $feeds[$idx]['last_scan_at'] = date('Y-m-d H:i:s');
+    }
+
+    $merged = array_values($byId);
+    usort($merged, function ($a, $b) {
+        return ($b['relevance_score'] <=> $a['relevance_score']) ?: strcmp($b['published_at'], $a['published_at']);
+    });
+    if (count($merged) > 80) {
+        $merged = array_slice($merged, 0, 80);
+    }
+
+    tkt_mkt_write_json('rss_feeds', $feeds);
+    tkt_mkt_write_json('market_signals', $merged);
+
+    $queuedCount = 0;
+    if ($autoQueueProspects) {
+        $accounts = tkt_mkt_read_json('research_accounts', array());
+        $knownNames = array();
+        foreach ($accounts as $acc) {
+            if (!empty($acc['company_name'])) {
+                $knownNames[strtolower(trim((string) $acc['company_name']))] = true;
+            }
+        }
+        foreach ($merged as $sig) {
+            if ($queuedCount >= 5) {
+                break;
+            }
+            $comp = isset($sig['detected_company']) ? trim((string) $sig['detected_company']) : '';
+            if ($comp === '' || isset($knownNames[strtolower($comp)])) {
+                continue;
+            }
+            $heur = tkt_mkt_heuristic_company_icp($comp, 'Industri / Korporat (Sinyal Berita)', $sig['title'] . ' ' . $sig['summary'], false);
+            $rec = array(
+                'research_id'               => tkt_mkt_new_id('RES'),
+                'created_at'                => date('Y-m-d H:i:s'),
+                'company_name'              => $comp,
+                'website_url'               => '',
+                'industry'                  => 'Sinyal Ekspansi B2B',
+                'notes'                     => 'Auto-temuan Radar Pasar: ' . $sig['title'] . ($sig['link'] ? ' (' . $sig['link'] . ')' : ''),
+                'crawl_ok'                  => false,
+                'crawl_note'                => 'Terdeteksi otomatis dari berita ekspansi — tambahkan URL website resmi & klik Analisa Ulang',
+                'emails_found'              => array(),
+                'phones_found'              => array(),
+                'locations_found'           => array(),
+                'icp_score'                 => max($heur['score'], (int) $sig['relevance_score']),
+                'icp_tier'                  => ($heur['score'] >= 75 ? 'High Fit' : 'Medium Fit'),
+                'company_summary'           => $comp . ' terdeteksi dalam berita peluang ekspansi: "' . $sig['title'] . '".',
+                'it_infrastructure_signals' => $heur['signals'],
+                'pain_points'               => array('Kebutuhan infrastruktur jaringan, CCTV, dan rack server untuk lokasi/ekspansi baru'),
+                'decision_maker_roles'      => array('IT Manager', 'GA / Procurement Manager'),
+                'recommended_entry_offer'   => 'Free Site Survey & Technical Audit',
+                'approach_strategy'         => 'Cari website/kontak resmi ' . $comp . ' lalu promosikan ke Outbound atau Lead Pipeline.',
+                'engine'                    => 'auto_radar_discovery',
+                'status'                    => 'Auto Discovered',
+            );
+            tkt_mkt_upsert_item('research_accounts', 'research_id', $rec, true);
+            $knownNames[strtolower($comp)] = true;
+            $queuedCount++;
+        }
+    }
+
+    return array(
+        'presets_loaded' => $presetsLoaded,
+        'new_count'      => $newCount,
+        'queued_count'   => $queuedCount,
+        'total'          => count($merged),
+        'scan_errors'    => $scanErrors,
+    );
 }
 
 /* ============================================================================
@@ -1187,62 +1309,36 @@ if ($action === 'rss_feed_delete') {
     tkt_mkt_send_json(array('ok' => true, 'deleted' => $res['deleted']), 200);
 }
 
-if ($action === 'rss_scan_now') {
-    if (!tkt_mkt_check_rate_limit('rss_scan_' . $user['username'], 15, 600)) {
+if ($action === 'rss_load_presets') {
+    $existing = tkt_mkt_read_json('rss_feeds', array());
+    $byUrl = array();
+    foreach ($existing as $f) {
+        if (!empty($f['feed_url'])) {
+            $byUrl[$f['feed_url']] = true;
+        }
+    }
+    $added = 0;
+    foreach (tkt_mkt_preset_b2b_feeds() as $preset) {
+        if (!isset($byUrl[$preset['feed_url']])) {
+            $existing[] = $preset;
+            $byUrl[$preset['feed_url']] = true;
+            $added++;
+        }
+    }
+    tkt_mkt_write_json('rss_feeds', $existing);
+    tkt_mkt_log('rss', 'INFO', 'Preset Radar B2B Indonesia dimuat (' . $added . ' feed ditambahkan)', $user['username'], $config);
+    tkt_mkt_send_json(array('ok' => true, 'added' => $added, 'total_feeds' => count($existing)), 200);
+}
+
+if ($action === 'rss_scan_now' || $action === 'rss_auto_discover') {
+    if (!tkt_mkt_check_rate_limit('rss_scan_' . $user['username'], 20, 600)) {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Batas scan RSS sementara tercapai. Tunggu beberapa menit.'), 429);
     }
 
-    $feeds = tkt_mkt_read_json('rss_feeds', array());
-    if (empty($feeds)) {
-        tkt_mkt_send_json(array('ok' => false, 'error' => 'Tambahkan minimal 1 URL RSS / Google Alerts terlebih dahulu.'), 422);
-    }
-
-    $existingSignals = tkt_mkt_read_json('market_signals', array());
-    $byId = array();
-    foreach ($existingSignals as $sig) {
-        if (!empty($sig['signal_id'])) {
-            $byId[$sig['signal_id']] = $sig;
-        }
-    }
-
-    $newCount = 0;
-    $scanErrors = array();
-    foreach ($feeds as $idx => $feed) {
-        if (empty($feed['active'])) {
-            continue;
-        }
-        $resp = tkt_mkt_fetch_public_http($feed['feed_url'], 260000, 6);
-        if (empty($resp['ok'])) {
-            $scanErrors[] = $feed['label'] . ': ' . $resp['error'];
-            continue;
-        }
-        $parsed = tkt_mkt_parse_rss_xml($resp['body'], $feed['keywords'], $feed['label']);
-        foreach ($parsed as $sig) {
-            if (!isset($byId[$sig['signal_id']])) {
-                $newCount++;
-            }
-            $byId[$sig['signal_id']] = $sig;
-        }
-        $feeds[$idx]['last_scan_at'] = date('Y-m-d H:i:s');
-    }
-
-    $merged = array_values($byId);
-    usort($merged, function ($a, $b) {
-        return ($b['relevance_score'] <=> $a['relevance_score']) ?: strcmp($b['published_at'], $a['published_at']);
-    });
-    if (count($merged) > 80) {
-        $merged = array_slice($merged, 0, 80);
-    }
-
-    tkt_mkt_write_json('rss_feeds', $feeds);
-    tkt_mkt_write_json('market_signals', $merged);
-    tkt_mkt_log('rss', 'INFO', 'Scan RSS Radar selesai (' . $newCount . ' sinyal baru)', $user['username'], $config);
-    tkt_mkt_send_json(array(
-        'ok'          => true,
-        'new_count'   => $newCount,
-        'total'       => count($merged),
-        'scan_errors' => $scanErrors,
-    ), 200);
+    $autoQueue = ($action === 'rss_auto_discover') || !empty($input['auto_discover']);
+    $scanRes = tkt_mkt_run_rss_scan($config, $business, $user, $autoQueue);
+    tkt_mkt_log('rss', 'INFO', 'Scan RSS Radar selesai (' . $scanRes['new_count'] . ' sinyal baru, ' . $scanRes['queued_count'] . ' kandidat perusahaan)', $user['username'], $config);
+    tkt_mkt_send_json(array_merge(array('ok' => true), $scanRes), 200);
 }
 
 if ($action === 'signal_delete') {
@@ -1283,7 +1379,7 @@ if ($action === 'user_save') {
     tkt_mkt_require_admin_role($user);
     $username = strtolower(preg_replace('/[^a-zA-Z0-9._-]/', '', trim((string) (isset($input['username']) ? $input['username'] : ''))));
     $fullName = tkt_mkt_clean_text(isset($input['full_name']) ? $input['full_name'] : '', 80);
-    $role = (isset($input['role']) && $input['role'] === 'admin') ? 'admin' : 'staff';
+    $role = tkt_mkt_normalize_role(isset($input['role']) ? $input['role'] : 'staff');
     $password = isset($input['password']) ? (string) $input['password'] : '';
 
     if (strlen($username) < 3 || strlen($password) < 8) {
@@ -1309,7 +1405,34 @@ if ($action === 'user_save') {
     );
     $users[] = $record;
     tkt_mkt_write_json('users', $users);
-    tkt_mkt_log('users', 'INFO', 'Akun staf baru dibuat: ' . $username . ' (' . $role . ')', $user['username'], $config);
+    tkt_mkt_log('users', 'INFO', 'Akun anggota baru dibuat: ' . $username . ' (' . $role . ')', $user['username'], $config);
+    tkt_mkt_send_json(array('ok' => true), 200);
+}
+
+if ($action === 'user_update_role') {
+    tkt_mkt_require_admin_role($user);
+    $uid = tkt_mkt_clean_text(isset($input['user_id']) ? $input['user_id'] : '', 40);
+    $newRole = tkt_mkt_normalize_role(isset($input['role']) ? $input['role'] : 'staff');
+    $users = tkt_mkt_load_users();
+    $targetIdx = -1;
+
+    foreach ($users as $idx => $u) {
+        if (isset($u['user_id']) && $u['user_id'] === $uid) {
+            $targetIdx = $idx;
+            break;
+        }
+    }
+    if ($targetIdx < 0) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Pengguna tidak ditemukan.'), 404);
+    }
+    if (!tkt_mkt_is_privileged_role($newRole) && tkt_mkt_count_active_privileged($users, $uid) < 1) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Portal harus memiliki minimal 1 akun Admin atau CEO aktif.'), 422);
+    }
+
+    $oldRole = isset($users[$targetIdx]['role']) ? $users[$targetIdx]['role'] : 'staff';
+    $users[$targetIdx]['role'] = $newRole;
+    tkt_mkt_write_json('users', $users);
+    tkt_mkt_log('users', 'INFO', 'Peran anggota ' . $users[$targetIdx]['username'] . ' diubah: ' . $oldRole . ' -> ' . $newRole, $user['username'], $config);
     tkt_mkt_send_json(array('ok' => true), 200);
 }
 
@@ -1323,7 +1446,11 @@ if ($action === 'user_toggle') {
     $found = false;
     foreach ($users as $idx => $u) {
         if (isset($u['user_id']) && $u['user_id'] === $uid) {
-            $users[$idx]['active'] = empty($u['active']);
+            $willDeactivate = !empty($u['active']);
+            if ($willDeactivate && tkt_mkt_count_active_privileged($users, $uid) < 1) {
+                tkt_mkt_send_json(array('ok' => false, 'error' => 'Portal harus memiliki minimal 1 akun Admin atau CEO aktif.'), 422);
+            }
+            $users[$idx]['active'] = !$willDeactivate;
             $found = true;
             break;
         }
@@ -1333,6 +1460,33 @@ if ($action === 'user_toggle') {
     }
     tkt_mkt_write_json('users', $users);
     tkt_mkt_log('users', 'INFO', 'Status pengguna diubah: ' . $uid, $user['username'], $config);
+    tkt_mkt_send_json(array('ok' => true), 200);
+}
+
+if ($action === 'user_delete') {
+    tkt_mkt_require_admin_role($user);
+    $uid = tkt_mkt_clean_text(isset($input['user_id']) ? $input['user_id'] : '', 40);
+    if ($uid === '' || $uid === $user['user_id']) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Anda tidak dapat menghapus akun Anda sendiri yang sedang login.'), 422);
+    }
+    $users = tkt_mkt_load_users();
+    $targetUser = null;
+    $remaining = array();
+    foreach ($users as $u) {
+        if (isset($u['user_id']) && $u['user_id'] === $uid) {
+            $targetUser = $u;
+            continue;
+        }
+        $remaining[] = $u;
+    }
+    if ($targetUser === null) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Pengguna tidak ditemukan.'), 404);
+    }
+    if (tkt_mkt_count_active_privileged($remaining, '') < 1) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Tidak dapat menghapus: portal harus menyisakan minimal 1 akun Admin atau CEO aktif.'), 422);
+    }
+    tkt_mkt_write_json('users', $remaining);
+    tkt_mkt_log('users', 'INFO', 'Akun anggota dihapus: ' . $targetUser['username'] . ' (' . $uid . ')', $user['username'], $config);
     tkt_mkt_send_json(array('ok' => true), 200);
 }
 

@@ -524,10 +524,10 @@
         const statusBox = document.getElementById('overview-integration-badges');
         if (statusBox) {
             const rows = [
-                { label: 'Server AI Secrets (Groq/Gemini/OpenRouter)', ok: aiAny, note: aiAny ? 'Siap (Server-Side)' : 'Fallback Lokal Aktif' },
-                { label: 'Storage Flat-File JSON & Mini-GDrive (403)', ok: true, note: 'Aktif & Terproteksi Login' },
-                { label: 'Telegram Bot Error Alerting', ok: Boolean(intInfo.telegram_configured), note: intInfo.telegram_configured ? 'Terhubung' : 'Opsional (Belum diisi)' },
-                { label: 'Google Apps Script Sheets Sync', ok: Boolean(intInfo.gas_configured), note: intInfo.gas_configured ? 'Terhubung' : 'Opsional (Pakai Ekspor CSV)' }
+                { label: 'Mesin Analisa AI (Groq / Gemini / OpenRouter)', ok: aiAny, note: aiAny ? 'Siap (Server-Side)' : 'Mode Lokal Aktif' },
+                { label: 'Penyimpanan Data CRM & Dokumen Aman (Terkunci Server)', ok: true, note: 'Aktif & Siap Ekspor Excel' },
+                { label: 'Notifikasi Telegram Tim & Alert Error', ok: Boolean(intInfo.telegram_configured), note: intInfo.telegram_configured ? 'Terhubung' : 'Opsional (Belum diisi)' },
+                { label: 'Sinkronisasi Otomatis Google Sheets', ok: Boolean(intInfo.gas_configured), note: intInfo.gas_configured ? 'Terhubung' : 'Opsional (Pakai Ekspor CSV)' }
             ];
             statusBox.innerHTML = rows.map(function (r) {
                 return '<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">'
@@ -1201,18 +1201,54 @@
         document.getElementById('int-tg-chat').value = intInfo.telegram_chat_id || '';
         document.getElementById('int-gas-url').value = intInfo.gas_webhook_url || '';
         document.getElementById('int-daily-limit').value = intInfo.outbound_daily_limit || 25;
+        document.getElementById('int-tg-token').value = '';
+        document.getElementById('int-gas-secret').value = '';
 
-        const isAdmin = state.user && state.user.role === 'admin';
+        const tgTokEl = document.getElementById('int-tg-token');
+        if (tgTokEl) {
+            tgTokEl.placeholder = intInfo.telegram_configured ? 'Sudah tersimpan (kosongkan jika tetap)' : 'Contoh: 123456:ABC...';
+        }
+
+        const curRole = state.user ? String(state.user.role || 'staff').toLowerCase() : 'staff';
+        const isPriv = curRole === 'admin' || curRole === 'ceo';
         const usersCard = document.getElementById('users-management-card');
         if (usersCard) {
-            usersCard.classList.toggle('hidden', !isAdmin);
+            usersCard.classList.toggle('hidden', !isPriv);
         }
+
+        const roleLabels = {
+            admin: { text: 'Admin IT', cls: 'bg-slate-900 text-white' },
+            ceo: { text: 'CEO / Direksi', cls: 'bg-red-50 text-[#d9141d] border border-red-200' },
+            manager: { text: 'Manager', cls: 'bg-amber-50 text-amber-800 border border-amber-200' },
+            staff: { text: 'Staf / Teknisi', cls: 'bg-slate-100 text-slate-700 border border-slate-200' }
+        };
+
         const usersList = document.getElementById('users-list-box');
-        if (usersList && isAdmin) {
+        if (usersList && isPriv) {
+            const curUid = state.user ? state.user.user_id : '';
             usersList.innerHTML = (state.users || []).map(function (u) {
-                return '<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">'
-                    + '<div><span class="font-bold text-slate-900">' + escapeHtml(u.full_name) + '</span> <span class="text-slate-500">(@' + escapeHtml(u.username) + ' &bull; ' + escapeHtml(u.role) + ')</span></div>'
-                    + '<button type="button" data-action="user-toggle" data-id="' + escapeHtml(u.user_id) + '" class="px-2.5 py-1 rounded-lg text-[10px] font-bold ' + (u.active ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-200 text-slate-600') + '">' + (u.active ? 'Aktif' : 'Nonaktif') + '</button>'
+                const uRole = String(u.role || 'staff').toLowerCase();
+                const rMeta = roleLabels[uRole] || roleLabels.staff;
+                const isSelf = u.user_id === curUid;
+                return '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">'
+                    + '<div class="min-w-0">'
+                    + '<div class="flex flex-wrap items-center gap-1.5">'
+                    + '<span class="font-extrabold text-slate-950 truncate">' + escapeHtml(u.full_name) + '</span>'
+                    + '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ' + rMeta.cls + '">' + escapeHtml(rMeta.text) + '</span>'
+                    + (isSelf ? '<span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[9px] font-bold">Anda</span>' : '')
+                    + '</div>'
+                    + '<span class="block text-[11px] text-slate-500">@' + escapeHtml(u.username) + (u.last_login_at ? ' &bull; Login terakhir: ' + escapeHtml(u.last_login_at) : '') + '</span>'
+                    + '</div>'
+                    + '<div class="flex flex-wrap items-center gap-1.5 flex-shrink-0">'
+                    + '<select data-action="user-role" data-id="' + escapeHtml(u.user_id) + '" ' + (isSelf ? 'disabled title="Tidak bisa mengubah peran akun sendiri di sini"' : '') + ' class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-[10px] font-bold text-slate-700 disabled:opacity-50">'
+                    + '<option value="staff"' + (uRole === 'staff' ? ' selected' : '') + '>Staf / Teknisi</option>'
+                    + '<option value="manager"' + (uRole === 'manager' ? ' selected' : '') + '>Manager</option>'
+                    + '<option value="ceo"' + (uRole === 'ceo' ? ' selected' : '') + '>CEO / Direksi</option>'
+                    + '<option value="admin"' + (uRole === 'admin' ? ' selected' : '') + '>Admin IT</option>'
+                    + '</select>'
+                    + '<button type="button" data-action="user-toggle" data-id="' + escapeHtml(u.user_id) + '" ' + (isSelf ? 'disabled' : '') + ' class="px-2.5 py-1 rounded-lg text-[10px] font-bold disabled:opacity-50 ' + (u.active ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-200 text-slate-600') + '">' + (u.active ? 'Aktif' : 'Nonaktif') + '</button>'
+                    + (!isSelf ? '<button type="button" data-action="user-delete" data-id="' + escapeHtml(u.user_id) + '" data-name="' + escapeHtml(u.full_name) + '" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-[10px] font-bold">Hapus</button>' : '')
+                    + '</div>'
                     + '</div>';
             }).join('');
         }
@@ -1327,13 +1363,17 @@
             }).join('');
 
         signalsBox.innerHTML = state.marketSignals.length === 0
-            ? '<p class="text-slate-500 py-3 text-center">Belum ada sinyal pasar. Tambahkan URL RSS Google Alerts lalu klik <strong>Scan Sekarang</strong>.</p>'
+            ? '<p class="text-slate-500 py-3 text-center">Belum ada sinyal pasar. Klik <strong>Scan &amp; Kumpulkan Kandidat Otomatis</strong> di panel kiri untuk menarik peluang perusahaan Indonesia terbaru.</p>'
             : state.marketSignals.map(function (s) {
+                const detPill = s.detected_company
+                    ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">PT Terdeteksi: ' + escapeHtml(s.detected_company) + '</span>'
+                    : '';
                 return '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">'
                     + '<div class="flex items-start justify-between gap-2">'
                     + '<a href="' + escapeHtml(safeHttpUrl(s.link)) + '" target="_blank" rel="noopener noreferrer" class="font-bold text-slate-950 hover:text-[#d9141d]">' + escapeHtml(s.title) + '</a>'
                     + '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 flex-shrink-0">Relevansi ' + escapeHtml(s.relevance_score) + '</span>'
                     + '</div>'
+                    + (detPill ? '<div>' + detPill + '</div>' : '')
                     + '<p class="text-[11px] text-slate-600">' + escapeHtml(s.summary) + '</p>'
                     + '<div class="flex flex-wrap items-center justify-between gap-2 pt-1">'
                     + '<span class="text-[10px] text-slate-500">' + escapeHtml(s.source_label) + ' &bull; ' + escapeHtml(s.published_at) + ((s.matched_keywords || []).length ? ' &bull; Kata kunci: ' + escapeHtml(s.matched_keywords.join(', ')) : '') + '</span>'
@@ -1414,6 +1454,17 @@
         state.quota = data.quota || state.quota;
         state.integrations = data.integrations || {};
         renderAll();
+
+        // Auto-seed & auto-scan sumber B2B jika portal masih kosong sinyal pasar (non-blocking)
+        if (state.rssFeeds.length === 0 && state.marketSignals.length === 0 && window.sessionStorage && !sessionStorage.getItem('tkt_auto_rss_tried')) {
+            sessionStorage.setItem('tkt_auto_rss_tried', '1');
+            apiPost('rss_auto_discover', {}).then(function (scanRes) {
+                if (scanRes && (scanRes.presets_loaded > 0 || scanRes.new_count > 0 || scanRes.queued_count > 0)) {
+                    return loadBootstrap();
+                }
+                return null;
+            }).catch(function () {});
+        }
     }
 
     /* ========================================================================
@@ -1421,6 +1472,30 @@
      * ======================================================================== */
 
     function bindEvents() {
+        document.querySelectorAll('[data-no-autofill="1"]').forEach(function (inp) {
+            function unlockReadonly() {
+                if (inp.hasAttribute('readonly')) {
+                    inp.removeAttribute('readonly');
+                }
+            }
+            inp.addEventListener('pointerdown', unlockReadonly);
+            inp.addEventListener('focus', unlockReadonly);
+            inp.addEventListener('keydown', unlockReadonly);
+        });
+
+        setTimeout(function () {
+            ['int-tg-token', 'int-gas-secret', 'new-user-name', 'new-user-username', 'new-user-password'].forEach(function (fid) {
+                const el = document.getElementById(fid);
+                if (el && el.hasAttribute('readonly')) {
+                    el.value = '';
+                }
+            });
+            const tgChatEl = document.getElementById('int-tg-chat');
+            if (tgChatEl && tgChatEl.hasAttribute('readonly')) {
+                tgChatEl.value = (state.integrations && state.integrations.telegram_chat_id) || '';
+            }
+        }, 120);
+
         document.querySelectorAll('.nav-pill').forEach(function (btn) {
             btn.addEventListener('click', function () {
                 switchView(btn.getAttribute('data-view'));
@@ -1907,16 +1982,34 @@
         document.getElementById('user-add-form').addEventListener('submit', async function (e) {
             e.preventDefault();
             try {
+                const roleEl = document.getElementById('new-user-role');
                 await apiPost('user_save', {
                     full_name: document.getElementById('new-user-name').value,
                     username: document.getElementById('new-user-username').value,
                     password: document.getElementById('new-user-password').value,
-                    role: 'staff'
+                    role: roleEl ? roleEl.value : 'staff'
                 });
                 document.getElementById('user-add-form').reset();
                 await loadBootstrap();
-                showToast('Akun staf marketing berhasil ditambahkan.');
+                showToast('Anggota baru berhasil ditambahkan.');
             } catch (err) {
+                showToast(err.message, true);
+            }
+        });
+
+        document.body.addEventListener('change', async function (e) {
+            const sel = e.target.closest('select[data-action="user-role"]');
+            if (!sel) {
+                return;
+            }
+            const uid = sel.getAttribute('data-id') || '';
+            const newRole = sel.value || 'staff';
+            try {
+                await apiPost('user_update_role', { user_id: uid, role: newRole });
+                await loadBootstrap();
+                showToast('Peran anggota diperbarui ke ' + newRole.toUpperCase() + '.');
+            } catch (err) {
+                await loadBootstrap();
                 showToast(err.message, true);
             }
         });
@@ -1984,16 +2077,35 @@
             }
         });
 
-        document.getElementById('btn-rss-scan').addEventListener('click', async function () {
-            showToast('Memindai feed RSS / Google Alerts...');
-            try {
-                const res = await apiPost('rss_scan_now', {});
-                await loadBootstrap();
-                showToast('Scan selesai: ' + res.new_count + ' sinyal baru ditemukan.');
-            } catch (err) {
-                showToast(err.message, true);
-            }
-        });
+        const btnRssDiscover = document.getElementById('btn-rss-auto-discover');
+        if (btnRssDiscover) {
+            btnRssDiscover.addEventListener('click', async function () {
+                btnRssDiscover.disabled = true;
+                showToast('Memindai peluang B2B & mengumpulkan kandidat perusahaan...');
+                try {
+                    const res = await apiPost('rss_auto_discover', {});
+                    await loadBootstrap();
+                    showToast('Scan selesai: ' + res.new_count + ' berita peluang & ' + (res.queued_count || 0) + ' kandidat PT masuk antrean riset.');
+                } catch (err) {
+                    showToast(err.message, true);
+                } finally {
+                    btnRssDiscover.disabled = false;
+                }
+            });
+        }
+
+        const btnRssPresets = document.getElementById('btn-rss-presets');
+        if (btnRssPresets) {
+            btnRssPresets.addEventListener('click', async function () {
+                try {
+                    const res = await apiPost('rss_load_presets', {});
+                    await loadBootstrap();
+                    showToast(res.added + ' sumber berita B2B Indonesia ditambahkan.');
+                } catch (err) {
+                    showToast(err.message, true);
+                }
+            });
+        }
 
         document.getElementById('funnel-traffic-form').addEventListener('submit', async function (e) {
             e.preventDefault();
@@ -2124,6 +2236,14 @@
                     await apiPost('user_toggle', { user_id: id });
                     await loadBootstrap();
                     showToast('Status pengguna diperbarui.');
+                } else if (action === 'user-delete') {
+                    const targetName = btn.getAttribute('data-name') || id;
+                    if (!window.confirm('Yakin hapus permanen akun anggota "' + targetName + '"?')) {
+                        return;
+                    }
+                    await apiPost('user_delete', { user_id: id });
+                    await loadBootstrap();
+                    showToast('Anggota ' + targetName + ' berhasil dihapus.');
                 } else if (action === 'res-select') {
                     state.selectedResearchId = id;
                     renderResearch();
@@ -2173,11 +2293,11 @@
                     const sig = state.marketSignals.find(function (x) { return x.signal_id === id; });
                     if (!sig) { return; }
                     switchView('research');
-                    document.getElementById('res-company').value = '';
+                    document.getElementById('res-company').value = sig.detected_company || '';
                     document.getElementById('res-url').value = sig.link || '';
                     document.getElementById('res-notes').value = sig.title + ' — ' + (sig.summary || '');
-                    document.getElementById('res-company').focus();
-                    showToast('Sinyal diterapkan ke form Riset — lengkapi nama/domain perusahaan lalu klik Riset.');
+                    (sig.detected_company ? document.getElementById('res-url') : document.getElementById('res-company')).focus();
+                    showToast(sig.detected_company ? ('Kandidat "' + sig.detected_company + '" diisi ke form — tambahkan domain perusahaan & klik Riset.') : 'Sinyal diterapkan ke form Riset — lengkapi nama/domain perusahaan lalu klik Riset.');
                 }
             } catch (err) {
                 showToast(err.message, true);

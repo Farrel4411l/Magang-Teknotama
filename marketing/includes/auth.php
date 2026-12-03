@@ -76,6 +76,23 @@ function tkt_mkt_load_users()
     return is_array($users) ? $users : array();
 }
 
+function tkt_mkt_allowed_roles()
+{
+    return array('admin', 'ceo', 'manager', 'staff');
+}
+
+function tkt_mkt_normalize_role($role)
+{
+    $r = strtolower(trim((string) $role));
+    return in_array($r, tkt_mkt_allowed_roles(), true) ? $r : 'staff';
+}
+
+function tkt_mkt_is_privileged_role($role)
+{
+    $r = tkt_mkt_normalize_role($role);
+    return $r === 'admin' || $r === 'ceo';
+}
+
 function tkt_mkt_has_any_user($config)
 {
     $users = tkt_mkt_load_users();
@@ -222,7 +239,28 @@ function tkt_mkt_current_user()
 {
     tkt_mkt_start_session();
     if (!empty($_SESSION['tkt_mkt_user']) && is_array($_SESSION['tkt_mkt_user'])) {
-        return $_SESSION['tkt_mkt_user'];
+        $sessUser = $_SESSION['tkt_mkt_user'];
+        $uid = isset($sessUser['user_id']) ? (string) $sessUser['user_id'] : '';
+        if ($uid !== '' && $uid !== 'USR-BOOT') {
+            $users = tkt_mkt_load_users();
+            if (!empty($users)) {
+                $found = null;
+                foreach ($users as $u) {
+                    if (isset($u['user_id']) && (string) $u['user_id'] === $uid) {
+                        $found = $u;
+                        break;
+                    }
+                }
+                if ($found === null || empty($found['active'])) {
+                    $_SESSION['tkt_mkt_user'] = null;
+                    return null;
+                }
+                $sessUser['role'] = tkt_mkt_normalize_role(isset($found['role']) ? $found['role'] : 'staff');
+                $sessUser['full_name'] = isset($found['full_name']) && $found['full_name'] !== '' ? $found['full_name'] : $found['username'];
+                $_SESSION['tkt_mkt_user'] = $sessUser;
+            }
+        }
+        return $sessUser;
     }
     return null;
 }
