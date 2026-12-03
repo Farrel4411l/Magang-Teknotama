@@ -12,7 +12,7 @@
  */
 
 var SHEET_SCHEMAS = {
-  Leads_Pipeline: ['lead_id', 'created_at', 'source', 'company_name', 'pic_name', 'email', 'whatsapp', 'location', 'service_category', 'boq_summary', 'ai_score', 'score_numeric', 'status', 'next_followup_at', 'last_contact_at', 'notes'],
+  Leads_Pipeline: ['lead_id', 'created_at', 'client_type', 'source', 'company_name', 'site_name', 'site_address', 'branch_count', 'project_scheme', 'pic_name', 'email', 'whatsapp', 'location', 'service_category', 'boq_summary', 'ai_score', 'score_numeric', 'status', 'blocker_reason', 'next_followup_at', 'last_contact_at', 'closed_at', 'notes'],
   Master_Pricing: ['item_code', 'category', 'item_name', 'unit', 'min_price_idr', 'max_price_idr', 'spec_notes', 'is_active', 'updated_at'],
   Outbound_Prospects: ['prospect_id', 'segment', 'company_name', 'pic_name', 'pic_role', 'email', 'whatsapp', 'trigger_signal', 'ai_draft_subject', 'approval_status', 'sent_at'],
   Research_Accounts: ['research_id', 'created_at', 'company_name', 'website_url', 'industry', 'icp_score', 'icp_tier', 'emails_found', 'phones_found', 'locations_found', 'recommended_entry_offer', 'status'],
@@ -150,7 +150,8 @@ function dailyFollowUpReminder0830() {
     for (var i = 1; i < data.length; i++) {
       var status = String(data[i][idxStatus] || '');
       var follow = String(data[i][idxFollow] || '');
-      if (status !== 'Won' && status !== 'Lost' && (!follow || follow <= todayStr)) {
+      var isClosed = (status === 'Won' || status === 'Lost' || status === 'Dokumentasi & Selesai' || status === 'Stuck / Lost');
+      if (!isClosed && (!follow || follow <= todayStr)) {
         dueList.push('- ' + data[i][idxCompany] + ' [' + status + '] (Target: ' + (follow || 'Hari ini') + ')');
       }
     }
@@ -173,17 +174,19 @@ function weeklyMondayExecutiveReport() {
     var total = 0;
     var won = 0;
     var survey = 0;
+    var stuck = 0;
     if (sheet && sheet.getLastRow() >= 2) {
       var data = sheet.getDataRange().getValues();
       var idxStatus = data[0].indexOf('status');
       for (var i = 1; i < data.length; i++) {
         total++;
         var st = String(data[i][idxStatus] || '');
-        if (st === 'Won') won++;
-        if (st === 'Site Survey' || st === 'Quotation') survey++;
+        if (st === 'Won' || st === 'Won / Instalasi' || st === 'Dokumentasi & Selesai') won++;
+        if (st === 'Site Survey' || st === 'Meeting / Site Visit' || st === 'Quotation') survey++;
+        if (st === 'Lost' || st === 'Stuck / Lost') stuck++;
       }
     }
-    notifyTeam_('[Laporan Mingguan Tekno AI Marketing]\nTotal Leads: ' + total + '\nTahap Survey/Quotation: ' + survey + '\nProyek Won: ' + won);
+    notifyTeam_('[Laporan Mingguan Tekno AI Marketing]\nTotal Leads/Site: ' + total + '\nTahap Visit/Quotation: ' + survey + '\nProyek Deal/Selesai: ' + won + '\nStuck / Lost: ' + stuck);
   } catch (err) {
     sendErrorAlert_('weeklyMondayExecutiveReport', err.message);
   }

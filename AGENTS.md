@@ -6,9 +6,8 @@ Dokumen ini adalah panduan wajib bagi seluruh **Developer, Ops Agent, QC Agent, 
 
 ## 1. ATURAN PRODUCTION & DEPLOYMENT (WAJIB DIPATUHI)
 
-- **Lingkungan Server Live:** cPanel / LiteSpeed dengan **PHP 7.2.34 (`ea-php72`)**.
-  - **DILARANG** memakai sintaks PHP 7.3+/7.4+/8.x (tidak boleh `fn()`, `match()`, `str_contains()`, `str_starts_with()`, `??=`, typed class properties, union types, maupun trailing comma pada pemanggilan fungsi).
-  - Selalu cek dengan `php -l` sebelum commit/upload.
+- **Lingkungan Server Live:** cPanel / LiteSpeed dengan **PHP 8.3.37 (`ea-php83`)** (telah diperbarui dari `ea-php72` oleh tim DevOps).
+  - Tetap tulis kode PHP yang bersih, bebas *deprecation warning* PHP 8.3, dan selalu cek dengan `php -l` sebelum commit/upload.
 - **Mekanisme Deploy:**
   - Branch `main` **TIDAK** otomatis deploy ke `/public_html/` untuk Company Profile dan `/marketing/`. Deploy dilakukan lewat FileZilla atau Ops Agent.
   - Pengecualian: folder `/games/` disinkronkan otomatis harian ke `main` oleh GitHub Actions (`.github/workflows/sync-games.yml`) dari repo `ImmanuelValentino/Teknogames`.
@@ -17,7 +16,7 @@ Dokumen ini adalah panduan wajib bagi seluruh **Developer, Ops Agent, QC Agent, 
 Saat mengunggah pembaruan via FileZilla atau Ops Agent ke `/public_html/`, **DILARANG MENIMPA atau MENGHAPUS**:
 1. **`/public_html/teknotama_secrets.php`** (berisi API key AI & `cms_admin_key` — tidak ada di Git).
 2. **`/public_html/testimonials_data.json`** (data ulasan klien asli).
-3. **`/public_html/marketing/data/`** (seluruh file JSON live: `users.json`, `leads.json`, `pricing.json`, `outbound.json`, `research_accounts.json`, `rss_feeds.json`, `market_signals.json`, `funnel_traffic.json`, `integrations.json`, `outbound_quota.json`, `system_logs.json`, dan `ratelimit/`) — **menimpa folder ini akan menghapus akun login admin & seluruh data CRM production!**
+3. **`/public_html/marketing/data/`** (seluruh file JSON live: `users.json`, `leads.json`, `pricing.json`, `outbound.json`, `research_accounts.json`, `rss_feeds.json`, `market_signals.json`, `funnel_traffic.json`, `integrations.json`, `outbound_quota.json`, `system_logs.json`, `ratelimit/`, serta **`uploads/`** berisi foto/PDF BAST/video dokumentasi lapangan!) — **menimpa folder ini akan menghapus akun login admin, data CRM, dan seluruh dokumentasi proyek production!**
 4. **`/public_html/marketing/config/portal_config.php`** (bila dibuat manual di server).
 
 ---
@@ -53,7 +52,7 @@ Saat mengunggah pembaruan via FileZilla atau Ops Agent ke `/public_html/`, **DIL
 ---
 
 ## 3. CHECKLIST WAJIB SEBELUM `git push` / RILIS
-1. Jalankan `php -l` pada setiap file `.php` yang diubah dan pastikan bebas sintaks PHP 7.3+/8.x.
-2. Pastikan **tidak ada** file rahasia (`teknotama_secrets.php`, `marketing/config/portal_config.php`, `marketing/data/*.json`) yang masuk ke `git status` atau `git diff --cached`.
+1. Jalankan `php -l` pada setiap file `.php` yang diubah dan pastikan bebas error/warning pada PHP 8.3 (`ea-php83`).
+2. Pastikan **tidak ada** file rahasia (`teknotama_secrets.php`, `marketing/config/portal_config.php`, `marketing/data/*.json`, `marketing/data/uploads/*`) yang masuk ke `git status` atau `git diff --cached`.
 3. Untuk perubahan UI publik, wajib verifikasi **lintas ukuran layar & perangkat** (`360x640`, `400x738`, `768x1024`, `1024x768`, dan `1440x900`) tanpa *horizontal overflow*, tanpa elemen bertumpuk/terpotong (termasuk widget melayang vs CTA hero/footer & tinggi `100dvh`), tanpa *console error* lokal, serta **paritas 1:1 seluruh menu & fitur** antara navigasi Desktop, dropdown sentuh (`hover: none`), dan `#mobile-menu` (termasuk `Layanan IT`, `Lainnya`, dan `Tekno AI & WhatsApp CS`).
 4. Untuk deploy ke `/public_html/marketing/`, selalu kecualikan `marketing/data/` dan `marketing/config/portal_config.php`.

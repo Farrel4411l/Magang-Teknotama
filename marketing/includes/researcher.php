@@ -601,18 +601,20 @@ function tkt_mkt_parse_rss_xml($xmlString, $keywordsCsv, $sourceLabel)
 function tkt_mkt_compute_funnel_stats($leads, $outbound, $researchAccounts, $marketSignals, $trafficConfig)
 {
     $statusCounts = array(
-        'New Lead'    => 0,
-        'Contacted'   => 0,
-        'Site Survey' => 0,
-        'Quotation'   => 0,
-        'Won'         => 0,
-        'Lost'        => 0,
+        'New Lead'              => 0,
+        'Contacted'             => 0,
+        'Meeting / Site Visit'  => 0,
+        'Quotation'             => 0,
+        'Won / Instalasi'       => 0,
+        'Dokumentasi & Selesai' => 0,
+        'Stuck / Lost'          => 0,
     );
     $sourceCounts = array('web_booking' => 0, 'research_ai' => 0, 'manual' => 0);
     $serviceCounts = array();
 
     foreach ($leads as $l) {
-        $st = isset($l['status']) ? $l['status'] : 'New Lead';
+        $rawSt = isset($l['status']) ? $l['status'] : 'New Lead';
+        $st = function_exists('tkt_mkt_normalize_status') ? tkt_mkt_normalize_status($rawSt) : $rawSt;
         if (isset($statusCounts[$st])) {
             $statusCounts[$st]++;
         }
@@ -639,10 +641,10 @@ function tkt_mkt_compute_funnel_stats($leads, $outbound, $researchAccounts, $mar
     }
 
     $totalLeads = count($leads);
-    $qualifiedLeads = $statusCounts['Contacted'] + $statusCounts['Site Survey'] + $statusCounts['Quotation'] + $statusCounts['Won'];
-    $surveyPlus = $statusCounts['Site Survey'] + $statusCounts['Quotation'] + $statusCounts['Won'];
-    $quotationPlus = $statusCounts['Quotation'] + $statusCounts['Won'];
-    $wonDeals = $statusCounts['Won'];
+    $wonDeals = $statusCounts['Won / Instalasi'] + $statusCounts['Dokumentasi & Selesai'];
+    $quotationPlus = $statusCounts['Quotation'] + $wonDeals;
+    $surveyPlus = $statusCounts['Meeting / Site Visit'] + $quotationPlus;
+    $qualifiedLeads = $statusCounts['Contacted'] + $surveyPlus;
 
     $webVisits = isset($trafficConfig['web_visits']) ? max(0, (int) $trafficConfig['web_visits']) : 0;
     $boqUsers = isset($trafficConfig['boq_calculator_uses']) ? max(0, (int) $trafficConfig['boq_calculator_uses']) : 0;

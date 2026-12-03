@@ -2,6 +2,8 @@
 config/portal_config.php
 data/*.json
 data/*.log
+data/ratelimit/
+data/uploads/
 *.log
 .DS_Store
 Thumbs.db

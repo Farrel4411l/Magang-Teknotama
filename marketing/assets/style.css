@@ -139,28 +139,71 @@ html, body {
     font-size: 0.85em;
 }
 
+/* Kanban Board & Inner Tabs */
+.kanban-col {
+    min-width: 268px;
+    width: 268px;
+    flex-shrink: 0;
+}
+
+.view-mode-btn.active {
+    background-color: #090d16;
+    color: #ffffff;
+}
+
+.site-tab-btn.active {
+    background-color: #d9141d;
+    color: #ffffff;
+    border-color: #d9141d;
+}
+
 @media print {
     .no-print,
     aside,
     header,
-    #toast-container {
+    #toast-container,
+    #modal-lead,
+    #modal-lead-ai,
+    #modal-outbound,
+    #modal-outbound-review,
+    #modal-pricing,
+    #modal-site-detail,
+    #modal-media-preview {
         display: none !important;
     }
 
     body {
         background: #ffffff !important;
         color: #0f172a !important;
+        font-size: 11px !important;
     }
 
     .lg\:pl-64 {
         padding-left: 0 !important;
     }
 
-    .print-area {
-        border: none !important;
-        box-shadow: none !important;
+    main {
         padding: 0 !important;
-        margin: 0 !important;
-        width: 100% !important;
+        max-width: 100% !important;
+    }
+
+    .print-area,
+    .tkt-card {
+        border: 1px solid #cbd5e1 !important;
+        box-shadow: none !important;
+        break-inside: avoid;
+    }
+
+    .print-only-block {
+        display: block !important;
+    }
+
+    table {
+        page-break-inside: auto;
+    }
+
+    tr {
+        page-break-inside: avoid;
+        page-break-after: auto;
     }
 }

@@ -42,7 +42,7 @@ $esc = function ($val) {
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
-    <link rel="stylesheet" href="./assets/style.css?v=20261203">
+    <link rel="stylesheet" href="./assets/style.css?v=20261203b">
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
 
@@ -82,10 +82,14 @@ $esc = function ($val) {
             </button>
             <button type="button" data-view="leads" class="nav-pill w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left">
                 <span class="flex items-center gap-3">
-                    <i data-lucide="users" class="w-4 h-4 flex-shrink-0"></i>
-                    <span>Lead Pipeline (CRM)</span>
+                    <i data-lucide="kanban" class="w-4 h-4 flex-shrink-0"></i>
+                    <span>Pipeline &amp; Site Tracker</span>
                 </span>
                 <span id="badge-leads-count" class="px-2 py-0.5 rounded-full text-[10px] bg-white/10 text-slate-200">0</span>
+            </button>
+            <button type="button" data-view="reports" class="nav-pill w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4 flex-shrink-0"></i>
+                <span>Laporan Manajemen</span>
             </button>
             <button type="button" data-view="outbound" class="nav-pill w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left">
                 <span class="flex items-center gap-3">
@@ -186,10 +190,10 @@ $esc = function ($val) {
                         </div>
                     </div>
                     <div class="tkt-card rounded-2xl p-4 sm:p-5">
-                        <span class="text-[11px] font-bold uppercase text-slate-500">Proyek Won</span>
+                        <span class="text-[11px] font-bold uppercase text-slate-500">Proyek Deal / Selesai</span>
                         <div class="mt-2 flex items-baseline justify-between">
                             <span id="kpi-won-leads" class="text-2xl sm:text-3xl font-extrabold text-emerald-600">0</span>
-                            <span class="text-[11px] font-semibold text-emerald-700">Closing</span>
+                            <span id="kpi-won-docs-hint" class="text-[11px] font-semibold text-emerald-700">Closing</span>
                         </div>
                     </div>
                     <div class="tkt-card rounded-2xl p-4 sm:p-5">
@@ -217,8 +221,11 @@ $esc = function ($val) {
                     <!-- Export & Health -->
                     <div class="lg:col-span-5 space-y-5">
                         <div class="tkt-card rounded-2xl p-5 space-y-3">
-                            <h2 class="text-sm font-extrabold text-slate-950">Ekspor Laporan Excel &amp; Google Sheets</h2>
-                            <p class="text-xs text-slate-500">Unduh file CSV (UTF-8 BOM) yang langsung rapi dibuka di Excel atau di-impor ke Google Sheets / Looker Studio.</p>
+                            <div class="flex items-center justify-between gap-2">
+                                <h2 class="text-sm font-extrabold text-slate-950">Ekspor Laporan Excel &amp; PDF Manajemen</h2>
+                                <button type="button" data-jump-view="reports" class="text-xs font-bold text-[#d9141d] hover:underline">Buka Laporan &rarr;</button>
+                            </div>
+                            <p class="text-xs text-slate-500">Unduh file CSV (UTF-8 BOM) untuk Excel/Sheets atau cetak Laporan PDF Bulanan/Tahunan di menu Laporan Manajemen.</p>
                             <div class="grid grid-cols-2 gap-2.5 pt-1">
                                 <a href="./api.php?action=export_csv&module=leads" class="px-3 py-2 rounded-xl bg-slate-50 hover:bg-red-50 border border-slate-200 hover:border-red-200 text-xs font-bold text-slate-800 flex items-center justify-center gap-1.5 transition-colors">
                                     <i data-lucide="download" class="w-3.5 h-3.5 text-[#d9141d]"></i>
@@ -247,42 +254,167 @@ $esc = function ($val) {
                 </div>
             </section>
 
-            <!-- VIEW 2: LEAD PIPELINE (MINI-CRM) -->
+            <!-- VIEW 2: LEAD PIPELINE & SITE TRACKER (KANBAN + TABLE) -->
             <section id="view-leads" class="portal-view hidden space-y-5">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
                     <div class="flex flex-wrap items-center gap-2">
-                        <input id="leads-search" type="search" placeholder="Cari perusahaan, PIC, lokasi..." class="w-full sm:w-64 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d]">
+                        <input id="leads-search" type="search" placeholder="Cari perusahaan, site, PIC, lokasi..." class="w-full sm:w-56 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d]">
+                        <select id="leads-client-type-filter" class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#d9141d]">
+                            <option value="all">Semua Tipe Klien</option>
+                            <option value="New Candidate">New Candidate</option>
+                            <option value="Existing Partner">Existing Partner</option>
+                        </select>
                         <select id="leads-status-filter" class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#d9141d]">
-                            <option value="all">Semua Status</option>
+                            <option value="all">Semua Tahap</option>
                             <option value="New Lead">New Lead</option>
                             <option value="Contacted">Contacted</option>
-                            <option value="Site Survey">Site Survey</option>
+                            <option value="Meeting / Site Visit">Meeting / Site Visit</option>
                             <option value="Quotation">Quotation</option>
-                            <option value="Won">Won</option>
-                            <option value="Lost">Lost</option>
+                            <option value="Won / Instalasi">Won / Instalasi</option>
+                            <option value="Dokumentasi & Selesai">Dokumentasi &amp; Selesai</option>
+                            <option value="Stuck / Lost">Stuck / Lost</option>
                         </select>
                     </div>
-                    <button id="btn-open-add-lead" type="button" class="px-4 py-2.5 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold shadow-md shadow-red-600/20 flex items-center justify-center gap-1.5">
-                        <i data-lucide="plus" class="w-4 h-4"></i>
-                        <span>Tambah Lead Baru</span>
-                    </button>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="inline-flex rounded-xl bg-white border border-slate-200 p-1">
+                            <button id="btn-leads-mode-kanban" type="button" class="view-mode-btn active px-3 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors">
+                                <i data-lucide="kanban" class="w-3.5 h-3.5"></i>
+                                <span>Papan Kanban</span>
+                            </button>
+                            <button id="btn-leads-mode-table" type="button" class="view-mode-btn px-3 py-1.5 rounded-lg text-[11px] font-bold text-slate-600 hover:text-slate-900 flex items-center gap-1.5 transition-colors">
+                                <i data-lucide="table" class="w-3.5 h-3.5"></i>
+                                <span>Tabel</span>
+                            </button>
+                        </div>
+                        <button id="btn-open-add-lead" type="button" class="px-4 py-2.5 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold shadow-md shadow-red-600/20 flex items-center justify-center gap-1.5">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>Tambah Lead / Site</span>
+                        </button>
+                    </div>
                 </div>
 
-                <div class="tkt-card rounded-2xl overflow-hidden">
+                <!-- Kanban Board View (Trello / Redmine Style) -->
+                <div id="leads-kanban-wrap" class="w-full overflow-x-auto tkt-scroll pb-3">
+                    <div id="leads-kanban-board" class="flex items-start gap-3.5 min-w-max"></div>
+                </div>
+
+                <!-- Table View -->
+                <div id="leads-table-wrap" class="hidden tkt-card rounded-2xl overflow-hidden">
                     <div class="overflow-x-auto tkt-scroll">
                         <table class="w-full text-left border-collapse text-xs">
                             <thead class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase text-slate-600">
                                 <tr>
-                                    <th class="py-3 px-4">Perusahaan &amp; PIC</th>
-                                    <th class="py-3 px-4">Kebutuhan &amp; Lokasi</th>
-                                    <th class="py-3 px-4">Skor AI</th>
-                                    <th class="py-3 px-4">Status Pipeline</th>
+                                    <th class="py-3 px-4">Perusahaan &amp; Site</th>
+                                    <th class="py-3 px-4">Kebutuhan, Skema &amp; Cabang</th>
+                                    <th class="py-3 px-4">Checklist &amp; Docs</th>
+                                    <th class="py-3 px-4">Tahap Pipeline</th>
                                     <th class="py-3 px-4">Follow-Up</th>
                                     <th class="py-3 px-4 text-right">Aksi Cepat</th>
                                 </tr>
                             </thead>
                             <tbody id="leads-table-body" class="divide-y divide-slate-100"></tbody>
                         </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 2B: LAPORAN MANAJEMEN (EXCEL CSV & PDF CETAK) -->
+            <section id="view-reports" class="portal-view hidden space-y-5">
+                <!-- Controls (Hidden on Print) -->
+                <div class="tkt-card rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 no-print">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="report-period-mode" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700">
+                            <option value="all">Semua Periode</option>
+                            <option value="month">Laporan Bulanan</option>
+                            <option value="year">Laporan Tahunan</option>
+                        </select>
+                        <input id="report-month-input" type="month" class="hidden px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700">
+                        <select id="report-year-input" class="hidden px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700"></select>
+                        <select id="report-client-type" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700">
+                            <option value="all">Semua Tipe Klien</option>
+                            <option value="New Candidate">New Candidate</option>
+                            <option value="Existing Partner">Existing Partner</option>
+                        </select>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <a id="btn-report-export-csv" href="./api.php?action=export_csv&module=leads" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors">
+                            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                            <span>Unduh Excel (CSV Internal)</span>
+                        </a>
+                        <button id="btn-report-print-pdf" type="button" class="px-3.5 py-2 rounded-xl bg-[#090d16] hover:bg-[#d9141d] text-white text-xs font-bold flex items-center gap-1.5 transition-colors">
+                            <i data-lucide="printer" class="w-4 h-4"></i>
+                            <span>Cetak / Simpan PDF Manajemen</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Printable Executive Report Canvas -->
+                <div class="print-area space-y-5">
+                    <div class="tkt-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-l-4 border-l-[#d9141d]">
+                        <div>
+                            <span class="text-[10px] font-bold uppercase tracking-widest text-[#d9141d]">Laporan Eksekutif Operasional &amp; Marketing</span>
+                            <h2 id="report-header-company" class="text-base sm:text-lg font-extrabold text-slate-950 mt-0.5"><?php echo $esc($business['company_name']); ?></h2>
+                            <p id="report-period-subtitle" class="text-xs text-slate-500">Periode: Semua Periode &bull; Dicetak otomatis dari Tekno AI Marketing</p>
+                        </div>
+                        <div class="text-left sm:text-right text-[11px] text-slate-500">
+                            <span class="block font-bold text-slate-800">Win Rate Periode</span>
+                            <span id="report-win-rate" class="text-xl font-extrabold text-emerald-600">0%</span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
+                        <div class="tkt-card rounded-2xl p-4">
+                            <span class="text-[10px] font-bold uppercase text-slate-500">Total Prospek / Site</span>
+                            <div id="rep-kpi-total" class="mt-1.5 text-2xl font-extrabold text-slate-950">0</div>
+                        </div>
+                        <div class="tkt-card rounded-2xl p-4">
+                            <span class="text-[10px] font-bold uppercase text-slate-500">Sedang Berjalan</span>
+                            <div id="rep-kpi-progress" class="mt-1.5 text-2xl font-extrabold text-blue-600">0</div>
+                        </div>
+                        <div class="tkt-card rounded-2xl p-4">
+                            <span class="text-[10px] font-bold uppercase text-slate-500">Deal / Instalasi</span>
+                            <div id="rep-kpi-won" class="mt-1.5 text-2xl font-extrabold text-emerald-600">0</div>
+                        </div>
+                        <div class="tkt-card rounded-2xl p-4">
+                            <span class="text-[10px] font-bold uppercase text-slate-500">Stuck / Lost</span>
+                            <div id="rep-kpi-lost" class="mt-1.5 text-2xl font-extrabold text-[#d9141d]">0</div>
+                        </div>
+                        <div class="tkt-card rounded-2xl p-4 col-span-2 lg:col-span-1">
+                            <span class="text-[10px] font-bold uppercase text-slate-500">Docs BAST Lengkap</span>
+                            <div id="rep-kpi-docs" class="mt-1.5 text-2xl font-extrabold text-slate-950">0 / 0</div>
+                        </div>
+                    </div>
+
+                    <div id="report-billing-alert" class="hidden rounded-2xl bg-amber-50 border border-amber-300 p-4 text-xs text-amber-900"></div>
+
+                    <!-- Blocker / Stuck & Lost Reason Recap -->
+                    <div class="tkt-card rounded-2xl p-5 space-y-3">
+                        <div>
+                            <h3 class="text-sm font-extrabold text-slate-950">Rekap Kendala &amp; Alasan Stuck / Lost</h3>
+                            <p class="text-xs text-slate-500">Evaluasi penyebab prospek belum deal / terkendala berdasarkan catatan kunjungan terakhir.</p>
+                        </div>
+                        <div id="report-blockers-list" class="space-y-2 text-xs"></div>
+                    </div>
+
+                    <!-- Full Final Site Status Table -->
+                    <div class="tkt-card rounded-2xl overflow-hidden">
+                        <div class="p-4 sm:p-5 border-b border-slate-200">
+                            <h3 class="text-sm font-extrabold text-slate-950">Daftar Status Akhir Site, Skema &amp; Kelengkapan Dokumentasi</h3>
+                        </div>
+                        <div class="overflow-x-auto tkt-scroll">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase text-slate-600">
+                                    <tr>
+                                        <th class="py-2.5 px-4">Klien / Site</th>
+                                        <th class="py-2.5 px-4">Tipe &amp; Skema</th>
+                                        <th class="py-2.5 px-4">Status Akhir</th>
+                                        <th class="py-2.5 px-4">Dokumentasi</th>
+                                        <th class="py-2.5 px-4">Alasan / Update Terakhir</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="report-sites-tbody" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -728,35 +860,59 @@ $esc = function ($val) {
         </main>
     </div>
 
-    <!-- MODAL: ADD / EDIT LEAD -->
+    <!-- MODAL: ADD / EDIT LEAD & SITE -->
     <div id="modal-lead" class="hidden fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto tkt-scroll p-6 space-y-4 shadow-2xl">
+        <div class="bg-white rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-y-auto tkt-scroll p-6 space-y-4 shadow-2xl">
             <div class="flex items-center justify-between">
-                <h3 id="modal-lead-title" class="text-base font-extrabold text-slate-950">Tambah Lead B2B</h3>
+                <h3 id="modal-lead-title" class="text-base font-extrabold text-slate-950">Tambah Lead &amp; Proyek Site B2B</h3>
                 <button type="button" data-close-modal="modal-lead" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
             <form id="lead-form" class="space-y-3">
                 <input type="hidden" id="lead-id" value="">
                 <div class="grid sm:grid-cols-2 gap-3">
                     <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Tipe Klien</label>
+                        <select id="lead-client-type" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                            <option value="New Candidate">New Candidate (Prospek Baru)</option>
+                            <option value="Existing Partner">Existing Partner (Klien / Repeat Order)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Skema Pekerjaan</label>
+                        <select id="lead-scheme" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                            <option value="Turnkey A-Z">Turnkey A–Z (Hardware + Instalasi)</option>
+                            <option value="Jasa Pasang Saja">Jasa Pasang Saja (Hardware dari Klien)</option>
+                        </select>
+                    </div>
+                    <div>
                         <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Perusahaan *</label>
-                        <input id="lead-company" type="text" required class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                        <input id="lead-company" type="text" required placeholder="PT Contoh Manufaktur" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Nama Site / Pabrik / Gedung</label>
+                        <input id="lead-site-name" type="text" placeholder="Misal: Pabrik Ciawi - Site A" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                     </div>
                     <div>
                         <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Nama PIC</label>
                         <input id="lead-pic" type="text" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Email Kerja</label>
-                        <input id="lead-email" type="email" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">No. WhatsApp</label>
+                        <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">No. WhatsApp / HP</label>
                         <input id="lead-wa" type="text" placeholder="0812..." class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Lokasi Proyek</label>
-                        <input id="lead-location" type="text" placeholder="Jakarta Selatan / Cikarang" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                        <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Email Kerja</label>
+                        <input id="lead-email" type="email" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div class="col-span-2">
+                            <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Kota / Area</label>
+                            <input id="lead-location" type="text" placeholder="Cikarang / Jaksel" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Cabang</label>
+                            <input id="lead-branches" type="number" min="1" max="999" value="1" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                        </div>
                     </div>
                     <div>
                         <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Kategori Layanan</label>
@@ -769,32 +925,268 @@ $esc = function ($val) {
                             <option value="Managed IT & NOC 24/7">Managed IT &amp; NOC 24/7</option>
                         </select>
                     </div>
-                    <div>
-                        <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Status Pipeline</label>
-                        <select id="lead-status" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                            <option value="New Lead">New Lead</option>
-                            <option value="Contacted">Contacted</option>
-                            <option value="Site Survey">Site Survey</option>
-                            <option value="Quotation">Quotation</option>
-                            <option value="Won">Won</option>
-                            <option value="Lost">Lost</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Jadwal Follow-Up</label>
-                        <input id="lead-followup" type="date" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Tahap Pipeline</label>
+                            <select id="lead-status" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                <option value="New Lead">New Lead</option>
+                                <option value="Contacted">Contacted</option>
+                                <option value="Meeting / Site Visit">Meeting / Site Visit</option>
+                                <option value="Quotation">Quotation</option>
+                                <option value="Won / Instalasi">Won / Instalasi</option>
+                                <option value="Dokumentasi & Selesai">Dokumentasi &amp; Selesai</option>
+                                <option value="Stuck / Lost">Stuck / Lost</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Jadwal Follow-Up</label>
+                            <input id="lead-followup" type="date" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                        </div>
                     </div>
                 </div>
                 <div>
+                    <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Alamat Lengkap Site (untuk tombol Google Maps teknisi/sales)</label>
+                    <textarea id="lead-site-address" rows="2" placeholder="Jl. Raya Bogor Km 45, Kawasan Industri..., Patokan gerbang utara" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"></textarea>
+                </div>
+                <div id="lead-blocker-wrap" class="hidden p-3 rounded-xl bg-red-50 border border-red-200">
+                    <label class="block text-[11px] font-bold uppercase text-[#d9141d] mb-1">Alasan Kendala / Stuck / Lost (Wajib Diisi) *</label>
+                    <textarea id="lead-blocker-reason" rows="2" placeholder="Misal: Klien menunda anggaran ke Q3 / Kalah harga / Menunggu izin manajemen gedung..." class="w-full px-3 py-2 rounded-xl bg-white border border-red-200 text-xs"></textarea>
+                </div>
+                <div>
                     <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Ringkasan BOQ / Parameter Teknis</label>
-                    <textarea id="lead-boq" rows="2" placeholder="Misal: 45 titik Cat6A, 2 link FO OS2, 1 rack server 24U" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"></textarea>
+                    <textarea id="lead-boq" rows="2" placeholder="Misal: 10 cabang x 15 AP hotspot, 45 titik Cat6A, 2 link FO OS2" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"></textarea>
                 </div>
                 <div>
                     <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Catatan Sales</label>
                     <textarea id="lead-notes" rows="2" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"></textarea>
                 </div>
-                <button type="submit" class="w-full py-2.5 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold">Simpan Data Lead</button>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold">Simpan Data Lead / Site</button>
             </form>
+        </div>
+    </div>
+
+    <!-- MODAL: SITE DETAIL, CHECKLIST, MINI-GDRIVE & TIMELINE (MOBILE-FRIENDLY) -->
+    <div id="modal-site-detail" class="hidden fixed inset-0 z-50 bg-slate-950/65 flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white rounded-2xl sm:rounded-3xl w-full max-w-4xl max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
+            <!-- Sticky Site Header -->
+            <div class="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/90 flex items-start justify-between gap-3 flex-shrink-0">
+                <div class="min-w-0 space-y-1">
+                    <div id="sd-badges" class="flex flex-wrap items-center gap-1.5"></div>
+                    <h3 id="sd-title" class="text-base sm:text-lg font-extrabold text-slate-950 truncate">Detail Site &amp; Proyek</h3>
+                    <p id="sd-subtitle" class="text-xs text-slate-600 truncate"></p>
+                </div>
+                <button type="button" data-close-modal="modal-site-detail" class="p-2 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-slate-900 flex-shrink-0" aria-label="Tutup">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- Scrollable Body -->
+            <div class="flex-1 overflow-y-auto tkt-scroll p-4 sm:p-5 space-y-5">
+                <!-- Field Quick Actions + Stage Switcher -->
+                <div class="grid md:grid-cols-12 gap-3.5 items-stretch">
+                    <div class="md:col-span-7 rounded-2xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
+                        <div class="text-xs text-slate-700 space-y-1">
+                            <p><strong class="text-slate-900">Alamat Site:</strong> <span id="sd-address">-</span></p>
+                            <p><strong class="text-slate-900">PIC &amp; Kontak:</strong> <span id="sd-pic-contact">-</span></p>
+                            <p><strong class="text-slate-900">Lingkup / BOQ:</strong> <span id="sd-boq">-</span></p>
+                        </div>
+                        <div class="flex flex-wrap gap-2 pt-1">
+                            <a id="sd-btn-maps" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold inline-flex items-center gap-1.5">
+                                <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+                                <span>Buka Google Maps</span>
+                            </a>
+                            <a id="sd-btn-wa" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white text-[11px] font-bold inline-flex items-center gap-1.5">
+                                <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+                                <span>WhatsApp PIC</span>
+                            </a>
+                            <a id="sd-btn-tel" href="#" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold inline-flex items-center gap-1.5">
+                                <i data-lucide="phone" class="w-3.5 h-3.5"></i>
+                                <span>Telepon</span>
+                            </a>
+                            <button id="sd-btn-edit" type="button" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-[11px] font-bold inline-flex items-center gap-1.5">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                <span>Edit Info</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="md:col-span-5 rounded-2xl bg-[#090d16] text-white p-3.5 space-y-2.5 flex flex-col justify-between">
+                        <div>
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-red-400">Tahap Progres (Trello Stage)</span>
+                            <div class="mt-2 flex gap-2">
+                                <select id="sd-status-select" class="flex-1 px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-semibold">
+                                    <option value="New Lead">New Lead</option>
+                                    <option value="Contacted">Contacted</option>
+                                    <option value="Meeting / Site Visit">Meeting / Site Visit</option>
+                                    <option value="Quotation">Quotation</option>
+                                    <option value="Won / Instalasi">Won / Instalasi</option>
+                                    <option value="Dokumentasi & Selesai">Dokumentasi &amp; Selesai</option>
+                                    <option value="Stuck / Lost">Stuck / Lost</option>
+                                </select>
+                                <button id="sd-btn-move-status" type="button" class="px-3 py-2 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold flex-shrink-0">Update</button>
+                            </div>
+                            <input id="sd-status-reason" type="text" placeholder="Catatan perubahan / wajib diisi jika Stuck/Lost..." class="mt-2 w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-slate-100 placeholder-slate-400">
+                        </div>
+                        <div id="sd-blocker-banner" class="hidden p-2 rounded-lg bg-red-950/80 border border-red-500/40 text-[11px] text-red-200"></div>
+                    </div>
+                </div>
+
+                <!-- Trello-Style 4-Item Checklist -->
+                <div class="rounded-2xl bg-white border border-slate-200 p-3.5">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-extrabold text-slate-900">Checklist Operasional Lapangan</span>
+                        <span id="sd-checklist-badge" class="text-[11px] font-bold text-[#d9141d]">0 / 4 Selesai</span>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                        <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer hover:border-red-300">
+                            <input id="sd-chk-followup" type="checkbox" class="rounded accent-[#d9141d]">
+                            <span class="font-semibold text-slate-800">Sudah Follow-Up</span>
+                        </label>
+                        <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer hover:border-red-300">
+                            <input id="sd-chk-meeting" type="checkbox" class="rounded accent-[#d9141d]">
+                            <span class="font-semibold text-slate-800">Sudah Meeting</span>
+                        </label>
+                        <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer hover:border-red-300">
+                            <input id="sd-chk-visit" type="checkbox" class="rounded accent-[#d9141d]">
+                            <span class="font-semibold text-slate-800">Sudah Site Visit</span>
+                        </label>
+                        <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer hover:border-red-300">
+                            <input id="sd-chk-docs" type="checkbox" class="rounded accent-[#d9141d]">
+                            <span class="font-semibold text-slate-800">BAST Lengkap</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Inner Tabs: Dokumentasi Lapangan vs Riwayat Kunjungan -->
+                <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+                    <button id="sd-tab-btn-docs" type="button" class="site-tab-btn active px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-bold flex items-center gap-1.5 transition-colors">
+                        <i data-lucide="folder-open" class="w-4 h-4"></i>
+                        <span>Dokumentasi Lapangan (Mini-GDrive)</span>
+                        <span id="sd-docs-count-pill" class="px-1.5 py-0.5 rounded-full text-[10px] bg-white/20">0</span>
+                    </button>
+                    <button id="sd-tab-btn-timeline" type="button" class="site-tab-btn px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors">
+                        <i data-lucide="history" class="w-4 h-4"></i>
+                        <span>Riwayat Kunjungan &amp; Reason Log</span>
+                        <span id="sd-timeline-count-pill" class="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-100 text-slate-700">0</span>
+                    </button>
+                </div>
+
+                <!-- PANEL A: MINI-GDRIVE DOKUMENTASI LAPANGAN -->
+                <div id="sd-panel-docs" class="space-y-4">
+                    <div class="grid md:grid-cols-2 gap-4">
+                        <!-- Direct File Upload (Auto-compress foto) -->
+                        <form id="sd-upload-form" class="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-2.5">
+                            <div>
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-[#d9141d]">Upload Langsung ke Server Terproteksi</span>
+                                <h4 class="text-xs font-extrabold text-slate-900">Foto Lapangan, PDF BAST, atau Video Pendek (&le; 10 MB)</h4>
+                                <p class="text-[11px] text-slate-500">Foto HP dikompresi otomatis sebelum diunggah agar cepat &amp; hemat kuota.</p>
+                            </div>
+                            <input id="sd-upload-file" type="file" required accept="image/jpeg,image/png,image/webp,application/pdf,video/mp4,video/webm" class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#090d16] file:text-white hover:file:bg-[#d9141d]">
+                            <input id="sd-upload-title" type="text" placeholder="Judul (mis: Foto Rack Server Lt. 2 / PDF BAST)" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs">
+                            <input id="sd-upload-caption" type="text" placeholder="Catatan singkat (opsional)" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs">
+                            <button id="sd-btn-upload-submit" type="submit" class="w-full py-2 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold flex items-center justify-center gap-1.5">
+                                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                                <span>Unggah Dokumentasi</span>
+                            </button>
+                        </form>
+
+                        <!-- Paste Google Drive / YouTube Link with In-Page Preview -->
+                        <form id="sd-link-form" class="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-2.5">
+                            <div>
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-blue-700">In-Page Embed Preview</span>
+                                <h4 class="text-xs font-extrabold text-slate-900">Tempel Link Video Panjang / Folder Google Drive / YouTube</h4>
+                                <p class="text-[11px] text-slate-500">Link Drive (File/Folder) &amp; YouTube otomatis dikonversi agar bisa <strong>di-preview langsung di halaman ini</strong> tanpa keluar dari portal.</p>
+                            </div>
+                            <input id="sd-link-url" type="url" required placeholder="https://drive.google.com/file/d/... atau /drive/folders/..." class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs">
+                            <input id="sd-link-title" type="text" placeholder="Judul (mis: Video Uji Tarik Kabel / Folder Site A)" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs">
+                            <input id="sd-link-caption" type="text" placeholder="Catatan / keterangan durasi (opsional)" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs">
+                            <button type="submit" class="w-full py-2 rounded-xl bg-[#090d16] hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+                                <i data-lucide="link" class="w-3.5 h-3.5"></i>
+                                <span>Simpan Link (Dengan Preview)</span>
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Gallery / Attachments Grid -->
+                    <div id="sd-docs-grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+                </div>
+
+                <!-- PANEL B: ACTIVITY TIMELINE & REASON LOG -->
+                <div id="sd-panel-timeline" class="hidden space-y-4">
+                    <form id="sd-timeline-form" class="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3">
+                        <div>
+                            <h4 class="text-xs font-extrabold text-slate-900">Catat Kunjungan, Meeting, Follow-Up, atau Kendala Baru</h4>
+                            <p class="text-[11px] text-slate-500">Semua anggota tim melihat riwayat ini secara kronologis agar tidak mengulang pertanyaan ke klien.</p>
+                        </div>
+                        <div class="grid sm:grid-cols-3 gap-2.5">
+                            <div>
+                                <label class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Jenis Aktivitas</label>
+                                <select id="sd-tl-type" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs">
+                                    <option value="site_visit">Site Visit / Survei Lokasi</option>
+                                    <option value="followup">Follow-Up (WA / Telp / Email)</option>
+                                    <option value="meeting">Meeting / Presentasi</option>
+                                    <option value="install_update">Update Instalasi Lapangan</option>
+                                    <option value="blocker">Kendala / Blocker Proyek</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Ubah Tahap (Opsional)</label>
+                                <select id="sd-tl-status" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs">
+                                    <option value="">(Tetap di tahap saat ini)</option>
+                                    <option value="Contacted">Contacted</option>
+                                    <option value="Meeting / Site Visit">Meeting / Site Visit</option>
+                                    <option value="Quotation">Quotation</option>
+                                    <option value="Won / Instalasi">Won / Instalasi</option>
+                                    <option value="Dokumentasi & Selesai">Dokumentasi &amp; Selesai</option>
+                                    <option value="Stuck / Lost">Stuck / Lost</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Jadwal Follow-Up Baru</label>
+                                <input id="sd-tl-followup" type="date" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Hasil Kunjungan / Alasan (Reason) *</label>
+                            <textarea id="sd-tl-reason" rows="2" required placeholder="Misal: Kunjungan ke Pabrik Ciawi bertemu Pak Budi; jalur FO antar gudang 180m butuh pipa galvanis; PIC minta penawaran skema Turnkey A-Z..." class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs"></textarea>
+                        </div>
+                        <div class="flex flex-col sm:flex-row gap-2.5">
+                            <input id="sd-tl-next" type="text" placeholder="Langkah lanjutan (mis: Kirim BOQ revisi hari Kamis)" class="flex-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs">
+                            <button type="submit" class="px-4 py-2 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold flex-shrink-0">Simpan ke Timeline</button>
+                        </div>
+                    </form>
+
+                    <div id="sd-timeline-list" class="space-y-2.5"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: IN-PAGE MEDIA & LINK PREVIEW LIGHTBOX -->
+    <div id="modal-media-preview" class="hidden fixed inset-0 z-[70] bg-slate-950/90 flex items-center justify-center p-2 sm:p-5">
+        <div class="bg-[#090d16] text-white border border-slate-800 rounded-2xl sm:rounded-3xl w-full max-w-5xl max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-3 flex-shrink-0">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <span id="mp-provider" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-500/20 text-red-300 border border-red-500/30">Preview</span>
+                        <h3 id="mp-title" class="text-xs sm:text-sm font-extrabold text-white truncate">Preview Dokumen</h3>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 flex-shrink-0">
+                    <a id="mp-open-external" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-[11px] font-bold inline-flex items-center gap-1.5">
+                        <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                        <span id="mp-open-label">Buka Tab Baru</span>
+                    </a>
+                    <button id="mp-close-btn" type="button" class="p-1.5 rounded-xl bg-slate-800 hover:bg-[#d9141d] text-white" aria-label="Tutup Preview">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="mp-stage" class="flex-1 bg-slate-950 p-3 sm:p-4 flex items-center justify-center overflow-auto min-h-[320px]"></div>
+            <div class="px-4 py-2.5 border-t border-slate-800 bg-slate-900/80 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px] text-slate-300 flex-shrink-0">
+                <span id="mp-meta" class="truncate"></span>
+                <span id="mp-hint" class="text-[10px] text-slate-400"></span>
+            </div>
         </div>
     </div>
 
@@ -959,6 +1351,6 @@ $esc = function ($val) {
     <!-- Toast Notification -->
     <div id="toast-container" class="hidden fixed bottom-5 right-5 z-[60] bg-[#090d16] text-white border border-red-500/60 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold no-print"></div>
 
-    <script src="./assets/app.js?v=20261203" defer></script>
+    <script src="./assets/app.js?v=20261203b" defer></script>
 </body>
 </html>

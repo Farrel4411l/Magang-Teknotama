@@ -23,19 +23,33 @@
         integrations: {},
         activeView: 'overview',
         selectedCaseId: '',
-        selectedResearchId: ''
+        selectedResearchId: '',
+        leadsViewMode: 'kanban',
+        selectedSiteLeadId: '',
+        siteDetailTab: 'docs'
     };
 
     const VIEW_TITLES = {
         overview: 'Ringkasan & Monitoring RevOps',
         research: 'Riset & Prospek AI (Account Intelligence & RSS)',
         funnel: 'Marketing Funnel Analytics (TOFU → MOFU → BOFU)',
-        leads: 'Lead Pipeline (Mini-CRM B2B)',
+        leads: 'Pipeline Proyek & Site Tracker (Kanban / CRM)',
+        reports: 'Laporan Manajemen Bulanan & Tahunan (Excel & PDF)',
         outbound: 'Human-in-the-Loop Outbound Console',
         pricing: 'Master Harga Internal & Estimasi Cepat',
         casestudy: 'AI Case Study & Proposal Generator',
         settings: 'Integrasi Rp 0, Profil Modular, SOP & Logs'
     };
+
+    const PIPELINE_STAGES = [
+        { key: 'New Lead',              label: 'New Lead',              accent: 'border-t-slate-400',   pill: 'bg-slate-100 text-slate-700 border-slate-200' },
+        { key: 'Contacted',             label: 'Contacted',             accent: 'border-t-sky-500',     pill: 'bg-sky-50 text-sky-700 border-sky-200' },
+        { key: 'Meeting / Site Visit',  label: 'Meeting / Site Visit',  accent: 'border-t-amber-500',   pill: 'bg-amber-50 text-amber-700 border-amber-200' },
+        { key: 'Quotation',             label: 'Quotation',             accent: 'border-t-indigo-500',  pill: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+        { key: 'Won / Instalasi',       label: 'Won / Instalasi',       accent: 'border-t-emerald-500', pill: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+        { key: 'Dokumentasi & Selesai', label: 'Dokumentasi & Selesai', accent: 'border-t-green-600',   pill: 'bg-green-50 text-green-700 border-green-200' },
+        { key: 'Stuck / Lost',          label: 'Stuck / Lost',          accent: 'border-t-[#d9141d]',   pill: 'bg-red-50 text-[#d9141d] border-red-200' }
+    ];
 
     function getCsrfToken() {
         if (state.csrfToken) {
@@ -136,6 +150,126 @@
     function formatIdr(num) {
         const val = Number(num) || 0;
         return 'Rp ' + val.toLocaleString('id-ID');
+    }
+
+    function formatBytes(bytes) {
+        const b = Number(bytes) || 0;
+        if (b <= 0) {
+            return '';
+        }
+        if (b < 1024) {
+            return b + ' B';
+        }
+        if (b < 1048576) {
+            return Math.round(b / 1024) + ' KB';
+        }
+        return (b / 1048576).toFixed(1) + ' MB';
+    }
+
+    function isWonStatus(st) {
+        return st === 'Won / Instalasi' || st === 'Dokumentasi & Selesai' || st === 'Won';
+    }
+
+    function isClosedStatus(st) {
+        return st === 'Dokumentasi & Selesai' || st === 'Stuck / Lost' || st === 'Lost';
+    }
+
+    function stageMeta(st) {
+        return PIPELINE_STAGES.find(function (s) { return s.key === st; }) || PIPELINE_STAGES[0];
+    }
+
+    function countChecklistDone(lead) {
+        const cl = (lead && lead.checklist) || {};
+        return (cl.followed_up ? 1 : 0) + (cl.meeting_done ? 1 : 0) + (cl.site_visit_done ? 1 : 0) + (cl.docs_complete ? 1 : 0);
+    }
+
+    function daysOverdue(dateStr) {
+        if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+            return 0;
+        }
+        const todayStr = new Date().toISOString().slice(0, 10);
+        if (dateStr >= todayStr) {
+            return 0;
+        }
+        const diff = Date.parse(todayStr + 'T00:00:00Z') - Date.parse(dateStr + 'T00:00:00Z');
+        return Math.max(1, Math.round(diff / 86400000));
+    }
+
+    function docViewUrl(leadId, docId, download) {
+        return './api.php?action=doc_view&lead_id=' + encodeURIComponent(leadId)
+            + '&doc_id=' + encodeURIComponent(docId)
+            + (download ? '&download=1' : '');
+    }
+
+    async function compressImageIfNeeded(file) {
+        if (!file || !/^image\/(jpeg|png|webp)$/i.test(file.type) || file.size <= 450 * 1024) {
+            return file;
+        }
+        return new Promise(function (resolve) {
+            const reader = new FileReader();
+            reader.onerror = function () { resolve(file); };
+            reader.onload = function (ev) {
+                const img = new Image();
+                img.onerror = function () { resolve(file); };
+                img.onload = function () {
+                    try {
+                        const maxDim = 1600;
+                        let w = img.naturalWidth || img.width;
+                        let h = img.naturalHeight || img.height;
+                        if (w > maxDim || h > maxDim) {
+                            if (w >= h) {
+                                h = Math.round((h * maxDim) / w);
+                                w = maxDim;
+                            } else {
+                                w = Math.round((w * maxDim) / h);
+                                h = maxDim;
+                            }
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        if (!ctx) {
+                            resolve(file);
+                            return;
+                        }
+                        ctx.drawImage(img, 0, 0, w, h);
+                        canvas.toBlob(function (blob) {
+                            if (blob && blob.size > 0 && blob.size < file.size) {
+                                const base = (file.name || 'foto').replace(/\.[^.]+$/, '');
+                                resolve(new File([blob], base + '.jpg', { type: 'image/jpeg' }));
+                            } else {
+                                resolve(file);
+                            }
+                        }, 'image/jpeg', 0.82);
+                    } catch (err) {
+                        resolve(file);
+                    }
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+
+    async function apiUploadFile(action, formData) {
+        const res = await fetch('./api.php?action=' + encodeURIComponent(action), {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'X-CSRF-Token': getCsrfToken()
+            },
+            body: formData
+        });
+        if (res.status === 401) {
+            window.location.href = './login.php';
+            throw new Error('Unauthorized');
+        }
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+            throw new Error(data.error || 'Upload gagal (' + res.status + ')');
+        }
+        return data;
     }
 
     function refreshIcons() {
@@ -271,12 +405,19 @@
         renderOverview();
         renderResearch();
         renderFunnel();
-        renderLeadsTable();
+        renderLeads();
+        renderReports();
         renderOutboundTable();
         renderPricingTable();
         renderCaseStudies();
         renderSettings();
         renderQuotaIndicators();
+        if (state.selectedSiteLeadId) {
+            const modal = document.getElementById('modal-site-detail');
+            if (modal && !modal.classList.contains('hidden')) {
+                renderSiteDetailModal();
+            }
+        }
         refreshIcons();
     }
 
@@ -314,10 +455,13 @@
     function renderOverview() {
         const leads = state.leads;
         const highCount = leads.filter(function (l) {
-            return l.ai_score === 'High' || l.status === 'Site Survey';
+            return l.ai_score === 'High' || l.status === 'Meeting / Site Visit' || l.status === 'Site Survey';
         }).length;
-        const wonCount = leads.filter(function (l) {
-            return l.status === 'Won';
+        const wonLeads = leads.filter(function (l) {
+            return isWonStatus(l.status);
+        });
+        const wonNeedDocs = wonLeads.filter(function (l) {
+            return !(l.checklist && l.checklist.docs_complete);
         }).length;
         const sentOut = state.outbound.filter(function (o) {
             return o.approval_status === 'Sent';
@@ -325,12 +469,23 @@
 
         document.getElementById('kpi-total-leads').textContent = String(leads.length);
         document.getElementById('kpi-high-leads').textContent = String(highCount);
-        document.getElementById('kpi-won-leads').textContent = String(wonCount);
+        document.getElementById('kpi-won-leads').textContent = String(wonLeads.length);
         document.getElementById('kpi-outbound-sent').textContent = String(sentOut);
+
+        const wonHintEl = document.getElementById('kpi-won-docs-hint');
+        if (wonHintEl) {
+            if (wonNeedDocs > 0) {
+                wonHintEl.textContent = wonNeedDocs + ' perlu BAST';
+                wonHintEl.className = 'text-[11px] font-bold text-amber-600';
+            } else {
+                wonHintEl.textContent = 'Closing';
+                wonHintEl.className = 'text-[11px] font-semibold text-emerald-700';
+            }
+        }
 
         const today = new Date().toISOString().slice(0, 10);
         const dueLeads = leads.filter(function (l) {
-            return l.status !== 'Won' && l.status !== 'Lost' && (!l.next_followup_at || l.next_followup_at <= today);
+            return !isClosedStatus(l.status) && (!l.next_followup_at || l.next_followup_at <= today);
         }).slice(0, 6);
 
         const dueBox = document.getElementById('overview-followup-list');
@@ -338,15 +493,22 @@
             return;
         }
         if (dueLeads.length === 0) {
-            dueBox.innerHTML = '<div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-slate-500 text-center">Belum ada antrean follow-up yang jatuh tempo. Tambahkan lead baru di tab Lead Pipeline.</div>';
+            dueBox.innerHTML = '<div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-slate-500 text-center">Belum ada antrean follow-up yang jatuh tempo. Tambahkan lead baru di tab Pipeline &amp; Site Tracker.</div>';
         } else {
             dueBox.innerHTML = dueLeads.map(function (l) {
+                const od = daysOverdue(l.next_followup_at);
+                const odPill = od > 0
+                    ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-red-100 text-[#d9141d] text-[9px] font-extrabold">Lewat ' + od + ' hr</span>'
+                    : '';
                 return '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">'
                     + '<div class="min-w-0">'
-                    + '<span class="block font-bold text-slate-900 truncate">' + escapeHtml(l.company_name) + ' (' + escapeHtml(l.pic_name) + ')</span>'
-                    + '<span class="block text-[11px] text-slate-500 truncate">' + escapeHtml(l.service_category) + ' &bull; Target: ' + escapeHtml(l.next_followup_at || 'Hari ini') + '</span>'
+                    + '<span class="block font-bold text-slate-900 truncate">' + escapeHtml(l.company_name) + (l.site_name ? ' — ' + escapeHtml(l.site_name) : '') + odPill + '</span>'
+                    + '<span class="block text-[11px] text-slate-500 truncate">' + escapeHtml(l.pic_name) + ' &bull; ' + escapeHtml(l.service_category) + ' &bull; Target: ' + escapeHtml(l.next_followup_at || 'Hari ini') + '</span>'
                     + '</div>'
-                    + '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-red-50 text-[#d9141d] border border-red-200 flex-shrink-0">' + escapeHtml(l.status) + '</span>'
+                    + '<div class="flex items-center gap-1.5 flex-shrink-0">'
+                    + '<span class="hidden sm:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border ' + stageMeta(l.status).pill + '">' + escapeHtml(l.status) + '</span>'
+                    + '<button type="button" data-action="lead-detail" data-id="' + escapeHtml(l.lead_id) + '" class="px-2.5 py-1 rounded-lg bg-[#090d16] hover:bg-[#d9141d] text-white text-[10px] font-bold transition-colors">Detail Site</button>'
+                    + '</div>'
                     + '</div>';
             }).join('');
         }
@@ -363,7 +525,7 @@
         if (statusBox) {
             const rows = [
                 { label: 'Server AI Secrets (Groq/Gemini/OpenRouter)', ok: aiAny, note: aiAny ? 'Siap (Server-Side)' : 'Fallback Lokal Aktif' },
-                { label: 'Storage Flat-File JSON (.htaccess 403)', ok: true, note: 'Aktif & Siap Ekspor CSV' },
+                { label: 'Storage Flat-File JSON & Mini-GDrive (403)', ok: true, note: 'Aktif & Terproteksi Login' },
                 { label: 'Telegram Bot Error Alerting', ok: Boolean(intInfo.telegram_configured), note: intInfo.telegram_configured ? 'Terhubung' : 'Opsional (Belum diisi)' },
                 { label: 'Google Apps Script Sheets Sync', ok: Boolean(intInfo.gas_configured), note: intInfo.gas_configured ? 'Terhubung' : 'Opsional (Pakai Ekspor CSV)' }
             ];
@@ -376,60 +538,535 @@
         }
     }
 
-    function renderLeadsTable() {
-        const tbody = document.getElementById('leads-table-body');
-        if (!tbody) {
-            return;
-        }
-        const query = (document.getElementById('leads-search').value || '').toLowerCase().trim();
-        const statusFilter = document.getElementById('leads-status-filter').value || 'all';
+    function getFilteredLeads() {
+        const searchEl = document.getElementById('leads-search');
+        const statusEl = document.getElementById('leads-status-filter');
+        const typeEl = document.getElementById('leads-client-type-filter');
+        const query = ((searchEl && searchEl.value) || '').toLowerCase().trim();
+        const statusFilter = (statusEl && statusEl.value) || 'all';
+        const typeFilter = (typeEl && typeEl.value) || 'all';
 
-        const filtered = state.leads.filter(function (l) {
+        return state.leads.filter(function (l) {
             if (statusFilter !== 'all' && l.status !== statusFilter) {
+                return false;
+            }
+            if (typeFilter !== 'all' && (l.client_type || 'New Candidate') !== typeFilter) {
                 return false;
             }
             if (!query) {
                 return true;
             }
-            const text = (l.company_name + ' ' + l.pic_name + ' ' + l.location + ' ' + l.service_category).toLowerCase();
+            const text = [l.company_name, l.site_name, l.site_address, l.pic_name, l.location, l.service_category, l.project_scheme, l.blocker_reason].join(' ').toLowerCase();
             return text.indexOf(query) !== -1;
         });
+    }
 
-        if (filtered.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-500">Belum ada data lead B2B yang cocok. Klik <strong>Tambah Lead Baru</strong> untuk memulai.</td></tr>';
+    function renderLeads() {
+        const kanbanWrap = document.getElementById('leads-kanban-wrap');
+        const tableWrap = document.getElementById('leads-table-wrap');
+        const btnKanban = document.getElementById('btn-leads-mode-kanban');
+        const btnTable = document.getElementById('btn-leads-mode-table');
+        if (kanbanWrap && tableWrap) {
+            const isKanban = state.leadsViewMode === 'kanban';
+            kanbanWrap.classList.toggle('hidden', !isKanban);
+            tableWrap.classList.toggle('hidden', isKanban);
+            if (btnKanban) { btnKanban.classList.toggle('active', isKanban); }
+            if (btnTable) { btnTable.classList.toggle('active', !isKanban); }
+        }
+
+        const filtered = getFilteredLeads();
+        renderLeadsKanban(filtered);
+        renderLeadsTable(filtered);
+        refreshIcons();
+    }
+
+    function renderLeadsKanban(filtered) {
+        const board = document.getElementById('leads-kanban-board');
+        if (!board) {
+            return;
+        }
+        const statusFilter = (document.getElementById('leads-status-filter') && document.getElementById('leads-status-filter').value) || 'all';
+        const visibleStages = statusFilter === 'all'
+            ? PIPELINE_STAGES
+            : PIPELINE_STAGES.filter(function (s) { return s.key === statusFilter; });
+
+        board.innerHTML = visibleStages.map(function (st) {
+            const items = filtered.filter(function (l) { return l.status === st.key; });
+            const cardsHtml = items.length === 0
+                ? '<div class="p-4 rounded-xl border border-dashed border-slate-200 text-center text-[11px] text-slate-400">Belum ada proyek di tahap ini.</div>'
+                : items.map(function (l) {
+                    const chkDone = countChecklistDone(l);
+                    const docsCount = (l.attachments || []).length;
+                    const od = !isClosedStatus(l.status) ? daysOverdue(l.next_followup_at) : 0;
+                    const typePill = l.client_type === 'Existing Partner'
+                        ? '<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-bold">Existing</span>'
+                        : '<span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[9px] font-bold">New</span>';
+                    const srcPill = l.source === 'web_booking'
+                        ? '<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[9px] font-bold">Web</span>'
+                        : (l.source === 'research_ai' ? '<span class="px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 text-[9px] font-bold">Riset AI</span>' : '');
+                    const odPill = od > 0
+                        ? '<span class="px-1.5 py-0.5 rounded bg-red-100 text-[#d9141d] text-[9px] font-extrabold">Lewat ' + od + ' hr</span>'
+                        : '';
+                    const lastTl = (l.timeline && l.timeline.length > 0) ? l.timeline[0] : null;
+                    const noteSnippet = l.blocker_reason
+                        ? '<div class="p-2 rounded-lg bg-red-50 border border-red-200 text-[10px] text-red-800 line-clamp-2"><strong>Kendala:</strong> ' + escapeHtml(l.blocker_reason) + '</div>'
+                        : (lastTl && lastTl.reason ? '<p class="text-[10px] text-slate-500 line-clamp-2"><strong class="text-slate-700">Update:</strong> ' + escapeHtml(lastTl.reason) + '</p>' : '');
+
+                    return '<div class="bg-white rounded-xl border border-slate-200 p-3 shadow-sm hover:border-red-300 transition-colors space-y-2">'
+                        + '<div class="flex flex-wrap items-center justify-between gap-1">'
+                        + '<div class="flex flex-wrap items-center gap-1">' + typePill + srcPill + odPill + '</div>'
+                        + '<span class="text-[10px] font-bold text-slate-500">' + escapeHtml(l.branch_count || 1) + ' cab</span>'
+                        + '</div>'
+                        + '<div>'
+                        + '<button type="button" data-action="lead-detail" data-id="' + escapeHtml(l.lead_id) + '" class="text-left block w-full font-extrabold text-xs text-slate-950 hover:text-[#d9141d] leading-snug">' + escapeHtml(l.company_name) + '</button>'
+                        + (l.site_name ? '<span class="block text-[11px] font-semibold text-slate-700 truncate">' + escapeHtml(l.site_name) + '</span>' : '')
+                        + '<span class="block text-[10px] text-slate-500 truncate">' + escapeHtml(l.pic_name) + ' &bull; ' + escapeHtml(l.location) + '</span>'
+                        + '</div>'
+                        + '<div class="flex flex-wrap gap-1 text-[10px]">'
+                        + '<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold truncate max-w-full">' + escapeHtml(l.service_category) + '</span>'
+                        + '<span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-semibold">' + escapeHtml(l.project_scheme || 'Turnkey A-Z') + '</span>'
+                        + '</div>'
+                        + '<div class="flex items-center justify-between text-[10px] text-slate-600 pt-0.5">'
+                        + '<span class="font-semibold">Checklist: <strong class="' + (chkDone === 4 ? 'text-emerald-600' : 'text-slate-900') + '">' + chkDone + '/4</strong></span>'
+                        + '<span class="font-semibold">Docs: <strong class="text-slate-900">' + docsCount + '</strong></span>'
+                        + '</div>'
+                        + noteSnippet
+                        + '<div class="flex items-center gap-1.5 pt-1 border-t border-slate-100">'
+                        + '<button type="button" data-action="lead-detail" data-id="' + escapeHtml(l.lead_id) + '" class="flex-1 py-1.5 px-2 rounded-lg bg-[#090d16] hover:bg-[#d9141d] text-white text-[10px] font-bold transition-colors text-center">Detail Site &amp; Docs</button>'
+                        + '<button type="button" data-action="lead-ai" data-id="' + escapeHtml(l.lead_id) + '" class="py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[10px] font-bold" title="AI Score &amp; Balas">AI</button>'
+                        + '<button type="button" data-action="lead-edit" data-id="' + escapeHtml(l.lead_id) + '" class="py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold">Edit</button>'
+                        + '</div>'
+                        + '</div>';
+                }).join('');
+
+            return '<div class="kanban-col bg-slate-100/90 border border-slate-200 border-t-4 ' + st.accent + ' rounded-2xl p-3 space-y-2.5">'
+                + '<div class="flex items-center justify-between gap-2 px-0.5">'
+                + '<h3 class="text-xs font-extrabold text-slate-900 truncate">' + escapeHtml(st.label) + '</h3>'
+                + '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-white border border-slate-200 text-slate-700">' + items.length + '</span>'
+                + '</div>'
+                + '<div class="space-y-2.5">' + cardsHtml + '</div>'
+                + '</div>';
+        }).join('');
+    }
+
+    function renderLeadsTable(filtered) {
+        const tbody = document.getElementById('leads-table-body');
+        if (!tbody) {
+            return;
+        }
+        const rows = Array.isArray(filtered) ? filtered : getFilteredLeads();
+
+        if (rows.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-500">Belum ada data proyek / lead B2B yang cocok. Klik <strong>Tambah Lead / Site</strong> untuk memulai.</td></tr>';
             return;
         }
 
-        tbody.innerHTML = filtered.map(function (l) {
-            const scoreBadge = l.ai_score === 'High'
-                ? 'bg-red-50 text-[#d9141d] border-red-200'
-                : (l.ai_score === 'Medium' ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-slate-100 text-slate-600 border-slate-200');
+        tbody.innerHTML = rows.map(function (l) {
+            const chkDone = countChecklistDone(l);
+            const docsCount = (l.attachments || []).length;
+            const od = !isClosedStatus(l.status) ? daysOverdue(l.next_followup_at) : 0;
+            const typeBadge = l.client_type === 'Existing Partner'
+                ? ' <span class="ml-1 inline-flex px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-bold uppercase align-middle">Existing</span>'
+                : ' <span class="ml-1 inline-flex px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[9px] font-bold uppercase align-middle">New</span>';
             const sourceBadge = l.source === 'web_booking'
-                ? ' <span class="ml-1 inline-flex px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[9px] font-bold uppercase align-middle">Web</span>'
+                ? ' <span class="ml-1 inline-flex px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[9px] font-bold uppercase align-middle">Web</span>'
                 : '';
+            const stInfo = stageMeta(l.status);
             return '<tr class="hover:bg-slate-50/70">'
                 + '<td class="py-3 px-4 align-top">'
-                + '<span class="block font-extrabold text-slate-950">' + escapeHtml(l.company_name) + sourceBadge + '</span>'
+                + '<button type="button" data-action="lead-detail" data-id="' + escapeHtml(l.lead_id) + '" class="text-left font-extrabold text-slate-950 hover:text-[#d9141d]">' + escapeHtml(l.company_name) + '</button>' + typeBadge + sourceBadge
+                + (l.site_name ? '<span class="block text-[11px] font-semibold text-slate-700">' + escapeHtml(l.site_name) + '</span>' : '')
                 + '<span class="block text-[11px] text-slate-500">' + escapeHtml(l.pic_name) + ' &bull; ' + escapeHtml(l.email || l.whatsapp) + '</span>'
                 + '</td>'
                 + '<td class="py-3 px-4 align-top">'
                 + '<span class="block font-semibold text-slate-800">' + escapeHtml(l.service_category) + '</span>'
-                + '<span class="block text-[11px] text-slate-500">' + escapeHtml(l.location) + '</span>'
+                + '<span class="block text-[11px] text-slate-500">' + escapeHtml(l.project_scheme || 'Turnkey A-Z') + ' &bull; ' + escapeHtml(l.branch_count || 1) + ' cabang &bull; ' + escapeHtml(l.location) + '</span>'
                 + '</td>'
                 + '<td class="py-3 px-4 align-top">'
-                + '<span class="inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold border ' + scoreBadge + '">' + escapeHtml(l.ai_score || 'Medium') + ' (' + escapeHtml(l.score_numeric || 50) + ')</span>'
+                + '<span class="block text-[11px] font-bold text-slate-800">Checklist: ' + chkDone + '/4</span>'
+                + '<span class="block text-[11px] text-slate-500">' + docsCount + ' dokumentasi' + (l.checklist && l.checklist.docs_complete ? ' (BAST OK)' : '') + '</span>'
                 + '</td>'
                 + '<td class="py-3 px-4 align-top">'
-                + '<span class="inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-800 border border-slate-200">' + escapeHtml(l.status) + '</span>'
+                + '<span class="inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold border ' + stInfo.pill + '">' + escapeHtml(l.status) + '</span>'
+                + (l.blocker_reason ? '<span class="block text-[10px] text-red-700 mt-1 max-w-[200px] truncate" title="' + escapeHtml(l.blocker_reason) + '">Kendala: ' + escapeHtml(l.blocker_reason) + '</span>' : '')
                 + '</td>'
-                + '<td class="py-3 px-4 align-top text-[11px] text-slate-600">' + escapeHtml(l.next_followup_at || '-') + '</td>'
+                + '<td class="py-3 px-4 align-top text-[11px] ' + (od > 0 ? 'text-[#d9141d] font-bold' : 'text-slate-600') + '">'
+                + escapeHtml(l.next_followup_at || '-')
+                + (od > 0 ? '<span class="block text-[10px]">Lewat ' + od + ' hari</span>' : '')
+                + '</td>'
                 + '<td class="py-3 px-4 align-top text-right whitespace-nowrap space-x-1">'
-                + '<button type="button" data-action="lead-ai" data-id="' + escapeHtml(l.lead_id) + '" class="px-2.5 py-1.5 rounded-lg bg-[#090d16] hover:bg-[#d9141d] text-white text-[11px] font-bold transition-colors">AI Score &amp; Balas</button>'
+                + '<button type="button" data-action="lead-detail" data-id="' + escapeHtml(l.lead_id) + '" class="px-2.5 py-1.5 rounded-lg bg-[#d9141d] hover:bg-[#b50e16] text-white text-[11px] font-bold">Detail Site</button>'
+                + '<button type="button" data-action="lead-ai" data-id="' + escapeHtml(l.lead_id) + '" class="px-2.5 py-1.5 rounded-lg bg-[#090d16] hover:bg-slate-800 text-white text-[11px] font-bold transition-colors">AI Balas</button>'
                 + '<button type="button" data-action="lead-edit" data-id="' + escapeHtml(l.lead_id) + '" class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">Edit</button>'
                 + '<button type="button" data-action="lead-delete" data-id="' + escapeHtml(l.lead_id) + '" class="px-2 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-bold">Hapus</button>'
                 + '</td>'
                 + '</tr>';
         }).join('');
+    }
+
+    /* ========================================================================
+     * SITE DETAIL MODAL (MINI-GDRIVE + IN-PAGE PREVIEW + ACTIVITY TIMELINE)
+     * ======================================================================== */
+
+    function setSiteDetailTab(tabName) {
+        state.siteDetailTab = tabName === 'timeline' ? 'timeline' : 'docs';
+        const btnDocs = document.getElementById('sd-tab-btn-docs');
+        const btnTl = document.getElementById('sd-tab-btn-timeline');
+        const panelDocs = document.getElementById('sd-panel-docs');
+        const panelTl = document.getElementById('sd-panel-timeline');
+        const isDocs = state.siteDetailTab === 'docs';
+        if (btnDocs) { btnDocs.classList.toggle('active', isDocs); }
+        if (btnTl) { btnTl.classList.toggle('active', !isDocs); }
+        if (panelDocs) { panelDocs.classList.toggle('hidden', !isDocs); }
+        if (panelTl) { panelTl.classList.toggle('hidden', isDocs); }
+    }
+
+    function openSiteDetailModal(leadId) {
+        state.selectedSiteLeadId = leadId;
+        setSiteDetailTab(state.siteDetailTab || 'docs');
+        renderSiteDetailModal();
+        openModal('modal-site-detail');
+    }
+
+    function renderSiteDetailModal() {
+        const lead = state.leads.find(function (x) { return x.lead_id === state.selectedSiteLeadId; });
+        if (!lead) {
+            return;
+        }
+
+        const stInfo = stageMeta(lead.status);
+        const badgesEl = document.getElementById('sd-badges');
+        if (badgesEl) {
+            badgesEl.innerHTML = '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border ' + stInfo.pill + '">' + escapeHtml(lead.status) + '</span>'
+                + '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/80 text-slate-700">' + escapeHtml(lead.client_type || 'New Candidate') + '</span>'
+                + '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">' + escapeHtml(lead.project_scheme || 'Turnkey A-Z') + ' &bull; ' + escapeHtml(lead.branch_count || 1) + ' Cabang</span>';
+        }
+
+        document.getElementById('sd-title').textContent = lead.company_name + (lead.site_name ? ' — ' + lead.site_name : '');
+        document.getElementById('sd-subtitle').textContent = lead.service_category + ' • ' + lead.location + ' • Follow-Up: ' + (lead.next_followup_at || '-');
+        document.getElementById('sd-address').textContent = lead.site_address || (lead.location + ' (lengkapi alamat detail di Edit Info untuk pin Maps presisi)');
+        document.getElementById('sd-pic-contact').textContent = lead.pic_name + (lead.whatsapp ? ' • WA/HP: ' + lead.whatsapp : '') + (lead.email ? ' • Email: ' + lead.email : '');
+        document.getElementById('sd-boq').textContent = lead.boq_summary || '-';
+
+        const mapsBtn = document.getElementById('sd-btn-maps');
+        const waBtn = document.getElementById('sd-btn-wa');
+        const telBtn = document.getElementById('sd-btn-tel');
+        if (mapsBtn) {
+            mapsBtn.href = lead.maps_url || ('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(lead.company_name + ' ' + lead.location));
+        }
+        if (waBtn) {
+            const hasWa = Boolean(lead.wa_url && lead.wa_url !== '#');
+            waBtn.href = hasWa ? lead.wa_url : '#';
+            waBtn.classList.toggle('hidden', !hasWa);
+        }
+        if (telBtn) {
+            const digits = String(lead.whatsapp || '').replace(/[^\d+]/g, '');
+            telBtn.href = digits ? ('tel:' + digits) : '#';
+            telBtn.classList.toggle('hidden', !digits);
+        }
+
+        document.getElementById('sd-status-select').value = lead.status;
+        document.getElementById('sd-status-reason').value = '';
+        const blkBanner = document.getElementById('sd-blocker-banner');
+        if (blkBanner) {
+            if (lead.blocker_reason) {
+                blkBanner.classList.remove('hidden');
+                blkBanner.innerHTML = '<strong>Alasan / Kendala Tercatat:</strong> ' + escapeHtml(lead.blocker_reason);
+            } else {
+                blkBanner.classList.add('hidden');
+            }
+        }
+
+        const cl = lead.checklist || {};
+        document.getElementById('sd-chk-followup').checked = Boolean(cl.followed_up);
+        document.getElementById('sd-chk-meeting').checked = Boolean(cl.meeting_done);
+        document.getElementById('sd-chk-visit').checked = Boolean(cl.site_visit_done);
+        document.getElementById('sd-chk-docs').checked = Boolean(cl.docs_complete);
+        document.getElementById('sd-checklist-badge').textContent = countChecklistDone(lead) + ' / 4 Selesai';
+
+        const atts = lead.attachments || [];
+        const tls = lead.timeline || [];
+        document.getElementById('sd-docs-count-pill').textContent = String(atts.length);
+        document.getElementById('sd-timeline-count-pill').textContent = String(tls.length);
+
+        const docsGrid = document.getElementById('sd-docs-grid');
+        if (docsGrid) {
+            if (atts.length === 0) {
+                docsGrid.innerHTML = '<div class="sm:col-span-2 lg:col-span-3 p-6 rounded-2xl border border-dashed border-slate-300 text-center text-xs text-slate-500">Belum ada foto, PDF BAST, video, atau link Google Drive untuk site ini. Unggah dari form di atas agar tim kantor bisa langsung memverifikasi.</div>';
+            } else {
+                docsGrid.innerHTML = atts.map(function (att) {
+                    const isLocal = Boolean(att.filename);
+                    const viewHref = isLocal ? docViewUrl(lead.lead_id, att.doc_id, false) : safeHttpUrl(att.external_url);
+                    const downloadHref = isLocal ? docViewUrl(lead.lead_id, att.doc_id, true) : safeHttpUrl(att.external_url);
+                    let thumbHtml = '';
+                    if (isLocal && att.kind === 'image') {
+                        thumbHtml = '<button type="button" data-action="doc-preview" data-id="' + escapeHtml(lead.lead_id) + '" data-doc="' + escapeHtml(att.doc_id) + '" class="block w-full h-36 bg-slate-100 overflow-hidden relative group">'
+                            + '<img src="' + escapeHtml(viewHref) + '" alt="' + escapeHtml(att.title) + '" class="w-full h-full object-cover group-hover:scale-105 transition-transform" loading="lazy">'
+                            + '<span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-slate-950/75 text-white text-[10px] font-bold">Klik Preview</span>'
+                            + '</button>';
+                    } else {
+                        const iconName = att.kind === 'pdf' ? 'file-text'
+                            : (att.kind === 'video' ? 'video' : (String(att.provider || '').indexOf('Folder') !== -1 ? 'folder-open' : 'play-circle'));
+                        const bgTone = att.kind === 'pdf' ? 'bg-red-50 text-[#d9141d]'
+                            : (att.kind === 'video' ? 'bg-purple-50 text-purple-700' : 'bg-blue-50 text-blue-700');
+                        thumbHtml = '<button type="button" data-action="doc-preview" data-id="' + escapeHtml(lead.lead_id) + '" data-doc="' + escapeHtml(att.doc_id) + '" class="w-full h-36 ' + bgTone + ' flex flex-col items-center justify-center gap-1.5 hover:opacity-90 transition-opacity px-3">'
+                            + '<i data-lucide="' + iconName + '" class="w-9 h-9"></i>'
+                            + '<span class="text-[11px] font-extrabold">' + escapeHtml(att.provider || att.kind.toUpperCase()) + '</span>'
+                            + '<span class="px-2 py-0.5 rounded-full bg-white/80 text-[10px] font-bold">Preview Langsung di Sini</span>'
+                            + '</button>';
+                    }
+
+                    return '<div class="rounded-2xl border border-slate-200 bg-white overflow-hidden flex flex-col">'
+                        + thumbHtml
+                        + '<div class="p-3 flex-1 flex flex-col justify-between gap-2">'
+                        + '<div>'
+                        + '<h5 class="text-xs font-extrabold text-slate-950 truncate" title="' + escapeHtml(att.title) + '">' + escapeHtml(att.title) + '</h5>'
+                        + (att.caption ? '<p class="text-[11px] text-slate-600 line-clamp-2 mt-0.5">' + escapeHtml(att.caption) + '</p>' : '')
+                        + '<span class="block text-[10px] text-slate-400 mt-1">' + escapeHtml(att.uploaded_by || 'Tim') + ' &bull; ' + escapeHtml(att.uploaded_at || '') + (att.size_bytes ? ' &bull; ' + formatBytes(att.size_bytes) : '') + '</span>'
+                        + '</div>'
+                        + '<div class="flex items-center gap-1.5 pt-1">'
+                        + '<button type="button" data-action="doc-preview" data-id="' + escapeHtml(lead.lead_id) + '" data-doc="' + escapeHtml(att.doc_id) + '" class="flex-1 py-1.5 px-2 rounded-lg bg-[#090d16] hover:bg-[#d9141d] text-white text-[10px] font-bold transition-colors">Preview</button>'
+                        + '<a href="' + escapeHtml(downloadHref) + '" ' + (isLocal ? '' : 'target="_blank" rel="noopener noreferrer"') + ' class="py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold">' + (isLocal ? 'Unduh' : 'Tab Baru') + '</a>'
+                        + '<button type="button" data-action="doc-delete" data-id="' + escapeHtml(lead.lead_id) + '" data-doc="' + escapeHtml(att.doc_id) + '" class="py-1.5 px-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-[10px] font-bold">Hapus</button>'
+                        + '</div>'
+                        + '</div>'
+                        + '</div>';
+                }).join('');
+            }
+        }
+
+        const tlBox = document.getElementById('sd-timeline-list');
+        if (tlBox) {
+            if (tls.length === 0) {
+                tlBox.innerHTML = '<div class="p-5 rounded-2xl border border-dashed border-slate-300 text-center text-xs text-slate-500">Belum ada catatan riwayat kunjungan atau follow-up. Catat aktivitas pertama di formulir atas.</div>';
+            } else {
+                const typeLabels = {
+                    site_visit: { label: 'Site Visit', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+                    followup: { label: 'Follow-Up', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
+                    meeting: { label: 'Meeting', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+                    install_update: { label: 'Instalasi', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+                    blocker: { label: 'Kendala / Blocker', cls: 'bg-red-50 text-[#d9141d] border-red-200' },
+                    doc_upload: { label: 'Dokumentasi', cls: 'bg-purple-50 text-purple-700 border-purple-200' },
+                    status_change: { label: 'Update Tahap', cls: 'bg-slate-100 text-slate-700 border-slate-200' }
+                };
+                tlBox.innerHTML = tls.map(function (t) {
+                    const info = typeLabels[t.type] || typeLabels.status_change;
+                    return '<div class="p-3.5 rounded-2xl bg-white border border-slate-200 space-y-1.5">'
+                        + '<div class="flex flex-wrap items-center justify-between gap-2">'
+                        + '<div class="flex flex-wrap items-center gap-1.5">'
+                        + '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ' + info.cls + '">' + escapeHtml(info.label) + '</span>'
+                        + (t.status_to ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-900 text-white">&rarr; ' + escapeHtml(t.status_to) + '</span>' : '')
+                        + '</div>'
+                        + '<span class="text-[10px] text-slate-400">' + escapeHtml(t.created_at) + ' &bull; ' + escapeHtml(t.actor) + '</span>'
+                        + '</div>'
+                        + '<p class="text-xs text-slate-800 leading-relaxed whitespace-pre-line">' + escapeHtml(t.reason) + '</p>'
+                        + (t.next_step ? '<p class="text-[11px] font-semibold text-[#d9141d]">Langkah Lanjut: ' + escapeHtml(t.next_step) + '</p>' : '')
+                        + '</div>';
+                }).join('');
+            }
+        }
+        refreshIcons();
+    }
+
+    function openMediaPreviewModal(leadId, docId) {
+        const lead = state.leads.find(function (x) { return x.lead_id === leadId; });
+        if (!lead) { return; }
+        const att = (lead.attachments || []).find(function (a) { return a.doc_id === docId; });
+        if (!att) { return; }
+
+        const isLocal = Boolean(att.filename);
+        const stage = document.getElementById('mp-stage');
+        const extBtn = document.getElementById('mp-open-external');
+        const extLabel = document.getElementById('mp-open-label');
+        const hintEl = document.getElementById('mp-hint');
+
+        document.getElementById('mp-provider').textContent = att.provider || (isLocal ? 'Server Upload' : 'Link');
+        document.getElementById('mp-title').textContent = att.title || 'Preview Dokumentasi';
+        document.getElementById('mp-meta').textContent = (att.caption ? att.caption + ' • ' : '') + 'Oleh ' + (att.uploaded_by || 'Tim') + ' (' + (att.uploaded_at || '') + ')';
+
+        if (isLocal) {
+            const url = docViewUrl(lead.lead_id, att.doc_id, false);
+            const dlUrl = docViewUrl(lead.lead_id, att.doc_id, true);
+            extBtn.href = dlUrl;
+            extBtn.removeAttribute('target');
+            extLabel.textContent = 'Unduh File';
+            hintEl.textContent = 'File tersimpan aman di server internal (terproteksi login).';
+
+            if (att.kind === 'image') {
+                stage.innerHTML = '<img src="' + escapeHtml(url) + '" alt="' + escapeHtml(att.title) + '" class="max-w-full max-h-[74vh] object-contain rounded-xl shadow-lg">';
+            } else if (att.kind === 'video') {
+                stage.innerHTML = '<video controls playsinline preload="metadata" src="' + escapeHtml(url) + '" class="w-full max-h-[74vh] rounded-xl bg-black shadow-lg"></video>';
+            } else if (att.kind === 'pdf') {
+                stage.innerHTML = '<iframe src="' + escapeHtml(url) + '" title="' + escapeHtml(att.title) + '" class="w-full h-[74vh] bg-white rounded-xl border-0"></iframe>';
+            } else {
+                stage.innerHTML = '<p class="text-sm text-slate-300">Gunakan tombol Unduh File di kanan atas.</p>';
+            }
+        } else {
+            const extUrl = safeHttpUrl(att.external_url);
+            const embUrl = safeHttpUrl(att.embed_url || att.external_url);
+            extBtn.href = extUrl;
+            extBtn.setAttribute('target', '_blank');
+            extLabel.textContent = 'Buka Tab Baru';
+
+            if (att.preview_mode === 'image' && embUrl !== '#') {
+                hintEl.textContent = 'Preview gambar eksternal langsung di halaman.';
+                stage.innerHTML = '<img src="' + escapeHtml(embUrl) + '" alt="' + escapeHtml(att.title) + '" class="max-w-full max-h-[74vh] object-contain rounded-xl">';
+            } else if (att.preview_mode === 'video' && embUrl !== '#') {
+                hintEl.textContent = 'Preview video eksternal langsung di halaman.';
+                stage.innerHTML = '<video controls playsinline preload="metadata" src="' + escapeHtml(embUrl) + '" class="w-full max-h-[74vh] rounded-xl bg-black"></video>';
+            } else if (embUrl !== '#') {
+                hintEl.textContent = String(att.provider || '').indexOf('Google') !== -1
+                    ? 'Pastikan link Google Drive disetel "Siapa saja yang memiliki link" agar preview tampil tanpa perlu pindah halaman.'
+                    : 'Jika situs sumber memblokir tampilan embed, klik tombol "Buka Tab Baru" di kanan atas.';
+                stage.innerHTML = '<iframe src="' + escapeHtml(embUrl) + '" title="' + escapeHtml(att.title) + '" class="w-full h-[74vh] bg-white rounded-xl border-0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="no-referrer"></iframe>';
+            } else {
+                hintEl.textContent = '';
+                stage.innerHTML = '<p class="text-sm text-red-300">URL link tidak valid.</p>';
+            }
+        }
+
+        openModal('modal-media-preview');
+    }
+
+    function closeMediaPreviewModal() {
+        const stage = document.getElementById('mp-stage');
+        if (stage) {
+            stage.innerHTML = '';
+        }
+        closeModal('modal-media-preview');
+    }
+
+    /* ========================================================================
+     * LAPORAN MANAJEMEN (BULANAN / TAHUNAN - EXCEL CSV & CETAK PDF)
+     * ======================================================================== */
+
+    function renderReports() {
+        const modeEl = document.getElementById('report-period-mode');
+        const monthEl = document.getElementById('report-month-input');
+        const yearEl = document.getElementById('report-year-input');
+        const typeEl = document.getElementById('report-client-type');
+        if (!modeEl || !monthEl || !yearEl || !typeEl) {
+            return;
+        }
+
+        const now = new Date();
+        const curYear = String(now.getFullYear());
+        const curMonth = now.toISOString().slice(0, 7);
+        if (!monthEl.value) {
+            monthEl.value = curMonth;
+        }
+
+        const yearsSet = new Set([curYear]);
+        state.leads.forEach(function (l) {
+            const y = String(l.created_at || '').slice(0, 4);
+            if (/^\d{4}$/.test(y)) {
+                yearsSet.add(y);
+            }
+        });
+        const sortedYears = Array.from(yearsSet).sort().reverse();
+        const prevYearSel = yearEl.value || curYear;
+        yearEl.innerHTML = sortedYears.map(function (y) {
+            return '<option value="' + escapeHtml(y) + '">' + escapeHtml(y) + '</option>';
+        }).join('');
+        yearEl.value = sortedYears.indexOf(prevYearSel) !== -1 ? prevYearSel : curYear;
+
+        const mode = modeEl.value || 'all';
+        monthEl.classList.toggle('hidden', mode !== 'month');
+        yearEl.classList.toggle('hidden', mode !== 'year');
+
+        const periodPrefix = mode === 'month' ? monthEl.value : (mode === 'year' ? yearEl.value : '');
+        const clientType = typeEl.value || 'all';
+
+        const filtered = state.leads.filter(function (l) {
+            if (periodPrefix && String(l.created_at || '').indexOf(periodPrefix) !== 0) {
+                return false;
+            }
+            if (clientType !== 'all' && (l.client_type || 'New Candidate') !== clientType) {
+                return false;
+            }
+            return true;
+        });
+
+        const periodLabel = mode === 'month' ? ('Bulan ' + monthEl.value) : (mode === 'year' ? ('Tahun ' + yearEl.value) : 'Semua Periode');
+        const subtitleEl = document.getElementById('report-period-subtitle');
+        if (subtitleEl) {
+            subtitleEl.textContent = 'Periode: ' + periodLabel + (clientType !== 'all' ? ' • Tipe: ' + clientType : '') + ' • Dicetak: ' + new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+        }
+
+        const exportBtn = document.getElementById('btn-report-export-csv');
+        if (exportBtn) {
+            exportBtn.href = './api.php?action=export_csv&module=leads'
+                + (periodPrefix ? '&period=' + encodeURIComponent(periodPrefix) : '')
+                + (clientType !== 'all' ? '&client_type=' + encodeURIComponent(clientType) : '');
+        }
+
+        const total = filtered.length;
+        const wonItems = filtered.filter(function (l) { return isWonStatus(l.status); });
+        const lostItems = filtered.filter(function (l) { return l.status === 'Stuck / Lost' || l.status === 'Lost'; });
+        const progressItems = filtered.filter(function (l) { return !isWonStatus(l.status) && l.status !== 'Stuck / Lost' && l.status !== 'Lost'; });
+        const wonDocsComplete = wonItems.filter(function (l) { return l.checklist && l.checklist.docs_complete; }).length;
+        const wonDocsMissing = wonItems.filter(function (l) { return !(l.checklist && l.checklist.docs_complete); });
+        const winRate = total > 0 ? Math.round((wonItems.length / total) * 1000) / 10 : 0;
+
+        document.getElementById('rep-kpi-total').textContent = String(total);
+        document.getElementById('rep-kpi-progress').textContent = String(progressItems.length);
+        document.getElementById('rep-kpi-won').textContent = String(wonItems.length);
+        document.getElementById('rep-kpi-lost').textContent = String(lostItems.length);
+        document.getElementById('rep-kpi-docs').textContent = wonDocsComplete + ' / ' + wonItems.length;
+        document.getElementById('report-win-rate').textContent = winRate + '%';
+
+        const alertEl = document.getElementById('report-billing-alert');
+        if (alertEl) {
+            if (wonDocsMissing.length > 0) {
+                alertEl.classList.remove('hidden');
+                alertEl.innerHTML = '<strong>Perhatian Penagihan (Billing):</strong> Ada <strong>' + wonDocsMissing.length + ' proyek Deal/Instalasi</strong> yang dokumentasi BAST-nya belum ditandai lengkap: '
+                    + wonDocsMissing.map(function (w) { return '<strong>' + escapeHtml(w.company_name + (w.site_name ? ' - ' + w.site_name : '')) + '</strong>'; }).join(', ') + '.';
+            } else {
+                alertEl.classList.add('hidden');
+            }
+        }
+
+        const blockersBox = document.getElementById('report-blockers-list');
+        if (blockersBox) {
+            const withBlocker = filtered.filter(function (l) {
+                return l.status === 'Stuck / Lost' || Boolean(l.blocker_reason);
+            });
+            if (withBlocker.length === 0) {
+                blockersBox.innerHTML = '<p class="text-slate-500">Tidak ada catatan proyek Stuck / Lost atau kendala pada periode ini.</p>';
+            } else {
+                blockersBox.innerHTML = withBlocker.map(function (b) {
+                    return '<div class="p-3 rounded-xl bg-red-50/70 border border-red-200 flex flex-col sm:flex-row sm:items-start justify-between gap-2">'
+                        + '<div>'
+                        + '<span class="font-extrabold text-slate-950">' + escapeHtml(b.company_name) + (b.site_name ? ' — ' + escapeHtml(b.site_name) : '') + '</span>'
+                        + '<p class="text-slate-700 mt-0.5">' + escapeHtml(b.blocker_reason || 'Belum ada alasan tercatat') + '</p>'
+                        + '</div>'
+                        + '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white text-[#d9141d] border border-red-200 flex-shrink-0">' + escapeHtml(b.status) + '</span>'
+                        + '</div>';
+                }).join('');
+            }
+        }
+
+        const tbody = document.getElementById('report-sites-tbody');
+        if (tbody) {
+            if (filtered.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-500">Belum ada data proyek pada periode yang dipilih.</td></tr>';
+            } else {
+                tbody.innerHTML = filtered.map(function (l) {
+                    const docsCount = (l.attachments || []).length;
+                    const bastOk = Boolean(l.checklist && l.checklist.docs_complete);
+                    const lastTl = (l.timeline && l.timeline.length > 0) ? l.timeline[0] : null;
+                    const lastReason = l.blocker_reason || (lastTl ? lastTl.reason : (l.notes || '-'));
+                    const stInfo = stageMeta(l.status);
+                    return '<tr>'
+                        + '<td class="py-2.5 px-4 align-top"><span class="block font-bold text-slate-950">' + escapeHtml(l.company_name) + '</span>' + (l.site_name ? '<span class="block text-[11px] text-slate-600">' + escapeHtml(l.site_name) + '</span>' : '') + '<span class="block text-[10px] text-slate-400">' + escapeHtml(l.location) + '</span></td>'
+                        + '<td class="py-2.5 px-4 align-top"><span class="block font-semibold text-slate-800">' + escapeHtml(l.client_type || 'New Candidate') + '</span><span class="block text-[10px] text-slate-500">' + escapeHtml(l.project_scheme || 'Turnkey A-Z') + ' &bull; ' + escapeHtml(l.branch_count || 1) + ' cab</span></td>'
+                        + '<td class="py-2.5 px-4 align-top"><span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border ' + stInfo.pill + '">' + escapeHtml(l.status) + '</span></td>'
+                        + '<td class="py-2.5 px-4 align-top"><span class="block font-semibold ' + (bastOk ? 'text-emerald-700' : 'text-slate-700') + '">' + docsCount + ' file &bull; ' + (bastOk ? 'BAST Lengkap' : 'Belum BAST') + '</span></td>'
+                        + '<td class="py-2.5 px-4 align-top text-[11px] text-slate-700 max-w-xs">' + escapeHtml(lastReason) + '</td>'
+                        + '</tr>';
+                }).join('');
+            }
+        }
     }
 
     function renderOutboundTable() {
@@ -806,13 +1443,34 @@
             });
         });
 
-        document.getElementById('leads-search').addEventListener('input', renderLeadsTable);
-        document.getElementById('leads-status-filter').addEventListener('change', renderLeadsTable);
+        document.getElementById('leads-search').addEventListener('input', renderLeads);
+        document.getElementById('leads-status-filter').addEventListener('change', renderLeads);
+        document.getElementById('leads-client-type-filter').addEventListener('change', renderLeads);
+
+        document.getElementById('btn-leads-mode-kanban').addEventListener('click', function () {
+            state.leadsViewMode = 'kanban';
+            renderLeads();
+        });
+        document.getElementById('btn-leads-mode-table').addEventListener('click', function () {
+            state.leadsViewMode = 'table';
+            renderLeads();
+        });
+
+        function syncLeadBlockerField() {
+            const st = document.getElementById('lead-status').value;
+            const wrap = document.getElementById('lead-blocker-wrap');
+            if (wrap) {
+                wrap.classList.toggle('hidden', st !== 'Stuck / Lost');
+            }
+        }
+        document.getElementById('lead-status').addEventListener('change', syncLeadBlockerField);
 
         document.getElementById('btn-open-add-lead').addEventListener('click', function () {
-            document.getElementById('modal-lead-title').textContent = 'Tambah Lead B2B';
+            document.getElementById('modal-lead-title').textContent = 'Tambah Lead & Proyek Site B2B';
             document.getElementById('lead-form').reset();
             document.getElementById('lead-id').value = '';
+            document.getElementById('lead-branches').value = '1';
+            syncLeadBlockerField();
             openModal('modal-lead');
         });
 
@@ -821,24 +1479,219 @@
             try {
                 await apiPost('lead_save', {
                     lead_id: document.getElementById('lead-id').value,
+                    client_type: document.getElementById('lead-client-type').value,
+                    project_scheme: document.getElementById('lead-scheme').value,
                     company_name: document.getElementById('lead-company').value,
+                    site_name: document.getElementById('lead-site-name').value,
+                    site_address: document.getElementById('lead-site-address').value,
+                    branch_count: Number(document.getElementById('lead-branches').value || 1),
                     pic_name: document.getElementById('lead-pic').value,
                     email: document.getElementById('lead-email').value,
                     whatsapp: document.getElementById('lead-wa').value,
                     location: document.getElementById('lead-location').value,
                     service_category: document.getElementById('lead-service').value,
                     status: document.getElementById('lead-status').value,
+                    blocker_reason: document.getElementById('lead-blocker-reason').value,
                     next_followup_at: document.getElementById('lead-followup').value,
                     boq_summary: document.getElementById('lead-boq').value,
                     notes: document.getElementById('lead-notes').value
                 });
                 closeModal('modal-lead');
                 await loadBootstrap();
-                showToast('Lead berhasil disimpan.');
+                showToast('Data proyek / lead berhasil disimpan.');
             } catch (err) {
                 showToast(err.message, true);
             }
         });
+
+        // Site Detail Modal Controls
+        document.getElementById('sd-tab-btn-docs').addEventListener('click', function () {
+            setSiteDetailTab('docs');
+        });
+        document.getElementById('sd-tab-btn-timeline').addEventListener('click', function () {
+            setSiteDetailTab('timeline');
+        });
+
+        document.getElementById('sd-btn-edit').addEventListener('click', function () {
+            if (!state.selectedSiteLeadId) { return; }
+            const l = state.leads.find(function (x) { return x.lead_id === state.selectedSiteLeadId; });
+            if (!l) { return; }
+            populateLeadEditModal(l);
+            openModal('modal-lead');
+        });
+
+        document.getElementById('sd-btn-move-status').addEventListener('click', async function () {
+            if (!state.selectedSiteLeadId) { return; }
+            const newStatus = document.getElementById('sd-status-select').value;
+            const reasonEl = document.getElementById('sd-status-reason');
+            const reason = (reasonEl.value || '').trim();
+            if (newStatus === 'Stuck / Lost' && !reason) {
+                reasonEl.focus();
+                showToast('Wajib isi alasan kendala / penyebab Stuck / Lost terlebih dahulu.', true);
+                return;
+            }
+            try {
+                await apiPost('lead_status_move', {
+                    lead_id: state.selectedSiteLeadId,
+                    status: newStatus,
+                    reason: reason
+                });
+                reasonEl.value = '';
+                await loadBootstrap();
+                showToast('Tahap proyek diperbarui ke ' + newStatus + '.');
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        });
+
+        ['sd-chk-followup', 'sd-chk-meeting', 'sd-chk-visit', 'sd-chk-docs'].forEach(function (chkId) {
+            document.getElementById(chkId).addEventListener('change', async function () {
+                if (!state.selectedSiteLeadId) { return; }
+                try {
+                    await apiPost('lead_checklist_save', {
+                        lead_id: state.selectedSiteLeadId,
+                        checklist: {
+                            followed_up: document.getElementById('sd-chk-followup').checked,
+                            meeting_done: document.getElementById('sd-chk-meeting').checked,
+                            site_visit_done: document.getElementById('sd-chk-visit').checked,
+                            docs_complete: document.getElementById('sd-chk-docs').checked
+                        }
+                    });
+                    await loadBootstrap();
+                    showToast('Checklist lapangan diperbarui.');
+                } catch (err) {
+                    showToast(err.message, true);
+                }
+            });
+        });
+
+        document.getElementById('sd-upload-form').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            if (!state.selectedSiteLeadId) { return; }
+            const fileInput = document.getElementById('sd-upload-file');
+            const rawFile = fileInput && fileInput.files && fileInput.files[0];
+            if (!rawFile) {
+                showToast('Pilih file foto, PDF BAST, atau video pendek terlebih dahulu.', true);
+                return;
+            }
+            const submitBtn = document.getElementById('sd-btn-upload-submit');
+            if (submitBtn) { submitBtn.disabled = true; }
+            try {
+                let fileToUpload = rawFile;
+                if (/^image\/(jpeg|png|webp)$/i.test(rawFile.type) && rawFile.size > 450 * 1024) {
+                    showToast('Mengompresi foto otomatis agar ringan...');
+                    fileToUpload = await compressImageIfNeeded(rawFile);
+                }
+                showToast('Mengunggah dokumentasi ke server terproteksi...');
+                const fd = new FormData();
+                fd.append('lead_id', state.selectedSiteLeadId);
+                fd.append('title', document.getElementById('sd-upload-title').value);
+                fd.append('caption', document.getElementById('sd-upload-caption').value);
+                fd.append('csrf_token', getCsrfToken());
+                fd.append('file', fileToUpload, fileToUpload.name || rawFile.name);
+
+                await apiUploadFile('doc_upload', fd);
+                document.getElementById('sd-upload-form').reset();
+                await loadBootstrap();
+                showToast('Dokumentasi berhasil diunggah & siap di-preview.');
+            } catch (err) {
+                showToast(err.message, true);
+            } finally {
+                if (submitBtn) { submitBtn.disabled = false; }
+            }
+        });
+
+        document.getElementById('sd-link-form').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            if (!state.selectedSiteLeadId) { return; }
+            try {
+                const res = await apiPost('doc_add_link', {
+                    lead_id: state.selectedSiteLeadId,
+                    url: document.getElementById('sd-link-url').value,
+                    title: document.getElementById('sd-link-title').value,
+                    caption: document.getElementById('sd-link-caption').value
+                });
+                document.getElementById('sd-link-form').reset();
+                await loadBootstrap();
+                showToast('Link ' + (res.attachment && res.attachment.provider ? res.attachment.provider : 'eksternal') + ' tersimpan — klik Preview untuk buka di halaman ini.');
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        });
+
+        document.getElementById('sd-timeline-form').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            if (!state.selectedSiteLeadId) { return; }
+            try {
+                await apiPost('lead_timeline_add', {
+                    lead_id: state.selectedSiteLeadId,
+                    type: document.getElementById('sd-tl-type').value,
+                    status_to: document.getElementById('sd-tl-status').value,
+                    next_followup_at: document.getElementById('sd-tl-followup').value,
+                    reason: document.getElementById('sd-tl-reason').value,
+                    next_step: document.getElementById('sd-tl-next').value
+                });
+                document.getElementById('sd-timeline-form').reset();
+                await loadBootstrap();
+                showToast('Riwayat kunjungan & catatan tersimpan di timeline.');
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        });
+
+        document.getElementById('mp-close-btn').addEventListener('click', closeMediaPreviewModal);
+        document.getElementById('modal-media-preview').addEventListener('click', function (e) {
+            if (e.target === this) {
+                closeMediaPreviewModal();
+            }
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                const mp = document.getElementById('modal-media-preview');
+                if (mp && !mp.classList.contains('hidden')) {
+                    closeMediaPreviewModal();
+                    return;
+                }
+                const sd = document.getElementById('modal-site-detail');
+                if (sd && !sd.classList.contains('hidden')) {
+                    closeModal('modal-site-detail');
+                }
+            }
+        });
+
+        // Reports filters & PDF print
+        ['report-period-mode', 'report-month-input', 'report-year-input', 'report-client-type'].forEach(function (id) {
+            const el = document.getElementById(id);
+            if (el) {
+                el.addEventListener('change', renderReports);
+            }
+        });
+        document.getElementById('btn-report-print-pdf').addEventListener('click', function () {
+            window.print();
+        });
+
+        function populateLeadEditModal(l) {
+            document.getElementById('modal-lead-title').textContent = 'Edit Lead & Proyek Site B2B';
+            document.getElementById('lead-id').value = l.lead_id;
+            document.getElementById('lead-client-type').value = l.client_type || 'New Candidate';
+            document.getElementById('lead-scheme').value = l.project_scheme || 'Turnkey A-Z';
+            document.getElementById('lead-company').value = l.company_name || '';
+            document.getElementById('lead-site-name').value = l.site_name || '';
+            document.getElementById('lead-site-address').value = l.site_address || '';
+            document.getElementById('lead-branches').value = String(l.branch_count || 1);
+            document.getElementById('lead-pic').value = l.pic_name || '';
+            document.getElementById('lead-email').value = l.email || '';
+            document.getElementById('lead-wa').value = l.whatsapp || '';
+            document.getElementById('lead-location').value = l.location || '';
+            document.getElementById('lead-service').value = l.service_category || 'Fiber Optic & LAN Cat6/Cat6A';
+            document.getElementById('lead-status').value = l.status || 'New Lead';
+            document.getElementById('lead-blocker-reason').value = l.blocker_reason || '';
+            document.getElementById('lead-followup').value = l.next_followup_at || '';
+            document.getElementById('lead-boq').value = l.boq_summary || '';
+            document.getElementById('lead-notes').value = l.notes || '';
+            syncLeadBlockerField();
+        }
 
         document.getElementById('btn-lead-send-approved-email').addEventListener('click', async function () {
             const leadId = document.getElementById('ai-lead-id').value;
@@ -1178,23 +2031,21 @@
             const action = btn.getAttribute('data-action');
             const id = btn.getAttribute('data-id') || '';
             const code = btn.getAttribute('data-code') || '';
+            const docId = btn.getAttribute('data-doc') || '';
 
             try {
-                if (action === 'lead-edit') {
+                if (action === 'lead-detail') {
+                    openSiteDetailModal(id);
+                } else if (action === 'doc-preview') {
+                    openMediaPreviewModal(id, docId);
+                } else if (action === 'doc-delete') {
+                    await apiPost('doc_delete', { lead_id: id, doc_id: docId });
+                    await loadBootstrap();
+                    showToast('Dokumentasi dihapus.');
+                } else if (action === 'lead-edit') {
                     const l = state.leads.find(function (x) { return x.lead_id === id; });
                     if (!l) { return; }
-                    document.getElementById('modal-lead-title').textContent = 'Edit Lead B2B';
-                    document.getElementById('lead-id').value = l.lead_id;
-                    document.getElementById('lead-company').value = l.company_name || '';
-                    document.getElementById('lead-pic').value = l.pic_name || '';
-                    document.getElementById('lead-email').value = l.email || '';
-                    document.getElementById('lead-wa').value = l.whatsapp || '';
-                    document.getElementById('lead-location').value = l.location || '';
-                    document.getElementById('lead-service').value = l.service_category || 'Fiber Optic & LAN Cat6/Cat6A';
-                    document.getElementById('lead-status').value = l.status || 'New Lead';
-                    document.getElementById('lead-followup').value = l.next_followup_at || '';
-                    document.getElementById('lead-boq').value = l.boq_summary || '';
-                    document.getElementById('lead-notes').value = l.notes || '';
+                    populateLeadEditModal(l);
                     openModal('modal-lead');
                 } else if (action === 'lead-delete') {
                     await apiPost('lead_delete', { lead_id: id });

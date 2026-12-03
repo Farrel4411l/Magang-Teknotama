@@ -1,6 +1,6 @@
 <?php
 /**
- * Tekno AI Marketing - Authenticated API Endpoint (PHP 7.2+ Compatible)
+ * Tekno AI Marketing - Authenticated API Endpoint (PHP 7.2+ / PHP 8.3+ Compatible)
  */
 define('TEKNOTAMA_MARKETING_INTERNAL', true);
 
@@ -9,6 +9,7 @@ require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/mailer_notifier.php';
 require_once __DIR__ . '/includes/ai_proxy.php';
 require_once __DIR__ . '/includes/researcher.php';
+require_once __DIR__ . '/includes/projects.php';
 
 $config = tkt_mkt_load_config();
 $action = isset($_GET['action']) ? trim((string) $_GET['action']) : '';
@@ -16,6 +17,12 @@ $action = isset($_GET['action']) ? trim((string) $_GET['action']) : '';
 if ($action === 'export_csv' && $_SERVER['REQUEST_METHOD'] === 'GET') {
     $user = tkt_mkt_require_auth(true);
     tkt_mkt_handle_export_csv($user);
+    exit;
+}
+
+if ($action === 'doc_view' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    $user = tkt_mkt_require_auth(true);
+    tkt_mkt_handle_doc_view($user);
     exit;
 }
 
@@ -50,12 +57,17 @@ if ($action === 'bootstrap' && $_SERVER['REQUEST_METHOD'] === 'GET') {
         }
     }
 
-    $leads = tkt_mkt_read_json('leads', array());
-    foreach ($leads as $idx => $ld) {
-        $waText = isset($ld['last_wa_draft']) && $ld['last_wa_draft'] !== ''
-            ? $ld['last_wa_draft']
-            : ('Halo Bapak/Ibu ' . (isset($ld['pic_name']) ? $ld['pic_name'] : '') . ' (' . (isset($ld['company_name']) ? $ld['company_name'] : '') . '), saya dari tim ' . $business['company_name'] . ' menindaklanjuti kebutuhan ' . (isset($ld['service_category']) ? $ld['service_category'] : 'infrastruktur IT') . '.');
-        $leads[$idx]['wa_url'] = tkt_mkt_build_wa_url(isset($ld['whatsapp']) ? $ld['whatsapp'] : '', $waText);
+    $rawLeads = tkt_mkt_read_json('leads', array());
+    $leads = array();
+    foreach ($rawLeads as $ld) {
+        $norm = tkt_mkt_normalize_lead($ld);
+        $waText = $norm['last_wa_draft'] !== ''
+            ? $norm['last_wa_draft']
+            : ('Halo Bapak/Ibu ' . $norm['pic_name'] . ' (' . $norm['company_name'] . '), saya dari tim ' . $business['company_name'] . ' menindaklanjuti kebutuhan ' . $norm['service_category'] . '.');
+        $norm['wa_url'] = tkt_mkt_build_wa_url($norm['whatsapp'], $waText);
+        $mapQuery = trim($norm['site_address'] !== '' ? $norm['site_address'] : ($norm['site_name'] !== '' ? $norm['site_name'] . ' ' . $norm['location'] : $norm['company_name'] . ' ' . $norm['location']));
+        $norm['maps_url'] = $mapQuery !== '' ? ('https://www.google.com/maps/search/?api=1&query=' . rawurlencode($mapQuery)) : '';
+        $leads[] = $norm;
     }
 
     $outbound = tkt_mkt_read_json('outbound', array());
@@ -99,6 +111,48 @@ if ($action === 'bootstrap' && $_SERVER['REQUEST_METHOD'] === 'GET') {
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     tkt_mkt_send_json(array('ok' => false, 'error' => 'Method not allowed.'), 405);
+}
+
+// Multipart upload untuk Dokumentasi Lapangan (Foto / PDF BAST / Video pendek <= 10MB)
+if ($action === 'doc_upload') {
+    $csrfHeader = isset($_SERVER['HTTP_X_CSRF_TOKEN']) ? (string) $_SERVER['HTTP_X_CSRF_TOKEN'] : '';
+    $csrfPost = isset($_POST['csrf_token']) ? (string) $_POST['csrf_token'] : '';
+    if (!tkt_mkt_verify_csrf($csrfHeader !== '' ? $csrfHeader : $csrfPost)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Token keamanan CSRF tidak valid. Muat ulang halaman.'), 403);
+    }
+
+    $leadId = tkt_mkt_clean_text(isset($_POST['lead_id']) ? $_POST['lead_id'] : '', 40);
+    $rawLead = $leadId !== '' ? tkt_mkt_find_item('leads', 'lead_id', $leadId) : null;
+    if ($rawLead === null) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Data site / proyek tidak ditemukan.'), 404);
+    }
+    if (empty($_FILES['file'])) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Pilih file foto, PDF BAST, atau video pendek terlebih dahulu (atau file melebihi batas upload server).'), 422);
+    }
+
+    $lead = tkt_mkt_normalize_lead($rawLead);
+    $title = isset($_POST['title']) ? (string) $_POST['title'] : '';
+    $caption = isset($_POST['caption']) ? (string) $_POST['caption'] : '';
+    $actor = !empty($user['full_name']) ? $user['full_name'] : $user['username'];
+
+    $stored = tkt_mkt_validate_and_store_upload($lead['lead_id'], $_FILES['file'], $title, $caption, $actor);
+    if (empty($stored['ok'])) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => $stored['error']), 422);
+    }
+
+    $att = $stored['attachment'];
+    array_unshift($lead['attachments'], $att);
+    tkt_mkt_append_timeline($lead, tkt_mkt_make_timeline_entry(
+        $actor,
+        'doc_upload',
+        '',
+        'Mengunggah dokumentasi (' . strtoupper($att['kind']) . '): ' . $att['title'] . ($att['caption'] !== '' ? ' — ' . $att['caption'] : ''),
+        ''
+    ));
+
+    tkt_mkt_upsert_item('leads', 'lead_id', $lead, false);
+    tkt_mkt_log('documents', 'INFO', 'Dokumentasi diunggah ke ' . $lead['lead_id'] . ': ' . $att['title'], $user['username'], $config);
+    tkt_mkt_send_json(array('ok' => true, 'attachment' => $att, 'item' => $lead), 200);
 }
 
 $raw = file_get_contents('php://input');
@@ -181,7 +235,8 @@ function tkt_mkt_require_admin_role($user)
 
 if ($action === 'lead_save') {
     $leadId = isset($input['lead_id']) ? tkt_mkt_clean_text($input['lead_id'], 40) : '';
-    $existing = $leadId !== '' ? tkt_mkt_find_item('leads', 'lead_id', $leadId) : null;
+    $existingRaw = $leadId !== '' ? tkt_mkt_find_item('leads', 'lead_id', $leadId) : null;
+    $existing = $existingRaw !== null ? tkt_mkt_normalize_lead($existingRaw) : null;
 
     $company = tkt_mkt_clean_text(isset($input['company_name']) ? $input['company_name'] : '', 120);
     $pic = tkt_mkt_clean_text(isset($input['pic_name']) ? $input['pic_name'] : '', 80);
@@ -195,29 +250,95 @@ if ($action === 'lead_save') {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Format email tidak valid.'), 422);
     }
 
-    $allowedStatus = array('New Lead', 'Contacted', 'Site Survey', 'Quotation', 'Won', 'Lost');
-    $status = tkt_mkt_clean_text(isset($input['status']) ? $input['status'] : 'New Lead', 30);
-    if (!in_array($status, $allowedStatus, true)) {
-        $status = 'New Lead';
+    $status = tkt_mkt_normalize_status(isset($input['status']) ? $input['status'] : ($existing !== null ? $existing['status'] : 'New Lead'));
+    $clientType = isset($input['client_type']) && $input['client_type'] === 'Existing Partner'
+        ? 'Existing Partner'
+        : ($existing !== null && !isset($input['client_type']) ? $existing['client_type'] : 'New Candidate');
+    $projectScheme = isset($input['project_scheme']) && $input['project_scheme'] === 'Jasa Pasang Saja'
+        ? 'Jasa Pasang Saja'
+        : ($existing !== null && !isset($input['project_scheme']) ? $existing['project_scheme'] : 'Turnkey A-Z');
+    $branchCount = isset($input['branch_count']) ? (int) $input['branch_count'] : ($existing !== null ? (int) $existing['branch_count'] : 1);
+    if ($branchCount < 1) {
+        $branchCount = 1;
+    }
+    if ($branchCount > 999) {
+        $branchCount = 999;
     }
 
-    $record = array(
+    $blockerReason = tkt_mkt_clean_multiline(isset($input['blocker_reason']) ? $input['blocker_reason'] : ($existing !== null ? $existing['blocker_reason'] : ''), 400);
+    $statusReason = tkt_mkt_clean_multiline(isset($input['status_reason']) ? $input['status_reason'] : '', 400);
+    if ($status === 'Stuck / Lost') {
+        $effectiveReason = $blockerReason !== '' ? $blockerReason : $statusReason;
+        if ($effectiveReason === '') {
+            tkt_mkt_send_json(array('ok' => false, 'error' => 'Alasan / kendala (Reason) wajib diisi saat menandai proyek sebagai Stuck / Lost agar tercatat di laporan manajemen.'), 422);
+        }
+        $blockerReason = $effectiveReason;
+    }
+
+    $actor = !empty($user['full_name']) ? $user['full_name'] : $user['username'];
+    $checklist = $existing !== null ? $existing['checklist'] : array(
+        'followed_up'     => false,
+        'meeting_done'    => false,
+        'site_visit_done' => false,
+        'docs_complete'   => false,
+    );
+    if ($status !== 'New Lead' && $status !== 'Stuck / Lost') {
+        $checklist['followed_up'] = true;
+    }
+    if ($status === 'Dokumentasi & Selesai') {
+        $checklist['docs_complete'] = true;
+    }
+
+    $closedAt = $existing !== null ? $existing['closed_at'] : '';
+    if (tkt_mkt_is_closed_status($status) && $closedAt === '') {
+        $closedAt = date('Y-m-d');
+    } elseif (!tkt_mkt_is_closed_status($status)) {
+        $closedAt = '';
+    }
+
+    $record = tkt_mkt_normalize_lead(array(
         'lead_id'          => $existing !== null ? $existing['lead_id'] : tkt_mkt_new_id('LD'),
         'created_at'       => $existing !== null ? $existing['created_at'] : date('Y-m-d H:i:s'),
-        'source'           => tkt_mkt_clean_text(isset($input['source']) ? $input['source'] : ($existing !== null && isset($existing['source']) ? $existing['source'] : 'manual'), 40),
+        'source'           => tkt_mkt_clean_text(isset($input['source']) ? $input['source'] : ($existing !== null ? $existing['source'] : 'manual'), 40),
+        'client_type'      => $clientType,
         'company_name'     => $company,
+        'site_name'        => tkt_mkt_clean_text(isset($input['site_name']) ? $input['site_name'] : ($existing !== null ? $existing['site_name'] : ''), 120),
+        'site_address'     => tkt_mkt_clean_multiline(isset($input['site_address']) ? $input['site_address'] : ($existing !== null ? $existing['site_address'] : ''), 320),
+        'branch_count'     => $branchCount,
+        'project_scheme'   => $projectScheme,
         'pic_name'         => $pic !== '' ? $pic : 'Bapak/Ibu',
         'email'            => $email,
         'whatsapp'         => $wa,
         'location'         => tkt_mkt_clean_text(isset($input['location']) ? $input['location'] : 'Jabodetabek', 120),
-        'service_category' => tkt_mkt_clean_text(isset($input['service_category']) ? $input['service_category'] : 'Fiber Optic & LAN', 80),
+        'service_category' => tkt_mkt_clean_text(isset($input['service_category']) ? $input['service_category'] : 'Fiber Optic & LAN Cat6/Cat6A', 80),
         'boq_summary'      => tkt_mkt_clean_multiline(isset($input['boq_summary']) ? $input['boq_summary'] : '', 400),
         'status'           => $status,
+        'blocker_reason'   => $blockerReason,
         'next_followup_at' => tkt_mkt_clean_text(isset($input['next_followup_at']) ? $input['next_followup_at'] : date('Y-m-d', strtotime('+3 days')), 20),
-        'last_contact_at'  => $existing !== null && isset($existing['last_contact_at']) ? $existing['last_contact_at'] : '',
+        'last_contact_at'  => $existing !== null ? $existing['last_contact_at'] : '',
+        'closed_at'        => $closedAt,
         'notes'            => tkt_mkt_clean_multiline(isset($input['notes']) ? $input['notes'] : '', 800),
-        'last_wa_draft'    => $existing !== null && isset($existing['last_wa_draft']) ? $existing['last_wa_draft'] : '',
-    );
+        'last_wa_draft'    => $existing !== null ? $existing['last_wa_draft'] : '',
+        'checklist'        => $checklist,
+        'timeline'         => $existing !== null ? $existing['timeline'] : array(),
+        'attachments'      => $existing !== null ? $existing['attachments'] : array(),
+    ));
+
+    if ($existing === null) {
+        tkt_mkt_append_timeline($record, tkt_mkt_make_timeline_entry(
+            $actor,
+            'status_change',
+            $status,
+            'Proyek / prospek dibuat (' . $clientType . ' • ' . $projectScheme . ', ' . $branchCount . ' cabang).' . ($blockerReason !== '' ? ' Kendala: ' . $blockerReason : ''),
+            'Jadwal follow-up awal: ' . ($record['next_followup_at'] !== '' ? $record['next_followup_at'] : 'Segera')
+        ));
+    } elseif ($existing['status'] !== $status || $statusReason !== '') {
+        $tlType = ($status === 'Stuck / Lost') ? 'blocker' : 'status_change';
+        $tlNote = $statusReason !== ''
+            ? $statusReason
+            : (($status === 'Stuck / Lost' && $blockerReason !== '') ? $blockerReason : ('Perubahan tahap: ' . $existing['status'] . ' -> ' . $status));
+        tkt_mkt_append_timeline($record, tkt_mkt_make_timeline_entry($actor, $tlType, $status, $tlNote, ''));
+    }
 
     $score = tkt_mkt_heuristic_lead_score($record);
     $record['ai_score'] = $score['tier'];
@@ -228,7 +349,7 @@ if ($action === 'lead_save') {
 
     if ($saved['mode'] === 'created') {
         tkt_mkt_log('leads', 'INFO', 'Lead baru ditambahkan: ' . $record['company_name'] . ' (' . $record['ai_score'] . ')', $user['username'], $config);
-        tkt_mkt_send_telegram($config, "[Lead Baru - {$record['ai_score']}]\nPT: {$record['company_name']}\nLayanan: {$record['service_category']}\nLokasi: {$record['location']}\nOleh: {$user['username']}");
+        tkt_mkt_send_telegram($config, "[Lead Baru - {$record['ai_score']}]\nPT: {$record['company_name']}\nTipe: {$record['client_type']} ({$record['project_scheme']})\nLayanan: {$record['service_category']}\nLokasi: {$record['location']}\nOleh: {$user['username']}");
         tkt_mkt_push_gas_webhook($config, 'lead_upsert', $record);
     } else {
         tkt_mkt_log('leads', 'INFO', 'Lead diperbarui: ' . $record['lead_id'] . ' -> ' . $record['status'], $user['username'], $config);
@@ -243,9 +364,218 @@ if ($action === 'lead_delete') {
     if ($leadId === '') {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'lead_id wajib diisi.'), 400);
     }
+    $existing = tkt_mkt_find_item('leads', 'lead_id', $leadId);
+    if ($existing !== null && !empty($existing['attachments']) && is_array($existing['attachments'])) {
+        foreach ($existing['attachments'] as $att) {
+            if (!empty($att['filename'])) {
+                tkt_mkt_delete_attachment_file($leadId, $att['filename']);
+            }
+        }
+    }
     $res = tkt_mkt_delete_item('leads', 'lead_id', $leadId);
     tkt_mkt_log('leads', 'INFO', 'Lead dihapus: ' . $leadId, $user['username'], $config);
     tkt_mkt_send_json(array('ok' => true, 'deleted' => $res['deleted']), 200);
+}
+
+if ($action === 'lead_status_move') {
+    $leadId = tkt_mkt_clean_text(isset($input['lead_id']) ? $input['lead_id'] : '', 40);
+    $rawLead = $leadId !== '' ? tkt_mkt_find_item('leads', 'lead_id', $leadId) : null;
+    if ($rawLead === null) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Proyek / lead tidak ditemukan.'), 404);
+    }
+    $lead = tkt_mkt_normalize_lead($rawLead);
+    $newStatus = tkt_mkt_normalize_status(isset($input['status']) ? $input['status'] : $lead['status']);
+    $reason = tkt_mkt_clean_multiline(isset($input['reason']) ? $input['reason'] : '', 600);
+    $nextStep = tkt_mkt_clean_text(isset($input['next_step']) ? $input['next_step'] : '', 240);
+
+    if ($newStatus === 'Stuck / Lost' && $reason === '') {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Wajib isi alasan kendala / penyebab gagal (Reason) saat memindahkan ke Stuck / Lost.'), 422);
+    }
+
+    $prevStatus = $lead['status'];
+    $lead['status'] = $newStatus;
+    if ($newStatus === 'Stuck / Lost') {
+        $lead['blocker_reason'] = $reason;
+    } elseif ($reason !== '' && $newStatus !== 'Dokumentasi & Selesai') {
+        $lead['blocker_reason'] = '';
+    }
+    if (tkt_mkt_is_closed_status($newStatus) && $lead['closed_at'] === '') {
+        $lead['closed_at'] = date('Y-m-d');
+    } elseif (!tkt_mkt_is_closed_status($newStatus)) {
+        $lead['closed_at'] = '';
+    }
+    if ($newStatus !== 'New Lead' && $newStatus !== 'Stuck / Lost') {
+        $lead['checklist']['followed_up'] = true;
+    }
+    if ($newStatus === 'Dokumentasi & Selesai') {
+        $lead['checklist']['docs_complete'] = true;
+    }
+
+    $actor = !empty($user['full_name']) ? $user['full_name'] : $user['username'];
+    $tlType = ($newStatus === 'Stuck / Lost') ? 'blocker' : 'status_change';
+    $tlReason = $reason !== '' ? $reason : ('Status dipindah dari ' . $prevStatus . ' ke ' . $newStatus);
+    tkt_mkt_append_timeline($lead, tkt_mkt_make_timeline_entry($actor, $tlType, $newStatus, $tlReason, $nextStep));
+
+    tkt_mkt_upsert_item('leads', 'lead_id', $lead, false);
+    tkt_mkt_log('leads', 'INFO', 'Tahap proyek ' . $leadId . ' -> ' . $newStatus, $user['username'], $config);
+    tkt_mkt_push_gas_webhook($config, 'lead_upsert', $lead);
+    tkt_mkt_send_json(array('ok' => true, 'item' => $lead), 200);
+}
+
+if ($action === 'lead_checklist_save') {
+    $leadId = tkt_mkt_clean_text(isset($input['lead_id']) ? $input['lead_id'] : '', 40);
+    $rawLead = $leadId !== '' ? tkt_mkt_find_item('leads', 'lead_id', $leadId) : null;
+    if ($rawLead === null) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Proyek / lead tidak ditemukan.'), 404);
+    }
+    $lead = tkt_mkt_normalize_lead($rawLead);
+    $cl = isset($input['checklist']) && is_array($input['checklist']) ? $input['checklist'] : array();
+    foreach (array('followed_up', 'meeting_done', 'site_visit_done', 'docs_complete') as $k) {
+        if (array_key_exists($k, $cl)) {
+            $lead['checklist'][$k] = !empty($cl[$k]);
+        }
+    }
+    tkt_mkt_upsert_item('leads', 'lead_id', $lead, false);
+    tkt_mkt_log('leads', 'INFO', 'Checklist proyek diperbarui: ' . $leadId, $user['username'], $config);
+    tkt_mkt_send_json(array('ok' => true, 'item' => $lead), 200);
+}
+
+if ($action === 'lead_timeline_add') {
+    $leadId = tkt_mkt_clean_text(isset($input['lead_id']) ? $input['lead_id'] : '', 40);
+    $rawLead = $leadId !== '' ? tkt_mkt_find_item('leads', 'lead_id', $leadId) : null;
+    if ($rawLead === null) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Proyek / lead tidak ditemukan.'), 404);
+    }
+    $lead = tkt_mkt_normalize_lead($rawLead);
+    $type = tkt_mkt_clean_text(isset($input['type']) ? $input['type'] : 'site_visit', 24);
+    $reason = tkt_mkt_clean_multiline(isset($input['reason']) ? $input['reason'] : '', 700);
+    $nextStep = tkt_mkt_clean_text(isset($input['next_step']) ? $input['next_step'] : '', 240);
+    $nextFollowup = tkt_mkt_clean_text(isset($input['next_followup_at']) ? $input['next_followup_at'] : '', 20);
+    $statusToRaw = tkt_mkt_clean_text(isset($input['status_to']) ? $input['status_to'] : '', 30);
+
+    if ($reason === '') {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Catatan kunjungan / alasan (Reason) wajib diisi agar tim tidak mengulang pertanyaan ke klien.'), 422);
+    }
+
+    $statusTo = '';
+    if ($statusToRaw !== '') {
+        $statusTo = tkt_mkt_normalize_status($statusToRaw);
+        $lead['status'] = $statusTo;
+        if ($statusTo === 'Stuck / Lost') {
+            $lead['blocker_reason'] = $reason;
+        }
+        if (tkt_mkt_is_closed_status($statusTo) && $lead['closed_at'] === '') {
+            $lead['closed_at'] = date('Y-m-d');
+        } elseif (!tkt_mkt_is_closed_status($statusTo)) {
+            $lead['closed_at'] = '';
+        }
+    } elseif ($type === 'blocker') {
+        $lead['blocker_reason'] = $reason;
+    }
+
+    if ($type === 'followup') {
+        $lead['checklist']['followed_up'] = true;
+        $lead['last_contact_at'] = date('Y-m-d H:i:s');
+    } elseif ($type === 'meeting') {
+        $lead['checklist']['followed_up'] = true;
+        $lead['checklist']['meeting_done'] = true;
+        $lead['last_contact_at'] = date('Y-m-d H:i:s');
+    } elseif ($type === 'site_visit') {
+        $lead['checklist']['followed_up'] = true;
+        $lead['checklist']['site_visit_done'] = true;
+        $lead['last_contact_at'] = date('Y-m-d H:i:s');
+    }
+
+    if ($nextFollowup !== '') {
+        $lead['next_followup_at'] = $nextFollowup;
+    }
+
+    $actor = !empty($user['full_name']) ? $user['full_name'] : $user['username'];
+    tkt_mkt_append_timeline($lead, tkt_mkt_make_timeline_entry($actor, $type, $statusTo, $reason, $nextStep));
+
+    tkt_mkt_upsert_item('leads', 'lead_id', $lead, false);
+    tkt_mkt_log('leads', 'INFO', 'Riwayat ' . $type . ' ditambahkan pada ' . $leadId, $user['username'], $config);
+    tkt_mkt_push_gas_webhook($config, 'lead_upsert', $lead);
+    tkt_mkt_send_json(array('ok' => true, 'item' => $lead), 200);
+}
+
+if ($action === 'doc_add_link') {
+    $leadId = tkt_mkt_clean_text(isset($input['lead_id']) ? $input['lead_id'] : '', 40);
+    $rawLead = $leadId !== '' ? tkt_mkt_find_item('leads', 'lead_id', $leadId) : null;
+    if ($rawLead === null) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Data site / proyek tidak ditemukan.'), 404);
+    }
+
+    $parsed = tkt_mkt_parse_embed_link(isset($input['url']) ? $input['url'] : '');
+    if (empty($parsed['ok'])) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => $parsed['error']), 422);
+    }
+
+    $lead = tkt_mkt_normalize_lead($rawLead);
+    $actor = !empty($user['full_name']) ? $user['full_name'] : $user['username'];
+    $title = tkt_mkt_clean_text(isset($input['title']) ? $input['title'] : '', 120);
+    if ($title === '') {
+        $title = $parsed['provider'] . ' — Dokumentasi Lapangan';
+    }
+    $caption = tkt_mkt_clean_text(isset($input['caption']) ? $input['caption'] : '', 300);
+
+    $att = array(
+        'doc_id'       => tkt_mkt_new_id('LNK'),
+        'kind'         => 'link',
+        'provider'     => $parsed['provider'],
+        'preview_mode' => $parsed['preview_mode'],
+        'title'        => $title,
+        'caption'      => $caption,
+        'filename'     => '',
+        'orig_name'    => '',
+        'mime'         => 'text/uri-list',
+        'size_bytes'   => 0,
+        'external_url' => $parsed['external_url'],
+        'embed_url'    => $parsed['embed_url'],
+        'uploaded_by'  => tkt_mkt_clean_text($actor, 60),
+        'uploaded_at'  => date('Y-m-d H:i:s'),
+    );
+
+    array_unshift($lead['attachments'], $att);
+    tkt_mkt_append_timeline($lead, tkt_mkt_make_timeline_entry(
+        $actor,
+        'doc_upload',
+        '',
+        'Menambahkan link dokumentasi (' . $att['provider'] . '): ' . $att['title'],
+        ''
+    ));
+
+    tkt_mkt_upsert_item('leads', 'lead_id', $lead, false);
+    tkt_mkt_log('documents', 'INFO', 'Link dokumentasi (' . $att['provider'] . ') ditambahkan ke ' . $lead['lead_id'], $user['username'], $config);
+    tkt_mkt_send_json(array('ok' => true, 'attachment' => $att, 'item' => $lead), 200);
+}
+
+if ($action === 'doc_delete') {
+    $leadId = tkt_mkt_clean_text(isset($input['lead_id']) ? $input['lead_id'] : '', 40);
+    $docId = tkt_mkt_clean_text(isset($input['doc_id']) ? $input['doc_id'] : '', 40);
+    $rawLead = $leadId !== '' ? tkt_mkt_find_item('leads', 'lead_id', $leadId) : null;
+    if ($rawLead === null) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Data site / proyek tidak ditemukan.'), 404);
+    }
+
+    $lead = tkt_mkt_normalize_lead($rawLead);
+    $remaining = array();
+    $deleted = false;
+    foreach ($lead['attachments'] as $att) {
+        if (isset($att['doc_id']) && $att['doc_id'] === $docId) {
+            if (!empty($att['filename'])) {
+                tkt_mkt_delete_attachment_file($lead['lead_id'], $att['filename']);
+            }
+            $deleted = true;
+            continue;
+        }
+        $remaining[] = $att;
+    }
+
+    $lead['attachments'] = $remaining;
+    tkt_mkt_upsert_item('leads', 'lead_id', $lead, false);
+    tkt_mkt_log('documents', 'INFO', 'Dokumentasi dihapus dari ' . $leadId . ': ' . $docId, $user['username'], $config);
+    tkt_mkt_send_json(array('ok' => true, 'deleted' => $deleted, 'item' => $lead), 200);
 }
 
 if ($action === 'lead_score_draft') {
@@ -290,11 +620,15 @@ if ($action === 'lead_send_email') {
         tkt_mkt_send_json(array('ok' => false, 'error' => $mailRes['error']), 500);
     }
 
+    $lead = tkt_mkt_normalize_lead($lead);
     $lead['last_contact_at'] = date('Y-m-d H:i:s');
+    $lead['checklist']['followed_up'] = true;
     if ($lead['status'] === 'New Lead') {
         $lead['status'] = 'Contacted';
     }
     $lead['next_followup_at'] = date('Y-m-d', strtotime('+3 days'));
+    $actor = !empty($user['full_name']) ? $user['full_name'] : $user['username'];
+    tkt_mkt_append_timeline($lead, tkt_mkt_make_timeline_entry($actor, 'followup', $lead['status'], 'Email penawaran/follow-up terkirim: ' . $subject, 'Jadwal follow-up berikutnya: ' . $lead['next_followup_at']));
     tkt_mkt_upsert_item('leads', 'lead_id', $lead, false);
     tkt_mkt_log('mailer', 'INFO', 'Email human-approved terkirim ke lead ' . $leadId, $user['username'], $config);
     tkt_mkt_send_json(array('ok' => true, 'item' => $lead), 200);
@@ -794,10 +1128,11 @@ if ($action === 'research_promote_lead') {
     $phone = !empty($account['phones_found'][0]) ? $account['phones_found'][0] : '';
     $loc = !empty($account['locations_found'][0]) ? $account['locations_found'][0] : 'Indonesia';
 
-    $leadRecord = array(
+    $leadRecord = tkt_mkt_normalize_lead(array(
         'lead_id'          => tkt_mkt_new_id('LD'),
         'created_at'       => date('Y-m-d H:i:s'),
         'source'           => 'research_ai',
+        'client_type'      => 'New Candidate',
         'company_name'     => $account['company_name'],
         'pic_name'         => !empty($account['decision_maker_roles'][0]) ? $account['decision_maker_roles'][0] : 'Tim IT / GA',
         'email'            => $email,
@@ -812,7 +1147,9 @@ if ($action === 'research_promote_lead') {
         'last_wa_draft'    => '',
         'ai_score'         => ($account['icp_score'] >= 75) ? 'High' : (($account['icp_score'] >= 55) ? 'Medium' : 'Low'),
         'score_numeric'    => (int) $account['icp_score'],
-    );
+    ));
+    $actor = !empty($user['full_name']) ? $user['full_name'] : $user['username'];
+    tkt_mkt_append_timeline($leadRecord, tkt_mkt_make_timeline_entry($actor, 'status_change', 'New Lead', 'Dipromosikan dari Riset AI (ICP ' . $account['icp_score'] . '/100).', 'Hubungi PIC & jadwalkan perkenalan / Free Site Survey'));
 
     tkt_mkt_upsert_item('leads', 'lead_id', $leadRecord, true);
     $account['status'] = 'Promoted CRM';
@@ -1002,16 +1339,57 @@ if ($action === 'user_toggle') {
 tkt_mkt_send_json(array('ok' => false, 'error' => 'Action tidak dikenal.'), 400);
 
 /* ============================================================================
+ * STREAMING DOKUMENTASI TERPROTEKSI LOGIN (MINI-GDRIVE INTERNAL)
+ * ============================================================================ */
+
+function tkt_mkt_handle_doc_view($user)
+{
+    $leadId = isset($_GET['lead_id']) ? tkt_mkt_clean_text($_GET['lead_id'], 40) : '';
+    $docId = isset($_GET['doc_id']) ? tkt_mkt_clean_text($_GET['doc_id'], 40) : '';
+    $download = isset($_GET['download']) && $_GET['download'] === '1';
+
+    $rawLead = $leadId !== '' ? tkt_mkt_find_item('leads', 'lead_id', $leadId) : null;
+    if ($rawLead === null) {
+        http_response_code(404);
+        exit('Lead not found');
+    }
+
+    $lead = tkt_mkt_normalize_lead($rawLead);
+    $foundAtt = null;
+    foreach ($lead['attachments'] as $att) {
+        if (isset($att['doc_id']) && $att['doc_id'] === $docId) {
+            $foundAtt = $att;
+            break;
+        }
+    }
+    if ($foundAtt === null || empty($foundAtt['filename'])) {
+        http_response_code(404);
+        exit('Document not found');
+    }
+
+    tkt_mkt_stream_attachment($lead['lead_id'], $foundAtt, $download);
+}
+
+/* ============================================================================
  * EKSPOR CSV (MICROSOFT EXCEL & GOOGLE SHEETS READY)
  * ============================================================================ */
 
 function tkt_mkt_handle_export_csv($user)
 {
     $module = isset($_GET['module']) ? trim((string) $_GET['module']) : 'leads';
+    $period = isset($_GET['period']) ? preg_replace('/[^0-9\-]/', '', trim((string) $_GET['period'])) : '';
+    $clientTypeFilter = isset($_GET['client_type']) ? trim((string) $_GET['client_type']) : '';
+
     $schemas = array(
         'leads' => array(
             'store' => 'leads',
-            'cols'  => array('lead_id', 'created_at', 'source', 'company_name', 'pic_name', 'email', 'whatsapp', 'location', 'service_category', 'boq_summary', 'ai_score', 'score_numeric', 'status', 'next_followup_at', 'last_contact_at', 'notes'),
+            'cols'  => array(
+                'lead_id', 'created_at', 'client_type', 'source', 'company_name', 'site_name', 'site_address',
+                'branch_count', 'project_scheme', 'pic_name', 'email', 'whatsapp', 'location',
+                'service_category', 'boq_summary', 'ai_score', 'score_numeric', 'status',
+                'blocker_reason', 'checklist_progress', 'docs_count', 'docs_complete',
+                'last_timeline_note', 'next_followup_at', 'last_contact_at', 'closed_at', 'notes'
+            ),
         ),
         'pricing' => array(
             'store' => 'pricing',
@@ -1045,8 +1423,37 @@ function tkt_mkt_handle_export_csv($user)
     }
 
     $spec = $schemas[$module];
-    $rows = tkt_mkt_read_json($spec['store'], array());
-    $filename = 'teknotama_' . $module . '_' . date('Ymd_His') . '.csv';
+    $rawRows = tkt_mkt_read_json($spec['store'], array());
+    $rows = array();
+
+    if ($module === 'leads') {
+        foreach ($rawRows as $r) {
+            $norm = tkt_mkt_normalize_lead($r);
+            if ($period !== '' && strpos((string) $norm['created_at'], $period) !== 0) {
+                continue;
+            }
+            if ($clientTypeFilter !== '' && $clientTypeFilter !== 'all' && $norm['client_type'] !== $clientTypeFilter) {
+                continue;
+            }
+            $cl = $norm['checklist'];
+            $doneSteps = (int) !empty($cl['followed_up']) + (int) !empty($cl['meeting_done']) + (int) !empty($cl['site_visit_done']) + (int) !empty($cl['docs_complete']);
+            $lastNote = '';
+            if (!empty($norm['timeline']) && isset($norm['timeline'][0]['reason'])) {
+                $t0 = $norm['timeline'][0];
+                $lastNote = '[' . (isset($t0['created_at']) ? $t0['created_at'] : '') . '] ' . $t0['reason'];
+            }
+            $norm['checklist_progress'] = $doneSteps . '/4';
+            $norm['docs_count'] = count($norm['attachments']);
+            $norm['docs_complete'] = !empty($cl['docs_complete']) ? 'LENGKAP' : 'BELUM';
+            $norm['last_timeline_note'] = $lastNote;
+            $rows[] = $norm;
+        }
+    } else {
+        $rows = $rawRows;
+    }
+
+    $suffix = $period !== '' ? ('_' . $period) : '';
+    $filename = 'teknotama_' . $module . $suffix . '_' . date('Ymd_His') . '.csv';
 
     header('X-Robots-Tag: noindex, nofollow, noarchive');
     header('Content-Type: text/csv; charset=UTF-8');
@@ -1072,5 +1479,5 @@ function tkt_mkt_handle_export_csv($user)
         fputcsv($out, $line);
     }
     fclose($out);
-    tkt_mkt_log('export', 'INFO', 'Ekspor CSV modul ' . $module . ' (' . count($rows) . ' baris)', $user['username'], null);
+    tkt_mkt_log('export', 'INFO', 'Ekspor CSV modul ' . $module . ($period !== '' ? ' (' . $period . ')' : '') . ' (' . count($rows) . ' baris)', $user['username'], null);
 }
