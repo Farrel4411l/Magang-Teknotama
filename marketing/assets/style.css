@@ -9,7 +9,7 @@
 
 html, body {
     max-width: 100%;
-    overflow-x: hidden;
+    overflow-x: clip;
 }
 
 .tkt-card {
@@ -65,6 +65,80 @@ html, body {
     color: #ffffff;
 }
 
+/* AI Markdown Formatting (Tanpa Asterisk Mentah) */
+.ai-markdown p {
+    margin-bottom: 0.5rem;
+}
+
+.ai-markdown p:last-child {
+    margin-bottom: 0;
+}
+
+.ai-markdown ul,
+.ai-markdown ol {
+    margin: 0.4rem 0 0.65rem 1.25rem;
+    padding: 0;
+}
+
+.ai-markdown ul {
+    list-style-type: disc;
+}
+
+.ai-markdown ol {
+    list-style-type: decimal;
+}
+
+.ai-markdown li {
+    margin-bottom: 0.35rem;
+}
+
+.ai-markdown strong {
+    font-weight: 700;
+}
+
+.ai-markdown h4 {
+    font-weight: 800;
+    margin: 0.85rem 0 0.35rem;
+}
+
+.ai-markdown h4:first-child {
+    margin-top: 0;
+}
+
+.ai-markdown-dark h4 {
+    color: #f87171;
+    font-size: 0.8125rem;
+}
+
+.ai-markdown-dark strong {
+    color: #ffffff;
+}
+
+.ai-markdown-dark code {
+    background: rgba(239, 68, 68, 0.18);
+    color: #fca5a5;
+    padding: 0.1rem 0.35rem;
+    border-radius: 0.3rem;
+    font-size: 0.85em;
+}
+
+.ai-markdown-light h4 {
+    color: #d9141d;
+    font-size: 0.875rem;
+}
+
+.ai-markdown-light strong {
+    color: #0f172a;
+}
+
+.ai-markdown-light code {
+    background: #fee2e2;
+    color: #991b1b;
+    padding: 0.1rem 0.35rem;
+    border-radius: 0.3rem;
+    font-size: 0.85em;
+}
+
 @media print {
     .no-print,
     aside,
@@ -76,6 +150,10 @@ html, body {
     body {
         background: #ffffff !important;
         color: #0f172a !important;
+    }
+
+    .lg\:pl-64 {
+        padding-left: 0 !important;
     }
 
     .print-area {

@@ -59,6 +59,80 @@
         return /^https?:\/\//i.test(raw) ? raw : '#';
     }
 
+    function renderSafeMarkdown(rawText) {
+        const escaped = escapeHtml(rawText);
+        const lines = escaped.split(/\r?\n/);
+        let html = '';
+        let inUl = false;
+        let inOl = false;
+
+        function closeLists() {
+            if (inUl) {
+                html += '</ul>';
+                inUl = false;
+            }
+            if (inOl) {
+                html += '</ol>';
+                inOl = false;
+            }
+        }
+
+        function formatInline(line) {
+            let out = line
+                .replace(/\*\*([\s\S]+?)\*\*/g, '<strong>$1</strong>')
+                .replace(/(^|[\s(>])\*([^*\n]+?)\*(?=[\s.,;:!?<)]|$)/g, '$1<em>$2</em>')
+                .replace(/`([^`]+)`/g, '<code>$1</code>');
+            return out.replace(/\*\*/g, '');
+        }
+
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i].trim();
+            if (line === '') {
+                closeLists();
+                continue;
+            }
+            if (/^[-*_]{3,}$/.test(line)) {
+                closeLists();
+                html += '<hr class="border-slate-700/50 my-2">';
+            } else if (/^#{1,4}\s+/.test(line)) {
+                closeLists();
+                html += '<h4>' + formatInline(line.replace(/^#{1,4}\s+/, '')) + '</h4>';
+            } else if (/^\*\*[^*]+\*\*$/.test(line)) {
+                closeLists();
+                html += '<h4>' + formatInline(line.slice(2, -2)) + '</h4>';
+            } else if (/^[-*•]\s+/.test(line)) {
+                if (inOl) {
+                    html += '</ol>';
+                    inOl = false;
+                }
+                if (!inUl) {
+                    html += '<ul>';
+                    inUl = true;
+                }
+                html += '<li>' + formatInline(line.replace(/^[-*•]\s+/, '')) + '</li>';
+            } else if (/^\d+\.\s+/.test(line)) {
+                const olMatch = line.match(/^(\d+)\.\s+(.*)$/);
+                const startNum = olMatch ? parseInt(olMatch[1], 10) : 1;
+                const itemText = olMatch ? olMatch[2] : line;
+                if (inUl) {
+                    html += '</ul>';
+                    inUl = false;
+                }
+                if (!inOl) {
+                    html += startNum > 1 ? '<ol start="' + startNum + '">' : '<ol>';
+                    inOl = true;
+                }
+                html += '<li>' + formatInline(itemText) + '</li>';
+            } else {
+                closeLists();
+                html += '<p>' + formatInline(line) + '</p>';
+            }
+        }
+
+        closeLists();
+        return html || '<p>' + escaped + '</p>';
+    }
+
     function formatIdr(num) {
         const val = Number(num) || 0;
         return 'Rp ' + val.toLocaleString('id-ID');
@@ -446,11 +520,13 @@
             + '</div>'
             + '<div>'
             + '<div class="flex items-center justify-between mb-1"><strong class="text-slate-900">1. Draf Artikel Studi Kasus (SEO)</strong><button type="button" data-action="copy-text" data-target="cs-article-raw" class="text-[11px] font-bold text-[#d9141d] hover:underline no-print">Salin Artikel</button></div>'
-            + '<pre id="cs-article-raw" class="whitespace-pre-wrap font-sans bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-slate-700 leading-relaxed">' + escapeHtml(current.seo_article_draft) + '</pre>'
+            + '<div class="ai-markdown ai-markdown-light bg-slate-50 border border-slate-200 rounded-xl p-4 text-slate-700 leading-relaxed">' + renderSafeMarkdown(current.seo_article_draft) + '</div>'
+            + '<textarea id="cs-article-raw" class="hidden" readonly>' + escapeHtml(current.seo_article_draft) + '</textarea>'
             + '</div>'
             + '<div>'
             + '<div class="flex items-center justify-between mb-1"><strong class="text-slate-900">2. Outline Proposal / Portofolio</strong><button type="button" data-action="copy-text" data-target="cs-proposal-raw" class="text-[11px] font-bold text-[#d9141d] hover:underline no-print">Salin Proposal</button></div>'
-            + '<pre id="cs-proposal-raw" class="whitespace-pre-wrap font-sans bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-slate-700 leading-relaxed">' + escapeHtml(current.proposal_outline) + '</pre>'
+            + '<div class="ai-markdown ai-markdown-light bg-slate-50 border border-slate-200 rounded-xl p-4 text-slate-700 leading-relaxed">' + renderSafeMarkdown(current.proposal_outline) + '</div>'
+            + '<textarea id="cs-proposal-raw" class="hidden" readonly>' + escapeHtml(current.proposal_outline) + '</textarea>'
             + '</div>'
             + '</div>';
 
@@ -1083,10 +1159,10 @@
 
         document.getElementById('btn-run-funnel-coach').addEventListener('click', async function () {
             const outBox = document.getElementById('funnel-coach-output');
-            if (outBox) { outBox.textContent = 'Menganalisa metrik funnel...'; }
+            if (outBox) { outBox.innerHTML = '<p class="text-slate-400">Menganalisa metrik funnel...</p>'; }
             try {
                 const res = await apiPost('funnel_ai_coach', {});
-                if (outBox) { outBox.textContent = res.coach.advice || ''; }
+                if (outBox) { outBox.innerHTML = renderSafeMarkdown(res.coach.advice || ''); }
                 showToast('Analisa AI Funnel selesai.');
             } catch (err) {
                 showToast(err.message, true);
@@ -1189,7 +1265,8 @@
                 } else if (action === 'copy-text') {
                     const target = document.getElementById(btn.getAttribute('data-target'));
                     if (target && navigator.clipboard) {
-                        await navigator.clipboard.writeText(target.textContent);
+                        const rawText = typeof target.value === 'string' ? target.value : target.textContent;
+                        await navigator.clipboard.writeText(rawText);
                         showToast('Teks berhasil disalin ke clipboard.');
                     }
                 } else if (action === 'user-toggle') {

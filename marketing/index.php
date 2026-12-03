@@ -42,15 +42,15 @@ $esc = function ($val) {
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
-    <link rel="stylesheet" href="./assets/style.css?v=20261124">
+    <link rel="stylesheet" href="./assets/style.css?v=20261203">
 </head>
-<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col lg:flex-row">
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
 
     <!-- Mobile Overlay -->
     <div id="mobile-sidebar-backdrop" class="hidden fixed inset-0 bg-slate-950/60 z-40 lg:hidden"></div>
 
     <!-- Sidebar Dark Corporate -->
-    <aside id="portal-sidebar" class="fixed lg:sticky top-0 left-0 z-50 lg:z-30 h-screen w-64 bg-[#090d16] text-slate-100 border-r border-slate-800/80 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 flex-shrink-0 no-print">
+    <aside id="portal-sidebar" class="fixed inset-y-0 left-0 z-50 lg:z-30 h-screen w-64 bg-[#090d16] text-slate-100 border-r border-slate-800/80 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 flex-shrink-0 no-print">
         <div class="p-5 border-b border-slate-800/80 flex items-center justify-between gap-2">
             <div class="flex items-center gap-3 min-w-0">
                 <img src="./assets/favicon.svg" alt="Teknotama" class="w-9 h-9 rounded-xl flex-shrink-0">
@@ -136,7 +136,7 @@ $esc = function ($val) {
     </aside>
 
     <!-- Main Content Shell -->
-    <div class="flex-1 min-w-0 flex flex-col">
+    <div class="flex-1 min-w-0 flex flex-col lg:pl-64">
         <!-- Top Header -->
         <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3 no-print">
             <div class="flex items-center gap-3 min-w-0">
@@ -720,7 +720,7 @@ $esc = function ($val) {
                                 </div>
                                 <button id="btn-run-funnel-coach" type="button" class="px-3 py-1.5 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold">Analisa AI</button>
                             </div>
-                            <pre id="funnel-coach-output" class="whitespace-pre-wrap font-sans text-xs text-slate-300 leading-relaxed bg-slate-900/90 border border-slate-800 rounded-xl p-3.5">Klik "Analisa AI" untuk membaca bottleneck konversi funnel saat ini dan prioritas aksi minggu ini.</pre>
+                            <div id="funnel-coach-output" class="ai-markdown ai-markdown-dark text-xs text-slate-200 leading-relaxed bg-slate-900/90 border border-slate-800 rounded-xl p-4">Klik "Analisa AI" untuk membaca bottleneck konversi funnel saat ini dan prioritas aksi minggu ini.</div>
                         </div>
                     </div>
                 </div>
@@ -959,6 +959,6 @@ $esc = function ($val) {
     <!-- Toast Notification -->
     <div id="toast-container" class="hidden fixed bottom-5 right-5 z-[60] bg-[#090d16] text-white border border-red-500/60 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold no-print"></div>
 
-    <script src="./assets/app.js?v=20261126b" defer></script>
+    <script src="./assets/app.js?v=20261203" defer></script>
 </body>
 </html>

@@ -58,6 +58,16 @@ function tkt_mkt_clean_ai_text($text)
     return trim((string) $clean);
 }
 
+function tkt_mkt_strip_markdown_plain($text)
+{
+    $clean = trim((string) $text);
+    $clean = preg_replace('/^#{1,6}\s+/m', '', $clean);
+    $clean = preg_replace('/\*\*(.+?)\*\*/s', '$1', $clean);
+    $clean = str_replace('**', '', $clean);
+    $clean = preg_replace('/`([^`]+)`/', '$1', $clean);
+    return trim((string) $clean);
+}
+
 function tkt_mkt_scrub_pii_patterns($text)
 {
     $out = (string) $text;
@@ -344,10 +354,10 @@ function tkt_mkt_ai_score_and_draft($config, $business, $lead)
         'ai_score'              => $scoring['tier'],
         'score_numeric'         => $scoring['score'],
         'score_reasons'         => $scoring['reasons'],
-        'email_subject'         => tkt_mkt_unmask_pii_text(isset($parsed['email_subject']) ? $parsed['email_subject'] : '', $piiMap),
-        'email_body'            => tkt_mkt_unmask_pii_text(isset($parsed['email_body']) ? $parsed['email_body'] : '', $piiMap),
-        'wa_draft'              => tkt_mkt_unmask_pii_text(isset($parsed['wa_draft']) ? $parsed['wa_draft'] : '', $piiMap),
-        'next_step_tip'         => tkt_mkt_unmask_pii_text(isset($parsed['next_step_tip']) ? $parsed['next_step_tip'] : '', $piiMap),
+        'email_subject'         => tkt_mkt_strip_markdown_plain(tkt_mkt_unmask_pii_text(isset($parsed['email_subject']) ? $parsed['email_subject'] : '', $piiMap)),
+        'email_body'            => tkt_mkt_strip_markdown_plain(tkt_mkt_unmask_pii_text(isset($parsed['email_body']) ? $parsed['email_body'] : '', $piiMap)),
+        'wa_draft'              => tkt_mkt_strip_markdown_plain(tkt_mkt_unmask_pii_text(isset($parsed['wa_draft']) ? $parsed['wa_draft'] : '', $piiMap)),
+        'next_step_tip'         => tkt_mkt_strip_markdown_plain(tkt_mkt_unmask_pii_text(isset($parsed['next_step_tip']) ? $parsed['next_step_tip'] : '', $piiMap)),
         'masked_prompt_preview' => $maskedPreview,
         'engine'                => $usedEngine,
         'model'                 => $usedModel,
@@ -412,8 +422,8 @@ function tkt_mkt_ai_outbound_draft($config, $business, $prospect)
     }
 
     return array(
-        'subject'               => tkt_mkt_unmask_pii_text(isset($parsed['subject']) ? $parsed['subject'] : '', $piiMap),
-        'body'                  => tkt_mkt_unmask_pii_text(isset($parsed['body']) ? $parsed['body'] : '', $piiMap),
+        'subject'               => tkt_mkt_strip_markdown_plain(tkt_mkt_unmask_pii_text(isset($parsed['subject']) ? $parsed['subject'] : '', $piiMap)),
+        'body'                  => tkt_mkt_strip_markdown_plain(tkt_mkt_unmask_pii_text(isset($parsed['body']) ? $parsed['body'] : '', $piiMap)),
         'masked_prompt_preview' => $maskedPreview,
         'engine'                => $usedEngine,
         'model'                 => $usedModel,
