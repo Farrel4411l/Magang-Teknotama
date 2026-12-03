@@ -204,6 +204,8 @@ function tkt_mkt_load_config()
         'telegram_chat_id'     => '',
         'gas_webhook_url'      => '',
         'gas_shared_secret'    => '',
+        'gdrive_folder_url'    => '',
+        'gsheet_url'           => '',
         'outbound_daily_limit' => 25,
         'parent_secrets_found' => false,
     );
@@ -264,6 +266,8 @@ function tkt_mkt_load_config()
             'telegram_chat_id',
             'gas_webhook_url',
             'gas_shared_secret',
+            'gdrive_folder_url',
+            'gsheet_url',
             'outbound_daily_limit',
             'email_reply_to',
             'alert_email_to',

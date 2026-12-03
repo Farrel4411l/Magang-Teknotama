@@ -249,6 +249,7 @@ $esc = function ($val) {
                         <div class="tkt-card rounded-2xl p-5 space-y-3">
                             <h2 class="text-sm font-extrabold text-slate-950">Status Integrasi Sistem</h2>
                             <div id="overview-integration-badges" class="space-y-2 text-xs"></div>
+                            <div id="overview-workspace-links" class="hidden pt-2 border-t border-slate-100 flex flex-wrap gap-2"></div>
                         </div>
                     </div>
                 </div>
@@ -620,7 +621,15 @@ $esc = function ($val) {
                                 </div>
                             </div>
                             <div>
-                                <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Link Otomatisasi Google Sheets (Opsional)</label>
+                                <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Link Folder Arsip Google Drive Kantor (Opsional)</label>
+                                <input id="int-gdrive-folder" type="url" readonly data-no-autofill="1" autocomplete="off" placeholder="https://drive.google.com/drive/folders/..." class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Link Google Sheet CRM Kantor (Opsional)</label>
+                                <input id="int-gsheet-url" type="url" readonly data-no-autofill="1" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/.../edit" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Link Otomatisasi Google Sheets Web App (Opsional)</label>
                                 <input id="int-gas-url" type="url" readonly data-no-autofill="1" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                                 <p class="text-[10px] text-slate-400 mt-1">Isi hanya jika memakai skrip sinkronisasi otomatis Google Sheets (<code>gas/Code.gs</code>). Jika kosong, ekspor Excel/CSV tetap berjalan penuh.</p>
                             </div>
@@ -1087,6 +1096,7 @@ $esc = function ($val) {
 
                 <!-- PANEL A: MINI-GDRIVE DOKUMENTASI LAPANGAN -->
                 <div id="sd-panel-docs" class="space-y-4">
+                    <div id="sd-workspace-drive-banner" class="hidden rounded-2xl bg-blue-50 border border-blue-200 p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs"></div>
                     <div class="grid md:grid-cols-2 gap-4">
                         <!-- Direct File Upload (Auto-compress foto) -->
                         <form id="sd-upload-form" class="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-2.5">
@@ -1365,6 +1375,6 @@ $esc = function ($val) {
     <!-- Toast Notification -->
     <div id="toast-container" class="hidden fixed bottom-5 right-5 z-[60] bg-[#090d16] text-white border border-red-500/60 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold no-print"></div>
 
-    <script src="./assets/app.js?v=20261203c" defer></script>
+    <script src="./assets/app.js?v=20261203d" defer></script>
 </body>
 </html>

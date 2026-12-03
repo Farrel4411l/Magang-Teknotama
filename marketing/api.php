@@ -103,6 +103,8 @@ if ($action === 'bootstrap' && $_SERVER['REQUEST_METHOD'] === 'GET') {
             'telegram_chat_id'      => isset($config['telegram_chat_id']) ? (string) $config['telegram_chat_id'] : '',
             'gas_configured'        => !empty($config['gas_webhook_url']),
             'gas_webhook_url'       => isset($config['gas_webhook_url']) ? (string) $config['gas_webhook_url'] : '',
+            'gdrive_folder_url'     => isset($config['gdrive_folder_url']) ? (string) $config['gdrive_folder_url'] : '',
+            'gsheet_url'            => isset($config['gsheet_url']) ? (string) $config['gsheet_url'] : '',
             'outbound_daily_limit'  => (int) $config['outbound_daily_limit'],
             'email_reply_to'        => (string) $config['email_reply_to'],
             'alert_email_to'        => (string) $config['alert_email_to'],
@@ -1024,11 +1026,30 @@ if ($action === 'integrations_save') {
     $newToken = trim((string) (isset($input['telegram_bot_token']) ? $input['telegram_bot_token'] : ''));
     $newSecret = trim((string) (isset($input['gas_shared_secret']) ? $input['gas_shared_secret'] : ''));
 
+    $gdriveUrlRaw = trim((string) (isset($input['gdrive_folder_url']) ? $input['gdrive_folder_url'] : ''));
+    $gsheetUrlRaw = trim((string) (isset($input['gsheet_url']) ? $input['gsheet_url'] : ''));
+    $gdriveUrl = '';
+    if ($gdriveUrlRaw !== '') {
+        if (!filter_var($gdriveUrlRaw, FILTER_VALIDATE_URL) || stripos($gdriveUrlRaw, 'https://drive.google.com/') !== 0) {
+            tkt_mkt_send_json(array('ok' => false, 'error' => 'Link Folder Google Drive harus diawali https://drive.google.com/...'), 422);
+        }
+        $gdriveUrl = tkt_mkt_clean_text($gdriveUrlRaw, 320);
+    }
+    $gsheetUrl = '';
+    if ($gsheetUrlRaw !== '') {
+        if (!filter_var($gsheetUrlRaw, FILTER_VALIDATE_URL) || stripos($gsheetUrlRaw, 'https://docs.google.com/spreadsheets/') !== 0) {
+            tkt_mkt_send_json(array('ok' => false, 'error' => 'Link Google Sheet CRM harus diawali https://docs.google.com/spreadsheets/...'), 422);
+        }
+        $gsheetUrl = tkt_mkt_clean_text($gsheetUrlRaw, 320);
+    }
+
     $updated = array(
         'telegram_bot_token'   => $newToken !== '' ? $newToken : (isset($current['telegram_bot_token']) ? $current['telegram_bot_token'] : ''),
         'telegram_chat_id'     => tkt_mkt_clean_text(isset($input['telegram_chat_id']) ? $input['telegram_chat_id'] : '', 60),
         'gas_webhook_url'      => tkt_mkt_clean_text(isset($input['gas_webhook_url']) ? $input['gas_webhook_url'] : '', 260),
         'gas_shared_secret'    => $newSecret !== '' ? $newSecret : (isset($current['gas_shared_secret']) ? $current['gas_shared_secret'] : ''),
+        'gdrive_folder_url'    => $gdriveUrl,
+        'gsheet_url'           => $gsheetUrl,
         'outbound_daily_limit' => max(1, min(200, (int) (isset($input['outbound_daily_limit']) ? $input['outbound_daily_limit'] : 25))),
         'email_reply_to'       => tkt_mkt_clean_text(isset($input['email_reply_to']) ? $input['email_reply_to'] : $config['email_reply_to'], 120),
         'alert_email_to'       => tkt_mkt_clean_text(isset($input['alert_email_to']) ? $input['alert_email_to'] : $config['alert_email_to'], 120),

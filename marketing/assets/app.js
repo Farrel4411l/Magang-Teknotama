@@ -526,8 +526,9 @@
             const rows = [
                 { label: 'Mesin Analisa AI (Groq / Gemini / OpenRouter)', ok: aiAny, note: aiAny ? 'Siap (Server-Side)' : 'Mode Lokal Aktif' },
                 { label: 'Penyimpanan Data CRM & Dokumen Aman (Terkunci Server)', ok: true, note: 'Aktif & Siap Ekspor Excel' },
+                { label: 'Folder Arsip Google Drive Kantor', ok: Boolean(intInfo.gdrive_folder_url), note: intInfo.gdrive_folder_url ? 'Terhubung' : 'Opsional (Isi di Pengaturan)' },
                 { label: 'Notifikasi Telegram Tim & Alert Error', ok: Boolean(intInfo.telegram_configured), note: intInfo.telegram_configured ? 'Terhubung' : 'Opsional (Belum diisi)' },
-                { label: 'Sinkronisasi Otomatis Google Sheets', ok: Boolean(intInfo.gas_configured), note: intInfo.gas_configured ? 'Terhubung' : 'Opsional (Pakai Ekspor CSV)' }
+                { label: 'Sinkronisasi Otomatis Google Sheets', ok: Boolean(intInfo.gas_configured), note: intInfo.gas_configured ? 'Terhubung' : (intInfo.gsheet_url ? 'Link Sheet Tersimpan' : 'Opsional (Pakai Ekspor CSV)') }
             ];
             statusBox.innerHTML = rows.map(function (r) {
                 return '<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">'
@@ -535,6 +536,21 @@
                     + '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ' + (r.ok ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-200/70 text-slate-600') + '">' + escapeHtml(r.note) + '</span>'
                     + '</div>';
             }).join('');
+        }
+
+        const wsBox = document.getElementById('overview-workspace-links');
+        if (wsBox) {
+            const btns = [];
+            if (intInfo.gdrive_folder_url) {
+                btns.push('<button type="button" data-action="ws-preview-drive" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold inline-flex items-center gap-1.5"><i data-lucide="folder-open" class="w-3.5 h-3.5"></i><span>Preview Drive Kantor</span></button>');
+                btns.push('<a href="' + escapeHtml(safeHttpUrl(intInfo.gdrive_folder_url)) + '" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold">Buka Drive</a>');
+            }
+            if (intInfo.gsheet_url) {
+                btns.push('<button type="button" data-action="ws-preview-sheet" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1.5"><i data-lucide="table" class="w-3.5 h-3.5"></i><span>Preview Sheet CRM</span></button>');
+                btns.push('<a href="' + escapeHtml(safeHttpUrl(intInfo.gsheet_url)) + '" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold">Buka Sheet</a>');
+            }
+            wsBox.innerHTML = btns.join('');
+            wsBox.classList.toggle('hidden', btns.length === 0);
         }
     }
 
@@ -784,6 +800,21 @@
         document.getElementById('sd-chk-docs').checked = Boolean(cl.docs_complete);
         document.getElementById('sd-checklist-badge').textContent = countChecklistDone(lead) + ' / 4 Selesai';
 
+        const wsBanner = document.getElementById('sd-workspace-drive-banner');
+        if (wsBanner) {
+            const gUrl = state.integrations && state.integrations.gdrive_folder_url;
+            if (gUrl) {
+                wsBanner.innerHTML = '<div class="min-w-0"><strong class="text-blue-950 block">Folder Arsip Dokumentasi Google Drive Kantor Tersambung</strong><span class="text-[11px] text-blue-700">Klik Preview untuk menelusuri folder Google Drive tanpa meninggalkan portal, lalu tempel link video panjang di form kanan.</span></div>'
+                    + '<div class="flex items-center gap-2 flex-shrink-0">'
+                    + '<button type="button" data-action="ws-preview-drive" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold">Preview Drive di Sini</button>'
+                    + '<a href="' + escapeHtml(safeHttpUrl(gUrl)) + '" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-white border border-blue-200 hover:bg-blue-100 text-blue-800 text-[11px] font-bold">Buka Tab Drive</a>'
+                    + '</div>';
+                wsBanner.classList.remove('hidden');
+            } else {
+                wsBanner.classList.add('hidden');
+            }
+        }
+
         const atts = lead.attachments || [];
         const tls = lead.timeline || [];
         document.getElementById('sd-docs-count-pill').textContent = String(atts.length);
@@ -934,6 +965,48 @@
             stage.innerHTML = '';
         }
         closeModal('modal-media-preview');
+    }
+
+    function toWorkspaceEmbedUrl(rawUrl, kind) {
+        const clean = safeHttpUrl(rawUrl);
+        if (clean === '#') {
+            return '#';
+        }
+        if (kind === 'drive') {
+            const fMatch = clean.match(/\/folders\/([a-zA-Z0-9_-]{10,})/);
+            if (fMatch) {
+                return 'https://drive.google.com/embeddedfolderview?id=' + fMatch[1] + '#grid';
+            }
+        }
+        if (kind === 'sheet') {
+            const sMatch = clean.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]{10,})/);
+            if (sMatch) {
+                return 'https://docs.google.com/spreadsheets/d/' + sMatch[1] + '/preview';
+            }
+        }
+        return clean;
+    }
+
+    function openWorkspacePreviewModal(kind) {
+        const intInfo = state.integrations || {};
+        const rawUrl = kind === 'sheet' ? intInfo.gsheet_url : intInfo.gdrive_folder_url;
+        if (!rawUrl) {
+            showToast('Link belum diatur di menu Integrasi & Pengaturan.', true);
+            return;
+        }
+        const embUrl = toWorkspaceEmbedUrl(rawUrl, kind);
+        const stage = document.getElementById('mp-stage');
+        const extBtn = document.getElementById('mp-open-external');
+        const extLabel = document.getElementById('mp-open-label');
+        document.getElementById('mp-provider').textContent = kind === 'sheet' ? 'Google Sheets CRM' : 'Google Drive Folder';
+        document.getElementById('mp-title').textContent = kind === 'sheet' ? 'Tekno AI Marketing — Sheet CRM Kantor' : 'Arsip Dokumentasi Google Drive Kantor';
+        document.getElementById('mp-meta').textContent = 'Terhubung langsung dari pengaturan workspace PT Teknotama';
+        document.getElementById('mp-hint').textContent = 'Jika akun browser belum login Google atau folder bersifat privat, klik "Buka Tab Baru" di kanan atas.';
+        extBtn.href = safeHttpUrl(rawUrl);
+        extBtn.setAttribute('target', '_blank');
+        extLabel.textContent = 'Buka Tab Baru';
+        stage.innerHTML = '<iframe src="' + escapeHtml(embUrl) + '" title="Workspace Preview" class="w-full h-[74vh] bg-white rounded-xl border-0" allowfullscreen referrerpolicy="no-referrer"></iframe>';
+        openModal('modal-media-preview');
     }
 
     /* ========================================================================
@@ -1200,6 +1273,10 @@
         const intInfo = state.integrations || {};
         document.getElementById('int-tg-chat').value = intInfo.telegram_chat_id || '';
         document.getElementById('int-gas-url').value = intInfo.gas_webhook_url || '';
+        const gdEl = document.getElementById('int-gdrive-folder');
+        if (gdEl) { gdEl.value = intInfo.gdrive_folder_url || ''; }
+        const gsEl = document.getElementById('int-gsheet-url');
+        if (gsEl) { gsEl.value = intInfo.gsheet_url || ''; }
         document.getElementById('int-daily-limit').value = intInfo.outbound_daily_limit || 25;
         document.getElementById('int-tg-token').value = '';
         document.getElementById('int-gas-secret').value = '';
@@ -1948,6 +2025,8 @@
                 await apiPost('integrations_save', {
                     telegram_bot_token: document.getElementById('int-tg-token').value,
                     telegram_chat_id: document.getElementById('int-tg-chat').value,
+                    gdrive_folder_url: document.getElementById('int-gdrive-folder') ? document.getElementById('int-gdrive-folder').value : '',
+                    gsheet_url: document.getElementById('int-gsheet-url') ? document.getElementById('int-gsheet-url').value : '',
                     gas_webhook_url: document.getElementById('int-gas-url').value,
                     gas_shared_secret: document.getElementById('int-gas-secret').value,
                     outbound_daily_limit: Number(document.getElementById('int-daily-limit').value || 25)
@@ -2148,6 +2227,10 @@
             try {
                 if (action === 'lead-detail') {
                     openSiteDetailModal(id);
+                } else if (action === 'ws-preview-drive') {
+                    openWorkspacePreviewModal('drive');
+                } else if (action === 'ws-preview-sheet') {
+                    openWorkspacePreviewModal('sheet');
                 } else if (action === 'doc-preview') {
                     openMediaPreviewModal(id, docId);
                 } else if (action === 'doc-delete') {
