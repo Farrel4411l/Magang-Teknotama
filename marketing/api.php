@@ -51,6 +51,7 @@ if ($action === 'bootstrap' && $_SERVER['REQUEST_METHOD'] === 'GET') {
                 'user_id'       => isset($u['user_id']) ? $u['user_id'] : '',
                 'username'      => isset($u['username']) ? $u['username'] : '',
                 'full_name'     => isset($u['full_name']) ? $u['full_name'] : '',
+                'email'         => isset($u['email']) ? (string) $u['email'] : '',
                 'role'          => tkt_mkt_normalize_role(isset($u['role']) ? $u['role'] : 'staff'),
                 'active'        => !empty($u['active']),
                 'last_login_at' => isset($u['last_login_at']) ? $u['last_login_at'] : '',
@@ -1400,11 +1401,15 @@ if ($action === 'user_save') {
     tkt_mkt_require_admin_role($user);
     $username = strtolower(preg_replace('/[^a-zA-Z0-9._-]/', '', trim((string) (isset($input['username']) ? $input['username'] : ''))));
     $fullName = tkt_mkt_clean_text(isset($input['full_name']) ? $input['full_name'] : '', 80);
+    $email = tkt_mkt_clean_text(isset($input['email']) ? $input['email'] : '', 120);
     $role = tkt_mkt_normalize_role(isset($input['role']) ? $input['role'] : 'staff');
     $password = isset($input['password']) ? (string) $input['password'] : '';
 
     if (strlen($username) < 3 || strlen($password) < 8) {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Username minimal 3 karakter dan password minimal 8 karakter.'), 422);
+    }
+    if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Format email anggota tidak valid.'), 422);
     }
 
     $users = tkt_mkt_load_users();
@@ -1418,6 +1423,7 @@ if ($action === 'user_save') {
         'user_id'       => tkt_mkt_new_id('USR'),
         'username'      => $username,
         'full_name'     => $fullName !== '' ? $fullName : $username,
+        'email'         => $email,
         'role'          => $role,
         'password_hash' => password_hash($password, PASSWORD_BCRYPT),
         'active'        => true,
@@ -1428,6 +1434,72 @@ if ($action === 'user_save') {
     tkt_mkt_write_json('users', $users);
     tkt_mkt_log('users', 'INFO', 'Akun anggota baru dibuat: ' . $username . ' (' . $role . ')', $user['username'], $config);
     tkt_mkt_send_json(array('ok' => true), 200);
+}
+
+if ($action === 'user_reset_password') {
+    tkt_mkt_require_admin_role($user);
+    $uid = tkt_mkt_clean_text(isset($input['user_id']) ? $input['user_id'] : '', 40);
+    $newPass = isset($input['new_password']) ? (string) $input['new_password'] : '';
+    if (strlen($newPass) < 8 || strlen($newPass) > 128) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Password baru minimal 8 karakter.'), 422);
+    }
+    $users = tkt_mkt_load_users();
+    $targetIdx = -1;
+    foreach ($users as $idx => $u) {
+        if (isset($u['user_id']) && $u['user_id'] === $uid) {
+            $targetIdx = $idx;
+            break;
+        }
+    }
+    if ($targetIdx < 0) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Pengguna tidak ditemukan.'), 404);
+    }
+    $users[$targetIdx]['password_hash'] = password_hash($newPass, PASSWORD_BCRYPT);
+    $users[$targetIdx]['password_updated_at'] = date('Y-m-d H:i:s');
+    tkt_mkt_write_json('users', $users);
+    tkt_mkt_clear_user_reset_tokens($users[$targetIdx]['username']);
+    tkt_mkt_log('users', 'INFO', 'Password anggota direset oleh ' . $user['username'] . ' untuk @' . $users[$targetIdx]['username'], $user['username'], $config);
+    tkt_mkt_send_json(array('ok' => true), 200);
+}
+
+if ($action === 'account_security_save') {
+    $email = tkt_mkt_clean_text(isset($input['email']) ? $input['email'] : '', 120);
+    $currentPass = isset($input['current_password']) ? (string) $input['current_password'] : '';
+    $newPass = isset($input['new_password']) ? (string) $input['new_password'] : '';
+
+    if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Format email pemulihan tidak valid.'), 422);
+    }
+
+    $users = tkt_mkt_load_users();
+    $targetIdx = -1;
+    foreach ($users as $idx => $u) {
+        if (isset($u['user_id']) && $u['user_id'] === $user['user_id']) {
+            $targetIdx = $idx;
+            break;
+        }
+    }
+    if ($targetIdx < 0) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Akun bootstrap tidak dapat diubah dari sini. Gunakan portal_config.php.'), 422);
+    }
+
+    if ($newPass !== '') {
+        if (strlen($newPass) < 8 || strlen($newPass) > 128) {
+            tkt_mkt_send_json(array('ok' => false, 'error' => 'Password baru minimal 8 karakter.'), 422);
+        }
+        if ($currentPass === '' || !password_verify($currentPass, (string) $users[$targetIdx]['password_hash'])) {
+            tkt_mkt_send_json(array('ok' => false, 'error' => 'Password saat ini salah.'), 422);
+        }
+        $users[$targetIdx]['password_hash'] = password_hash($newPass, PASSWORD_BCRYPT);
+        $users[$targetIdx]['password_updated_at'] = date('Y-m-d H:i:s');
+        tkt_mkt_clear_user_reset_tokens($users[$targetIdx]['username']);
+    }
+
+    $users[$targetIdx]['email'] = $email;
+    tkt_mkt_write_json('users', $users);
+    $_SESSION['tkt_mkt_user']['email'] = $email;
+    tkt_mkt_log('auth', 'INFO', 'Pengaturan keamanan akun diperbarui oleh @' . $user['username'] . ($newPass !== '' ? ' (password diganti)' : ''), $user['username'], $config);
+    tkt_mkt_send_json(array('ok' => true, 'email' => $email, 'password_changed' => ($newPass !== '')), 200);
 }
 
 if ($action === 'user_update_role') {

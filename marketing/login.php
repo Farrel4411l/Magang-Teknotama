@@ -7,6 +7,7 @@ define('TEKNOTAMA_MARKETING_INTERNAL', true);
 
 require_once __DIR__ . '/includes/bootstrap.php';
 require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/mailer_notifier.php';
 
 $config = tkt_mkt_load_config();
 tkt_mkt_send_security_headers(false);
@@ -18,6 +19,11 @@ if (tkt_mkt_current_user() !== null) {
 }
 
 $setupStatus = tkt_mkt_setup_status($config);
+$business = tkt_mkt_get_business_profile();
+$hasServerKey = !empty($config['cms_admin_key']) || !empty($config['setup_secret_key']);
+$viewMode = (isset($_GET['mode']) && $_GET['mode'] === 'forgot' && $setupStatus === 'ready') ? 'forgot' : 'login';
+$forgotTab = (isset($_GET['tab']) && $_GET['tab'] === 'otp') ? 'otp' : ($hasServerKey ? 'key' : 'otp');
+$prefillUser = isset($_GET['username']) ? strtolower(preg_replace('/[^a-zA-Z0-9._-]/', '', trim((string) $_GET['username']))) : '';
 $errorMsg = '';
 $successMsg = '';
 
@@ -41,7 +47,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $errorMsg = isset($setupRes['error']) ? $setupRes['error'] : 'Gagal mengaktifkan akun admin.';
             }
+        } elseif ($mode === 'forgot_key' && $setupStatus === 'ready') {
+            $viewMode = 'forgot';
+            $forgotTab = 'key';
+            $prefillUser = strtolower(trim((string) (isset($_POST['username']) ? $_POST['username'] : '')));
+            $resetRes = tkt_mkt_reset_password_with_server_key(
+                $config,
+                $prefillUser,
+                isset($_POST['server_key']) ? $_POST['server_key'] : '',
+                isset($_POST['new_password']) ? $_POST['new_password'] : '',
+                isset($_POST['confirm_password']) ? $_POST['confirm_password'] : ''
+            );
+            if (!empty($resetRes['ok'])) {
+                $viewMode = 'login';
+                $successMsg = 'Password untuk @' . $resetRes['username'] . ' berhasil diperbarui! Silakan login dengan password baru Anda.';
+            } else {
+                $errorMsg = isset($resetRes['error']) ? $resetRes['error'] : 'Gagal mereset password.';
+            }
+        } elseif ($mode === 'forgot_otp_request' && $setupStatus === 'ready') {
+            $viewMode = 'forgot';
+            $forgotTab = 'otp';
+            $prefillUser = strtolower(trim((string) (isset($_POST['username']) ? $_POST['username'] : '')));
+            $reqRes = tkt_mkt_request_password_reset_otp($config, $business, $prefillUser);
+            if (!empty($reqRes['ok'])) {
+                $successMsg = isset($reqRes['message']) ? $reqRes['message'] : 'Jika akun terdaftar, kode reset telah dikirim.';
+            } else {
+                $errorMsg = isset($reqRes['error']) ? $reqRes['error'] : 'Gagal mengirim kode OTP reset.';
+            }
+        } elseif ($mode === 'forgot_otp_confirm' && $setupStatus === 'ready') {
+            $viewMode = 'forgot';
+            $forgotTab = 'otp';
+            $prefillUser = strtolower(trim((string) (isset($_POST['username']) ? $_POST['username'] : '')));
+            $confRes = tkt_mkt_confirm_password_reset_otp(
+                $config,
+                $prefillUser,
+                isset($_POST['otp_code']) ? $_POST['otp_code'] : '',
+                isset($_POST['new_password']) ? $_POST['new_password'] : '',
+                isset($_POST['confirm_password']) ? $_POST['confirm_password'] : ''
+            );
+            if (!empty($confRes['ok'])) {
+                $viewMode = 'login';
+                $successMsg = 'Password untuk @' . $confRes['username'] . ' berhasil direset via kode OTP! Silakan login sekarang.';
+            } else {
+                $errorMsg = isset($confRes['error']) ? $confRes['error'] : 'Verifikasi kode OTP gagal.';
+            }
         } elseif ($mode === 'login' && $setupStatus === 'ready') {
+            $prefillUser = strtolower(trim((string) (isset($_POST['username']) ? $_POST['username'] : '')));
             $loginRes = tkt_mkt_attempt_login(
                 $config,
                 isset($_POST['username']) ? $_POST['username'] : '',
@@ -57,7 +108,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $csrfToken = tkt_mkt_get_csrf_token();
-$business = tkt_mkt_get_business_profile();
 $esc = function ($val) {
     return htmlspecialchars((string) $val, ENT_QUOTES, 'UTF-8');
 };
@@ -106,11 +156,19 @@ $esc = function ($val) {
                     <div>
                         <span class="text-[10px] font-bold uppercase tracking-widest text-red-400">B2B RevOps &amp; AI Marketing</span>
                         <h1 class="text-lg font-extrabold mt-0.5">
-                            <?php echo ($setupStatus === 'ready') ? 'Masuk ke Konsol Marketing' : 'Aktivasi Admin Pertama'; ?>
+                            <?php
+                            if ($setupStatus !== 'ready') {
+                                echo 'Aktivasi Admin Pertama';
+                            } elseif ($viewMode === 'forgot') {
+                                echo 'Pemulihan / Reset Password';
+                            } else {
+                                echo 'Masuk ke Konsol Marketing';
+                            }
+                            ?>
                         </h1>
                     </div>
                     <div class="w-10 h-10 rounded-xl bg-[#d9141d] flex items-center justify-center flex-shrink-0">
-                        <i data-lucide="lock" class="w-5 h-5 text-white"></i>
+                        <i data-lucide="<?php echo ($viewMode === 'forgot') ? 'key-round' : 'lock'; ?>" class="w-5 h-5 text-white"></i>
                     </div>
                 </div>
             </div>
@@ -178,6 +236,94 @@ $esc = function ($val) {
                             Aktifkan Akun Admin Pertama
                         </button>
                     </form>
+                <?php elseif ($viewMode === 'forgot'): ?>
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between gap-2">
+                            <a href="./login.php" class="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-[#d9141d]">
+                                <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+                                <span>Kembali ke Login</span>
+                            </a>
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pilih Metode Reset</span>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-bold">
+                            <a href="./login.php?mode=forgot&tab=key<?php echo $prefillUser !== '' ? '&username=' . urlencode($prefillUser) : ''; ?>" class="py-2 px-2.5 rounded-lg text-center transition-colors <?php echo ($forgotTab === 'key') ? 'bg-[#090d16] text-white shadow-sm' : 'text-slate-600 hover:text-slate-950'; ?>">
+                                Kode Server (Admin)
+                            </a>
+                            <a href="./login.php?mode=forgot&tab=otp<?php echo $prefillUser !== '' ? '&username=' . urlencode($prefillUser) : ''; ?>" class="py-2 px-2.5 rounded-lg text-center transition-colors <?php echo ($forgotTab === 'otp') ? 'bg-[#090d16] text-white shadow-sm' : 'text-slate-600 hover:text-slate-950'; ?>">
+                                Kode OTP (Email / TG)
+                            </a>
+                        </div>
+
+                        <?php if ($forgotTab === 'key'): ?>
+                            <form method="POST" action="./login.php?mode=forgot&tab=key" autocomplete="off" class="space-y-3.5">
+                                <input type="hidden" name="csrf_token" value="<?php echo $esc($csrfToken); ?>">
+                                <input type="hidden" name="form_mode" value="forgot_key">
+
+                                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600 leading-relaxed">
+                                    <?php if ($hasServerKey): ?>
+                                        Untuk Admin / pemilik akses server: masukkan username dan <strong><code>cms_admin_key</code></strong> dari file <code>teknotama_secrets.php</code> untuk langsung mengganti password.
+                                    <?php else: ?>
+                                        Catatan: <code>cms_admin_key</code> belum terdeteksi di environment ini. Jika Anda di production, pastikan <code>teknotama_secrets.php</code> ada di <code>/public_html/</code>.
+                                    <?php endif; ?>
+                                </div>
+
+                                <div>
+                                    <label for="fk-username" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Username Akun *</label>
+                                    <input id="fk-username" name="username" type="text" required autocomplete="off" value="<?php echo $esc($prefillUser); ?>" placeholder="Misal: farrel" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d] focus:bg-white">
+                                </div>
+
+                                <div>
+                                    <label for="fk-server-key" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Kode Verifikasi Server (cms_admin_key) *</label>
+                                    <input id="fk-server-key" name="server_key" type="password" required autocomplete="new-password" placeholder="Salin dari teknotama_secrets.php..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d] focus:bg-white">
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label for="fk-new-pass" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Password Baru *</label>
+                                        <input id="fk-new-pass" name="new_password" type="password" required minlength="8" autocomplete="new-password" placeholder="Min. 8 karakter" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d] focus:bg-white">
+                                    </div>
+                                    <div>
+                                        <label for="fk-conf-pass" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Ulangi Password *</label>
+                                        <input id="fk-conf-pass" name="confirm_password" type="password" required minlength="8" autocomplete="new-password" placeholder="Ulangi password baru" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d] focus:bg-white">
+                                    </div>
+                                </div>
+
+                                <button type="submit" class="w-full bg-[#d9141d] hover:bg-[#b50e16] text-white font-bold text-xs py-3 rounded-xl shadow-md shadow-red-600/20 transition-all">
+                                    Simpan Password Baru
+                                </button>
+                            </form>
+                        <?php else: ?>
+                            <div class="space-y-4">
+                                <form method="POST" action="./login.php?mode=forgot&tab=otp" autocomplete="off" class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                                    <input type="hidden" name="csrf_token" value="<?php echo $esc($csrfToken); ?>">
+                                    <input type="hidden" name="form_mode" value="forgot_otp_request">
+                                    <p class="text-[11px] text-slate-600 leading-relaxed">
+                                        <strong>Langkah 1:</strong> Masukkan username Anda. Kode reset 8 karakter akan dikirim ke email akun Anda (atau email/Telegram admin <code><?php echo $esc($config['alert_email_to']); ?></code>).
+                                    </p>
+                                    <div class="flex gap-2">
+                                        <input name="username" type="text" required autocomplete="off" value="<?php echo $esc($prefillUser); ?>" placeholder="Username akun..." class="min-w-0 flex-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d]">
+                                        <button type="submit" class="px-3.5 py-2 rounded-xl bg-[#090d16] hover:bg-[#d9141d] text-white text-xs font-bold flex-shrink-0 transition-colors">Kirim Kode</button>
+                                    </div>
+                                </form>
+
+                                <form method="POST" action="./login.php?mode=forgot&tab=otp" autocomplete="off" class="space-y-3">
+                                    <input type="hidden" name="csrf_token" value="<?php echo $esc($csrfToken); ?>">
+                                    <input type="hidden" name="form_mode" value="forgot_otp_confirm">
+                                    <p class="text-[11px] font-bold text-slate-700">Langkah 2: Masukkan Kode Reset &amp; Password Baru</p>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                        <input name="username" type="text" required autocomplete="off" value="<?php echo $esc($prefillUser); ?>" placeholder="Username akun..." class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d] focus:bg-white">
+                                        <input name="otp_code" type="text" required minlength="6" maxlength="12" autocomplete="off" placeholder="Kode OTP 8 karakter..." class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono uppercase focus:outline-none focus:border-[#d9141d] focus:bg-white">
+                                        <input name="new_password" type="password" required minlength="8" autocomplete="new-password" placeholder="Password baru (min 8)..." class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d] focus:bg-white">
+                                        <input name="confirm_password" type="password" required minlength="8" autocomplete="new-password" placeholder="Ulangi password baru..." class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d] focus:bg-white">
+                                    </div>
+                                    <button type="submit" class="w-full bg-[#d9141d] hover:bg-[#b50e16] text-white font-bold text-xs py-3 rounded-xl shadow-md shadow-red-600/20 transition-all">
+                                        Verifikasi OTP &amp; Simpan Password Baru
+                                    </button>
+                                </form>
+                            </div>
+                        <?php endif; ?>
+                    </div>
                 <?php else: ?>
                     <form method="POST" action="./login.php" class="space-y-4">
                         <input type="hidden" name="csrf_token" value="<?php echo $esc($csrfToken); ?>">
@@ -185,11 +331,14 @@ $esc = function ($val) {
 
                         <div>
                             <label for="login-username" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Username</label>
-                            <input id="login-username" name="username" type="text" required autocomplete="username" placeholder="Masukkan username..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d] focus:bg-white">
+                            <input id="login-username" name="username" type="text" required autocomplete="username" value="<?php echo $esc($prefillUser); ?>" placeholder="Masukkan username..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d] focus:bg-white">
                         </div>
 
                         <div>
-                            <label for="login-password" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Password</label>
+                            <div class="flex items-center justify-between mb-1">
+                                <label for="login-password" class="block text-[11px] font-bold uppercase text-slate-700">Password</label>
+                                <a href="./login.php?mode=forgot" class="text-[11px] font-bold text-[#d9141d] hover:underline">Lupa Password?</a>
+                            </div>
                             <input id="login-password" name="password" type="password" required autocomplete="current-password" placeholder="Masukkan password..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d] focus:bg-white">
                         </div>
 

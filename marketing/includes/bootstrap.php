@@ -65,6 +65,7 @@ function tkt_mkt_data_path($storeKey)
 {
     $map = array(
         'users'             => 'users.json',
+        'password_resets'   => 'password_resets.json',
         'leads'             => 'leads.json',
         'pricing'           => 'pricing.json',
         'outbound'          => 'outbound.json',

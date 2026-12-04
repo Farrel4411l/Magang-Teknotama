@@ -649,15 +649,45 @@ $esc = function ($val) {
 
                     <!-- Users, SOP & Logs -->
                     <div class="lg:col-span-6 space-y-6">
+                        <!-- Account Security & Recovery Email (All Logged-In Users) -->
+                        <div id="account-security-card" class="tkt-card rounded-2xl p-5 space-y-3">
+                            <div>
+                                <h2 class="text-sm font-extrabold text-slate-950">Keamanan Akun &amp; Email Pemulihan</h2>
+                                <p class="text-xs text-slate-500">Simpan email pemulihan untuk menerima kode OTP jika lupa password, atau ubah password akun Anda sendiri.</p>
+                            </div>
+                            <form id="account-security-form" autocomplete="off" class="space-y-3">
+                                <div>
+                                    <label for="sec-email" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Email Pemulihan OTP (Opsional)</label>
+                                    <input id="sec-email" type="email" readonly data-no-autofill="1" autocomplete="off" placeholder="nama@teknotama.com" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                </div>
+                                <div class="grid sm:grid-cols-3 gap-2">
+                                    <div>
+                                        <label for="sec-cur-pass" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Password Saat Ini</label>
+                                        <input id="sec-cur-pass" type="password" readonly data-no-autofill="1" autocomplete="new-password" placeholder="Isi jika ganti pass" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                    </div>
+                                    <div>
+                                        <label for="sec-new-pass" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Password Baru</label>
+                                        <input id="sec-new-pass" type="password" minlength="8" readonly data-no-autofill="1" autocomplete="new-password" placeholder="Min. 8 karakter" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                    </div>
+                                    <div>
+                                        <label for="sec-conf-pass" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Ulangi Password</label>
+                                        <input id="sec-conf-pass" type="password" minlength="8" readonly data-no-autofill="1" autocomplete="new-password" placeholder="Ulangi password baru" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                    </div>
+                                </div>
+                                <button type="submit" class="px-4 py-2 rounded-xl bg-[#090d16] hover:bg-[#d9141d] text-white text-xs font-bold">Simpan Keamanan Akun</button>
+                            </form>
+                        </div>
+
                         <!-- User Management (Admin / CEO) -->
                         <div id="users-management-card" class="tkt-card rounded-2xl p-5 space-y-4">
                             <div>
                                 <h2 class="text-sm font-extrabold text-slate-950">Manajemen Anggota &amp; Hak Akses Tim</h2>
-                                <p class="text-xs text-slate-500">Tambah anggota, atur peran (CEO / Direksi, Manager, Admin, Staf), nonaktifkan, atau hapus akun langsung dari sini.</p>
+                                <p class="text-xs text-slate-500">Tambah anggota, atur peran (CEO / Direksi, Manager, Admin, Staf), reset password, nonaktifkan, atau hapus akun langsung dari sini.</p>
                             </div>
-                            <form id="user-add-form" autocomplete="off" class="grid sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                            <form id="user-add-form" autocomplete="off" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
                                 <input id="new-user-name" type="text" required readonly data-no-autofill="1" autocomplete="off" placeholder="Nama Lengkap" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                                 <input id="new-user-username" type="text" required minlength="3" readonly data-no-autofill="1" autocomplete="off" placeholder="username" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                <input id="new-user-email" type="email" readonly data-no-autofill="1" autocomplete="off" placeholder="Email pemulihan (opsional)" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                                 <input id="new-user-password" type="password" required minlength="8" readonly data-no-autofill="1" autocomplete="new-password" placeholder="Pass min 8 char" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                                 <select id="new-user-role" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700">
                                     <option value="staff">Staf / Teknisi</option>
@@ -665,7 +695,7 @@ $esc = function ($val) {
                                     <option value="ceo">CEO / Direksi</option>
                                     <option value="admin">Admin IT</option>
                                 </select>
-                                <button type="submit" class="px-3 py-2 rounded-xl bg-[#090d16] hover:bg-[#d9141d] text-white text-xs font-bold sm:col-span-2 lg:col-span-1">Tambah</button>
+                                <button type="submit" class="px-3 py-2 rounded-xl bg-[#090d16] hover:bg-[#d9141d] text-white text-xs font-bold">Tambah</button>
                             </form>
                             <div id="users-list-box" class="space-y-2 text-xs"></div>
                         </div>
@@ -1372,9 +1402,28 @@ $esc = function ($val) {
         </div>
     </div>
 
+    <!-- MODAL: RESET USER PASSWORD (ADMIN / CEO) -->
+    <div id="modal-user-reset" class="hidden fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-extrabold text-slate-950">Reset Password Anggota</h3>
+                <button type="button" data-close-modal="modal-user-reset" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <p id="ur-user-label" class="text-xs text-slate-600">Setel password baru sementara untuk akun anggota.</p>
+            <form id="user-reset-form" autocomplete="off" class="space-y-3">
+                <input id="ur-user-id" type="hidden">
+                <div>
+                    <label for="ur-new-pass" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Password Baru (Min. 8 Karakter) *</label>
+                    <input id="ur-new-pass" type="password" required minlength="8" readonly data-no-autofill="1" autocomplete="new-password" placeholder="Masukkan password baru" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                </div>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold">Simpan Password Baru</button>
+            </form>
+        </div>
+    </div>
+
     <!-- Toast Notification -->
     <div id="toast-container" class="hidden fixed bottom-5 right-5 z-[60] bg-[#090d16] text-white border border-red-500/60 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold no-print"></div>
 
-    <script src="./assets/app.js?v=20261203d" defer></script>
+    <script src="./assets/app.js?v=20261204" defer></script>
 </body>
 </html>

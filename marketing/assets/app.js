@@ -1286,6 +1286,17 @@
             tgTokEl.placeholder = intInfo.telegram_configured ? 'Sudah tersimpan (kosongkan jika tetap)' : 'Contoh: 123456:ABC...';
         }
 
+        const secEmailEl = document.getElementById('sec-email');
+        if (secEmailEl && document.activeElement !== secEmailEl) {
+            secEmailEl.value = (state.user && state.user.email) || '';
+        }
+        ['sec-cur-pass', 'sec-new-pass', 'sec-conf-pass'].forEach(function (fid) {
+            const el = document.getElementById(fid);
+            if (el && document.activeElement !== el) {
+                el.value = '';
+            }
+        });
+
         const curRole = state.user ? String(state.user.role || 'staff').toLowerCase() : 'staff';
         const isPriv = curRole === 'admin' || curRole === 'ceo';
         const usersCard = document.getElementById('users-management-card');
@@ -1314,7 +1325,7 @@
                     + '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ' + rMeta.cls + '">' + escapeHtml(rMeta.text) + '</span>'
                     + (isSelf ? '<span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[9px] font-bold">Anda</span>' : '')
                     + '</div>'
-                    + '<span class="block text-[11px] text-slate-500">@' + escapeHtml(u.username) + (u.last_login_at ? ' &bull; Login terakhir: ' + escapeHtml(u.last_login_at) : '') + '</span>'
+                    + '<span class="block text-[11px] text-slate-500 break-words">@' + escapeHtml(u.username) + (u.email ? ' &bull; ' + escapeHtml(u.email) : '') + (u.last_login_at ? ' &bull; Login terakhir: ' + escapeHtml(u.last_login_at) : '') + '</span>'
                     + '</div>'
                     + '<div class="flex flex-wrap items-center gap-1.5 flex-shrink-0">'
                     + '<select data-action="user-role" data-id="' + escapeHtml(u.user_id) + '" ' + (isSelf ? 'disabled title="Tidak bisa mengubah peran akun sendiri di sini"' : '') + ' class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-[10px] font-bold text-slate-700 disabled:opacity-50">'
@@ -1323,6 +1334,7 @@
                     + '<option value="ceo"' + (uRole === 'ceo' ? ' selected' : '') + '>CEO / Direksi</option>'
                     + '<option value="admin"' + (uRole === 'admin' ? ' selected' : '') + '>Admin IT</option>'
                     + '</select>'
+                    + (!isSelf ? '<button type="button" data-action="user-reset-pass" data-id="' + escapeHtml(u.user_id) + '" data-name="' + escapeHtml(u.full_name) + ' (@' + escapeHtml(u.username) + ')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-[10px] font-bold">Reset Pass</button>' : '')
                     + '<button type="button" data-action="user-toggle" data-id="' + escapeHtml(u.user_id) + '" ' + (isSelf ? 'disabled' : '') + ' class="px-2.5 py-1 rounded-lg text-[10px] font-bold disabled:opacity-50 ' + (u.active ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-200 text-slate-600') + '">' + (u.active ? 'Aktif' : 'Nonaktif') + '</button>'
                     + (!isSelf ? '<button type="button" data-action="user-delete" data-id="' + escapeHtml(u.user_id) + '" data-name="' + escapeHtml(u.full_name) + '" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-[10px] font-bold">Hapus</button>' : '')
                     + '</div>'
@@ -1561,7 +1573,7 @@
         });
 
         setTimeout(function () {
-            ['int-tg-token', 'int-gas-secret', 'new-user-name', 'new-user-username', 'new-user-password'].forEach(function (fid) {
+            ['int-tg-token', 'int-gas-secret', 'new-user-name', 'new-user-username', 'new-user-email', 'new-user-password', 'sec-cur-pass', 'sec-new-pass', 'sec-conf-pass', 'ur-new-pass'].forEach(function (fid) {
                 const el = document.getElementById(fid);
                 if (el && el.hasAttribute('readonly')) {
                     el.value = '';
@@ -1570,6 +1582,10 @@
             const tgChatEl = document.getElementById('int-tg-chat');
             if (tgChatEl && tgChatEl.hasAttribute('readonly')) {
                 tgChatEl.value = (state.integrations && state.integrations.telegram_chat_id) || '';
+            }
+            const secEmailEl = document.getElementById('sec-email');
+            if (secEmailEl && secEmailEl.hasAttribute('readonly')) {
+                secEmailEl.value = (state.user && state.user.email) || '';
             }
         }, 120);
 
@@ -2062,9 +2078,11 @@
             e.preventDefault();
             try {
                 const roleEl = document.getElementById('new-user-role');
+                const emailEl = document.getElementById('new-user-email');
                 await apiPost('user_save', {
                     full_name: document.getElementById('new-user-name').value,
                     username: document.getElementById('new-user-username').value,
+                    email: emailEl ? emailEl.value.trim() : '',
                     password: document.getElementById('new-user-password').value,
                     role: roleEl ? roleEl.value : 'staff'
                 });
@@ -2075,6 +2093,66 @@
                 showToast(err.message, true);
             }
         });
+
+        const secForm = document.getElementById('account-security-form');
+        if (secForm) {
+            secForm.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                const emailVal = (document.getElementById('sec-email').value || '').trim();
+                const curPass = document.getElementById('sec-cur-pass').value || '';
+                const newPass = document.getElementById('sec-new-pass').value || '';
+                const confPass = document.getElementById('sec-conf-pass').value || '';
+                if (newPass || confPass) {
+                    if (!curPass) {
+                        showToast('Masukkan password saat ini untuk mengganti password.', true);
+                        return;
+                    }
+                    if (newPass.length < 8) {
+                        showToast('Password baru minimal 8 karakter.', true);
+                        return;
+                    }
+                    if (newPass !== confPass) {
+                        showToast('Konfirmasi password baru tidak cocok.', true);
+                        return;
+                    }
+                }
+                try {
+                    const res = await apiPost('account_security_save', {
+                        email: emailVal,
+                        current_password: curPass,
+                        new_password: newPass
+                    });
+                    document.getElementById('sec-cur-pass').value = '';
+                    document.getElementById('sec-new-pass').value = '';
+                    document.getElementById('sec-conf-pass').value = '';
+                    await loadBootstrap();
+                    showToast(res && res.password_changed ? 'Email pemulihan & password berhasil diperbarui.' : 'Email pemulihan akun berhasil disimpan.');
+                } catch (err) {
+                    showToast(err.message, true);
+                }
+            });
+        }
+
+        const urForm = document.getElementById('user-reset-form');
+        if (urForm) {
+            urForm.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                const uid = document.getElementById('ur-user-id').value || '';
+                const newPass = document.getElementById('ur-new-pass').value || '';
+                try {
+                    await apiPost('user_reset_password', {
+                        user_id: uid,
+                        new_password: newPass
+                    });
+                    closeModal('modal-user-reset');
+                    urForm.reset();
+                    await loadBootstrap();
+                    showToast('Password anggota berhasil direset.');
+                } catch (err) {
+                    showToast(err.message, true);
+                }
+            });
+        }
 
         document.body.addEventListener('change', async function (e) {
             const sel = e.target.closest('select[data-action="user-role"]');
@@ -2315,6 +2393,18 @@
                         await navigator.clipboard.writeText(rawText);
                         showToast('Teks berhasil disalin ke clipboard.');
                     }
+                } else if (action === 'user-reset-pass') {
+                    const targetName = btn.getAttribute('data-name') || id;
+                    const uidEl = document.getElementById('ur-user-id');
+                    const lblEl = document.getElementById('ur-user-label');
+                    const passEl = document.getElementById('ur-new-pass');
+                    if (uidEl) { uidEl.value = id; }
+                    if (lblEl) { lblEl.textContent = 'Setel password baru sementara untuk ' + targetName + '.'; }
+                    if (passEl) {
+                        passEl.value = '';
+                        passEl.setAttribute('readonly', 'readonly');
+                    }
+                    openModal('modal-user-reset');
                 } else if (action === 'user-toggle') {
                     await apiPost('user_toggle', { user_id: id });
                     await loadBootstrap();
