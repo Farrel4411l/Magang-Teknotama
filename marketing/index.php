@@ -663,15 +663,24 @@ $esc = function ($val) {
                                 <div class="grid sm:grid-cols-3 gap-2">
                                     <div>
                                         <label for="sec-cur-pass" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Password Saat Ini</label>
-                                        <input id="sec-cur-pass" type="password" readonly data-no-autofill="1" autocomplete="new-password" placeholder="Isi jika ganti pass" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                        <div class="relative">
+                                            <input id="sec-cur-pass" type="password" readonly data-no-autofill="1" autocomplete="new-password" placeholder="Isi jika ganti pass" class="w-full pl-3 pr-12 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                            <button type="button" data-toggle-pw="sec-cur-pass" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-500 hover:text-[#d9141d]">Lihat</button>
+                                        </div>
                                     </div>
                                     <div>
                                         <label for="sec-new-pass" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Password Baru</label>
-                                        <input id="sec-new-pass" type="password" minlength="8" readonly data-no-autofill="1" autocomplete="new-password" placeholder="Min. 8 karakter" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                        <div class="relative">
+                                            <input id="sec-new-pass" type="password" minlength="8" readonly data-no-autofill="1" autocomplete="new-password" placeholder="Min. 8 karakter" class="w-full pl-3 pr-12 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                            <button type="button" data-toggle-pw="sec-new-pass" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-500 hover:text-[#d9141d]">Lihat</button>
+                                        </div>
                                     </div>
                                     <div>
                                         <label for="sec-conf-pass" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Ulangi Password</label>
-                                        <input id="sec-conf-pass" type="password" minlength="8" readonly data-no-autofill="1" autocomplete="new-password" placeholder="Ulangi password baru" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                        <div class="relative">
+                                            <input id="sec-conf-pass" type="password" minlength="8" readonly data-no-autofill="1" autocomplete="new-password" placeholder="Ulangi password baru" class="w-full pl-3 pr-12 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                            <button type="button" data-toggle-pw="sec-conf-pass" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-500 hover:text-[#d9141d]">Lihat</button>
+                                        </div>
                                     </div>
                                 </div>
                                 <button type="submit" class="px-4 py-2 rounded-xl bg-[#090d16] hover:bg-[#d9141d] text-white text-xs font-bold">Simpan Keamanan Akun</button>
@@ -1413,10 +1422,38 @@ $esc = function ($val) {
             <form id="user-reset-form" autocomplete="off" class="space-y-3">
                 <input id="ur-user-id" type="hidden">
                 <div>
-                    <label for="ur-new-pass" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Password Baru (Min. 8 Karakter) *</label>
-                    <input id="ur-new-pass" type="password" required minlength="8" readonly data-no-autofill="1" autocomplete="new-password" placeholder="Masukkan password baru" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                    <div class="flex items-center justify-between mb-1">
+                        <label for="ur-new-pass" class="block text-[11px] font-bold uppercase text-slate-700">Password Baru (Min. 8 Karakter) *</label>
+                        <div class="flex items-center gap-2">
+                            <button type="button" data-action="gen-reset-pass" class="text-[11px] font-bold text-[#d9141d] hover:underline">Buat Acak</button>
+                            <button type="button" data-action="copy-text" data-target="ur-new-pass" class="text-[11px] font-bold text-slate-600 hover:text-slate-950">Salin</button>
+                        </div>
+                    </div>
+                    <div class="relative">
+                        <input id="ur-new-pass" type="password" required minlength="8" readonly data-no-autofill="1" autocomplete="new-password" placeholder="Masukkan password baru" class="w-full pl-3 pr-14 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono">
+                        <button type="button" data-toggle-pw="ur-new-pass" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-500 hover:text-[#d9141d]">Lihat</button>
+                    </div>
                 </div>
                 <button type="submit" class="w-full py-2.5 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold">Simpan Password Baru</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: EDIT USER RECOVERY EMAIL (ADMIN / CEO) -->
+    <div id="modal-user-email" class="hidden fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-extrabold text-slate-950">Atur Email Pemulihan Anggota</h3>
+                <button type="button" data-close-modal="modal-user-email" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <p id="ue-user-label" class="text-xs text-slate-600">Simpan email agar anggota bisa menerima kode OTP Lupa Password langsung ke inbox-nya.</p>
+            <form id="user-email-form" autocomplete="off" class="space-y-3">
+                <input id="ue-user-id" type="hidden">
+                <div>
+                    <label for="ue-email" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Email Pemulihan OTP</label>
+                    <input id="ue-email" type="email" readonly data-no-autofill="1" autocomplete="off" placeholder="nama@teknotama.com (kosongkan untuk hapus)" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                </div>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-[#090d16] hover:bg-[#d9141d] text-white text-xs font-bold">Simpan Email Pemulihan</button>
             </form>
         </div>
     </div>
@@ -1424,6 +1461,6 @@ $esc = function ($val) {
     <!-- Toast Notification -->
     <div id="toast-container" class="hidden fixed bottom-5 right-5 z-[60] bg-[#090d16] text-white border border-red-500/60 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold no-print"></div>
 
-    <script src="./assets/app.js?v=20261204" defer></script>
+    <script src="./assets/app.js?v=20261204b" defer></script>
 </body>
 </html>

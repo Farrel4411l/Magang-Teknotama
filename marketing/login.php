@@ -22,8 +22,8 @@ $setupStatus = tkt_mkt_setup_status($config);
 $business = tkt_mkt_get_business_profile();
 $hasServerKey = !empty($config['cms_admin_key']) || !empty($config['setup_secret_key']);
 $viewMode = (isset($_GET['mode']) && $_GET['mode'] === 'forgot' && $setupStatus === 'ready') ? 'forgot' : 'login';
-$forgotTab = (isset($_GET['tab']) && $_GET['tab'] === 'otp') ? 'otp' : ($hasServerKey ? 'key' : 'otp');
-$prefillUser = isset($_GET['username']) ? strtolower(preg_replace('/[^a-zA-Z0-9._-]/', '', trim((string) $_GET['username']))) : '';
+$forgotTab = (isset($_GET['tab']) && $_GET['tab'] === 'key') ? 'key' : 'otp';
+$prefillUser = isset($_GET['username']) ? strtolower(preg_replace('/[^a-zA-Z0-9.@_-]/', '', trim((string) $_GET['username']))) : '';
 $errorMsg = '';
 $successMsg = '';
 
@@ -247,11 +247,11 @@ $esc = function ($val) {
                         </div>
 
                         <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-bold">
-                            <a href="./login.php?mode=forgot&tab=key<?php echo $prefillUser !== '' ? '&username=' . urlencode($prefillUser) : ''; ?>" class="py-2 px-2.5 rounded-lg text-center transition-colors <?php echo ($forgotTab === 'key') ? 'bg-[#090d16] text-white shadow-sm' : 'text-slate-600 hover:text-slate-950'; ?>">
-                                Kode Server (Admin)
-                            </a>
                             <a href="./login.php?mode=forgot&tab=otp<?php echo $prefillUser !== '' ? '&username=' . urlencode($prefillUser) : ''; ?>" class="py-2 px-2.5 rounded-lg text-center transition-colors <?php echo ($forgotTab === 'otp') ? 'bg-[#090d16] text-white shadow-sm' : 'text-slate-600 hover:text-slate-950'; ?>">
                                 Kode OTP (Email / TG)
+                            </a>
+                            <a href="./login.php?mode=forgot&tab=key<?php echo $prefillUser !== '' ? '&username=' . urlencode($prefillUser) : ''; ?>" class="py-2 px-2.5 rounded-lg text-center transition-colors <?php echo ($forgotTab === 'key') ? 'bg-[#090d16] text-white shadow-sm' : 'text-slate-600 hover:text-slate-950'; ?>">
+                                Kode Server (Admin)
                             </a>
                         </div>
 
@@ -269,23 +269,32 @@ $esc = function ($val) {
                                 </div>
 
                                 <div>
-                                    <label for="fk-username" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Username Akun *</label>
+                                    <label for="fk-username" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Username atau Email Akun *</label>
                                     <input id="fk-username" name="username" type="text" required autocomplete="off" value="<?php echo $esc($prefillUser); ?>" placeholder="Misal: farrel" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d] focus:bg-white">
                                 </div>
 
                                 <div>
                                     <label for="fk-server-key" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Kode Verifikasi Server (cms_admin_key) *</label>
-                                    <input id="fk-server-key" name="server_key" type="password" required autocomplete="new-password" placeholder="Salin dari teknotama_secrets.php..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d] focus:bg-white">
+                                    <div class="relative">
+                                        <input id="fk-server-key" name="server_key" type="password" required autocomplete="new-password" placeholder="Salin dari teknotama_secrets.php..." class="w-full pl-3.5 pr-14 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d] focus:bg-white">
+                                        <button type="button" data-toggle-pw="fk-server-key" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-500 hover:text-[#d9141d]">Lihat</button>
+                                    </div>
                                 </div>
 
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                     <div>
                                         <label for="fk-new-pass" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Password Baru *</label>
-                                        <input id="fk-new-pass" name="new_password" type="password" required minlength="8" autocomplete="new-password" placeholder="Min. 8 karakter" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d] focus:bg-white">
+                                        <div class="relative">
+                                            <input id="fk-new-pass" name="new_password" type="password" required minlength="8" autocomplete="new-password" placeholder="Min. 8 karakter" class="w-full pl-3.5 pr-12 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d] focus:bg-white">
+                                            <button type="button" data-toggle-pw="fk-new-pass" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-500 hover:text-[#d9141d]">Lihat</button>
+                                        </div>
                                     </div>
                                     <div>
                                         <label for="fk-conf-pass" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Ulangi Password *</label>
-                                        <input id="fk-conf-pass" name="confirm_password" type="password" required minlength="8" autocomplete="new-password" placeholder="Ulangi password baru" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d] focus:bg-white">
+                                        <div class="relative">
+                                            <input id="fk-conf-pass" name="confirm_password" type="password" required minlength="8" autocomplete="new-password" placeholder="Ulangi password baru" class="w-full pl-3.5 pr-12 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d] focus:bg-white">
+                                            <button type="button" data-toggle-pw="fk-conf-pass" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-500 hover:text-[#d9141d]">Lihat</button>
+                                        </div>
                                     </div>
                                 </div>
 
@@ -299,10 +308,10 @@ $esc = function ($val) {
                                     <input type="hidden" name="csrf_token" value="<?php echo $esc($csrfToken); ?>">
                                     <input type="hidden" name="form_mode" value="forgot_otp_request">
                                     <p class="text-[11px] text-slate-600 leading-relaxed">
-                                        <strong>Langkah 1:</strong> Masukkan username Anda. Kode reset 8 karakter akan dikirim ke email akun Anda (atau email/Telegram admin <code><?php echo $esc($config['alert_email_to']); ?></code>).
+                                        <strong>Langkah 1:</strong> Masukkan username atau email pemulihan Anda. Kode OTP 8 karakter akan dikirim ke email akun Anda (atau email/Telegram admin <code><?php echo $esc($config['alert_email_to']); ?></code>).
                                     </p>
                                     <div class="flex gap-2">
-                                        <input name="username" type="text" required autocomplete="off" value="<?php echo $esc($prefillUser); ?>" placeholder="Username akun..." class="min-w-0 flex-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d]">
+                                        <input name="username" type="text" required autocomplete="off" value="<?php echo $esc($prefillUser); ?>" placeholder="Username atau email..." class="min-w-0 flex-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d]">
                                         <button type="submit" class="px-3.5 py-2 rounded-xl bg-[#090d16] hover:bg-[#d9141d] text-white text-xs font-bold flex-shrink-0 transition-colors">Kirim Kode</button>
                                     </div>
                                 </form>
@@ -312,10 +321,16 @@ $esc = function ($val) {
                                     <input type="hidden" name="form_mode" value="forgot_otp_confirm">
                                     <p class="text-[11px] font-bold text-slate-700">Langkah 2: Masukkan Kode Reset &amp; Password Baru</p>
                                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                        <input name="username" type="text" required autocomplete="off" value="<?php echo $esc($prefillUser); ?>" placeholder="Username akun..." class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d] focus:bg-white">
+                                        <input name="username" type="text" required autocomplete="off" value="<?php echo $esc($prefillUser); ?>" placeholder="Username atau email..." class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d] focus:bg-white">
                                         <input name="otp_code" type="text" required minlength="6" maxlength="12" autocomplete="off" placeholder="Kode OTP 8 karakter..." class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono uppercase focus:outline-none focus:border-[#d9141d] focus:bg-white">
-                                        <input name="new_password" type="password" required minlength="8" autocomplete="new-password" placeholder="Password baru (min 8)..." class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d] focus:bg-white">
-                                        <input name="confirm_password" type="password" required minlength="8" autocomplete="new-password" placeholder="Ulangi password baru..." class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d] focus:bg-white">
+                                        <div class="relative">
+                                            <input id="fo-new-pass" name="new_password" type="password" required minlength="8" autocomplete="new-password" placeholder="Password baru (min 8)..." class="w-full pl-3.5 pr-12 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d] focus:bg-white">
+                                            <button type="button" data-toggle-pw="fo-new-pass" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-500 hover:text-[#d9141d]">Lihat</button>
+                                        </div>
+                                        <div class="relative">
+                                            <input id="fo-conf-pass" name="confirm_password" type="password" required minlength="8" autocomplete="new-password" placeholder="Ulangi password baru..." class="w-full pl-3.5 pr-12 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d] focus:bg-white">
+                                            <button type="button" data-toggle-pw="fo-conf-pass" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-500 hover:text-[#d9141d]">Lihat</button>
+                                        </div>
                                     </div>
                                     <button type="submit" class="w-full bg-[#d9141d] hover:bg-[#b50e16] text-white font-bold text-xs py-3 rounded-xl shadow-md shadow-red-600/20 transition-all">
                                         Verifikasi OTP &amp; Simpan Password Baru
@@ -330,16 +345,19 @@ $esc = function ($val) {
                         <input type="hidden" name="form_mode" value="login">
 
                         <div>
-                            <label for="login-username" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Username</label>
-                            <input id="login-username" name="username" type="text" required autocomplete="username" value="<?php echo $esc($prefillUser); ?>" placeholder="Masukkan username..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d] focus:bg-white">
+                            <label for="login-username" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Username atau Email</label>
+                            <input id="login-username" name="username" type="text" required autocomplete="username" value="<?php echo $esc($prefillUser); ?>" placeholder="Masukkan username atau email..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d] focus:bg-white">
                         </div>
 
                         <div>
                             <div class="flex items-center justify-between mb-1">
                                 <label for="login-password" class="block text-[11px] font-bold uppercase text-slate-700">Password</label>
-                                <a href="./login.php?mode=forgot" class="text-[11px] font-bold text-[#d9141d] hover:underline">Lupa Password?</a>
+                                <a id="login-forgot-link" href="./login.php?mode=forgot<?php echo $prefillUser !== '' ? '&username=' . urlencode($prefillUser) : ''; ?>" class="text-[11px] font-bold text-[#d9141d] hover:underline">Lupa Password?</a>
                             </div>
-                            <input id="login-password" name="password" type="password" required autocomplete="current-password" placeholder="Masukkan password..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d] focus:bg-white">
+                            <div class="relative">
+                                <input id="login-password" name="password" type="password" required autocomplete="current-password" placeholder="Masukkan password..." class="w-full pl-3.5 pr-14 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d] focus:bg-white">
+                                <button type="button" data-toggle-pw="login-password" class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-500 hover:text-[#d9141d]">Lihat</button>
+                            </div>
                         </div>
 
                         <button type="submit" class="w-full bg-[#d9141d] hover:bg-[#b50e16] text-white font-bold text-xs py-3 rounded-xl shadow-md shadow-red-600/20 transition-all flex items-center justify-center gap-2">
@@ -363,6 +381,25 @@ $esc = function ($val) {
     <script>
         if (window.lucide && typeof window.lucide.createIcons === 'function') {
             window.lucide.createIcons();
+        }
+        document.addEventListener('click', function (e) {
+            var btn = e.target && e.target.closest ? e.target.closest('[data-toggle-pw]') : null;
+            if (!btn) return;
+            var inp = document.getElementById(btn.getAttribute('data-toggle-pw'));
+            if (!inp) return;
+            var show = inp.type === 'password';
+            inp.type = show ? 'text' : 'password';
+            btn.textContent = show ? 'Tutup' : 'Lihat';
+        });
+        var fLink = document.getElementById('login-forgot-link');
+        var uInp = document.getElementById('login-username');
+        if (fLink && uInp) {
+            fLink.addEventListener('click', function () {
+                var val = (uInp.value || '').trim();
+                if (val) {
+                    fLink.href = './login.php?mode=forgot&username=' + encodeURIComponent(val);
+                }
+            });
         }
     </script>
 </body>

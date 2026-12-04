@@ -1462,6 +1462,33 @@ if ($action === 'user_reset_password') {
     tkt_mkt_send_json(array('ok' => true), 200);
 }
 
+if ($action === 'user_update_email') {
+    tkt_mkt_require_admin_role($user);
+    $uid = tkt_mkt_clean_text(isset($input['user_id']) ? $input['user_id'] : '', 40);
+    $email = tkt_mkt_clean_text(isset($input['email']) ? $input['email'] : '', 120);
+    if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Format email pemulihan tidak valid.'), 422);
+    }
+    $users = tkt_mkt_load_users();
+    $targetIdx = -1;
+    foreach ($users as $idx => $u) {
+        if (isset($u['user_id']) && $u['user_id'] === $uid) {
+            $targetIdx = $idx;
+            break;
+        }
+    }
+    if ($targetIdx < 0) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Pengguna tidak ditemukan.'), 404);
+    }
+    $users[$targetIdx]['email'] = $email;
+    tkt_mkt_write_json('users', $users);
+    if ($uid === $user['user_id']) {
+        $_SESSION['tkt_mkt_user']['email'] = $email;
+    }
+    tkt_mkt_log('users', 'INFO', 'Email pemulihan anggota @' . $users[$targetIdx]['username'] . ' diperbarui oleh ' . $user['username'], $user['username'], $config);
+    tkt_mkt_send_json(array('ok' => true, 'email' => $email), 200);
+}
+
 if ($action === 'account_security_save') {
     $email = tkt_mkt_clean_text(isset($input['email']) ? $input['email'] : '', 120);
     $currentPass = isset($input['current_password']) ? (string) $input['current_password'] : '';

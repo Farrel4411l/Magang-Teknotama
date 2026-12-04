@@ -1325,7 +1325,10 @@
                     + '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ' + rMeta.cls + '">' + escapeHtml(rMeta.text) + '</span>'
                     + (isSelf ? '<span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[9px] font-bold">Anda</span>' : '')
                     + '</div>'
-                    + '<span class="block text-[11px] text-slate-500 break-words">@' + escapeHtml(u.username) + (u.email ? ' &bull; ' + escapeHtml(u.email) : '') + (u.last_login_at ? ' &bull; Login terakhir: ' + escapeHtml(u.last_login_at) : '') + '</span>'
+                    + '<span class="block text-[11px] text-slate-500 break-words">@' + escapeHtml(u.username)
+                    + (u.email ? ' &bull; ' + escapeHtml(u.email) : ' &bull; <span class="text-amber-700 font-semibold">Email belum diatur</span>')
+                    + ' <button type="button" data-action="user-edit-email" data-id="' + escapeHtml(u.user_id) + '" data-name="' + escapeHtml(u.full_name) + ' (@' + escapeHtml(u.username) + ')" data-email="' + escapeHtml(u.email || '') + '" class="ml-1 text-[#d9141d] font-bold hover:underline">' + (u.email ? 'Ubah Email' : '+ Email') + '</button>'
+                    + (u.last_login_at ? ' &bull; Login terakhir: ' + escapeHtml(u.last_login_at) : '') + '</span>'
                     + '</div>'
                     + '<div class="flex flex-wrap items-center gap-1.5 flex-shrink-0">'
                     + '<select data-action="user-role" data-id="' + escapeHtml(u.user_id) + '" ' + (isSelf ? 'disabled title="Tidak bisa mengubah peran akun sendiri di sini"' : '') + ' class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-[10px] font-bold text-slate-700 disabled:opacity-50">'
@@ -1573,7 +1576,7 @@
         });
 
         setTimeout(function () {
-            ['int-tg-token', 'int-gas-secret', 'new-user-name', 'new-user-username', 'new-user-email', 'new-user-password', 'sec-cur-pass', 'sec-new-pass', 'sec-conf-pass', 'ur-new-pass'].forEach(function (fid) {
+            ['int-tg-token', 'int-gas-secret', 'new-user-name', 'new-user-username', 'new-user-email', 'new-user-password', 'sec-cur-pass', 'sec-new-pass', 'sec-conf-pass', 'ur-new-pass', 'ue-email'].forEach(function (fid) {
                 const el = document.getElementById(fid);
                 if (el && el.hasAttribute('readonly')) {
                     el.value = '';
@@ -1609,6 +1612,16 @@
             btn.addEventListener('click', function () {
                 closeModal(btn.getAttribute('data-close-modal'));
             });
+        });
+
+        document.body.addEventListener('click', function (e) {
+            const tog = e.target.closest('[data-toggle-pw]');
+            if (!tog) { return; }
+            const inp = document.getElementById(tog.getAttribute('data-toggle-pw'));
+            if (!inp) { return; }
+            const show = inp.type === 'password';
+            inp.type = show ? 'text' : 'password';
+            tog.textContent = show ? 'Tutup' : 'Lihat';
         });
 
         document.getElementById('leads-search').addEventListener('input', renderLeads);
@@ -2154,6 +2167,26 @@
             });
         }
 
+        const ueForm = document.getElementById('user-email-form');
+        if (ueForm) {
+            ueForm.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                const uid = document.getElementById('ue-user-id').value || '';
+                const emailVal = (document.getElementById('ue-email').value || '').trim();
+                try {
+                    await apiPost('user_update_email', {
+                        user_id: uid,
+                        email: emailVal
+                    });
+                    closeModal('modal-user-email');
+                    await loadBootstrap();
+                    showToast(emailVal ? 'Email pemulihan anggota disimpan.' : 'Email pemulihan anggota dikosongkan.');
+                } catch (err) {
+                    showToast(err.message, true);
+                }
+            });
+        }
+
         document.body.addEventListener('change', async function (e) {
             const sel = e.target.closest('select[data-action="user-role"]');
             if (!sel) {
@@ -2401,10 +2434,43 @@
                     if (uidEl) { uidEl.value = id; }
                     if (lblEl) { lblEl.textContent = 'Setel password baru sementara untuk ' + targetName + '.'; }
                     if (passEl) {
+                        passEl.type = 'password';
                         passEl.value = '';
                         passEl.setAttribute('readonly', 'readonly');
                     }
+                    const tog = document.querySelector('#modal-user-reset [data-toggle-pw="ur-new-pass"]');
+                    if (tog) { tog.textContent = 'Lihat'; }
                     openModal('modal-user-reset');
+                } else if (action === 'gen-reset-pass') {
+                    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
+                    let gen = '';
+                    const rnd = new Uint32Array(12);
+                    window.crypto.getRandomValues(rnd);
+                    for (let gi = 0; gi < rnd.length; gi++) {
+                        gen += chars[rnd[gi] % chars.length];
+                    }
+                    const passEl = document.getElementById('ur-new-pass');
+                    if (passEl) {
+                        passEl.removeAttribute('readonly');
+                        passEl.type = 'text';
+                        passEl.value = gen;
+                    }
+                    const tog = document.querySelector('#modal-user-reset [data-toggle-pw="ur-new-pass"]');
+                    if (tog) { tog.textContent = 'Tutup'; }
+                    showToast('Password acak dibuat. Klik Salin lalu Simpan.');
+                } else if (action === 'user-edit-email') {
+                    const targetName = btn.getAttribute('data-name') || id;
+                    const curEmail = btn.getAttribute('data-email') || '';
+                    const uidEl = document.getElementById('ue-user-id');
+                    const lblEl = document.getElementById('ue-user-label');
+                    const emailEl = document.getElementById('ue-email');
+                    if (uidEl) { uidEl.value = id; }
+                    if (lblEl) { lblEl.textContent = 'Atur email pemulihan OTP Lupa Password untuk ' + targetName + '.'; }
+                    if (emailEl) {
+                        emailEl.value = curEmail;
+                        emailEl.setAttribute('readonly', 'readonly');
+                    }
+                    openModal('modal-user-email');
                 } else if (action === 'user-toggle') {
                     await apiPost('user_toggle', { user_id: id });
                     await loadBootstrap();
