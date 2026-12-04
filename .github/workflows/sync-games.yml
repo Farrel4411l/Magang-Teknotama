@@ -74,6 +74,12 @@ jobs:
           rsync -a --delete --exclude='.git/' _teknogames_tmp/out/ games/
           rm -rf _teknogames_tmp
 
+      - name: Optimize TeknoGame SEO and Sitemap
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/optimize_games_seo.py
+
       - name: Commit and push changes in games/ to main
         shell: bash
         env:

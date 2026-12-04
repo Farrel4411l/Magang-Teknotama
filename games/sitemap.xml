@@ -1,117 +1,159 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-<url>
-<loc>https://teknotama.com/games</loc>
-<lastmod>2026-11-30T04:01:16.624Z</lastmod>
-<changefreq>daily</changefreq>
-<priority>1</priority>
-</url>
-<url>
-<loc>https://teknotama.com/games/category/arcade</loc>
-<lastmod>2026-11-30T04:01:16.624Z</lastmod>
-<changefreq>weekly</changefreq>
-<priority>0.8</priority>
-</url>
-<url>
-<loc>https://teknotama.com/games/category/adventure</loc>
-<lastmod>2026-11-30T04:01:16.624Z</lastmod>
-<changefreq>weekly</changefreq>
-<priority>0.8</priority>
-</url>
-<url>
-<loc>https://teknotama.com/games/category/puzzle</loc>
-<lastmod>2026-11-30T04:01:16.624Z</lastmod>
-<changefreq>weekly</changefreq>
-<priority>0.8</priority>
-</url>
-<url>
-<loc>https://teknotama.com/games/category/action</loc>
-<lastmod>2026-11-30T04:01:16.624Z</lastmod>
-<changefreq>weekly</changefreq>
-<priority>0.8</priority>
-</url>
-<url>
-<loc>https://teknotama.com/games/category/casual</loc>
-<lastmod>2026-11-30T04:01:16.624Z</lastmod>
-<changefreq>weekly</changefreq>
-<priority>0.8</priority>
-</url>
-<url>
-<loc>https://teknotama.com/games/category/sports</loc>
-<lastmod>2026-11-30T04:01:16.624Z</lastmod>
-<changefreq>weekly</changefreq>
-<priority>0.8</priority>
-</url>
-<url>
-<loc>https://teknotama.com/games/play/nusantara-runner</loc>
-<lastmod>2026-11-30T04:01:16.624Z</lastmod>
-<changefreq>weekly</changefreq>
-<priority>0.9</priority>
-</url>
-<url>
-<loc>https://teknotama.com/games/play/kapal-feri</loc>
-<lastmod>2026-11-30T04:01:16.624Z</lastmod>
-<changefreq>weekly</changefreq>
-<priority>0.9</priority>
-</url>
-<url>
-<loc>https://teknotama.com/games/play/packing-master</loc>
-<lastmod>2026-11-30T04:01:16.624Z</lastmod>
-<changefreq>weekly</changefreq>
-<priority>0.9</priority>
-</url>
-<url>
-<loc>https://teknotama.com/games/play/becak-drift</loc>
-<lastmod>2026-11-30T04:01:16.624Z</lastmod>
-<changefreq>weekly</changefreq>
-<priority>0.9</priority>
-</url>
-<url>
-<loc>https://teknotama.com/games/play/candi-stacker</loc>
-<lastmod>2026-11-30T04:01:16.624Z</lastmod>
-<changefreq>weekly</changefreq>
-<priority>0.9</priority>
-</url>
-<url>
-<loc>https://teknotama.com/games/play/layangan-sanur</loc>
-<lastmod>2026-11-30T04:01:16.624Z</lastmod>
-<changefreq>weekly</changefreq>
-<priority>0.9</priority>
-</url>
-<url>
-<loc>https://teknotama.com/games/play/kopi-klotok</loc>
-<lastmod>2026-11-30T04:01:16.624Z</lastmod>
-<changefreq>weekly</changefreq>
-<priority>0.9</priority>
-</url>
-<url>
-<loc>https://teknotama.com/games/play/pasar-terapung</loc>
-<lastmod>2026-11-30T04:01:16.624Z</lastmod>
-<changefreq>weekly</changefreq>
-<priority>0.9</priority>
-</url>
-<url>
-<loc>https://teknotama.com/games/play/werewolf</loc>
-<lastmod>2026-11-30T04:01:16.624Z</lastmod>
-<changefreq>weekly</changefreq>
-<priority>0.9</priority>
-</url>
-<url>
-<loc>https://teknotama.com/games/play/cyber-bird</loc>
-<lastmod>2026-11-30T04:01:16.624Z</lastmod>
-<changefreq>weekly</changefreq>
-<priority>0.9</priority>
-</url>
-<url>
-<loc>https://teknotama.com/games/play/tekno-memory</loc>
-<lastmod>2026-11-30T04:01:16.624Z</lastmod>
-<changefreq>weekly</changefreq>
-<priority>0.9</priority>
-</url>
-<url>
-<loc>https://teknotama.com/games/play/circuit-flow</loc>
-<lastmod>2026-11-30T04:01:16.624Z</lastmod>
-<changefreq>weekly</changefreq>
-<priority>0.9</priority>
-</url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url>
+    <loc>https://teknotama.com/games/</loc>
+    <lastmod>2026-12-04T13:45:58Z</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://teknotama.com/games/category/action</loc>
+    <lastmod>2026-12-04T13:45:58Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://teknotama.com/games/category/adventure</loc>
+    <lastmod>2026-12-04T13:45:58Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://teknotama.com/games/category/arcade</loc>
+    <lastmod>2026-12-04T13:45:58Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://teknotama.com/games/category/casual</loc>
+    <lastmod>2026-12-04T13:45:58Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://teknotama.com/games/category/puzzle</loc>
+    <lastmod>2026-12-04T13:45:58Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://teknotama.com/games/play/becak-drift</loc>
+    <lastmod>2026-12-04T13:45:58Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://teknotama.com/games/images/games/becak-drift.webp</image:loc>
+      <image:title>Becak Drift: Malioboro Rush</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://teknotama.com/games/play/candi-stacker</loc>
+    <lastmod>2026-12-04T13:45:58Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://teknotama.com/games/images/games/candi-stacker.webp</image:loc>
+      <image:title>Candi Stacker: Megalitikum</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://teknotama.com/games/play/circuit-flow</loc>
+    <lastmod>2026-12-04T13:45:58Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://teknotama.com/games/images/games/circuit-flow.webp</image:loc>
+      <image:title>Circuit Flow: Node Connect</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://teknotama.com/games/play/cyber-bird</loc>
+    <lastmod>2026-12-04T13:45:58Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://teknotama.com/games/images/games/cyber-bird.webp</image:loc>
+      <image:title>Cyber Bird: Sky Dash</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://teknotama.com/games/play/kapal-feri</loc>
+    <lastmod>2026-12-04T13:45:58Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://teknotama.com/games/images/games/kapal-feri.webp</image:loc>
+      <image:title>Kapal Feri: Island Hopper</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://teknotama.com/games/play/kopi-klotok</loc>
+    <lastmod>2026-12-04T13:45:58Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://teknotama.com/games/images/games/kopi-klotok.webp</image:loc>
+      <image:title>Kopi Klotok: Barista Rhythm</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://teknotama.com/games/play/layangan-sanur</loc>
+    <lastmod>2026-12-04T13:45:58Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://teknotama.com/games/images/games/layangan-sanur.webp</image:loc>
+      <image:title>Layangan Sanur: Wind Battle</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://teknotama.com/games/play/nusantara-runner</loc>
+    <lastmod>2026-12-04T13:45:58Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://teknotama.com/games/images/games/nusantara-runner.webp</image:loc>
+      <image:title>Nusantara Runner: Escape to Bali</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://teknotama.com/games/play/packing-master</loc>
+    <lastmod>2026-12-04T13:45:58Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://teknotama.com/games/images/games/packing-master.webp</image:loc>
+      <image:title>Packing Master: Koper Rapi</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://teknotama.com/games/play/pasar-terapung</loc>
+    <lastmod>2026-12-04T13:45:58Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://teknotama.com/games/images/games/pasar-terapung.webp</image:loc>
+      <image:title>Pasar Terapung: Fruit Catch</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://teknotama.com/games/play/tekno-memory</loc>
+    <lastmod>2026-12-04T13:45:58Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://teknotama.com/games/images/games/tekno-memory.webp</image:loc>
+      <image:title>Tekno Memory: Matrix Match</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://teknotama.com/games/play/werewolf</loc>
+    <lastmod>2026-12-04T13:45:58Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://teknotama.com/games/images/games/werewolf.webp</image:loc>
+      <image:title>Werewolf: Malam &amp; Desa</image:title>
+    </image:image>
+  </url>
 </urlset>

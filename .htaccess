@@ -81,6 +81,12 @@
   <FilesMatch "^admin-testimoni\.html$">
     Header set X-Robots-Tag "noindex, nofollow, noarchive"
   </FilesMatch>
+  <IfModule mod_setenvif.c>
+    SetEnvIfNoCase Request_URI "^/games/games/" TKT_GAMES_IFRAME_NOINDEX=1
+    SetEnvIfNoCase Request_URI "^/games/manage-games(\.html)?/?$" TKT_GAMES_ADMIN_NOINDEX=1
+  </IfModule>
+  Header set X-Robots-Tag "noindex, follow" env=TKT_GAMES_IFRAME_NOINDEX
+  Header set X-Robots-Tag "noindex, nofollow, noarchive" env=TKT_GAMES_ADMIN_NOINDEX
   <FilesMatch "\.(css|js|xml|svg|txt)$">
     Header append Vary Accept-Encoding
   </FilesMatch>

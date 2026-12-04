@@ -16,3 +16,4 @@ Disallow: /marketing/includes/
 Disallow: /marketing/gas/
 
 Sitemap: https://teknotama.com/sitemap.xml
+Sitemap: https://teknotama.com/games/sitemap.xml
