@@ -65,6 +65,10 @@ html, body {
     color: #ffffff;
 }
 
+#sidebar-tools-group summary::-webkit-details-marker {
+    display: none;
+}
+
 /* AI Markdown Formatting (Tanpa Asterisk Mentah) */
 .ai-markdown p {
     margin-bottom: 0.5rem;

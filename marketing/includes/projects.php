@@ -92,6 +92,7 @@ function tkt_mkt_normalize_lead($lead)
     $lead['branch_count'] = $branches;
     $lead['project_scheme'] = $scheme;
     $lead['pic_name'] = isset($lead['pic_name']) ? (string) $lead['pic_name'] : 'Bapak/Ibu';
+    $lead['assigned_to'] = isset($lead['assigned_to']) ? (string) $lead['assigned_to'] : '';
     $lead['email'] = isset($lead['email']) ? (string) $lead['email'] : '';
     $lead['whatsapp'] = isset($lead['whatsapp']) ? (string) $lead['whatsapp'] : '';
     $lead['location'] = isset($lead['location']) ? (string) $lead['location'] : 'Jabodetabek';
@@ -456,6 +457,28 @@ function tkt_mkt_delete_attachment_file($leadId, $filename)
     if (is_file($path)) {
         @unlink($path);
     }
+}
+
+function tkt_mkt_cleanup_empty_lead_upload_dir($leadId)
+{
+    $safeLead = tkt_mkt_safe_lead_folder($leadId);
+    if ($safeLead === '') {
+        return;
+    }
+    $dir = dirname(__DIR__) . '/data/uploads/' . $safeLead;
+    if (!is_dir($dir)) {
+        return;
+    }
+    $entries = @scandir($dir);
+    if (!is_array($entries)) {
+        return;
+    }
+    foreach ($entries as $ent) {
+        if ($ent !== '.' && $ent !== '..') {
+            return;
+        }
+    }
+    @rmdir($dir);
 }
 
 function tkt_mkt_stream_attachment($leadId, $attachment, $forceDownload)

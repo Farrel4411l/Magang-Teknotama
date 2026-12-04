@@ -30,7 +30,7 @@ $esc = function ($val) {
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tekno AI Marketing — RevOps &amp; Automation Console | <?php echo $esc($business['company_name']); ?></title>
+    <title>Tekno AI Marketing — Portal Pipeline &amp; Laporan Tim | <?php echo $esc($business['company_name']); ?></title>
     <meta name="robots" content="noindex, nofollow, noarchive">
     <meta name="googlebot" content="noindex, nofollow">
     <meta name="csrf-token" content="<?php echo $esc($csrfToken); ?>">
@@ -42,7 +42,7 @@ $esc = function ($val) {
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
-    <link rel="stylesheet" href="./assets/style.css?v=20261203b">
+    <link rel="stylesheet" href="./assets/style.css?v=20261205">
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
 
@@ -67,55 +67,64 @@ $esc = function ($val) {
         <nav class="flex-1 overflow-y-auto tkt-scroll p-3.5 space-y-1.5" aria-label="Menu Console">
             <button type="button" data-view="overview" class="nav-pill active w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left">
                 <i data-lucide="layout-dashboard" class="w-4 h-4 flex-shrink-0"></i>
-                <span>Ringkasan &amp; Monitoring</span>
-            </button>
-            <button type="button" data-view="research" class="nav-pill w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left">
-                <span class="flex items-center gap-3">
-                    <i data-lucide="radar" class="w-4 h-4 flex-shrink-0"></i>
-                    <span>Riset &amp; Prospek AI</span>
-                </span>
-                <span id="badge-research-count" class="px-2 py-0.5 rounded-full text-[10px] bg-white/10 text-slate-200">0</span>
-            </button>
-            <button type="button" data-view="funnel" class="nav-pill w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left">
-                <i data-lucide="filter" class="w-4 h-4 flex-shrink-0"></i>
-                <span>Marketing Funnel</span>
+                <span>Ringkasan</span>
             </button>
             <button type="button" data-view="leads" class="nav-pill w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left">
                 <span class="flex items-center gap-3">
                     <i data-lucide="kanban" class="w-4 h-4 flex-shrink-0"></i>
-                    <span>Pipeline &amp; Site Tracker</span>
+                    <span>Pipeline &amp; Site</span>
                 </span>
                 <span id="badge-leads-count" class="px-2 py-0.5 rounded-full text-[10px] bg-white/10 text-slate-200">0</span>
+            </button>
+            <button type="button" data-view="research" class="nav-pill w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left">
+                <span class="flex items-center gap-3">
+                    <i data-lucide="radar" class="w-4 h-4 flex-shrink-0"></i>
+                    <span>Cari Target Klien</span>
+                </span>
+                <span id="badge-research-count" class="px-2 py-0.5 rounded-full text-[10px] bg-white/10 text-slate-200">0</span>
             </button>
             <button type="button" data-view="reports" class="nav-pill w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left">
                 <i data-lucide="file-spreadsheet" class="w-4 h-4 flex-shrink-0"></i>
                 <span>Laporan Manajemen</span>
             </button>
-            <button type="button" data-view="outbound" class="nav-pill w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left">
-                <span class="flex items-center gap-3">
-                    <i data-lucide="send" class="w-4 h-4 flex-shrink-0"></i>
-                    <span>Outbound Console (HITL)</span>
-                </span>
-                <span id="badge-outbound-count" class="px-2 py-0.5 rounded-full text-[10px] bg-white/10 text-slate-200">0</span>
-            </button>
-            <button type="button" data-view="pricing" class="nav-pill w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left">
-                <i data-lucide="calculator" class="w-4 h-4 flex-shrink-0"></i>
-                <span>Master Harga &amp; Estimasi</span>
-            </button>
-            <button type="button" data-view="casestudy" class="nav-pill w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left">
-                <i data-lucide="file-text" class="w-4 h-4 flex-shrink-0"></i>
-                <span>AI Case Study &amp; Proposal</span>
-            </button>
             <button type="button" data-view="settings" class="nav-pill w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left">
                 <i data-lucide="sliders-horizontal" class="w-4 h-4 flex-shrink-0"></i>
-                <span>Integrasi, SOP &amp; Logs</span>
+                <span>Pengaturan</span>
             </button>
+
+            <details id="sidebar-tools-group" class="pt-2 mt-2 border-t border-slate-800/80 group">
+                <summary class="list-none cursor-pointer flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-[11px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-200 select-none">
+                    <span>Alat Bantu (Opsional)</span>
+                    <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform group-open:rotate-180"></i>
+                </summary>
+                <div class="mt-1 space-y-1">
+                    <button type="button" data-view="outbound" class="nav-pill w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left">
+                        <span class="flex items-center gap-3">
+                            <i data-lucide="send" class="w-4 h-4 flex-shrink-0"></i>
+                            <span>Kirim Email Prospek</span>
+                        </span>
+                        <span id="badge-outbound-count" class="px-2 py-0.5 rounded-full text-[10px] bg-white/10 text-slate-200">0</span>
+                    </button>
+                    <button type="button" data-view="pricing" class="nav-pill w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left">
+                        <i data-lucide="calculator" class="w-4 h-4 flex-shrink-0"></i>
+                        <span>Master Harga &amp; Estimasi</span>
+                    </button>
+                    <button type="button" data-view="casestudy" class="nav-pill w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left">
+                        <i data-lucide="file-text" class="w-4 h-4 flex-shrink-0"></i>
+                        <span>Draf Studi Kasus AI</span>
+                    </button>
+                    <button type="button" data-view="funnel" class="nav-pill w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left">
+                        <i data-lucide="filter" class="w-4 h-4 flex-shrink-0"></i>
+                        <span>Analisa Funnel</span>
+                    </button>
+                </div>
+            </details>
         </nav>
 
         <div class="p-4 border-t border-slate-800/80 space-y-3">
             <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 text-[11px] space-y-1">
                 <div class="flex items-center justify-between">
-                    <span class="text-slate-400">Kuota Outbound Hari Ini</span>
+                    <span class="text-slate-400">Kuota Email Prospek Hari Ini</span>
                     <span id="sidebar-quota-label" class="font-bold text-emerald-400">0 / 25</span>
                 </div>
                 <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
@@ -126,7 +135,7 @@ $esc = function ($val) {
             <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0">
                     <span class="block text-xs font-bold text-white truncate"><?php echo $esc($user['full_name']); ?></span>
-                    <span class="block text-[10px] text-slate-400 uppercase tracking-wider"><?php echo $esc($user['role']); ?></span>
+                    <span id="sidebar-user-role" class="block text-[10px] text-slate-400 uppercase tracking-wider"><?php echo $esc(tkt_mkt_role_label($user['role'])); ?></span>
                 </div>
                 <form method="POST" action="./logout.php">
                     <input type="hidden" name="csrf_token" value="<?php echo $esc($csrfToken); ?>">
@@ -148,17 +157,17 @@ $esc = function ($val) {
                     <i data-lucide="menu" class="w-5 h-5"></i>
                 </button>
                 <div class="min-w-0">
-                    <h1 id="header-view-title" class="text-sm sm:text-base font-extrabold text-slate-950 truncate">Ringkasan &amp; Monitoring RevOps</h1>
-                    <p id="header-company-name" class="text-[11px] text-slate-500 truncate"><?php echo $esc($business['company_name']); ?> &bull; Stack Rp 0</p>
+                    <h1 id="header-view-title" class="text-sm sm:text-base font-extrabold text-slate-950 truncate">Ringkasan &amp; Pantauan Tim</h1>
+                    <p id="header-company-name" class="text-[11px] text-slate-500 truncate"><?php echo $esc($business['company_name']); ?></p>
                 </div>
             </div>
 
             <div class="flex items-center gap-2 flex-shrink-0">
                 <span id="ai-engine-pill" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                     <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                    <span>AI Proxy Ready</span>
+                    <span>Asisten AI Siap</span>
                 </span>
-                <button id="header-sync-gas-btn" type="button" class="hidden md:inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 transition-colors">
+                <button id="header-sync-gas-btn" type="button" class="hidden items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 transition-colors">
                     <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
                     <span>Sync Sheets</span>
                 </button>
@@ -197,25 +206,39 @@ $esc = function ($val) {
                         </div>
                     </div>
                     <div class="tkt-card rounded-2xl p-4 sm:p-5">
-                        <span class="text-[11px] font-bold uppercase text-slate-500">Outbound Terkirim</span>
+                        <span class="text-[11px] font-bold uppercase text-slate-500">Email Prospek Terkirim</span>
                         <div class="mt-2 flex items-baseline justify-between">
                             <span id="kpi-outbound-sent" class="text-2xl sm:text-3xl font-extrabold text-slate-950">0</span>
-                            <span class="text-[11px] font-semibold text-slate-500">HITL</span>
+                            <span class="text-[11px] font-semibold text-slate-500">Terkirim</span>
                         </div>
                     </div>
                 </div>
 
                 <div class="grid lg:grid-cols-12 gap-6">
-                    <!-- Follow-Up Radar -->
-                    <div class="lg:col-span-7 tkt-card rounded-2xl p-5 space-y-4">
-                        <div class="flex items-center justify-between gap-2">
-                            <div>
-                                <h2 class="text-sm font-extrabold text-slate-950">Antrean Follow-Up H+3 / H+7</h2>
-                                <p class="text-xs text-slate-500">Prospek yang jatuh tempo tindak lanjut hari ini atau terlewat.</p>
+                    <!-- Left: Follow-Up Radar & Executive Field Updates -->
+                    <div class="lg:col-span-7 space-y-5">
+                        <div class="tkt-card rounded-2xl p-5 space-y-4">
+                            <div class="flex items-center justify-between gap-2">
+                                <div>
+                                    <h2 class="text-sm font-extrabold text-slate-950">Antrean Follow-Up H+3 / H+7</h2>
+                                    <p class="text-xs text-slate-500">Prospek yang jatuh tempo tindak lanjut hari ini atau terlewat.</p>
+                                </div>
+                                <button type="button" data-jump-view="leads" class="text-xs font-bold text-[#d9141d] hover:underline">Buka Pipeline &rarr;</button>
                             </div>
-                            <button type="button" data-jump-view="leads" class="text-xs font-bold text-[#d9141d] hover:underline">Buka CRM &rarr;</button>
+                            <div id="overview-followup-list" class="space-y-2.5 text-xs"></div>
                         </div>
-                        <div id="overview-followup-list" class="space-y-2.5 text-xs"></div>
+
+                        <div class="tkt-card rounded-2xl p-5 space-y-3.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <div>
+                                    <h2 class="text-sm font-extrabold text-slate-950">Pantauan BAST &amp; Update Terbaru Tim</h2>
+                                    <p class="text-xs text-slate-500">Ringkasan progres kunjungan lapangan dan proyek Deal yang menunggu kelengkapan BAST.</p>
+                                </div>
+                                <button type="button" data-jump-view="reports" class="text-xs font-bold text-[#d9141d] hover:underline">Lihat Laporan &rarr;</button>
+                            </div>
+                            <div id="overview-bast-alert" class="hidden rounded-xl bg-amber-50 border border-amber-300 p-3 text-xs text-amber-900"></div>
+                            <div id="overview-recent-updates" class="space-y-2 text-xs"></div>
+                        </div>
                     </div>
 
                     <!-- Export & Health -->
@@ -247,7 +270,7 @@ $esc = function ($val) {
                         </div>
 
                         <div class="tkt-card rounded-2xl p-5 space-y-3">
-                            <h2 class="text-sm font-extrabold text-slate-950">Status Integrasi Sistem</h2>
+                            <h2 class="text-sm font-extrabold text-slate-950">Status Layanan &amp; Akses Cepat</h2>
                             <div id="overview-integration-badges" class="space-y-2 text-xs"></div>
                             <div id="overview-workspace-links" class="hidden pt-2 border-t border-slate-100 flex flex-wrap gap-2"></div>
                         </div>
@@ -287,6 +310,11 @@ $esc = function ($val) {
                                 <span>Tabel</span>
                             </button>
                         </div>
+                        <button id="btn-open-trash" type="button" data-action="trash-open" class="px-3 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
+                            <i data-lucide="trash-2" class="w-4 h-4 text-slate-500"></i>
+                            <span>Kotak Sampah</span>
+                            <span id="badge-trash-count" class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-700">0</span>
+                        </button>
                         <button id="btn-open-add-lead" type="button" class="px-4 py-2.5 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold shadow-md shadow-red-600/20 flex items-center justify-center gap-1.5">
                             <i data-lucide="plus" class="w-4 h-4"></i>
                             <span>Tambah Lead / Site</span>
@@ -420,13 +448,13 @@ $esc = function ($val) {
                 </div>
             </section>
 
-            <!-- VIEW 3: OUTBOUND CONSOLE (HITL) -->
+            <!-- VIEW 3: KIRIM EMAIL PROSPEK -->
             <section id="view-outbound" class="portal-view hidden space-y-5">
                 <div class="bg-[#090d16] text-white rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 border border-slate-800">
                     <div>
-                        <span class="text-[10px] font-bold uppercase tracking-widest text-red-400">Human-in-the-Loop Prospecting</span>
-                        <h2 class="text-base font-extrabold mt-0.5">Konsol Outbound Terkurasi (Tanpa Auto-Blast Buta)</h2>
-                        <p class="text-xs text-slate-300 mt-1">AI menyusun draf berdasarkan sinyal bisnis (dengan PII masking). Pengiriman email wajib persetujuan staf dan dibatasi kuota harian.</p>
+                        <span class="text-[10px] font-bold uppercase tracking-widest text-red-400">Pengiriman Email Terkontrol</span>
+                        <h2 class="text-base font-extrabold mt-0.5">Kirim Email Prospek B2B (Review Manual Sebelum Kirim)</h2>
+                        <p class="text-xs text-slate-300 mt-1">AI membantu menyusun draf email perkenalan (data kontak klien disamarkan saat diproses AI). Tim Marketing bebas meninjau lalu mengirim langsung dalam batas kuota harian.</p>
                     </div>
                     <div class="flex items-center gap-3 flex-shrink-0">
                         <div class="bg-slate-900 border border-slate-700 rounded-xl px-4 py-2 text-center">
@@ -465,12 +493,15 @@ $esc = function ($val) {
                     <div class="lg:col-span-7 tkt-card rounded-2xl p-5 space-y-4">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div>
-                                <h2 class="text-sm font-extrabold text-slate-950">Master Harga Internal (Non-IT Editable)</h2>
+                                <h2 class="text-sm font-extrabold text-slate-950">Master Harga Internal</h2>
                                 <p class="text-xs text-slate-500">Hanya untuk referensi sales internal. Kalkulator publik tetap bebas nominal Rupiah.</p>
                             </div>
-                            <div class="flex flex-wrap gap-2">
-                                <button id="btn-load-pricing-starter" type="button" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">Muat Template (Rp 0)</button>
-                                <button id="btn-open-add-pricing" type="button" class="px-3 py-2 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold">+ Item Harga</button>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span id="pricing-readonly-hint" class="hidden text-[11px] font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2.5 py-1.5 rounded-lg">Mode Baca (Edit khusus Ketua Marketing / CEO)</span>
+                                <div id="pricing-edit-controls" class="flex flex-wrap gap-2">
+                                    <button id="btn-load-pricing-starter" type="button" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">Muat Template (Rp 0)</button>
+                                    <button id="btn-open-add-pricing" type="button" class="px-3 py-2 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold">+ Item Harga</button>
+                                </div>
                             </div>
                         </div>
 
@@ -562,11 +593,11 @@ $esc = function ($val) {
                 </div>
             </section>
 
-            <!-- VIEW 6: INTEGRASI, PROFIL MODULAR, USERS, LOGS & SOP -->
+            <!-- VIEW 6: PENGATURAN AKUN, TIM & INTEGRASI -->
             <section id="view-settings" class="portal-view hidden space-y-6">
                 <div class="grid lg:grid-cols-12 gap-6 items-start">
-                    <!-- Modular Business Profile & Integrations -->
-                    <div class="lg:col-span-6 space-y-6">
+                    <!-- Admin IT Only: Business Profile & Technical Integrations -->
+                    <div id="settings-admin-col" class="lg:col-span-6 space-y-6">
                         <form id="business-profile-form" class="tkt-card rounded-2xl p-5 space-y-3.5">
                             <div>
                                 <span class="text-[10px] font-bold uppercase tracking-wider text-[#d9141d]">Modular White-Label Config</span>
@@ -647,8 +678,8 @@ $esc = function ($val) {
                         </form>
                     </div>
 
-                    <!-- Users, SOP & Logs -->
-                    <div class="lg:col-span-6 space-y-6">
+                    <!-- Main Settings Column: Account Security, Team Management, Trash Bin, SOP & Admin Logs -->
+                    <div id="settings-main-col" class="lg:col-span-6 space-y-6">
                         <!-- Account Security & Recovery Email (All Logged-In Users) -->
                         <div id="account-security-card" class="tkt-card rounded-2xl p-5 space-y-3">
                             <div>
@@ -687,11 +718,11 @@ $esc = function ($val) {
                             </form>
                         </div>
 
-                        <!-- User Management (Admin / CEO) -->
+                        <!-- User Management (CEO / Admin IT) -->
                         <div id="users-management-card" class="tkt-card rounded-2xl p-5 space-y-4">
                             <div>
                                 <h2 class="text-sm font-extrabold text-slate-950">Manajemen Anggota &amp; Hak Akses Tim</h2>
-                                <p class="text-xs text-slate-500">Tambah anggota, atur peran (CEO / Direksi, Manager, Admin, Staf), reset password, nonaktifkan, atau hapus akun langsung dari sini.</p>
+                                <p class="text-xs text-slate-500">Tambah anggota, atur peran (Marketing, Ketua Marketing, CEO / Direksi), reset password, nonaktifkan, atau hapus akun tim langsung dari sini.</p>
                             </div>
                             <form id="user-add-form" autocomplete="off" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
                                 <input id="new-user-name" type="text" required readonly data-no-autofill="1" autocomplete="off" placeholder="Nama Lengkap" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
@@ -699,31 +730,43 @@ $esc = function ($val) {
                                 <input id="new-user-email" type="email" readonly data-no-autofill="1" autocomplete="off" placeholder="Email pemulihan (opsional)" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                                 <input id="new-user-password" type="password" required minlength="8" readonly data-no-autofill="1" autocomplete="new-password" placeholder="Pass min 8 char" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                                 <select id="new-user-role" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700">
-                                    <option value="staff">Staf / Teknisi</option>
-                                    <option value="manager">Manager</option>
+                                    <option value="staff">Marketing</option>
+                                    <option value="manager">Ketua Marketing</option>
                                     <option value="ceo">CEO / Direksi</option>
-                                    <option value="admin">Admin IT</option>
+                                    <option value="admin" data-admin-only="1">Admin IT</option>
                                 </select>
                                 <button type="submit" class="px-3 py-2 rounded-xl bg-[#090d16] hover:bg-[#d9141d] text-white text-xs font-bold">Tambah</button>
                             </form>
                             <div id="users-list-box" class="space-y-2 text-xs"></div>
                         </div>
 
-                        <!-- 1-Page SOP Ringkas -->
+                        <!-- Kotak Sampah Shortcut Card (All Roles) -->
+                        <div id="trash-shortcut-card" class="tkt-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                                <h2 class="text-sm font-extrabold text-slate-950">Kotak Sampah &amp; Pemulihan Data</h2>
+                                <p class="text-xs text-slate-500">Lead/Site atau dokumen BAST yang terhapus tetap tersimpan sementara agar dapat dipulihkan jika salah hapus di lapangan.</p>
+                            </div>
+                            <button type="button" data-action="trash-open" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 flex-shrink-0">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                <span>Buka Kotak Sampah (<span id="settings-trash-count">0</span>)</span>
+                            </button>
+                        </div>
+
+                        <!-- Panduan Singkat Tim -->
                         <div class="tkt-card rounded-2xl p-5 space-y-3 text-xs leading-relaxed text-slate-700">
-                            <h2 class="text-sm font-extrabold text-slate-950">SOP 1 Halaman (Staf Non-IT)</h2>
+                            <h2 class="text-sm font-extrabold text-slate-950">Panduan Singkat Penggunaan Portal</h2>
                             <ol class="list-decimal ml-4 space-y-1.5">
-                                <li><strong>Cek Antrean Harian:</strong> Buka tab <em>Ringkasan</em> setiap pagi untuk melihat lead jatuh tempo follow-up H+3/H+7.</li>
-                                <li><strong>Balas Lead &lt; 1 Jam:</strong> Di <em>Lead Pipeline</em>, klik <strong>AI Score &amp; Balas</strong> &rarr; review draf (PII disamarkan otomatis saat ke AI) &rarr; klik <strong>Kirim Email</strong> atau <strong>Buka WhatsApp</strong>.</li>
-                                <li><strong>Outbound Terukur:</strong> Jangan mengirim di luar jam kerja atau melebihi batas harian (25/hari). Wajib review manual sebelum klik kirim.</li>
-                                <li><strong>Update Harga &amp; Laporan:</strong> Ubah tarif di tab <em>Master Harga</em> kapan saja; unduh CSV di tab <em>Ringkasan</em> untuk rapat mingguan Excel / Google Sheets / Looker Studio.</li>
+                                <li><strong>Cek Ringkasan Pagi:</strong> Buka <em>Ringkasan</em> untuk melihat jadwal follow-up hari ini, proyek yang menunggu BAST, dan update kunjungan terbaru tim.</li>
+                                <li><strong>Catat Progres Lapangan:</strong> Di <em>Pipeline &amp; Site</em>, buka kartu proyek untuk menandai checklist, mencatat <em>Reason</em> kunjungan, dan mengunggah foto/PDF BAST.</li>
+                                <li><strong>Salah Hapus di Lapangan?</strong> Buka <strong>Kotak Sampah</strong> untuk memulihkan Lead/Site atau dokumen yang terhapus. Hapus permanen hanya oleh Ketua Marketing, CEO, atau Admin IT.</li>
+                                <li><strong>Laporan Rapat:</strong> Buka <em>Laporan Manajemen</em> untuk mengunduh Excel (CSV) atau mencetak Laporan PDF Bulanan/Tahunan untuk direksi.</li>
                             </ol>
                         </div>
 
-                        <!-- System Logs -->
-                        <div class="tkt-card rounded-2xl p-5 space-y-3">
+                        <!-- System Logs (Admin IT Only) -->
+                        <div id="system-logs-card" class="tkt-card rounded-2xl p-5 space-y-3">
                             <div class="flex items-center justify-between">
-                                <h2 class="text-sm font-extrabold text-slate-950">Log Aktivitas &amp; Error Alerting</h2>
+                                <h2 class="text-sm font-extrabold text-slate-950">Log Aktivitas &amp; Error Alerting (Admin IT)</h2>
                                 <a href="./api.php?action=export_csv&module=logs" class="text-xs font-bold text-[#d9141d] hover:underline">Ekspor Logs CSV</a>
                             </div>
                             <div id="system-logs-list" class="max-h-60 overflow-y-auto tkt-scroll space-y-1.5 text-[11px]"></div>
@@ -865,8 +908,8 @@ $esc = function ($val) {
                     <!-- Funnel Stages Bar Visualization -->
                     <div class="lg:col-span-7 tkt-card rounded-2xl p-5 space-y-4">
                         <div>
-                            <h2 class="text-sm font-extrabold text-slate-950">Alur Marketing Funnel (TOFU &rarr; MOFU &rarr; BOFU)</h2>
-                            <p class="text-xs text-slate-500">Dihitung real-time dari data Riset AI, Outbound Console, dan Lead Pipeline (Website + Manual).</p>
+                            <h2 class="text-sm font-extrabold text-slate-950">Alur Konversi Klien (Prospek &rarr; Survey &rarr; Deal)</h2>
+                            <p class="text-xs text-slate-500">Dihitung otomatis dari data Cari Target Klien, Kirim Email Prospek, dan Pipeline &amp; Site.</p>
                         </div>
                         <div id="funnel-stages-bars" class="space-y-3 text-xs"></div>
 
@@ -886,8 +929,8 @@ $esc = function ($val) {
                     <div class="lg:col-span-5 space-y-5">
                         <form id="funnel-traffic-form" class="tkt-card rounded-2xl p-5 space-y-3">
                             <div>
-                                <h3 class="text-sm font-extrabold text-slate-950">Catat Traffic Web / GA4 (TOFU)</h3>
-                                <p class="text-xs text-slate-500">Masukkan ringkasan pengunjung dari GTM/GA4 agar rasio konversi Web &rarr; Lead terhitung lengkap.</p>
+                                <h3 class="text-sm font-extrabold text-slate-950">Catat Pengunjung Website (GA4)</h3>
+                                <p class="text-xs text-slate-500">Masukkan ringkasan pengunjung dari Google Analytics agar rasio konversi Web &rarr; Prospek terhitung lengkap.</p>
                             </div>
                             <div class="grid grid-cols-2 gap-3">
                                 <div>
@@ -903,7 +946,7 @@ $esc = function ($val) {
                                 <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Label Periode</label>
                                 <input id="fn-period" type="text" value="Bulan Berjalan" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                             </div>
-                            <button type="submit" class="w-full py-2 rounded-xl bg-[#090d16] hover:bg-[#d9141d] text-white text-xs font-bold transition-colors">Simpan Metrik TOFU</button>
+                            <button type="submit" class="w-full py-2 rounded-xl bg-[#090d16] hover:bg-[#d9141d] text-white text-xs font-bold transition-colors">Simpan Data Pengunjung</button>
                         </form>
 
                         <div class="bg-[#090d16] text-white rounded-2xl p-5 space-y-3 border border-slate-800">
@@ -955,8 +998,13 @@ $esc = function ($val) {
                         <input id="lead-site-name" type="text" placeholder="Misal: Pabrik Ciawi - Site A" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Nama PIC</label>
+                        <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Nama PIC Klien</label>
                         <input id="lead-pic" type="text" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">PIC Marketing (Tim Internal)</label>
+                        <input id="lead-assigned" type="text" list="team-members-datalist" placeholder="Otomatis terisi nama Anda" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                        <datalist id="team-members-datalist"></datalist>
                     </div>
                     <div>
                         <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">No. WhatsApp / HP</label>
@@ -1049,7 +1097,8 @@ $esc = function ($val) {
                     <div class="md:col-span-7 rounded-2xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
                         <div class="text-xs text-slate-700 space-y-1">
                             <p><strong class="text-slate-900">Alamat Site:</strong> <span id="sd-address">-</span></p>
-                            <p><strong class="text-slate-900">PIC &amp; Kontak:</strong> <span id="sd-pic-contact">-</span></p>
+                            <p><strong class="text-slate-900">PIC Klien &amp; Kontak:</strong> <span id="sd-pic-contact">-</span></p>
+                            <p><strong class="text-slate-900">PIC Marketing:</strong> <span id="sd-assigned">-</span></p>
                             <p><strong class="text-slate-900">Lingkup / BOQ:</strong> <span id="sd-boq">-</span></p>
                         </div>
                         <div class="flex flex-wrap gap-2 pt-1">
@@ -1458,9 +1507,25 @@ $esc = function ($val) {
         </div>
     </div>
 
+    <!-- MODAL: KOTAK SAMPAH & PEMULIHAN DATA (SOFT-DELETE TRASH BIN) -->
+    <div id="modal-trash" class="hidden fixed inset-0 z-50 bg-slate-950/65 flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-white rounded-2xl sm:rounded-3xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/90 flex items-start justify-between gap-3 flex-shrink-0">
+                <div class="min-w-0">
+                    <h3 class="text-base font-extrabold text-slate-950">Kotak Sampah &amp; Pemulihan Data</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Lead/Site dan dokumen yang terhapus disimpan sementara di sini agar bisa dipulihkan bila salah hapus. Hapus permanen khusus Ketua Marketing, CEO / Direksi, atau Admin IT.</p>
+                </div>
+                <button type="button" data-close-modal="modal-trash" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 flex-shrink-0" aria-label="Tutup">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div id="trash-list-box" class="flex-1 overflow-y-auto tkt-scroll p-4 sm:p-5 space-y-2.5 text-xs"></div>
+        </div>
+    </div>
+
     <!-- Toast Notification -->
     <div id="toast-container" class="hidden fixed bottom-5 right-5 z-[60] bg-[#090d16] text-white border border-red-500/60 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold no-print"></div>
 
-    <script src="./assets/app.js?v=20261204b" defer></script>
+    <script src="./assets/app.js?v=20261205" defer></script>
 </body>
 </html>

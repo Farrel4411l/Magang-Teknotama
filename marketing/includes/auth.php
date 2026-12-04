@@ -130,6 +130,29 @@ function tkt_mkt_is_privileged_role($role)
     return $r === 'admin' || $r === 'ceo';
 }
 
+function tkt_mkt_is_admin_only($role)
+{
+    return tkt_mkt_normalize_role($role) === 'admin';
+}
+
+function tkt_mkt_is_supervisor_role($role)
+{
+    $r = tkt_mkt_normalize_role($role);
+    return $r === 'admin' || $r === 'ceo' || $r === 'manager';
+}
+
+function tkt_mkt_role_label($role)
+{
+    $r = tkt_mkt_normalize_role($role);
+    $labels = array(
+        'admin'   => 'Admin IT',
+        'ceo'     => 'CEO / Direksi',
+        'manager' => 'Ketua Marketing',
+        'staff'   => 'Marketing',
+    );
+    return isset($labels[$r]) ? $labels[$r] : 'Marketing';
+}
+
 function tkt_mkt_verify_server_key($config, $providedKey)
 {
     $provided = trim((string) $providedKey);

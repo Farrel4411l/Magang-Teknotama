@@ -78,6 +78,7 @@ function tkt_mkt_data_path($storeKey)
         'rss_feeds'         => 'rss_feeds.json',
         'market_signals'    => 'market_signals.json',
         'funnel_traffic'    => 'funnel_traffic.json',
+        'trash'             => 'trash.json',
     );
     if (!isset($map[$storeKey])) {
         return '';
