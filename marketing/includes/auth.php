@@ -21,16 +21,39 @@ function tkt_mkt_send_session_cookie_header($isHttps)
     header('Set-Cookie: ' . $cookie, false);
 }
 
+function tkt_mkt_session_lifetime()
+{
+    return 28800; // 8 jam sliding session lifetime
+}
+
 function tkt_mkt_start_session()
 {
     if (session_status() === PHP_SESSION_ACTIVE) {
         return;
     }
 
+    $ttl = tkt_mkt_session_lifetime();
     $isHttps = tkt_mkt_is_https();
     session_name('TKT_MKT_SESS');
     @ini_set('session.use_strict_mode', '1');
     @ini_set('session.use_only_cookies', '1');
+    @ini_set('session.gc_maxlifetime', (string) $ttl);
+
+    $sessDir = dirname(__DIR__) . '/data/sessions';
+    if (!is_dir($sessDir)) {
+        @mkdir($sessDir, 0700, true);
+    }
+    if (is_dir($sessDir) && is_writable($sessDir)) {
+        $htFile = $sessDir . '/.htaccess';
+        if (!is_file($htFile)) {
+            @file_put_contents(
+                $htFile,
+                "<IfModule mod_authz_core.c>\n  Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n  Order allow,deny\n  Deny from all\n</IfModule>\n",
+                LOCK_EX
+            );
+        }
+        @session_save_path($sessDir);
+    }
 
     if (PHP_VERSION_ID >= 70300) {
         session_set_cookie_params(array(
@@ -46,6 +69,20 @@ function tkt_mkt_start_session()
         session_set_cookie_params(0, '/marketing/', '', $isHttps, true);
         session_start();
         tkt_mkt_send_session_cookie_header($isHttps);
+    }
+
+    $now = time();
+    if (!empty($_SESSION['tkt_mkt_user'])) {
+        $lastActivity = isset($_SESSION['_last_activity']) ? (int) $_SESSION['_last_activity'] : $now;
+        if (($now - $lastActivity) > $ttl) {
+            $_SESSION = array();
+            @session_regenerate_id(true);
+            if (PHP_VERSION_ID < 70300) {
+                tkt_mkt_send_session_cookie_header($isHttps);
+            }
+        } elseif (($now - $lastActivity) >= 30 || !isset($_SESSION['_last_activity'])) {
+            $_SESSION['_last_activity'] = $now;
+        }
     }
 
     if (empty($_SESSION['csrf_token'])) {
@@ -264,6 +301,7 @@ function tkt_mkt_attempt_login($config, $username, $password)
         'login_at'  => date('Y-m-d H:i:s'),
     );
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    $_SESSION['_last_activity'] = time();
 
     if ($matchedIdx >= 0) {
         $users[$matchedIdx]['last_login_at'] = date('Y-m-d H:i:s');

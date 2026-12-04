@@ -3,6 +3,7 @@ config/portal_config.php
 data/*.json
 data/*.log
 data/ratelimit/
+data/sessions/
 data/uploads/
 *.log
 .DS_Store
