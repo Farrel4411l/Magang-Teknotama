@@ -145,4 +145,43 @@ header,#hero,#tentang,#layanan,#alur-kerja,#portofolio,#testimoni,#testimoni2,#c
         transform: none !important;
         transition: none !important;
     }
+    .vendor-marquee-track {
+        animation: none !important;
+    }
+}
+
+/* ================= VENDOR MARQUEE (CONTINUOUS LEFT LOOP) ================= */
+.vendor-marquee {
+    overflow: hidden;
+    position: relative;
+    mask-image: linear-gradient(to right, transparent 0%, #000 6%, #000 94%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 6%, #000 94%, transparent 100%);
+}
+.vendor-marquee-track {
+    display: flex;
+    width: max-content;
+    animation: vendor-marquee-scroll 26s linear infinite;
+    will-change: transform;
+}
+.vendor-marquee-track:hover {
+    animation-play-state: paused;
+}
+.vendor-marquee-group {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding-right: 1rem;
+    flex-shrink: 0;
+}
+.vendor-marquee-card {
+    flex: 0 0 auto;
+    width: 170px;
+}
+@keyframes vendor-marquee-scroll {
+    0% {
+        transform: translateX(0);
+    }
+    100% {
+        transform: translateX(-50%);
+    }
 }
