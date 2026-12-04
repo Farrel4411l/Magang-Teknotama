@@ -145,15 +145,13 @@ header,#hero,#tentang,#layanan,#alur-kerja,#portofolio,#testimoni,#testimoni2,#c
         transform: none !important;
         transition: none !important;
     }
-    .vendor-marquee-track {
-        animation: none !important;
-    }
 }
 
 /* ================= VENDOR MARQUEE (CONTINUOUS LEFT LOOP) ================= */
 .vendor-marquee {
     overflow: hidden;
     position: relative;
+    padding: 12px 0;
     mask-image: linear-gradient(to right, transparent 0%, #000 6%, #000 94%, transparent 100%);
     -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 6%, #000 94%, transparent 100%);
 }
@@ -176,6 +174,40 @@ header,#hero,#tentang,#layanan,#alur-kerja,#portofolio,#testimoni,#testimoni2,#c
 .vendor-marquee-card {
     flex: 0 0 auto;
     width: 170px;
+}
+@media (max-width: 640px) {
+    .vendor-marquee {
+        mask-image: linear-gradient(to right, transparent 0%, #000 4%, #000 96%, transparent 100%);
+        -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 4%, #000 96%, transparent 100%);
+    }
+    .vendor-marquee-group {
+        gap: 0.75rem;
+        padding-right: 0.75rem;
+    }
+    .vendor-marquee-card {
+        width: 148px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .vendor-marquee {
+        overflow: visible;
+        mask-image: none;
+        -webkit-mask-image: none;
+    }
+    .vendor-marquee-track {
+        animation: none !important;
+        width: 100%;
+        justify-content: center;
+    }
+    .vendor-marquee-group {
+        flex-wrap: wrap;
+        justify-content: center;
+        padding-right: 0;
+        width: 100%;
+    }
+    .vendor-marquee-group[aria-hidden="true"] {
+        display: none;
+    }
 }
 @keyframes vendor-marquee-scroll {
     0% {

@@ -86,7 +86,7 @@ $esc = function ($val) {
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
-    <link rel="stylesheet" href="./assets/style.css?v=20261203">
+    <link rel="stylesheet" href="./assets/style.css?v=20261203b">
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col justify-between">
     <header class="bg-white border-b border-slate-200 py-4 px-4 sm:px-8">
