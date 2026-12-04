@@ -1,0 +1,82 @@
+# Development, Decision & QA Logs (`Tekno AI Marketing`)
+
+**Proyek:** Portal Internal `https://teknotama.com/marketing/` — PT Teknotama Prakarsa Mulia  
+**Repository:** `Magang-Teknotama` (`main`)  
+**Tujuan Dokumen:** Catatan kronologis pengembangan, penalaran keputusan (*thought process*), hasil pengujian lokal & live, serta temuan/perbaikan bug sebagai bukti kerja dan pertanggungjawaban magang.
+
+---
+
+## 1. Ringkasan Linimasa Rilis (Chronological Release Log)
+
+| Tanggal | Commit | Versi / Fase | Ringkasan Perubahan | Status Produksi (`teknotama.com`) |
+| :--- | :--- | :--- | :--- | :--- |
+| 2026-11-26 | `f9a7470` | **v1.0** — Fondasi Portal | Inisialisasi portal Tekno AI Marketing (CRM Leads, AI Researcher, RSS Radar, Funnel, Outbound HITL, Master Harga, Case Study, GAS/Telegram, BCRYPT + CSRF). | Live |
+| 2026-11-26 | `fbc2941` | **v1.1** — Tata Kelola Ops | Pembuatan `AGENTS.md`, `marketing/README.md`, dan aturan `.htaccess` blokir HTTP `403` untuk file `.md`. | Live |
+| 2026-11-26 | `589792d` | **v1.2** — Hardening Keamanan | Proteksi SSRF untuk crawler & RSS, hardening XSS/rate-limit/quota, blokir `.git`/`.github`/`.md`. | Live |
+| 2026-11-27 | `eff28fd` | **v1.3** — Upgrade PHP 8.3 | Pembaruan handler `.htaccess` root & `marketing/.htaccess` ke `ea-php83` (PHP 8.3.37). | Live |
+| 2026-12-03 | `2c11e29` | **v1.4** — Polish UI & Markdown | Perbaikan *fixed sidebar* saat scroll & renderer Safe Markdown agar output AI rapi tanpa karakter `**` mentah. | Live |
+| 2026-12-03 | `aad7426` | **v2.0** — Operasional Lapangan | Implementasi hasil wawancara Pak Bram: Kanban 7 tahap, checklist 4 item, wajib *Reason* pada `Stuck/Lost`, Timeline Kronologis, Mini-GDrive (`doc_view` HTTP 206 + kompresi foto), In-Page Preview Drive/YouTube, & Laporan Manajemen PDF/Excel. | Live |
+| 2026-12-03 | `876ca6e` | **v3.0** — Anti-Autofill & RSS Preset | Proteksi input sensitif dari Chrome autofill (`readonly` unlock-on-focus), awal dukungan peran anggota & hapus anggota, preset 4 sumber berita B2B RI + deteksi PT otomatis. | Live |
+| 2026-12-03 | `8beec6b` | **v3.1** — Workspace Drive & Sheet | Integrasi link Folder Google Drive Kantor & Sheet CRM Kantor lengkap dengan modal preview langsung di dalam halaman. | Live |
+| 2026-12-04 | `c21b995`, `cc542b1` | **v4.0** — Lupa Password & Keamanan Akun | Dual Forgot Password (OTP Email 6 digit + Server Key `cms_admin_key`), lookup via email pemulihan unik, kartu Keamanan Akun mandiri, modal `+ Email` & `Reset Pass` (acak + salin), + QA Live penuh BE-1..BE-5. | Live |
+| 2026-12-04 | `af8c616` | **v5.0** — Sesi Sliding 8 Jam | Perpanjangan masa sesi dari default cPanel 24 menit menjadi 8 jam (`28800`s) di folder terisolasi `marketing/data/sessions/` + auto `.htaccess`. | Siap Upload (tercakup di manifest `af6e6d1`) |
+| 2026-12-05 | `af6e6d1` | **v6.0** — De-Overengineering, Trash Bin & 4-Tier RBAC | Sidebar ringkas 5 menu + grup lipat `Alat Bantu (Opsional)`, Soft-Delete **Kotak Sampah (`trash.json`)**, 4-tier RBAC penuh (`Marketing`, `Ketua Marketing`, `CEO / Direksi`, `Admin IT`) + guardrail CEO vs Admin IT, PIC Marketing (`assigned_to`), & panel Pantauan BAST/Update Tim. | Siap Upload (Manifest Ops Agent siap) |
+
+---
+
+## 2. Log Detail Pengembangan & Thought Process per Iterasi
+
+### 2026-12-05 — v6.0: De-Overengineering UI, Soft-Delete Kotak Sampah, 4-Tier RBAC & PIC Marketing (`af6e6d1`)
+- **Pemicu & Evaluasi Kritis:**
+  - Setelah mengonfirmasi langsung ke Pak Bram bahwa tim marketing internal saat ini berjumlah **2–3 orang yang melapor langsung ke CEO**, tim menyadari arsitektur sebelumnya terlalu *overengineered*: 9 menu datar penuh istilah *enterprise* (`RevOps`, `HITL`, `TOFU/MOFU/BOFU`), CEO masih melihat form konfigurasi teknis server/Telegram/Logs, dan hak akses antarperan belum benar-benar dipisah di backend.
+  - Muncul kebutuhan penting dari diskusi lapangan: staf marketing dalam tekanan kerja lapangan tidak boleh diblokir total saat ingin menghapus data/foto yang salah, tetapi perusahaan wajib terlindungi dari risiko kehilangan data permanen.
+- **Keputusan Desain:**
+  1. **Ringkasan Navigasi:** 5 menu utama (`Ringkasan`, `Pipeline & Site`, `Cari Target Klien`, `Laporan Manajemen`, `Pengaturan`) + grup lipat `<details id="sidebar-tools-group">` bernama **`Alat Bantu (Opsional)`** berisi 4 modul sekunder (`Kirim Email Prospek`, `Master Harga & Estimasi`, `Draf Studi Kasus AI`, `Analisa Funnel`).
+  2. **Kotak Sampah (`data/trash.json`):** `lead_delete` & `doc_delete` memindahkan item ke `trash.json` **tanpa menghapus file di `data/uploads/`**. Semua peran bisa `Pulihkan (`trash_restore`)`; hanya `Ketua Marketing`, `CEO / Direksi`, dan `Admin IT` yang boleh `Hapus Permanen (`trash_purge`)`.
+  3. **4-Tier RBAC Kompatibel Mundur:** Kode peran `staff`/`manager`/`ceo`/`admin` dipertahankan (zero breaking change untuk `users.json` live) dengan label UI `Marketing` / `Ketua Marketing` / `CEO / Direksi` / `Admin IT`. Peran `Ketua Marketing` sengaja tetap dipertahankan agar siap saat tim merekrut pimpinan marketing. Ditambahkan guardrail agar `CEO` tidak bisa membuat, mengubah, mereset, menonaktifkan, atau menghapus akun `Admin IT`, dan pengaturan teknis + System Logs khusus `Admin IT`.
+  4. **PIC Marketing & Pantauan Eksekutif:** Field `assigned_to` otomatis terisi nama pembuat, tampil di Kanban/Tabel/Detail Site/Laporan/CSV, disertai kartu **Pantauan BAST & Update Terbaru Tim** di halaman `Ringkasan`.
+- **File Diubah:** `marketing/includes/bootstrap.php`, `marketing/includes/auth.php`, `marketing/includes/projects.php`, `marketing/api.php`, `marketing/index.php`, `marketing/assets/app.js`, `marketing/assets/style.css`.
+- **Verifikasi Terukur (Setelah Edit Terakhir):**
+  - `php -l`: 11/11 file `.php` di `marketing/` lulus tanpa error/warning.
+  - `node --check marketing/assets/app.js`: lulus (exit 0).
+  - Unit & HTTP API Test (`test_v6_rbac_trash.php`): **81/81 PASS** (4 peran, guardrail CEO vs Admin IT, retensi file saat soft-delete, blokir 422 restore dokumen yatim, blokir 403 `staff` pada `trash_purge` & pricing, unlink fisik saat `manager` purge).
+  - Chrome CDP E2E (`test_v6_ui_e2e.mjs`): **25/25 PASS** (desktop `1440x900` & mobile `390x844`, 0 horizontal overflow, 0 error JS).
+  - Regresi penuh: `test_v4_unit.php` (22/22), `test_v5_session.php` (11/11), `test_v4_forgot_pw.mjs` (20/20), `test_v3_e2e.mjs` (14/14), `test_v2_e2e.mjs` (44/44) — **total 217/217 asersi lulus**.
+
+### 2026-12-04 — v5.0: Perpanjangan Sesi Login 8 Jam (`af8c616`)
+- **Pemicu:** Saat QA live di server produksi, sesi login terputus otomatis setelah ~24 menit akibat batas default `session.gc_maxlifetime = 1440` di shared hosting cPanel.
+- **Keputusan Desain:** Menambahkan `tkt_mkt_session_lifetime()` (`28800` detik / 8 jam sliding window via `$_SESSION['_last_activity']`) dan memindahkan `session_save_path` ke folder terisolasi `marketing/data/sessions/` yang otomatis dibuatkan `.htaccess` (`Require all denied`).
+- **Verifikasi:** `php -l` (11/11), `test_v5_session.php` (11/11 PASS: validasi 28800s, pembuatan `.htaccess`, refresh sliding activity, dan auto-expire >8 jam), plus regresi v4/v3/v2 lulus.
+
+### 2026-12-04 — v4.0: Fitur Lupa Password Dual-Mode & QA Live Penuh (`c21b995`, `cc542b1`)
+- **Pemicu:** Kebutuhan nyata pemulihan password mandiri bagi staf & CEO apabila lupa kredensial tanpa harus membongkar server cPanel.
+- **Keputusan Desain:**
+  - Halaman `login.php?mode=forgot` dengan 2 tab: **Kode OTP Email** (default, 6 karakter, 15 menit, lockout 5x salah, pencarian via username atau email pemulihan unik) dan **Kode Verifikasi Server** (`cms_admin_key` dari `teknotama_secrets.php`).
+  - Kartu **Keamanan Akun & Email Pemulihan** (`#account-security-card`) untuk seluruh user, serta modal `+ Email` dan `Reset Pass` (generator acak + salin) untuk pengelola tim.
+- **Hasil QA Live di `https://teknotama.com/marketing/` & `https://teknotama.com/kontak.html`:**
+  - **BE-1 (Keamanan & Sesi):** Incognito redirect ke `login.php`, akses langsung `/marketing/data/leads.json` & `/marketing/includes/bootstrap.php` mengembalikan HTTP `403`, tambah/login/hapus akun uji bersih.
+  - **BE-2 (Lead Pipeline & Auto-Scoring):** Input manual + sinkronisasi form survei publik `kontak.html` masuk otomatis ke CRM, modal AI Score & PII Masking terverifikasi.
+  - **BE-3 (AI Researcher & RSS Radar):** Riset website publik berfungsi, proteksi SSRF menolak `http://127.0.0.1` dan `http://localhost`, impor batch & scan RSS berfungsi.
+  - **BE-4 (Outbound & CSV):** Pengiriman email live & OTP live terkirim lewat cPanel `mail()`, kuota harian naik akurat, seluruh 7 ekspor CSV terunduh UTF-8 BOM.
+  - **BE-5 (Master Harga, Case Study, Funnel, Logs):** Template harga, estimator, generator studi kasus, metrik funnel, & system logs terverifikasi; 0 error JS, 0 overflow mobile `390x844`; seluruh data uji dibersihkan kembali.
+
+### 2026-12-03 — v2.0 & v3.0: Implementasi Hasil Wawancara Pak Bram (`aad7426`, `876ca6e`, `8beec6b`)
+- **Pemicu:** Wawancara langsung dengan Pak Bram (2 Des 2026) yang mengarahkan portal agar benar-benar mendukung kerja lapangan marketing & teknisi serta kebutuhan pelaporan manajemen.
+- **Keputusan Desain:** Kanban 7 tahap (*New Candidate* & *Existing Partner*, *Turnkey A–Z* vs *Jasa Pasang Saja*), checklist 4 tahap, wajib *Reason* saat `Stuck/Lost`, Timeline kunjungan kronologis, upload lokal terproteksi (`doc_view` HTTP 206) + kompresi foto browser, In-Page Preview Google Drive/YouTube & folder/sheet kantor, Laporan Manajemen Bulanan/Tahunan (CSV & PDF A4), anti-autofill Chrome pada form sensitif, dan preset 4 sumber RSS berita B2B RI.
+- **Verifikasi:** `test_v2_e2e.mjs` (44/44 PASS) & `test_v3_e2e.mjs` (14/14 PASS).
+
+### 2026-11-26 s.d. 2026-11-27 — v1.0 s.d. v1.3: Inisialisasi, Security Hardening & PHP 8.3 (`f9a7470`, `fbc2941`, `589792d`, `eff28fd`)
+- **Keputusan Desain:** Membangun fondasi portal Rp 0 terpisah penuh dari SEO publik (`noindex, nofollow, noarchive`, GTM terpisah `GTM-NK99NBN3`), menetapkan SOP proteksi data live di `AGENTS.md`, menutup celah SSRF/XSS/rate-limit, serta menyelaraskan `.htaccess` dengan upgrade server cPanel ke PHP 8.3.37 (`ea-php83`).
+
+---
+
+## 3. Catatan Troubleshooting & Lessons Learned (Kendala Nyata & Solusi)
+
+| # | Kendala yang Ditemui | Akar Masalah | Solusi Permanen |
+| :--- | :--- | :--- | :--- |
+| 1 | **Sesi login terputus tiap ~24 menit di cPanel live** | Shared hosting membersihkan folder `/tmp` bersama sesuai `gc_maxlifetime` default (1440s) situs lain. | Memindahkan `session_save_path` ke folder terisolasi `marketing/data/sessions/` (`.htaccess` deny) dengan sliding TTL 8 jam (`af8c616`). |
+| 2 | **Chrome Autofill menimpa kolom Token Telegram / Username Anggota baru** | Browser mengabaikan `autocomplete="off"` pada input yang berdekatan dengan tipe `password`. | Memasang atribut `readonly data-no-autofill="1"` saat render awal dan membuka `readonly` hanya saat event `pointerdown`/`focus`/`keydown` (`876ca6e`). |
+| 3 | **Output AI menampilkan tanda `**` mentah di UI** | Teks Markdown LLM dirender sebagai plain text sehingga tidak rapi dibaca manajemen. | Menulis parser `renderSafeMarkdown()` XSS-safe (escape HTML dulu baru format heading/bold/list) di `app.js` (`2c11e29`). |
+| 4 | **Tampilan awal 9 menu terasa terlalu kompleks bagi tim 2–3 orang** | Terlalu banyak fitur *enterprise* tampil sejajar dengan jargon teknis (`RevOps`, `HITL`, `TOFU`). | Meringkas sidebar ke 5 menu utama + lipatan `Alat Bantu (Opsional)` dan memisahkan Pengaturan Admin IT vs CEO/Marketing (`af6e6d1`). |
+| 5 | **Konflik antara keamanan data vs kecepatan kerja lapangan saat hapus item** | Memblokir total tombol hapus untuk Marketing menghambat di lapangan; hapus permanen langsung berisiko hilangnya foto/BAST. | Mengganti `lead_delete` & `doc_delete` menjadi **Soft-Delete Kotak Sampah (`trash.json`)** yang bisa dipulihkan semua peran, dengan `trash_purge` khusus Supervisor+ (`af6e6d1`). |
+| 6 | **Kompatibilitas lintas versi PHP & keamanan produksi** | Transisi hosting dari `ea-php72` ke `ea-php83`, plus risiko menimpa data live saat upload FTP. | Menulis kode PHP bersih tanpa sintaks deprecation, menjalankan `php -l` sebelum setiap rilis, dan menegakkan daftar file terlarang ditimpa di `AGENTS.md` & setiap manifest deploy Ops Agent. |

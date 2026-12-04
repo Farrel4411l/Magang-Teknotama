@@ -16,7 +16,7 @@ Dokumen ini adalah panduan wajib bagi seluruh **Developer, Ops Agent, QC Agent, 
 Saat mengunggah pembaruan via FileZilla atau Ops Agent ke `/public_html/`, **DILARANG MENIMPA atau MENGHAPUS**:
 1. **`/public_html/teknotama_secrets.php`** (berisi API key AI & `cms_admin_key` — tidak ada di Git).
 2. **`/public_html/testimonials_data.json`** (data ulasan klien asli).
-3. **`/public_html/marketing/data/`** (seluruh file JSON live: `users.json`, `leads.json`, `pricing.json`, `outbound.json`, `research_accounts.json`, `rss_feeds.json`, `market_signals.json`, `funnel_traffic.json`, `integrations.json`, `outbound_quota.json`, `system_logs.json`, `ratelimit/`, serta **`uploads/`** berisi foto/PDF BAST/video dokumentasi lapangan!) — **menimpa folder ini akan menghapus akun login admin, data CRM, dan seluruh dokumentasi proyek production!**
+3. **`/public_html/marketing/data/`** (seluruh file JSON live: `users.json`, `leads.json`, `trash.json`, `password_resets.json`, `pricing.json`, `outbound.json`, `research_accounts.json`, `rss_feeds.json`, `market_signals.json`, `funnel_traffic.json`, `integrations.json`, `outbound_quota.json`, `system_logs.json`, `ratelimit/`, `sessions/`, serta **`uploads/`** berisi foto/PDF BAST/video dokumentasi lapangan!) — **menimpa folder ini akan menghapus akun login admin, data CRM, dan seluruh dokumentasi proyek production!**
 4. **`/public_html/marketing/config/portal_config.php`** (bila dibuat manual di server).
 
 ---
@@ -37,7 +37,7 @@ Saat mengunggah pembaruan via FileZilla atau Ops Agent ke `/public_html/`, **DIL
   - Memakai property GTM terpisah **`GTM-NK99NBN3`** (jangan campurkan dengan `GTM-K8MSKHH7`).
   - Backend membaca AI key dari `teknotama_secrets.php` secara server-side, menerapkan **PII Masking** sebelum ke LLM free-tier, serta **proteksi SSRF** untuk crawl website & RSS.
   - Subfolder `config/`, `data/`, `includes/`, `gas/` wajib tetap HTTP `403` via `.htaccess`.
-- **Detail setup & SOP:** baca [marketing/README.md](marketing/README.md).
+- **Dokumentasi Wajib Diperbarui:** Baca & perbarui [marketing/README.md](marketing/README.md), [marketing/IMPLEMENTATION_PLAN.md](marketing/IMPLEMENTATION_PLAN.md) (rencana & ADR *thought process*), dan [marketing/LOGS.md](marketing/LOGS.md) (log rilis, QA & troubleshooting) setiap kali ada perubahan fitur atau keputusan arsitektur.
 
 ### C. Portal TeknoGame (`/games/`)
 - Dikelola oleh tim developer game (`ImmanuelValentino/Teknogames`) via `.github/workflows/sync-games.yml`.

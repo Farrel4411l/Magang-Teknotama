@@ -1,29 +1,52 @@
 # Tekno AI Marketing (`https://teknotama.com/marketing/`)
 
-Portal internal B2B RevOps, AI Prospect Researcher, & Marketing Automation berbiaya Rp 0 untuk **PT Teknotama Prakarsa Mulia**.
+Portal internal manajemen prospek B2B, pelacakan site lapangan, dokumentasi BAST, dan laporan manajemen berbiaya Rp 0 untuk **PT Teknotama Prakarsa Mulia**.
 
-## Ringkasan Fitur & Arsitektur
-- **Stack:** HTML5, Tailwind CSS CDN, Vanilla JS ES6+, **PHP 8.3 (`ea-php83`)**, JSON Atomic Storage + Protected File Storage (`.htaccess` `403`), serta Google Apps Script (`gas/Code.gs`).
-- **Modul Utama:**
-  - **Ringkasan & Monitoring:** KPI funnel, alert proyek Deal yang belum lengkap BAST, antrean follow-up H+3/H+7 dengan tombol cepat Detail Site, ekspor CSV, dan status integrasi.
-  - **Riset & Prospek AI:** Pemindai website resmi perusahaan target (proteksi SSRF + hormati `robots.txt`), ekstraksi kontak resmi publik, analisa ICP & kebutuhan IT, impor batch CSV, serta **Radar Pencari Peluang B2B (Preset Google News & Bisnis RI + Google Alerts RSS)** dengan deteksi nama `PT` otomatis & antrean kandidat otomatis.
-  - **Manajemen Anggota & Hak Akses:** Tambah anggota, atur peran (`CEO / Direksi`, `Admin IT`, `Manager`, `Staf / Teknisi`), nonaktifkan, atau hapus akun melalui UI dengan proteksi akun aktif terakhir.
-  - **Marketing Funnel (`TOFU → MOFU → BOFU`):** Statistik konversi per tahap, distribusi sumber (`Web Kontak`, `Riset AI/Outbound`, `Manual`), metrik traffic GA4, dan **AI Funnel Coach**.
-  - **Pipeline Proyek & Site Tracker (Kanban Trello-Style + Tabel):** Kelola *New Candidate* & *Existing Partner*, skema *Turnkey A–Z* vs *Jasa Pasang Saja*, multi-cabang, 7 tahap pipeline, checklist 4 tahap (Follow-Up, Meeting, Site Visit, BAST Lengkap), wajib catat *Reason* saat *Stuck/Lost*, serta **Riwayat Kunjungan Kronologis (Activity Timeline)** agar tim tidak mengulang pertanyaan ke klien.
-  - **Dokumentasi Lapangan (Internal Mini-GDrive + In-Page Preview):** Mobile-friendly Site Card dengan tombol 1-klik Google Maps/WhatsApp/Telepon, upload foto (auto-kompresi klien), PDF BAST, & video pendek (≤ 10 MB) ke `data/uploads/` yang terproteksi login (`doc_view` dengan HTTP `Range`), serta tempel link Google Drive (File/Folder) & YouTube dengan **Preview langsung di dalam halaman `/marketing/`**.
-  - **Laporan Manajemen Bulanan & Tahunan:** Filter periode (Bulan/Tahun/Semua), KPI Deal vs Stuck/Lost + Win Rate, rekap alasan kendala, alert kelengkapan BAST penagihan, unduh **Excel (CSV)** sesuai periode, dan **Cetak / Simpan PDF Manajemen** A4 bersih.
-  - **Outbound Console (HITL), Master Harga Internal & Case Study AI:** Draf AI (*PII Masked*), throttling kuota harian, tarif internal editable non-IT, dan generator studi kasus SEO & proposal.
-- **Keamanan & SEO:**
-  - `noindex, nofollow, noarchive` (`<meta>`, header HTTP `.htaccess`, `robots.txt`), GTM khusus **`GTM-NK99NBN3`**.
-  - Login BCRYPT + CSRF + session `HttpOnly; SameSite=Strict` + setup gate berbasis `cms_admin_key` dari `teknotama_secrets.php`.
+> **Dokumentasi Lengkap & Pertanggungjawaban Pengembangan:**
+> - **[IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md)** — Rencana pengembangan, arsitektur sistem, kapasitas server/AI, matriks RBAC 4 peran, dan *Architecture Decision Records (ADR)* yang menjelaskan *thought process* setiap keputusan desain.
+> - **[LOGS.md](./LOGS.md)** — Log kronologis seluruh rilis (`v1.0`–`v6.0`), catatan QA lokal & live, serta *troubleshooting & lessons learned*.
+> - **[../AGENTS.md](../AGENTS.md)** — Aturan kerja tim, pembagian zona arsitektur, dan daftar file live yang dilarang ditimpa saat deploy.
+
+---
+
+## Ringkasan Fitur & Arsitektur (Rilis `v6.0` / `af6e6d1`)
+
+- **Stack:** HTML5, Tailwind CSS CDN, Vanilla JS ES6+, **PHP 8.3 (`ea-php83`)**, JSON Atomic Storage + Protected File Storage (`.htaccess` `403`), serta Google Apps Script opsional (`gas/Code.gs`).
+- **5 Menu Utama (Fokus Harian Tim Marketing & CEO):**
+  1. **Ringkasan:** KPI prospek & closing, antrean follow-up H+3/H+7, kartu **Pantauan BAST & Update Terbaru Tim**, ekspor cepat CSV, dan status layanan.
+  2. **Pipeline & Site (Kanban + Tabel):** Kelola *New Candidate* & *Existing Partner*, skema *Turnkey A–Z* vs *Jasa Pasang Saja*, multi-cabang, **PIC Marketing (`assigned_to`)**, 7 tahap pipeline, checklist 4 tahap (Follow-Up, Meeting, Site Visit, BAST Lengkap), wajib catat *Reason* saat *Stuck/Lost*, **Riwayat Kunjungan Kronologis**, **Internal Mini-GDrive** (upload foto terkompresi, PDF BAST, video ≤ 10 MB via `doc_view` HTTP 206, plus *in-page preview* Google Drive/YouTube), serta tombol **Kotak Sampah**.
+  3. **Cari Target Klien:** Pemindai website resmi target (proteksi SSRF + `robots.txt`), ekstraksi kontak publik, analisa kecocokan ICP AI, impor batch CSV, & **Radar Sinyal Pasar (RSS B2B RI + Google Alerts)** dengan deteksi nama `PT` otomatis.
+  4. **Laporan Manajemen:** Filter periode Bulanan/Tahunan/Semua, KPI Deal vs Stuck/Lost + Win Rate, alert kelengkapan BAST penagihan, rekap alasan kendala, unduh **Excel (CSV UTF-8 BOM)**, dan **Cetak / Simpan PDF Manajemen** A4 bersih.
+  5. **Pengaturan (Menyesuaikan Peran):**
+     - **Semua Peran:** Keamanan Akun & Email Pemulihan OTP, ganti password mandiri, pintasan Kotak Sampah, & Panduan Singkat.
+     - **CEO / Direksi & Admin IT:** Manajemen Anggota Tim (`Marketing`, `Ketua Marketing`, `CEO / Direksi`, reset password acak, atur email pemulihan, aktif/nonaktif, hapus). CEO tidak dapat mengubah/menghapus akun `Admin IT`.
+     - **Admin IT Saja:** Profil Bisnis & Konteks AI, Integrasi Telegram/Google Drive/Google Sheets, & System Logs (+ Ekspor Logs CSV).
+- **Grup Lipat `Alat Bantu (Opsional)`** *(tertutup secara default agar antarmuka tetap ringkas)*:
+  - **Kirim Email Prospek:** Penyusunan draf AI (*PII Masked*), review manual oleh staf Marketing sebelum kirim langsung, dengan batas kuota harian.
+  - **Master Harga & Estimasi:** Tabel harga internal (edit khusus `Ketua Marketing`, `CEO / Direksi`, & `Admin IT`; `Marketing` mode baca) + Kalkulator Rentang Estimasi Cepat untuk semua peran.
+  - **Draf Studi Kasus AI:** Generator artikel studi kasus SEO & outline proposal dari catatan proyek selesai.
+  - **Analisa Funnel:** Rasio konversi prospek antar tahap & **AI Funnel Coach**.
+- **Kotak Sampah (Soft-Delete & Audit Log):**
+  - Menghapus Lead/Site atau dokumen memindahkannya ke `data/trash.json` tanpa menghapus file fisik di `data/uploads/` dan mencatat log siapa yang menghapus.
+  - Seluruh peran dapat memulihkan item yang salah terhapus; **Hapus Permanen** (menghapus file fisik) khusus `Ketua Marketing`, `CEO / Direksi`, dan `Admin IT`.
+- **Keamanan, Sesi & SEO:**
+  - `noindex, nofollow, noarchive` (`<meta>`, header HTTP `.htaccess`, `robots.txt`), GTM terpisah **`GTM-NK99NBN3`**.
+  - Login BCRYPT + CSRF + **sliding session 8 jam (`28800`s)** di folder terisolasi `data/sessions/` (`HttpOnly; SameSite=Strict`) + **Lupa Password Dual-Mode** (Kode OTP Email + Kode Verifikasi Server `cms_admin_key`).
+
+---
 
 ## ATURAN DEPLOYMENT & OPS (PENTING!)
-1. **DILARANG MENIMPA `/public_html/marketing/data/`** (termasuk `data/uploads/`) dan `/public_html/marketing/config/portal_config.php` saat mengunggah update ke server live — folder `data/` menyimpan akun login (`users.json`), leads CRM (`leads.json`), dan seluruh dokumen lapangan production.
-2. Selalu pastikan seluruh file PHP lolos `php -l` dan berjalan bersih pada **PHP 8.3.37 (`ea-php83`)**.
-3. Jangan pernah melakukan `git add` pada `data/*.json`, `data/uploads/`, atau `config/portal_config.php` (sudah diblokir oleh `.gitignore`).
+
+1. **DILARANG MENIMPA `/public_html/marketing/data/`** (termasuk `users.json`, `leads.json`, `trash.json`, `sessions/`, dan `uploads/`) serta `/public_html/marketing/config/portal_config.php` saat mengunggah update ke server live.
+2. Selalu jalankan `php -l` pada setiap file `.php` dan `node --check` pada `assets/app.js` sebelum rilis, pastikan kompatibel penuh dengan **PHP 8.3.37 (`ea-php83`)**.
+3. Jangan pernah melakukan `git add` pada `data/*.json`, `data/uploads/`, `data/sessions/`, atau `config/portal_config.php` (sudah diblokir oleh `.gitignore`).
+4. File `.md` (`README.md`, `IMPLEMENTATION_PLAN.md`, `LOGS.md`) diblokir HTTP `403` oleh `.htaccess` dan tetap dikecualikan dari daftar upload produksi.
+
+---
 
 ## Setup Awal di Production
-1. Pastikan `/public_html/marketing/data/` writable oleh PHP (umumnya default `0755` pada `ea-php83`; folder `data/uploads/` dan `.htaccess` proteksinya dibuat otomatis saat upload pertama).
+
+1. Pastikan `/public_html/marketing/data/` writable oleh PHP (`0755` pada `ea-php83`; subfolder `data/uploads/`, `data/sessions/`, serta file `data/trash.json` dibuat otomatis saat digunakan).
 2. Buka `https://teknotama.com/marketing/login.php` dan aktifkan akun admin pertama memakai **`cms_admin_key`** dari `teknotama_secrets.php`.
-3. *(Opsional)* Tambahkan **Cloudflare Zero Trust Access (Free)** pada `teknotama.com/marketing/*` untuk proteksi tambahan sebelum halaman login.
-4. *(Opsional)* Pasang `gas/Code.gs` di Google Apps Script untuk sinkronisasi Google Sheets, trigger RSS harian (`dailyRssSignalCollector`), reminder follow-up H+3/H+7, dan laporan mingguan.
+3. Simpan **Email Pemulihan OTP** masing-masing akun di menu `Pengaturan` → `Keamanan Akun` agar fitur Lupa Password OTP langsung siap dipakai.
+4. *(Opsional)* Tambahkan **Cloudflare Zero Trust Access (Free)** pada `teknotama.com/marketing/*` untuk proteksi tambahan sebelum halaman login, dan pasang `gas/Code.gs` bila ingin sinkronisasi otomatis Google Sheets.
