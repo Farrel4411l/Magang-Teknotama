@@ -6,7 +6,7 @@ return [
     'id' => [
         'seo_title'       => 'Buat QR Code & Link WhatsApp PNG/SVG | TeknoTools',
         'seo_description' => 'Buat QR Code tajam format PNG dan SVG, tautan chat WhatsApp wa.me otomatis dengan pesan pembuka, serta QR Wi-Fi gratis langsung di browser.',
-        'h1'              => 'Generator QR Code &amp; Link WhatsApp Otomatis',
+        'h1'              => 'Generator QR Code & Link WhatsApp Otomatis',
         'lead'            => 'Susun tautan chat WhatsApp (wa.me) lengkap dengan teks pesan pembuka, ubah URL atau kredensial Wi-Fi menjadi QR Code, lalu ekspor ke PNG atau SVG.',
         'how_it_works'    => [
             [
@@ -52,7 +52,7 @@ return [
     'en' => [
         'seo_title'       => 'Free WhatsApp Link & PNG/SVG QR Generator | TeknoTools',
         'seo_description' => 'Create direct wa.me WhatsApp chat links with custom messages and download crisp PNG or vector SVG QR codes for URLs and Wi-Fi right in your browser.',
-        'h1'              => 'QR Code &amp; WhatsApp Link Generator',
+        'h1'              => 'QR Code & WhatsApp Link Generator',
         'lead'            => 'Build ready-to-share wa.me WhatsApp links, website URLs, and instant Wi-Fi QR codes with live customization and vector SVG/PNG exports.',
         'how_it_works'    => [
             [

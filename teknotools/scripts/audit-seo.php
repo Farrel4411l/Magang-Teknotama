@@ -74,11 +74,16 @@ foreach ($routesToAudit as $item) {
         $failures[] = "{$label}: Meta description length {$descLen} (target 120..158): {$desc}";
     }
 
-    // 3. Single H1
+    // 3. Single H1 + No Double-Escaped HTML Entities
     $h1Nodes = $xpath->query('//h1');
     if (!$h1Nodes || $h1Nodes->length !== 1) {
         $countH1 = $h1Nodes ? $h1Nodes->length : 0;
         $failures[] = "{$label}: Expected exactly 1 <h1>, found {$countH1}";
+    } else {
+        $h1Text = trim($h1Nodes->item(0)->textContent);
+        if (preg_match('/&(?:amp|lt|gt|quot);/i', $h1Text) === 1) {
+            $failures[] = "{$label}: Double-escaped HTML entity in rendered <h1>: {$h1Text}";
+        }
     }
 
     // 4. Canonical + Hreflang

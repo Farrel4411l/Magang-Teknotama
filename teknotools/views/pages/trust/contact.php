@@ -19,7 +19,7 @@ $isId = ($lang === 'id');
     <article class="tkt-card p-6 sm:p-10 space-y-6 text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
         <header class="space-y-2 border-b border-slate-200 dark:border-slate-800 pb-6">
             <h1 class="text-2xl sm:text-4xl font-extrabold text-slate-950 dark:text-white">
-                <?php echo tkt_e($isId ? 'Kontak Redaksi &amp; Laporan Bug' : 'Contact Team &amp; Bug Reports'); ?>
+                <?php echo tkt_e($isId ? 'Kontak Redaksi & Laporan Bug' : 'Contact Team & Bug Reports'); ?>
             </h1>
             <p class="text-sm text-slate-600 dark:text-slate-400">
                 <?php echo tkt_e($isId ? 'Punya laporan kendala teknis, masukan fitur, atau pertanyaan kerja sama? Hubungi tim pengelola kami.' : 'Found a bug, want to suggest a feature, or need partnership support? Reach out to our team directly.'); ?>

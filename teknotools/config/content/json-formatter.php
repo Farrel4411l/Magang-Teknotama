@@ -6,7 +6,7 @@ return [
     'id' => [
         'seo_title'       => 'JSON Formatter & Validator Online Cepat | TeknoTools',
         'seo_description' => 'Rapikan, minify, urutkan key A-Z, dan validasi sintaks JSON dengan deteksi baris error instan langsung di browser. Aman untuk payload API sensitif.',
-        'h1'              => 'JSON Formatter &amp; Validator Online',
+        'h1'              => 'JSON Formatter & Validator Online',
         'lead'            => 'Format payload JSON berantakan menjadi struktur rapi yang mudah dibaca, minify untuk produksi, urutkan key A–Z, dan temukan letak koma yang salah secara instan.',
         'how_it_works'    => [
             [
@@ -52,7 +52,7 @@ return [
     'en' => [
         'seo_title'       => 'JSON Formatter & Validator — Privacy-First | TeknoTools',
         'seo_description' => 'Format, minify, sort keys alphabetically, and validate JSON syntax with instant error line diagnostics right inside your browser with zero uploads.',
-        'h1'              => 'Online JSON Formatter &amp; Validator',
+        'h1'              => 'Online JSON Formatter & Validator',
         'lead'            => 'Turn minified API payloads into readable indented JSON, compress for production, sort keys A–Z, and catch syntax errors locally.',
         'how_it_works'    => [
             [

@@ -19,7 +19,7 @@ $isId = ($lang === 'id');
     <article class="tkt-card p-6 sm:p-10 space-y-6 text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
         <header class="space-y-2 border-b border-slate-200 dark:border-slate-800 pb-6">
             <h1 class="text-2xl sm:text-4xl font-extrabold text-slate-950 dark:text-white">
-                <?php echo tkt_e($isId ? 'Kebijakan Privasi &amp; Cookie' : 'Privacy Policy &amp; Cookie Notice'); ?>
+                <?php echo tkt_e($isId ? 'Kebijakan Privasi & Cookie' : 'Privacy Policy & Cookie Notice'); ?>
             </h1>
             <p class="text-xs text-slate-500 dark:text-slate-400">
                 <?php echo tkt_e($isId ? 'Pembaruan terakhir: 8 Desember 2026 • Pengelola: PT Teknotama Prakarsa Mulia' : 'Last updated: December 8, 2026 • Controller: PT Teknotama Prakarsa Mulia'); ?>

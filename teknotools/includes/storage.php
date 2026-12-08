@@ -189,7 +189,7 @@ function tkt_migrate_schema(PDO $pdo, bool $isFresh): void
                 'created_at'  => $now - 3600,
             ],
             [
-                'title'       => 'Konverter YAML <-> JSON & JWT Decoder',
+                'title'       => 'Konverter YAML ke JSON & JWT Decoder',
                 'description' => 'Inspeksi header/payload JWT secara lokal dan konversi file YAML atau ENV ke JSON.',
                 'category'    => 'developer-text',
                 'lang'        => 'id',
@@ -223,5 +223,12 @@ function tkt_migrate_schema(PDO $pdo, bool $isFresh): void
         }
     } elseif ($seeded === false) {
         $pdo->prepare("INSERT OR REPLACE INTO schema_meta (meta_key, meta_value) VALUES ('initial_seed_v1', '1')")->execute();
+    }
+
+    // Patch v1.0.1 idempoten: bersihkan karakter "<->" pada entri system_seed lama di DB live
+    $seedV101 = $pdo->query("SELECT meta_value FROM schema_meta WHERE meta_key = 'seed_cleanup_v101'")->fetchColumn();
+    if ($seedV101 === false) {
+        $pdo->prepare("UPDATE tool_requests SET title = 'Konverter YAML ke JSON & JWT Decoder' WHERE author_hash = 'system_seed' AND title LIKE 'Konverter YAML%JSON & JWT Decoder'")->execute();
+        $pdo->prepare("INSERT OR REPLACE INTO schema_meta (meta_key, meta_value) VALUES ('seed_cleanup_v101', '1')")->execute();
     }
 }

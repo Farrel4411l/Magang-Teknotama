@@ -11,12 +11,27 @@
 | Tanggal | Versi / Fase | Ringkasan Perubahan | Status Produksi (`teknotama.com`) |
 | :--- | :--- | :--- | :--- |
 | 2026-12-08 | `bfd23ed` (**v0.1** — Scaffold) | Inisialisasi subfolder `/teknotools/`, `.htaccess` baseline (`ea-php83`), `.gitignore`, `README.md`, dan `AGENTS.md`. | Live (Scaffold) |
-| 2026-12-08 | `7f21fca` (**v1.0.0**) | Implementasi penuh *Core Shell* bilingual (`/id/` & `/en/`), build lokal Tailwind CSS v3.4 (`app.min.css`), **7 tool perdana** (6 *100% client-side* + 1 *hybrid PHP 8.3 DNS/SSL Checker*), fitur Hub tanpa login (`Ctrl+K`, Pin/Favorit, Recent, *Workflow Chaining*), **Papan Request & Voting Tool** (SQLite3 + HMAC Token), **4 Trust Pages bilingual**, `AdSlot` terpusat (`ADS_ENABLED = false`), `GTM-K8MSKHH7` custom events, `sitemap.xml` (36 URL), pendaftaran di `robots.txt`, dan suite audit SEO/Unit/E2E. | Siap Upload via Manifest |
-| 2026-12-08 | **v1.0.1** (Cross-Portal Link) | Penambahan tautan `TeknoTools` (`/teknotools/?ref=teknotamacom`, `rel="nofollow"`) pada menu `Lainnya` Desktop, `#mobile-menu`, dan Footer `Lainnya` di seluruh **10 halaman Company Profile** + `i18n.js?v=20261208`, serta sinkronisasi `AGENTS.md` & `IMPLEMENTATION_PLAN.md` §10. | Siap Upload via Manifest |
+| 2026-12-08 | `7f21fca` (**v1.0.0**) | Implementasi penuh *Core Shell* bilingual (`/id/` & `/en/`), build lokal Tailwind CSS v3.4 (`app.min.css`), **7 tool perdana** (6 *100% client-side* + 1 *hybrid PHP 8.3 DNS/SSL Checker*), fitur Hub tanpa login (`Ctrl+K`, Pin/Favorit, Recent, *Workflow Chaining*), **Papan Request & Voting Tool** (SQLite3 + HMAC Token), **4 Trust Pages bilingual**, `AdSlot` terpusat (`ADS_ENABLED = false`), `GTM-K8MSKHH7` custom events, `sitemap.xml` (36 URL), pendaftaran di `robots.txt`, dan suite audit SEO/Unit/E2E. | Live (`7f21fca`, 62 file + SQLite DB) |
+| 2026-12-08 | **v1.0.1** (Cross-Portal + UI Polish) | Penambahan tautan `TeknoTools` (`/teknotools/?ref=teknotamacom`, `rel="nofollow"`) pada menu `Lainnya` Desktop, `#mobile-menu`, dan Footer `Lainnya` di **10 halaman Company Profile** + `i18n.js?v=20261208` (`0219757`); perbaikan *double-escape* `&amp;` pada H1 4 tool (`dns-ssl-checker`, `json-formatter`, `password-hash-generator`, `qr-whatsapp-generator`) + 3 *Trust Pages* (`privacy-policy`, `terms`, `contact`); serta pembersihan idempoten judul seed Request Board (`Konverter YAML ke JSON & JWT Decoder`) di `includes/storage.php` dan penegakan deteksi *double-escape* di `scripts/audit-seo.php`. | Siap Upload via Manifest |
 
 ---
 
 ## 2. Log Detail Implementasi & Thought Process (`v1.0.0`)
+
+### 2026-12-08 — v1.0.1: Cross-Portal Company Profile Link & Perbaikan Kosmetik Double-Escape Live
+- **Pemicu:** Catatan QA Live `v1.0.0` mendeteksi 2 kosmetik *double-escape* (`&amp;` pada H1 `Cek Record DNS &amp; Sertifikat SSL Domain` dan `&lt;->` pada item seeded Request Board `Konverter YAML &lt;-> JSON & JWT Decoder`), serta persetujuan final untuk menambahkan tautan `TeknoTools` ke menu `Lainnya` Company Profile (`0219757`).
+- **Solusi:**
+  1. Menghapus entity `&amp;` mentah pada seluruh string H1 yang dilewatkan melalui `tkt_e()` di `config/content/{dns-ssl-checker,json-formatter,password-hash-generator,qr-whatsapp-generator}.php` dan `views/pages/trust/{privacy-policy,terms,contact}.php`.
+  2. Mengganti judul seed awal menjadi `Konverter YAML ke JSON & JWT Decoder` di `includes/storage.php` plus migrasi SQLite idempoten (`seed_cleanup_v101`) agar database live terbarukan aman tanpa menimpa `/public_html/teknotools/data/`.
+  3. Menambahkan aturan pengecekan anti-*double-escape* pada `<h1>` di `scripts/audit-seo.php`.
+- **Verifikasi Lintas-Zona (Setelah Edit Terakhir):**
+  - `php -l` seluruh PHP (Root `teknotama_api.php` + `marketing/` + `teknotools/`): **63/63 PASS** (kompatibel root `PHP 7.2.34` & subfolder `PHP 8.3.37`).
+  - `node --check` seluruh JS/MJS (Root + `marketing/assets/app.js` + `teknotools/`): **PASS**.
+  - `scripts/check-php83-compat.php` (**50/50 PASS**) & pengecekan PHP 8.3 `marketing/` (**10/10 PASS**).
+  - `scripts/audit-seo.php`: **36/36 URL + 404 + sitemap.xml PASS** (0 *double-escape* `<h1>`).
+  - `tests/unit/test_backend.php`: **31/31 PASS**.
+  - `tests/e2e/run_e2e.mjs` (Chrome CDP `360x640`, `768x1024`, `1440x900`): **157/157 PASS**.
+  - Company Profile Cross-Viewport QA (10 halaman × 5 viewport `360x640` s.d. `1440x900`): **222/222 PASS** (dari commit `0219757`).
 
 ### 2026-12-08 — v1.0.0: Core Shell Bilingual, 7 Tool Perdana, Fitur Hub, & Audit Lengkap
 - **Keputusan & Pendekatan Utama:**

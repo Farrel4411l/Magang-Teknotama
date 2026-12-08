@@ -6,7 +6,7 @@ return [
     'id' => [
         'seo_title'       => 'Cek DNS Domain & Masa Aktif SSL Gratis | TeknoTools',
         'seo_description' => 'Periksa record DNS (A, AAAA, MX, TXT, NS, CNAME, CAA), status email SPF/DMARC, dan tanggal kedaluwarsa sertifikat SSL HTTPS domain secara instan.',
-        'h1'              => 'Cek Record DNS &amp; Sertifikat SSL Domain',
+        'h1'              => 'Cek Record DNS & Sertifikat SSL Domain',
         'lead'            => 'Audit propagasi DNS (A, MX, TXT, NS, CAA), deteksi kesiapan keamanan email SPF/DMARC, dan periksa detail penerbit serta sisa masa aktif sertifikat SSL HTTPS port 443.',
         'how_it_works'    => [
             [
@@ -52,7 +52,7 @@ return [
     'en' => [
         'seo_title'       => 'Free DNS Record & SSL Expiry Checker | TeknoTools',
         'seo_description' => 'Inspect live A, AAAA, MX, TXT, NS, CNAME, and CAA DNS records, SPF/DMARC email authentication status, and HTTPS port 443 SSL certificate expiration dates.',
-        'h1'              => 'Live DNS &amp; SSL Certificate Checker',
+        'h1'              => 'Live DNS & SSL Certificate Checker',
         'lead'            => 'Verify public DNS propagation, check SPF & DMARC email authentication records, and inspect TLS certificate issuer, SAN coverage, and remaining validity days.',
         'how_it_works'    => [
             [

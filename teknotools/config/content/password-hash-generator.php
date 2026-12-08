@@ -6,7 +6,7 @@ return [
     'id' => [
         'seo_title'       => 'Generator Password Kuat & Hash SHA-256 | TeknoTools',
         'seo_description' => 'Buat kata sandi acak kriptografis lewat Web Crypto API tanpa disimpan di server, serta hitung checksum MD5, SHA-256, dan SHA-512 dari teks maupun file.',
-        'h1'              => 'Generator Password Kuat &amp; Hash Kriptografi',
+        'h1'              => 'Generator Password Kuat & Hash Kriptografi',
         'lead'            => 'Hasilkan kata sandi entropi tinggi dengan CSPRNG browser (crypto.getRandomValues) serta verifikasi integritas checksum SHA-256, SHA-512, dan MD5 secara lokal.',
         'how_it_works'    => [
             [
@@ -52,7 +52,7 @@ return [
     'en' => [
         'seo_title'       => 'Strong Password & SHA-256 Hash Generator | TeknoTools',
         'seo_description' => 'Generate cryptographically random passwords locally with Web Crypto API and compute MD5, SHA-256, SHA-384, or SHA-512 file checksums without uploads.',
-        'h1'              => 'Cryptographic Password &amp; Hash Generator',
+        'h1'              => 'Cryptographic Password & Hash Generator',
         'lead'            => 'Create high-entropy passwords powered by browser CSPRNG (crypto.getRandomValues) and verify SHA-256, SHA-512, and MD5 checksums offline.',
         'how_it_works'    => [
             [
