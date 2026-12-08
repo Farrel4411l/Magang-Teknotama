@@ -11,7 +11,8 @@
 | Tanggal | Versi / Fase | Ringkasan Perubahan | Status Produksi (`teknotama.com`) |
 | :--- | :--- | :--- | :--- |
 | 2026-12-08 | `bfd23ed` (**v0.1** — Scaffold) | Inisialisasi subfolder `/teknotools/`, `.htaccess` baseline (`ea-php83`), `.gitignore`, `README.md`, dan `AGENTS.md`. | Live (Scaffold) |
-| 2026-12-08 | **v1.0.0** (Minggu 1 + Minggu 2 Lengkap) | Implementasi penuh *Core Shell* bilingual (`/id/` & `/en/`), build lokal Tailwind CSS v3.4 (`app.min.css`), **7 tool perdana** (6 *100% client-side* + 1 *hybrid PHP 8.3 DNS/SSL Checker*), fitur Hub tanpa login (`Ctrl+K`, Pin/Favorit, Recent, *Workflow Chaining*), **Papan Request & Voting Tool** (SQLite3 + HMAC Token), **4 Trust Pages bilingual**, `AdSlot` terpusat (`ADS_ENABLED = false`), `GTM-K8MSKHH7` custom events, `sitemap.xml` (36 URL), dan suite audit SEO/Unit/E2E. | Siap Upload via Deployment Manifest |
+| 2026-12-08 | `7f21fca` (**v1.0.0**) | Implementasi penuh *Core Shell* bilingual (`/id/` & `/en/`), build lokal Tailwind CSS v3.4 (`app.min.css`), **7 tool perdana** (6 *100% client-side* + 1 *hybrid PHP 8.3 DNS/SSL Checker*), fitur Hub tanpa login (`Ctrl+K`, Pin/Favorit, Recent, *Workflow Chaining*), **Papan Request & Voting Tool** (SQLite3 + HMAC Token), **4 Trust Pages bilingual**, `AdSlot` terpusat (`ADS_ENABLED = false`), `GTM-K8MSKHH7` custom events, `sitemap.xml` (36 URL), pendaftaran di `robots.txt`, dan suite audit SEO/Unit/E2E. | Siap Upload via Manifest |
+| 2026-12-08 | **v1.0.1** (Cross-Portal Link) | Penambahan tautan `TeknoTools` (`/teknotools/?ref=teknotamacom`, `rel="nofollow"`) pada menu `Lainnya` Desktop, `#mobile-menu`, dan Footer `Lainnya` di seluruh **10 halaman Company Profile** + `i18n.js?v=20261208`, serta sinkronisasi `AGENTS.md` & `IMPLEMENTATION_PLAN.md` §10. | Siap Upload via Manifest |
 
 ---
 

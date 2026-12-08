@@ -55,6 +55,7 @@ Saat mengunggah pembaruan via FileZilla atau Ops Agent ke `/public_html/`, **DIL
 - `teknotools/.htaccess` sudah mengunci handler `ea-php83`, mematikan directory listing (`Options -Indexes`), serta memblokir akses HTTP ke `config/`, `data/`, `includes/`, `secrets/`, file `*.md`, `*.log`, `*.sqlite*`, & secret PHP.
 - **Aturan Wajib:**
   - Kerjakan kode baru hanya di dalam `teknotools/`; jangan ubah Company Profile, `/marketing/`, `/games/`, maupun `sitemap.xml` B2B root tanpa persetujuan mentor/user.
+  - **Cross-Portal Link & Isolasi SEO B2B:** Navigasi desktop (`Lainnya`), `#mobile-menu`, dan footer `Lainnya` di Company Profile menautkan ke `/teknotools/?ref=teknotamacom` menggunakan `rel="nofollow"`, sementara `sitemap.xml` root tetap hanya berisi 10 URL Company Profile B2B murni (`teknotools/sitemap.xml` didaftarkan terpisah di `robots.txt`).
   - Klarifikasi lebih dulu apakah fitur bersifat **Publik** (terindeks SEO) atau **Internal/Terbatas** (`noindex, nofollow, noarchive` + login + CSRF).
 
 ### E. Folder Legacy Terproteksi
@@ -64,6 +65,6 @@ Saat mengunggah pembaruan via FileZilla atau Ops Agent ke `/public_html/`, **DIL
 
 ## 3. CHECKLIST WAJIB SEBELUM `git push` / RILIS
 1. Jalankan `php -l` pada setiap file `.php` yang diubah dan pastikan bebas error/warning pada PHP 8.3 (`ea-php83`) serta kompatibel aman bila root ter-revert.
-2. Pastikan **tidak ada** file rahasia (`teknotama_secrets.php`, `marketing/config/portal_config.php`, `marketing/data/*.json`, `marketing/data/uploads/*`, `teknotools/data/*`, `.env`, atau `teknotools/config/*.php`) yang masuk ke `git status` atau `git diff --cached`.
+2. Pastikan **tidak ada** file rahasia (`teknotama_secrets.php`, `marketing/config/portal_config.php`, `marketing/data/*.json`, `marketing/data/uploads/*`, `teknotools/data/*`, `.env`, atau `teknotools/config/*secrets*.php` / `teknotools/config/local.php`) yang masuk ke `git status` atau `git diff --cached`.
 3. Untuk perubahan UI publik, wajib verifikasi **lintas ukuran layar & perangkat** (`360x640`, `400x738`, `768x1024`, `1024x768`, dan `1440x900`) tanpa *horizontal overflow*, tanpa elemen bertumpuk/terpotong (termasuk widget melayang vs CTA hero/footer & tinggi `100dvh`), tanpa *console error* lokal, serta **paritas 1:1 seluruh menu & fitur** antara navigasi Desktop, dropdown sentuh (`hover: none`), dan `#mobile-menu` (termasuk `Layanan IT`, `Lainnya`, dan `Tekno AI & WhatsApp CS`).
-4. Untuk deploy ke `/public_html/marketing/`, selalu kecualikan `marketing/data/` dan `marketing/config/portal_config.php`; untuk deploy ke `/public_html/teknotools/`, kecualikan `*.md`, `data/`, `config/*.php`, dan serahkan **Deployment Manifest** ke Ops Agent.
+4. Untuk deploy ke `/public_html/marketing/`, selalu kecualikan `marketing/data/` dan `marketing/config/portal_config.php`; untuk deploy ke `/public_html/teknotools/`, kecualikan `*.md`, `data/`, `node_modules/`, `src/`, `scripts/`, `tests/`, serta file config rahasia (`config/*secrets*.php`, `config/local.php`), dan serahkan **Deployment Manifest** ke Ops Agent.

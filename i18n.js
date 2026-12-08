@@ -24,6 +24,7 @@
         'Testimoni Klien': 'Client Testimonials',
         'Tanya Jawab (FAQ)': 'FAQ',
         'Tekno Game': 'Tekno Game',
+        'TeknoTools': 'TeknoTools',
         'Tekno AI & WhatsApp CS': 'Tekno AI & WhatsApp CS',
         'Konsultasi Gratis': 'Free Consultation',
 

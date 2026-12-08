@@ -641,8 +641,8 @@ Untuk menjaga fokus Sprint 2 Minggu tanpa *overengineering*, fitur berikut senga
 
 ## 10. Checklist Rilis Lintas-Zona Terpisah (Eksekusi Akhir Atas Persetujuan Mentor/User)
 
-Sesuai aturan isolasi zona di [../AGENTS.md](../AGENTS.md), seluruh pengembangan Sprint 2 Minggu dilakukan **100% di dalam `teknotools/`**. Perubahan lintas-zona berikut **TIDAK disentuh selama pengembangan**, dan baru dijalankan sebagai langkah rilis terpisah setelah `https://teknotama.com/teknotools/` terverifikasi live:
+Sesuai aturan isolasi zona di [../AGENTS.md](../AGENTS.md), seluruh pengembangan Sprint 2 Minggu dilakukan di dalam `teknotools/`, dan perubahan lintas-zona berikut dieksekusi setelah disetujui oleh user:
 
-- [ ] **Pendaftaran Sitemap di Root `robots.txt`:** Menambahkan tepat 1 baris `Sitemap: https://teknotama.com/teknotools/sitemap.xml` di [../robots.txt](../robots.txt) *(dan/atau submit langsung di Google Search Console)*. **Wajib tetap menjaga `../sitemap.xml` root tepat 10 URL B2B.**
-- [ ] **Cross-Portal Link dari Company Profile:** Menambahkan tautan `TeknoTools` → `/teknotools/?ref=teknotamacom` dengan atribut **`rel="nofollow"`** pada menu `Lainnya` (Desktop, `#mobile-menu`, & Footer) di halaman Company Profile mengikuti pola `/games/`, disertai verifikasi responsif 5 viewport + paritas menu 1:1.
+- [x] **Pendaftaran Sitemap di Root `robots.txt`:** Menambahkan `Disallow` direktori internal `/teknotools/` dan `Sitemap: https://teknotama.com/teknotools/sitemap.xml` di [../robots.txt](../robots.txt). `../sitemap.xml` root tetap tepat 10 URL B2B.
+- [x] **Cross-Portal Link dari Company Profile:** Menambahkan tautan `TeknoTools` → `/teknotools/?ref=teknotamacom` dengan atribut **`rel="nofollow"`** pada menu `Lainnya` (Desktop, `#mobile-menu`, & Footer) di seluruh 10 halaman Company Profile + [../i18n.js](../i18n.js) mengikuti pola `/games/`.
 - [ ] **Pembaruan `ads.txt` Root (Hanya Saat Jaringan Iklan Aktif):** Menambahkan baris publisher baru secara *append* di `/public_html/ads.txt` live **tanpa pernah menimpa/menghapus 2 publisher eksisting** (`117 B` live: `pub-3146007647541379` & `pub-2185327779136938`).
