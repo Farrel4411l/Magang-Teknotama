@@ -1,0 +1,15 @@
+# Rahasia, data runtime produksi, & dependensi build lokal (JANGAN commit ke Git)
+.env
+.env.*
+*.log
+*.sqlite
+*.sqlite3
+data/
+sessions/
+uploads/
+config/*.php
+!config/*.example.php
+secrets/
+node_modules/
+.DS_Store
+Thumbs.db
