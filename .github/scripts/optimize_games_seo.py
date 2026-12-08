@@ -473,6 +473,18 @@ def write_sitemap(games: list[dict], active_categories: list[str]) -> None:
                     "  </url>",
                 ]
             )
+        for trust_slug in ("about", "privacy-policy", "terms", "contact"):
+            if (GAMES_DIR / f"{trust_slug}.html").exists():
+                lines.extend(
+                    [
+                        "  <url>",
+                        f"    <loc>{BASE_URL}/{trust_slug}</loc>",
+                        f"    <lastmod>{ts}</lastmod>",
+                        "    <changefreq>monthly</changefreq>",
+                        "    <priority>0.5</priority>",
+                        "  </url>",
+                    ]
+                )
         lines.append("</urlset>\n")
         return "\n".join(lines)
 
