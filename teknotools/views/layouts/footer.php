@@ -1,0 +1,111 @@
+<?php
+/**
+ * TeknoTools — Shared Footer Layout, Search Modal, Toast, & Deferred Scripts
+ * PHP 8.3-strict
+ */
+
+declare(strict_types=1);
+
+$lang = $seo['lang'] ?? TKT_DEFAULT_LANG;
+$t    = $tktI18n[$lang];
+?>
+    </main>
+
+    <!-- ================= FOOTER ================= -->
+    <footer class="mt-16 bg-tech-dark text-slate-300 border-t border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+                <!-- Brand -->
+                <div class="space-y-3">
+                    <div class="flex items-center gap-2.5">
+                        <span class="inline-flex items-center rounded-lg bg-white px-2 py-1">
+                            <img src="/img/teknotama_logo.jpeg" alt="PT Teknotama Prakarsa Mulia" width="112" height="32" class="w-28 h-auto block" loading="lazy" decoding="async">
+                        </span>
+                        <span class="inline-flex items-center rounded-full bg-brand-950 border border-brand-800 px-2.5 py-0.5 text-xs font-extrabold text-brand-400">
+                            TeknoTools
+                        </span>
+                    </div>
+                    <p class="text-xs leading-relaxed text-slate-400">
+                        <?php echo tkt_e($t['footer_desc']); ?>
+                    </p>
+                </div>
+
+                <!-- Popular Tools -->
+                <div>
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-white mb-3.5"><?php echo tkt_e($t['footer_tools']); ?></h2>
+                    <ul class="space-y-2 text-xs">
+                        <?php foreach ($tktActiveTools as $fTool): ?>
+                        <li>
+                            <a href="<?php echo tkt_e(tkt_tool_url($lang, $fTool)); ?>" class="hover:text-white transition-colors">
+                                <?php echo tkt_e($fTool['card'][$lang]['name']); ?>
+                            </a>
+                        </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+
+                <!-- Trust & Policies (AdSense Mandatory Pages) -->
+                <div>
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-white mb-3.5"><?php echo tkt_e($t['footer_company']); ?></h2>
+                    <ul class="space-y-2 text-xs">
+                        <li><a href="<?php echo tkt_e(tkt_url($lang, tkt_trust_slug($lang, 'about'))); ?>" class="hover:text-white transition-colors"><?php echo tkt_e($t['footer_about']); ?></a></li>
+                        <li><a href="<?php echo tkt_e(tkt_url($lang, tkt_trust_slug($lang, 'privacy-policy'))); ?>" class="hover:text-white transition-colors"><?php echo tkt_e($t['footer_privacy']); ?></a></li>
+                        <li><a href="<?php echo tkt_e(tkt_url($lang, tkt_trust_slug($lang, 'terms'))); ?>" class="hover:text-white transition-colors"><?php echo tkt_e($t['footer_terms']); ?></a></li>
+                        <li><a href="<?php echo tkt_e(tkt_url($lang, tkt_trust_slug($lang, 'contact'))); ?>" class="hover:text-white transition-colors"><?php echo tkt_e($t['footer_contact']); ?></a></li>
+                        <li><a href="<?php echo tkt_e(tkt_url($lang, 'request-tool')); ?>" class="hover:text-white transition-colors"><?php echo tkt_e($t['footer_request']); ?></a></li>
+                    </ul>
+                </div>
+
+                <!-- Teknotama Ecosystem -->
+                <div>
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-white mb-3.5"><?php echo tkt_e($t['footer_portal']); ?></h2>
+                    <ul class="space-y-2 text-xs">
+                        <li><a href="/" class="hover:text-white transition-colors"><?php echo tkt_e($t['footer_corp']); ?></a></li>
+                        <li><a href="/kalkulator-boq-it.html" class="hover:text-white transition-colors"><?php echo tkt_e($t['footer_boq']); ?></a></li>
+                        <li><a href="/kontak.html" class="hover:text-white transition-colors">Site Survey IT</a></li>
+                        <li><a href="mailto:<?php echo tkt_e(TKT_CONTACT_EMAIL); ?>" class="hover:text-white transition-colors"><?php echo tkt_e(TKT_CONTACT_EMAIL); ?></a></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="mt-10 pt-6 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
+                <p>&copy; <?php echo date('Y'); ?> <?php echo tkt_e($t['footer_copyright']); ?></p>
+                <div class="flex items-center gap-4">
+                    <a href="<?php echo tkt_e($seo['alternates']['id']); ?>" class="<?php echo $lang === 'id' ? 'text-white font-bold' : 'hover:text-white'; ?>">Bahasa Indonesia</a>
+                    <span aria-hidden="true">&bull;</span>
+                    <a href="<?php echo tkt_e($seo['alternates']['en']); ?>" class="<?php echo $lang === 'en' ? 'text-white font-bold' : 'hover:text-white'; ?>">English</a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <?php require TKT_TOOLS_ROOT . '/views/partials/search_modal.php'; ?>
+
+    <!-- Toast Notification -->
+    <div id="tkt-toast" role="status" aria-live="polite" class="hidden opacity-0 fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] rounded-full bg-slate-900 dark:bg-slate-800 border border-brand-500/60 text-white text-xs font-semibold px-4 py-2.5 shadow-2xl transition-opacity duration-200 max-w-[90vw] text-center"></div>
+
+    <!-- Embedded Runtime Context & Lazy-Loaded Scripts -->
+    <script>
+    window.__TKT_CTX__ = <?php echo tkt_json_encode_safe($pageDataLayerContext); ?>;
+    window.__TKT_I18N__ = <?php echo tkt_json_encode_safe([
+        'lang'         => $lang,
+        'copied'       => $t['copied'],
+        'pin_add'      => $t['pin_add'],
+        'pin_remove'   => $t['pin_remove'],
+        'pinned_label' => $t['pinned_label'],
+        'open_tool'    => $t['open_tool'],
+        'search_empty' => $t['search_empty'],
+        'badge_client' => $t['badge_client_short'],
+        'badge_server' => $t['badge_server_short'],
+    ]); ?>;
+    window.__TKT_TOOLS__ = <?php echo tkt_json_encode_safe($searchIndex); ?>;
+    </script>
+    <script src="<?php echo tkt_e(tkt_asset('assets/js/core.js')); ?>" defer></script>
+<?php foreach ($seo['vendor_scripts'] ?? [] as $vendorPath): ?>
+    <script src="<?php echo tkt_e(tkt_asset($vendorPath)); ?>" defer></script>
+<?php endforeach; ?>
+<?php foreach ($seo['page_scripts'] ?? [] as $scriptPath): ?>
+    <script src="<?php echo tkt_e(tkt_asset($scriptPath)); ?>" defer></script>
+<?php endforeach; ?>
+</body>
+</html>

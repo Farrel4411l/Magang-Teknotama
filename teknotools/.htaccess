@@ -1,19 +1,44 @@
 # ==============================================================================
-# TeknoTools (/teknotools/) — Baseline Proteksi, Keamanan, & PHP 8.3 Handler
+# TeknoTools (/teknotools/) — Routing Bilingual, Proteksi 403, & PHP 8.3 Handler
 # ==============================================================================
-# Cegah directory listing ketika folder kosong atau belum memiliki index
 Options -Indexes
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /teknotools/
 
-  # Blokir akses langsung HTTP ke folder backend/penyimpanan internal (bila dibuat)
-  RewriteRule ^(config|data|includes|secrets)(/|$) - [F,L]
+  # 1. Blokir akses langsung HTTP ke folder backend, konfigurasi, data, views, & perkakas lokal
+  RewriteRule ^(config|data|includes|secrets|views|src|scripts|tests|node_modules)(/|$) - [F,L]
+
+  # 2. Blokir akses langsung HTTP ke router.php (hanya boleh lewat rewrite internal)
+  RewriteCond %{THE_REQUEST} \s/+teknotools/router\.php[\s?] [NC]
+  RewriteRule ^router\.php$ - [F,L]
+
+  # 3. Redirect kanonik index.php / index.html -> /teknotools/id/ (pertahankan ?ref=...)
+  RewriteCond %{THE_REQUEST} \s/+teknotools/index\.(?:php|html)[\s?] [NC]
+  RewriteRule ^index\.(?:php|html)$ https://teknotama.com/teknotools/id/ [R=301,L,QSA]
+
+  # 4. Redirect root /teknotools/ -> /teknotools/id/ (pertahankan ?ref=teknotamacom)
+  RewriteRule ^$ https://teknotama.com/teknotools/id/ [R=301,L,QSA]
+
+  # 5. Paksa trailing slash pada /id, /en, dan seluruh sub-rute non-file
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteRule ^(id|en)$ https://teknotama.com/teknotools/$1/ [R=301,L,QSA]
+
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteRule ^(id|en)(/.*[^/])$ https://teknotama.com/teknotools/$1$2/ [R=301,L,QSA]
+
+  # 6. Dispatch seluruh clean URL bilingual ke front controller router.php
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^(id|en)/(.*)$ router.php?lang=$1&route=$2 [L,QSA]
 </IfModule>
 
-# Blokir akses HTTP langsung ke file konfigurasi, rahasia, log, DB lokal, & dokumentasi Markdown
-<FilesMatch "^(\.htaccess|\.gitignore|\.env.*|.*config(\.example)?\.php|.*secrets.*\.php|.*\.md|.*\.log|.*\.sqlite3?)$">
+# Custom 404 bilingual (mengembalikan HTTP 404 + X-Robots-Tag: noindex, nofollow)
+ErrorDocument 404 /teknotools/404.php
+
+# Blokir akses HTTP langsung ke file konfigurasi, rahasia, log, DB SQLite (+wal/shm), Markdown, & dev files
+<FilesMatch "^(\.htaccess|\.gitignore|\.env.*|.*config(\.example)?\.php|.*secrets.*\.php|.*\.md|.*\.log|.*\.sqlite3?(?:-(?:wal|shm|journal))?|package(-lock)?\.json|tailwind\.config\.(?:js|cjs|mjs))$">
   <IfModule mod_authz_core.c>
     Require all denied
   </IfModule>
@@ -23,14 +48,7 @@ Options -Indexes
   </IfModule>
 </FilesMatch>
 
-# CATATAN SEO (Tanyakan ke Mentor / User sebelum deploy!):
-# - Jika TeknoTools adalah alat BANTU INTERNAL (wajib login / privat), aktifkan 2 baris berikut:
-# <IfModule mod_headers.c>
-#   Header set X-Robots-Tag "noindex, nofollow, noarchive"
-#   Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
-# </IfModule>
-
-# Kunci handler PHP subfolder ke ea-php83 (PHP 8.3.37) agar tetap kebal bila cPanel me-revert .htaccess root ke ea-php72
+# Kunci handler PHP subfolder ke ea-php83 (PHP 8.3.37) agar kebal bila .htaccess root ter-revert ke ea-php72
 <IfModule mime_module>
   AddHandler application/x-httpd-ea-php83 .php .php7 .phtml
 </IfModule>

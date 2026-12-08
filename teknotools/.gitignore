@@ -7,7 +7,9 @@
 data/
 sessions/
 uploads/
-config/*.php
+config/*secrets*.php
+config/local.php
+config/portal_config.php
 !config/*.example.php
 secrets/
 node_modules/

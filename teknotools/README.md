@@ -1,15 +1,62 @@
 # TeknoTools (`https://teknotama.com/teknotools/`)
 
-Subfolder layanan baru untuk **PT Teknotama Prakarsa Mulia** pada alamat `https://teknotama.com/teknotools/` (`/public_html/teknotools/`).
+Pusat utilitas web gratis, cepat, dan ramah privasi (*100% Tanpa Upload Server & Tanpa Batas Harian*) milik **PT Teknotama Prakarsa Mulia**.
 
-> **Wajib Dibaca AI Developer Agent Sebelum Mulai Ngoding:**
-> Silakan baca lengkap **[AGENTS.md](./AGENTS.md)** dan panduan induk **[../AGENTS.md](../AGENTS.md)** untuk memahami:
-> 1. Spesifikasi riil server (**Shared Hosting cPanel / CloudLinux EL8 + LiteSpeed `lsapi V8.4` + PHP `8.3.37` `ea-php83`**).
-> 2. Stack yang didukung (Static HTML/JS, Static Export SPA/Next.js/Vite, atau PHP 8.3 + JSON/SQLite/MySQL) beserta limitasi keras (**tidak bisa Node/Python/Docker daemon di server live & tidak auto-deploy dari Git `main`**).
-> 3. Hal wajib sebelum membangun (klarifikasi Publik vs Internal/SEO, proteksi rahasia & data live, cache-buster CSS/JS, serta format handoff **Deployment Manifest** ke Ops Agent).
+> **Dokumentasi Lengkap & SOP:**
+> - **[IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md)** — Blueprint arsitektur bilingual, skema *Tool Registry*, *Architecture Decision Records* (`ADR-01` s.d. `ADR-06`), keamanan micro-API PHP 8.3, dan ruang lingkup Sprint.
+> - **[LOGS.md](./LOGS.md)** — Log kronologis pengembangan `v1.0.0`, hasil QA terukur, & *lessons learned*.
+> - **[AGENTS.md](./AGENTS.md)** — Profil server cPanel/LiteSpeed aktual (`ea-php83`), limitasi keras, & SOP Deployment Manifest.
+> - **[../AGENTS.md](../AGENTS.md)** — Aturan lintas-zona `teknotama.com` & daftar file live yang dilarang ditimpa.
 
-## Struktur Starter Saat Ini
-- `.htaccess` — Proteksi `Options -Indexes`, blokir HTTP `403` untuk `config/`, `data/`, `includes/`, `secrets/`, file `*.md`/`*.log`/`*.sqlite*`/config/secret, serta penguncian handler **`ea-php83`** (`PHP 8.3.37`).
-- `.gitignore` — Mencegah `.env`, `data/`, `sessions/`, `uploads/`, `config/*.php` rahasia, `node_modules/`, dan database lokal masuk ke Git.
-- `AGENTS.md` — Kontrak teknis lengkap server, kapabilitas, limitasi, dan SOP AI Agent Developer.
-- `README.md` — Ringkasan folder & indeks dokumentasi.
+---
+
+## Katalog 7 Tool Perdana (`v1.0.0`)
+
+| # | Tool | URL Indonesia (`/id/`) | URL Inggris (`/en/`) | Mode Eksekusi |
+| :-: | :--- | :--- | :--- | :--- |
+| 1 | **Image Compressor & Converter** | `/teknotools/id/kompres-gambar/` | `/teknotools/en/compress-image/` | 100% Client-Side (Canvas API) |
+| 2 | **PDF Merge & Split** | `/teknotools/id/gabung-pisah-pdf/` | `/teknotools/en/merge-split-pdf/` | 100% Client-Side (`pdf-lib.min.js`) |
+| 3 | **QR Code & WhatsApp Link** | `/teknotools/id/buat-qr-code-whatsapp/` | `/teknotools/en/whatsapp-qr-code-generator/` | 100% Client-Side (`qrcode.min.js`) |
+| 4 | **JSON Formatter & Validator** | `/teknotools/id/json-formatter/` | `/teknotools/en/json-formatter/` | 100% Client-Side (Vanilla JS) |
+| 5 | **Password & Hash Generator** | `/teknotools/id/generator-password/` | `/teknotools/en/password-generator/` | 100% Client-Side (`Web Crypto` + MD5) |
+| 6 | **DNS & SSL Checker** | `/teknotools/id/cek-dns-ssl/` | `/teknotools/en/dns-ssl-checker/` | Hybrid Micro-API PHP 8.3 (Anti-SSRF) |
+| 7 | **Simple Invoice Generator** | `/teknotools/id/buat-invoice-online/` | `/teknotools/en/invoice-generator/` | 100% Client-Side (`jspdf.umd.min.js`) |
+
+**Fitur Pendukung Tanpa Login:**
+- Pencarian Cepat Global (`Ctrl+K`) & filter kategori instan
+- **Pin / Favorit** & **Terakhir Dipakai** berbasis `localStorage`
+- **Workflow Chaining** kontekstual di bawah hasil setiap tool
+- **Papan Request & Voting Tool** (`/id/request-tool/` ↔ `/en/request-tool/`) berbasis SQLite3 + HMAC Token
+- **4 Halaman Trust AdSense-Ready Bilingual:** `tentang`/`about`, `kebijakan-privasi`/`privacy-policy`, `syarat-ketentuan`/`terms`, `kontak`/`contact`
+- Komponen `AdSlot` terpusat (`ADS_ENABLED = false` di `config/site.php`)
+
+---
+
+## Perintah Pengembangan & QA Lokal
+
+```powershell
+# 1. Kompilasi Tailwind CSS ter-minify (hanya aset hasil build yang diupload)
+npm run build:css
+
+# 2. Regenerasi sitemap.xml bilingual (36 URL + xhtml:link hreflang)
+php scripts/build-sitemap.php
+
+# 3. Verifikasi sintaks PHP & kompatibilitas ketat PHP 8.3 (ea-php83)
+php scripts/check-php83-compat.php
+
+# 4. Audit SEO otomatis (title, description, H1, canonical, hreflang, JSON-LD, sitemap)
+php scripts/audit-seo.php
+
+# 5. Unit test keamanan SQLite3, anti-SSRF, rate limit, & Request Board
+php tests/unit/test_backend.php
+
+# 6. Automated Chrome Headless E2E & lintas viewport (360x640, 768x1024, 1440x900)
+node tests/e2e/run_e2e.mjs
+```
+
+---
+
+## Aturan Deployment ke Production (`/public_html/teknotools/`)
+- **Hanya upload file produksi** sesuai **Deployment Manifest** (kecualikan `*.md`, `data/`, `src/`, `scripts/`, `tests/`, `node_modules/`, `package*.json`, `tailwind.config.js`, `.gitignore`).
+- **DILARANG menimpa** folder `/public_html/teknotools/data/` (`teknotools.sqlite3`, `.app_key`, `.htaccess`) setelah rilis awal agar database Request & Voting pengguna tidak terhapus.
+- **Jangan pernah** membuat `ads.txt` di dalam `/teknotools/` atau menimpa `/public_html/ads.txt` root (`117 B`).

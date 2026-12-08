@@ -1,0 +1,46 @@
+# Development, Decision & QA Logs (`TeknoTools`)
+
+**Proyek:** TeknoTools (`https://teknotama.com/teknotools/`) — PT Teknotama Prakarsa Mulia  
+**Repository:** `Magang-Teknotama` (`main`, baseline `bfd23ed`)  
+**Tujuan Dokumen:** Catatan kronologis pengembangan, penalaran keputusan (*thought process*), hasil verifikasi terukur lintas viewport & keamanan, serta *lessons learned* selama pelaksanaan Sprint Minggu 1 & Minggu 2.
+
+---
+
+## 1. Ringkasan Linimasa Rilis (Chronological Release Log)
+
+| Tanggal | Versi / Fase | Ringkasan Perubahan | Status Produksi (`teknotama.com`) |
+| :--- | :--- | :--- | :--- |
+| 2026-12-08 | `bfd23ed` (**v0.1** — Scaffold) | Inisialisasi subfolder `/teknotools/`, `.htaccess` baseline (`ea-php83`), `.gitignore`, `README.md`, dan `AGENTS.md`. | Live (Scaffold) |
+| 2026-12-08 | **v1.0.0** (Minggu 1 + Minggu 2 Lengkap) | Implementasi penuh *Core Shell* bilingual (`/id/` & `/en/`), build lokal Tailwind CSS v3.4 (`app.min.css`), **7 tool perdana** (6 *100% client-side* + 1 *hybrid PHP 8.3 DNS/SSL Checker*), fitur Hub tanpa login (`Ctrl+K`, Pin/Favorit, Recent, *Workflow Chaining*), **Papan Request & Voting Tool** (SQLite3 + HMAC Token), **4 Trust Pages bilingual**, `AdSlot` terpusat (`ADS_ENABLED = false`), `GTM-K8MSKHH7` custom events, `sitemap.xml` (36 URL), dan suite audit SEO/Unit/E2E. | Siap Upload via Deployment Manifest |
+
+---
+
+## 2. Log Detail Implementasi & Thought Process (`v1.0.0`)
+
+### 2026-12-08 — v1.0.0: Core Shell Bilingual, 7 Tool Perdana, Fitur Hub, & Audit Lengkap
+- **Keputusan & Pendekatan Utama:**
+  1. **Search-Intent Localized Slugs & Subpath Bilingual (`/id/` ↔ `/en/`):** Mengadopsi pola kompetitor profitabel (Smallpdf, iLoveIMG, iLovePDF, PDF24) dengan slug pendek berbasis pencarian nyata (`/id/kompres-gambar/`, `/id/gabung-pisah-pdf/`, `/id/json-formatter/`, `/id/cek-dns-ssl/`), redirect `301` `/teknotools/` → `/teknotools/id/` (mempertahankan `?ref=teknotamacom`), dan `hreflang="x-default"` mengarah ke `/en/`.
+  2. **Self-Hosted Lazy-Loaded Vendors (`assets/vendor/`):** Library berat (`pdf-lib.min.js`, `jspdf.umd.min.js`, dan `qrcode.min.js` hasil bundle ESBuild lokal) di-host mandiri agar bebas gangguan CDN eksternal, dihapus tag `sourceMappingURL`-nya agar tidak memicu 404 pada DevTools, dan hanya disisipkan pada halaman tool terkait.
+  3. **SQLite3 CloudLinux-Safe (`DELETE` Journal Mode Default):** Karena server produksi berjalan di CloudLinux CageFS + LiteSpeed (`ea-php83`), `includes/storage.php` memakai `PRAGMA journal_mode = DELETE;` + `PRAGMA busy_timeout = 5000;` sebagai default stabil (menghindari risiko *shared memory* `-shm` di CageFS/NFS) dengan opsi fallback otomatis bila `WAL` diaktifkan kelak. Proteksi `.htaccess` diperluas hingga mencakup file pendamping `-wal`, `-shm`, dan `-journal`.
+  4. **Disiplin PHP 8.3-Strict (Lokal `8.5.5` vs Live `8.3.37`):** Menulis seluruh backend tanpa fitur khusus PHP 8.4/8.5 serta membangun scanner `scripts/check-php83-compat.php` berbasis `token_get_all()`.
+  5. **Anti-Low-Value Content & AdSense-Ready:** Setiap tool memiliki 3 langkah penggunaan, jaminan privasi teknis spesifik, 2 studi kasus nyata, dan 3–4 FAQ unik yang dibangkitkan dari sumber array tunggal (`config/content/<id>.php`) agar 100% sinkron antara HTML accordion dan JSON-LD `FAQPage`. Komponen `AdSlot` diuji dalam mode `false` (0 markup kosong) maupun simulasi `true` (`min-height` anti-CLS + `my-7`).
+- **Verifikasi Terukur (`2026-12-08` setelah seluruh edit kode selesai):**
+  - `php -l` seluruh berkas `.php` di `teknotools/`: **51/51 PASS**.
+  - `scripts/check-php83-compat.php`: **50/50 file aplikasi PASS** (0 pelanggaran PHP 8.4/8.5).
+  - `node --check` seluruh `.js` & `.mjs`: **10/10 PASS**.
+  - `scripts/audit-seo.php`: **36/36 URL publik bilingual + `404.php` + `sitemap.xml` PASS** (`title <= 60`, `description 120–158`, `1` `<h1>`, canonical & `hreflang` timbal balik, JSON-LD `@graph` + FAQ 1:1 sync).
+  - Simulasi `ADS_ENABLED = true`: **`AD_SLOT_SIM_PASS`** (`min-h-[260px]` & `my-7` terverifikasi).
+  - `tests/unit/test_backend.php`: **31/31 PASS** (normalisasi domain, blokir IP privat/CGNAT/metadata/`::ffff:*`, dual-window rate limit 429, HMAC token time-trap & anti-tamper, honeypot, anti-URL/XSS, create + vote toggle + kuota 3 req/hari).
+  - `tests/e2e/run_e2e.mjs` (Chrome Headless CDP terisolasi pada `360x640`, `768x1024`, `1440x900`): **157/157 PASS** (0 horizontal overflow di seluruh 12 rute × 3 viewport, 0 console/JS error, 0 broken local HTTP >= 400, 301 preserve `?ref=`, 403 `config/` & `data/`, 404 `noindex`, serta uji fungsional interaktif seluruh 7 tool + `Ctrl+K` + Pin Favorite + Request/Voting Board).
+
+---
+
+## 3. Catatan Troubleshooting & Lessons Learned
+
+| # | Temuan Saat Pengembangan / QA | Akar Masalah | Solusi Permanen |
+| :-: | :--- | :--- | :--- |
+| 1 | **`<FilesMatch "router\.php$">` di `.htaccess` dapat memblokir rewrite internal** | Apache/LiteSpeed mengevaluasi `<FilesMatch>` pada target hasil rewrite internal sehingga `/id/*` bisa terkena HTTP `403`. | Memindahkan proteksi akses langsung `router.php` ke kondisi `THE_REQUEST` pada `mod_rewrite` + guard `REQUEST_URI` di dalam `router.php`. |
+| 2 | **Ekstensi `pdo_sqlite` / `intl` / `gd` tidak aktif default di `php.ini` CLI Windows lokal** | Konfigurasi PHP 8.5.5 Windows lokal belum memuat DLL ekstensi yang di server cPanel `ea-php83` sudah aktif. | Menjalankan CLI QA dengan `-d extension_dir=...` dan melengkapi fallback defensif `function_exists('idn_to_ascii')` di `api/dns-ssl.php`. |
+| 3 | **Paket npm `qrcode` tidak menyediakan bundle browser UMD siap pakai** | `qrcode@1.5.4` hanya menyediakan skrip CommonJS/Node di folder `lib/`. | Mem-bundle `node_modules/qrcode/lib/browser.js` via `esbuild` lokal menjadi `assets/vendor/qrcode.min.js` (`24.3 KB`) sekaligus menghapus komentar `sourceMappingURL` pada `pdf-lib` & `jspdf` agar bebas error 404 `.map`. |
+| 4 | **Deskripsi `en/request-tool` awalnya terlalu pendek (93 karakter)** | Terdeteksi otomatis oleh `scripts/audit-seo.php` saat memeriksa ambang batas 120–158 karakter. | Memperluas copy `req_seo_desc` di `config/i18n.php` agar optimal untuk snippet SERP tanpa pemotongan. |
+| 5 | **Pencarian `'pdf'` di Hub Quick Search mengembalikan 2 item, bukan 1** | *Simple Invoice Generator* juga mengandung kata `PDF` pada taglinenya, sehingga validasi awal E2E gagal mengasumsikan tepat 1 hasil untuk kueri `'pdf'`. | Memperjelas asersi E2E memakai kueri `'json'` (unik 1 hasil) dan memverifikasi state modal + `localStorage` favorit secara menyeluruh. |

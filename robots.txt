@@ -14,6 +14,12 @@ Disallow: /marketing/data/
 Disallow: /marketing/config/
 Disallow: /marketing/includes/
 Disallow: /marketing/gas/
+Disallow: /teknotools/data/
+Disallow: /teknotools/config/
+Disallow: /teknotools/includes/
+Disallow: /teknotools/views/
+Disallow: /teknotools/api/
 
 Sitemap: https://teknotama.com/sitemap.xml
 Sitemap: https://teknotama.com/games/sitemap.xml
+Sitemap: https://teknotama.com/teknotools/sitemap.xml

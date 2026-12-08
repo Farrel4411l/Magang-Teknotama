@@ -1,0 +1,17 @@
+{
+  "name": "teknotools",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local build toolchain for TeknoTools (compiled assets only deployed to cPanel)",
+  "scripts": {
+    "dev:css": "tailwindcss -i ./src/css/input.css -o ./assets/css/app.min.css --watch",
+    "build:css": "tailwindcss -i ./src/css/input.css -o ./assets/css/app.min.css --minify"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "jspdf": "^2.5.2",
+    "pdf-lib": "^1.17.1",
+    "qrcode": "^1.5.4",
+    "tailwindcss": "^3.4.17"
+  }
+}

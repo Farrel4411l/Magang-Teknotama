@@ -1,0 +1,58 @@
+<?php
+/**
+ * TeknoTools — Local PHP Built-in Server Router (Mirrors .htaccess rules for dev & E2E QA)
+ */
+
+declare(strict_types=1);
+
+$docRoot = realpath(dirname(__DIR__, 2));
+$uriPath = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
+$qs      = isset($_SERVER['QUERY_STRING']) && $_SERVER['QUERY_STRING'] !== '' ? '?' . $_SERVER['QUERY_STRING'] : '';
+
+// Simulasi blokir 403 direktori internal TeknoTools
+if (preg_match('#^/teknotools/(?:config|data|includes|secrets|views|src|scripts|tests|node_modules)(?:/|$)#', $uriPath) === 1) {
+    http_response_code(403);
+    exit('403 Forbidden');
+}
+if (preg_match('#^/teknotools/router\.php(?:$|/)#', $uriPath) === 1) {
+    http_response_code(403);
+    exit('403 Forbidden');
+}
+
+// Redirect /teknotools/ atau /teknotools/index.php -> /teknotools/id/
+if ($uriPath === '/teknotools' || $uriPath === '/teknotools/' || $uriPath === '/teknotools/index.php') {
+    header('Location: /teknotools/id/' . $qs, true, 301);
+    exit;
+}
+
+// Trailing slash enforcement untuk rute bilingual non-file
+if (preg_match('#^/teknotools/(id|en)$#', $uriPath, $m) === 1) {
+    header('Location: /teknotools/' . $m[1] . '/' . $qs, true, 301);
+    exit;
+}
+
+$fullPath = $docRoot ? realpath($docRoot . $uriPath) : false;
+if ($fullPath !== false && $docRoot !== false && str_starts_with($fullPath, $docRoot) && is_file($fullPath)) {
+    if (str_ends_with($fullPath, '.php')) {
+        require $fullPath;
+        return true;
+    }
+    return false;
+}
+
+if (preg_match('#^/teknotools/(id|en)(/.*[^/])$#', $uriPath, $m) === 1) {
+    header('Location: /teknotools/' . $m[1] . $m[2] . '/' . $qs, true, 301);
+    exit;
+}
+
+if (preg_match('#^/teknotools/(id|en)/(.*)$#', $uriPath, $m) === 1) {
+    define('TKT_ROUTER_ALLOW_DIRECT', true);
+    $_GET['lang']  = $m[1];
+    $_GET['route'] = $m[2];
+    require dirname(__DIR__) . '/router.php';
+    return true;
+}
+
+http_response_code(404);
+require dirname(__DIR__) . '/404.php';
+return true;
