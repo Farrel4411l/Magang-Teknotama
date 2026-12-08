@@ -3,7 +3,7 @@
 // TeknoGame Portal - travelista-game
 // ====================================================================
 
-(function() {
+(function () {
   'use strict';
 
   function t(key, vars) {
@@ -55,8 +55,6 @@
   let nightStepCountdownTimer = null;
 
   // Session & Identity Cache Keys
-  const DEVICE_ID_KEY = 'teknogame_werewolf_device_id';
-  const IP_CACHE_KEY = 'teknogame_werewolf_ip_cache';
   const SESSION_CACHE_KEY = 'teknogame_werewolf_session';
 
   // Ephemeral Broadcast Chat State
@@ -79,7 +77,7 @@
           url.searchParams.delete('pid');
         }
         win.history.replaceState(null, '', url.pathname + url.search + url.hash);
-      } catch {}
+      } catch { }
     };
     applyParams(window);
     if (window.parent && window.parent !== window) {
@@ -95,7 +93,7 @@
         player_name: playerName,
         saved_at: Date.now()
       }));
-    } catch {}
+    } catch { }
     updateSessionUrlParams(roomCode, playerId);
   }
 
@@ -103,7 +101,7 @@
     try {
       sessionStorage.removeItem(SESSION_CACHE_KEY);
       localStorage.removeItem(SESSION_CACHE_KEY);
-    } catch {}
+    } catch { }
     updateSessionUrlParams(null, null);
   }
 
@@ -117,7 +115,7 @@
         if (urlRoom && urlPid) {
           return { room_code: urlRoom.trim(), player_id: urlPid.trim() };
         }
-      } catch {}
+      } catch { }
       return null;
     };
 
@@ -130,7 +128,7 @@
       try {
         const raw = sessionStorage.getItem(SESSION_CACHE_KEY);
         if (raw) session = JSON.parse(raw);
-      } catch {}
+      } catch { }
     }
 
     if (!session || !session.room_code || !session.player_id) return false;
@@ -164,6 +162,18 @@
       currentRoomCode = room.room_code;
       isHost = Boolean(matched.is_host);
       saveSessionCache(currentRoomCode, myPlayerId, myPlayerName);
+      pushRoomHistoryGuard(currentRoomCode);
+
+      if (matched.disconnected) {
+        await updateRoomStateAtomically((freshState, st) => {
+          const meInState = freshState.players.find(p => p.id === myPlayerId);
+          if (meInState) {
+            meInState.disconnected = false;
+            meInState.disconnected_at = null;
+          }
+          return { status: st, state: freshState };
+        });
+      }
 
       subscribeToRoom(currentRoomCode);
       handleRoomStateSync(room);
@@ -212,178 +222,303 @@
   }
 
   // ==========================================
-  // 1. BUAT ROOM BARU (HOST)
+  // 1. BUAT ROOM BARU (HOST) - ANTI-SPAM LOCK
   // ==========================================
-  async function createRoom(hostName) {
-    const client = initClient();
-    if (!client) {
-      alert(t('supabase_error'));
-      return;
-    }
+  let isCreatingRoom = false;
+  let isJoiningRoom = false;
+  let hasHistoryGuard = false;
+  let unloadSignalSent = false;
 
-    hostName = hostName.trim() || 'Host';
-    myPlayerId = generateUUID();
-    myPlayerName = hostName;
-    isHost = true;
-
-    // Bersihkan room lama yang kedaluwarsa (> 2 jam) sebagai garbage collection
+  function pushRoomHistoryGuard(roomCode) {
+    if (hasHistoryGuard) return;
     try {
-      const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
-      await client.from('werewolf_rooms').delete().lt('updated_at', twoHoursAgo);
-    } catch (err) {
-      console.warn('Garbage collection notice:', err);
+      window.history.pushState({ werewolfRoom: roomCode }, '', window.location.href);
+      hasHistoryGuard = true;
+    } catch { }
+  }
+
+  function setButtonLoadingState(btnId, loading, loadingText, defaultHtml) {
+    const btn = document.getElementById(btnId);
+    if (!btn) return null;
+    if (loading) {
+      if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.textContent = loadingText;
+    } else {
+      btn.disabled = false;
+      if (defaultHtml || btn.dataset.origHtml) {
+        btn.innerHTML = defaultHtml || btn.dataset.origHtml;
+      }
     }
+    return btn;
+  }
 
-    // Buat kode 6 digit
-    let code = generate6DigitCode();
-    let attempts = 0;
-    while (attempts < 5) {
-      const { data } = await client.from('werewolf_rooms').select('room_code').eq('room_code', code).single();
-      if (!data) break; // kode unik tersedia
-      code = generate6DigitCode();
-      attempts++;
+  function sendEmergencyDisconnectKeepalive() {
+    if (unloadSignalSent || !currentRoomCode || !myPlayerId || !currentRoomData || !currentRoomData.game_state) return;
+    unloadSignalSent = true;
+    try {
+      const cfg = window.WerewolfConfig && window.WerewolfConfig.getSupabaseConfig
+        ? window.WerewolfConfig.getSupabaseConfig()
+        : null;
+      if (!cfg || !cfg.url || !cfg.anonKey) return;
+
+      const clonedState = JSON.parse(JSON.stringify(currentRoomData.game_state));
+      const me = clonedState.players && clonedState.players.find(p => p.id === myPlayerId);
+      if (!me) return;
+      me.disconnected = true;
+      me.disconnected_at = Date.now();
+
+      fetch(`${cfg.url}/rest/v1/werewolf_rooms?room_code=eq.${encodeURIComponent(currentRoomCode)}`, {
+        method: 'PATCH',
+        keepalive: true,
+        headers: {
+          apikey: cfg.anonKey,
+          Authorization: `Bearer ${cfg.anonKey}`,
+          'Content-Type': 'application/json',
+          Prefer: 'return=minimal'
+        },
+        body: JSON.stringify({
+          game_state: clonedState,
+          updated_at: new Date().toISOString()
+        })
+      }).catch(() => { });
+    } catch { }
+  }
+
+  window.addEventListener('popstate', () => {
+    if (!currentRoomCode) return;
+    hasHistoryGuard = false;
+    pushRoomHistoryGuard(currentRoomCode);
+    if (window.WerewolfApp && window.WerewolfApp.openLeaveRoomModal) {
+      window.WerewolfApp.openLeaveRoomModal();
+    } else {
+      leaveRoom(true);
     }
+  });
 
-    currentRoomCode = code;
+  window.addEventListener('pagehide', sendEmergencyDisconnectKeepalive);
+  window.addEventListener('beforeunload', sendEmergencyDisconnectKeepalive);
 
-    const initialGameState = {
-      room_code: code,
-      host_id: myPlayerId,
-      phase: 'lobby',
-      max_players: 15,
-      chat_enabled: true,
-      role_config: {
-        werewolf: 1,
-        villager: 2,
-        seer: 1,
-        bodyguard: 1,
-        hunter: 0
-      },
-      players: [
-        {
-          id: myPlayerId,
-          name: hostName,
-          is_host: true,
+  async function createRoom(hostName) {
+    if (isCreatingRoom || isJoiningRoom || currentRoomCode) return;
+    isCreatingRoom = true;
+    setButtonLoadingState('btnCreateRoomSubmit', true, t('creating_room_btn'));
+
+    try {
+      const client = initClient();
+      if (!client) {
+        alert(t('supabase_error'));
+        return;
+      }
+
+      hostName = hostName.trim() || 'Host';
+      const newHostId = generateUUID();
+
+      // Bersihkan room lama yang kedaluwarsa (> 2 jam) sebagai garbage collection
+      try {
+        const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+        await client.from('werewolf_rooms').delete().lt('updated_at', twoHoursAgo);
+      } catch (err) {
+        console.warn('Garbage collection notice:', err);
+      }
+
+      // Buat kode 6 digit
+      let code = generate6DigitCode();
+      let attempts = 0;
+      while (attempts < 5) {
+        const { data } = await client.from('werewolf_rooms').select('room_code').eq('room_code', code).single();
+        if (!data) break; // kode unik tersedia
+        code = generate6DigitCode();
+        attempts++;
+      }
+
+      const initialGameState = {
+        room_code: code,
+        host_id: newHostId,
+        phase: 'lobby',
+        max_players: 15,
+        chat_enabled: true,
+        role_config: {
+          werewolf: 1,
+          villager: 2,
+          seer: 1,
+          bodyguard: 1,
+          hunter: 0
+        },
+        players: [
+          {
+            id: newHostId,
+            name: hostName,
+            is_host: true,
+            alive: true,
+            disconnected: false,
+            role: null,
+            card_id: null,
+            ready: false,
+            last_protected: null,
+            vote: null
+          }
+        ],
+        cards: [],
+        night_step: 'bodyguard', // bodyguard -> werewolf -> seer -> resolving
+        night_actions: {
+          protected_id: null,
+          wolf_target_id: null,
+          seer_target_id: null,
+          hunter_shot_id: null
+        },
+        last_night_victim: null,
+        winner: null,
+        discussion_end_time: null
+      };
+
+      const { data: insertedRoom, error } = await client
+        .from('werewolf_rooms')
+        .insert([
+          {
+            room_code: code,
+            status: 'lobby',
+            game_state: initialGameState,
+            updated_at: new Date().toISOString()
+          }
+        ])
+        .select('*')
+        .single();
+
+      if (error) {
+        alert(t('create_room_err', { msg: error.message }));
+        return;
+      }
+
+      myPlayerId = newHostId;
+      myPlayerName = hostName;
+      isHost = true;
+      currentRoomCode = code;
+      unloadSignalSent = false;
+      currentRoomData = insertedRoom || { room_code: code, status: 'lobby', game_state: initialGameState };
+      saveSessionCache(code, myPlayerId, hostName);
+      pushRoomHistoryGuard(code);
+      subscribeToRoom(code);
+      handleRoomStateSync(currentRoomData);
+    } finally {
+      isCreatingRoom = false;
+      setButtonLoadingState('btnCreateRoomSubmit', false);
+    }
+  }
+
+  // ==========================================
+  // 2. GABUNG ROOM (PEMAIN) - ANTI-SPAM & CAS IDEMPOTENCY
+  // ==========================================
+  async function joinRoom(playerName, roomCode) {
+    if (isJoiningRoom || isCreatingRoom || currentRoomCode) return;
+    isJoiningRoom = true;
+    setButtonLoadingState('btnJoinRoomSubmit', true, t('joining_room_btn'));
+
+    try {
+      const client = initClient();
+      if (!client) {
+        alert(t('supabase_error'));
+        return;
+      }
+
+      playerName = playerName.trim() || t('player_name_short');
+      roomCode = roomCode.trim();
+
+      if (!roomCode || roomCode.length !== 6) {
+        alert(t('invalid_room_code'));
+        return;
+      }
+
+      const candidateId = myPlayerId || generateUUID();
+      let joinedRoom = null;
+      let joinErrorReason = null;
+
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const { data: room, error } = await client
+          .from('werewolf_rooms')
+          .select('*')
+          .eq('room_code', roomCode)
+          .single();
+
+        if (error || !room) {
+          joinErrorReason = t('room_not_found', { code: roomCode });
+          break;
+        }
+
+        if (room.status !== 'lobby') {
+          joinErrorReason = t('room_already_started', { code: roomCode });
+          break;
+        }
+
+        const gameState = JSON.parse(JSON.stringify(room.game_state));
+        const existingPlayer = gameState.players.find(p => p.id === candidateId);
+        if (existingPlayer) {
+          existingPlayer.disconnected = false;
+          existingPlayer.disconnected_at = null;
+          joinedRoom = room;
+          break;
+        }
+
+        const maxPlayers = getMaxPlayers(gameState);
+        if (gameState.players.length >= maxPlayers) {
+          joinErrorReason = t('room_full', { max: maxPlayers });
+          break;
+        }
+
+        gameState.players.push({
+          id: candidateId,
+          name: playerName,
+          is_host: false,
           alive: true,
+          disconnected: false,
           role: null,
           card_id: null,
           ready: false,
           last_protected: null,
           vote: null
+        });
+
+        autoBalanceOnlineRoles(gameState);
+
+        const { data: updatedRows, error: updErr } = await client
+          .from('werewolf_rooms')
+          .update({
+            game_state: gameState,
+            updated_at: new Date().toISOString()
+          })
+          .eq('room_code', roomCode)
+          .eq('updated_at', room.updated_at)
+          .select('*');
+
+        if (!updErr && updatedRows && updatedRows.length > 0) {
+          joinedRoom = updatedRows[0];
+          break;
         }
-      ],
-      cards: [],
-      night_step: 'bodyguard', // bodyguard -> werewolf -> seer -> resolving
-      night_actions: {
-        protected_id: null,
-        wolf_target_id: null,
-        seer_target_id: null,
-        hunter_shot_id: null
-      },
-      last_night_victim: null,
-      winner: null,
-      discussion_end_time: null
-    };
+      }
 
-    const { data: insertedRoom, error } = await client
-      .from('werewolf_rooms')
-      .insert([
-        {
-          room_code: code,
-          status: 'lobby',
-          game_state: initialGameState,
-          updated_at: new Date().toISOString()
-        }
-      ])
-      .select('*')
-      .single();
+      if (joinErrorReason) {
+        alert(joinErrorReason);
+        return;
+      }
+      if (!joinedRoom) {
+        alert(t('supabase_error'));
+        return;
+      }
 
-    if (error) {
-      alert(t('create_room_err', { msg: error.message }));
-      return;
+      myPlayerId = candidateId;
+      myPlayerName = playerName;
+      isHost = false;
+      currentRoomCode = roomCode;
+      unloadSignalSent = false;
+      currentRoomData = joinedRoom;
+      saveSessionCache(roomCode, myPlayerId, myPlayerName);
+      pushRoomHistoryGuard(roomCode);
+      subscribeToRoom(roomCode);
+      handleRoomStateSync(currentRoomData);
+    } finally {
+      isJoiningRoom = false;
+      setButtonLoadingState('btnJoinRoomSubmit', false);
     }
-
-    currentRoomData = insertedRoom || { room_code: code, status: 'lobby', game_state: initialGameState };
-    saveSessionCache(code, myPlayerId, hostName);
-    subscribeToRoom(code);
-    handleRoomStateSync(currentRoomData);
-  }
-
-  // ==========================================
-  // 2. GABUNG ROOM (PEMAIN)
-  // ==========================================
-  async function joinRoom(playerName, roomCode) {
-    const client = initClient();
-    if (!client) {
-      alert(t('supabase_error'));
-      return;
-    }
-
-    playerName = playerName.trim() || t('player_name_short');
-    roomCode = roomCode.trim();
-
-    if (!roomCode || roomCode.length !== 6) {
-      alert(t('invalid_room_code'));
-      return;
-    }
-
-    const { data: room, error } = await client
-      .from('werewolf_rooms')
-      .select('*')
-      .eq('room_code', roomCode)
-      .single();
-
-    if (error || !room) {
-      alert(t('room_not_found', { code: roomCode }));
-      return;
-    }
-
-    if (room.status !== 'lobby') {
-      alert(t('room_already_started', { code: roomCode }));
-      return;
-    }
-
-    const gameState = room.game_state;
-    const maxPlayers = getMaxPlayers(gameState);
-    if (gameState.players.length >= maxPlayers) {
-      alert(t('room_full', { max: maxPlayers }));
-      return;
-    }
-
-    myPlayerId = generateUUID();
-    myPlayerName = playerName;
-    isHost = false;
-    currentRoomCode = roomCode;
-
-    gameState.players.push({
-      id: myPlayerId,
-      name: playerName,
-      is_host: false,
-      alive: true,
-      role: null,
-      card_id: null,
-      ready: false,
-      last_protected: null,
-      vote: null
-    });
-
-    // Otomatis seimbangkan role jika Host mengizinkan
-    autoBalanceOnlineRoles(gameState);
-
-    const { data: updatedRoom } = await client
-      .from('werewolf_rooms')
-      .update({
-        game_state: gameState,
-        updated_at: new Date().toISOString()
-      })
-      .eq('room_code', roomCode)
-      .select('*')
-      .single();
-
-    currentRoomData = updatedRoom || { ...room, game_state: gameState };
-    saveSessionCache(roomCode, myPlayerId, myPlayerName);
-    subscribeToRoom(roomCode);
-    handleRoomStateSync(currentRoomData);
   }
 
   // ==========================================
@@ -646,6 +781,47 @@
     };
   }
 
+  function migrateHostIfNeeded(state) {
+    if (!state || !Array.isArray(state.players) || state.players.length === 0) return false;
+    const currentHost = state.players.find(p => p.id === state.host_id || p.is_host);
+    const hostStale = !currentHost || (currentHost.disconnected && Date.now() - (currentHost.disconnected_at || 0) > 15000);
+    if (!hostStale) return false;
+
+    const nextHost = state.players.find(p => !p.disconnected && isPlayerAlive(p))
+      || state.players.find(p => !p.disconnected)
+      || state.players[0];
+    if (!nextHost) return false;
+
+    state.players.forEach(p => { p.is_host = (p.id === nextHost.id); });
+    state.host_id = nextHost.id;
+    return true;
+  }
+
+  function cleanupGhostPlayers(state, isRoundEnd) {
+    if (!state || !Array.isArray(state.players)) return false;
+    let changed = false;
+    if (state.phase === 'lobby') {
+      const before = state.players.length;
+      state.players = state.players.filter(p => !(p.disconnected && !p.is_host && Date.now() - (p.disconnected_at || 0) > 20000));
+      if (state.players.length !== before) {
+        autoBalanceOnlineRoles(state);
+        changed = true;
+      }
+    } else if (isRoundEnd) {
+      state.players.forEach(p => {
+        if (p.disconnected && isPlayerAlive(p)) {
+          p.alive = false;
+          p.status = 'dead';
+          changed = true;
+        }
+      });
+    }
+    if (migrateHostIfNeeded(state)) changed = true;
+    return changed;
+  }
+
+  let isMigratingGhostHost = false;
+
   function handleRoomStateSync(roomRecord) {
     currentRoomData = roomRecord;
     const state = roomRecord.game_state;
@@ -663,6 +839,19 @@
     }
     if (me) {
       isHost = Boolean(me.is_host);
+      // Jika host saat ini disconnected > 15 detik, pemain terhubung pertama mengambil alih host
+      const hostObj = state.players.find(p => p.id === state.host_id || p.is_host);
+      const hostStale = !hostObj || (hostObj.disconnected && Date.now() - (hostObj.disconnected_at || 0) > 15000);
+      if (hostStale && !isMigratingGhostHost && status !== 'finished') {
+        const firstConnected = state.players.find(p => !p.disconnected);
+        if (firstConnected && firstConnected.id === myPlayerId) {
+          isMigratingGhostHost = true;
+          updateRoomStateAtomically((freshState, st) => {
+            if (!cleanupGhostPlayers(freshState, false)) return { abort: 'no_ghost_change' };
+            return { status: st, state: freshState };
+          }).finally(() => { isMigratingGhostHost = false; });
+        }
+      }
     }
 
     updateHudRoomControls(status, state);
@@ -712,8 +901,8 @@
           <span class="roster-name">${p.name} ${isMe ? t('you_tag') : ''}</span>
         </div>
         <div style="display:flex; align-items:center; gap:6px;">
-          <span class="roster-status-badge ${p.ready ? 'ready' : ''}">
-            ${p.is_host ? t('badge_host') : (p.ready ? t('badge_ready') : t('badge_waiting'))}
+          <span class="roster-status-badge ${p.ready ? 'ready' : ''}" style="${p.disconnected ? 'border-color:rgba(239,68,68,0.45); color:#fca5a5;' : ''}">
+            ${p.disconnected ? t('badge_disconnected') : (p.is_host ? t('badge_host') : (p.ready ? t('badge_ready') : t('badge_waiting')))}
           </span>
           ${canKick ? `<button type="button" class="btn-kick-player" title="${t('kick_player_btn')}" aria-label="${t('kick_player_btn')}">${window.WerewolfIcons.get('cross')}</button>` : ''}
         </div>
@@ -1050,6 +1239,8 @@
         clearCardPickTimer();
         if (me && !me.ready) {
           await syncPlayerReadyState();
+        } else if (isHost) {
+          await syncPlayerReadyState(true);
         }
       }
     };
@@ -1147,7 +1338,7 @@
     return { ok: false, reason: 'conflict' };
   }
 
-  async function syncPlayerReadyState() {
+  async function syncPlayerReadyState(forceTimeout = false) {
     if (!currentRoomData || isReadySubmitting) return;
     isReadySubmitting = true;
     try {
@@ -1156,10 +1347,17 @@
           return { abort: 'already_started' };
         }
         const me = state.players.find(p => p.id === myPlayerId);
-        if (me) me.ready = true;
+        if (me) {
+          me.ready = true;
+          me.disconnected = false;
+        }
 
-        const allReady = state.players.every(p => p.ready && Boolean(p.role));
-        if (allReady) {
+        const connectedPlayers = state.players.filter(p => !p.disconnected);
+        const allConnectedReady = connectedPlayers.length > 0 && connectedPlayers.every(p => p.ready && Boolean(p.role));
+        if (allConnectedReady || forceTimeout) {
+          if (forceTimeout) {
+            cleanupGhostPlayers(state, true);
+          }
           state.phase = 'night';
           state.sub_phase = null;
           state.night_step = 'bodyguard';
@@ -1287,7 +1485,7 @@
           }
           targetList.appendChild(card);
         });
-      } 
+      }
       else if (currentStep === 'werewolf') {
         promptWrap.textContent = t('prompt_werewolf');
         window.WerewolfAudio.play('howl');
@@ -1313,7 +1511,7 @@
           }
           targetList.appendChild(card);
         });
-      } 
+      }
       else if (currentStep === 'seer') {
         promptWrap.textContent = t('prompt_seer');
         window.WerewolfAudio.play('seer');
@@ -1393,8 +1591,9 @@
         }
       }, 1000);
 
-      // Jika role yang aktif sudah mati atau tidak ada di game, Host memicu jeda otomatis
-      if (isHost && !state.players.some(p => p.role === currentStep && p.alive)) {
+      // Jika role yang aktif sudah mati, tidak ada, atau seluruh pemegang role disconnected, Host memicu jeda otomatis
+      const hasConnectedActiveRole = state.players.some(p => p.role === currentStep && isPlayerAlive(p) && !p.disconnected);
+      if (isHost && !hasConnectedActiveRole) {
         setTimeout(async () => {
           await advanceNightStep();
         }, 4000);
@@ -1736,9 +1935,26 @@
 
     const endsAt = state.phase_ends_at || state.voting_ends_at || (Date.now() + 45000);
     const voteDigits = document.getElementById('votingTimerDigits');
+    const urgentBanner = document.getElementById('votingUrgentWarning');
+    const pendingNamesEl = document.getElementById('votingPendingNames');
+    const pendingVoters = alivePlayers.filter(p => p.vote === null || p.vote === undefined);
+
+    const updateUrgentBanner = (remainSec) => {
+      if (!urgentBanner || !pendingNamesEl) return;
+      if (remainSec <= 10 && remainSec > 0 && pendingVoters.length > 0) {
+        pendingNamesEl.textContent = pendingVoters.map(p => p.name).join(', ');
+        urgentBanner.classList.remove('hidden');
+        urgentBanner.style.display = 'flex';
+      } else {
+        urgentBanner.classList.add('hidden');
+        urgentBanner.style.display = 'none';
+      }
+    };
+
     const updateVoteTimer = async () => {
       const remain = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
       if (voteDigits) voteDigits.textContent = `${remain}s`;
+      updateUrgentBanner(remain);
       if (remain <= 0) {
         clearVotingTimer();
         await finalizeVotingOnTimeout(endsAt);
@@ -1746,6 +1962,7 @@
     };
     const initRemain = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
     if (voteDigits) voteDigits.textContent = `${initRemain}s`;
+    updateUrgentBanner(initRemain);
     votingCountdownTimer = setInterval(updateVoteTimer, 1000);
   }
 
@@ -1830,7 +2047,8 @@
         }
 
         const alivePlayers = state.players.filter(isPlayerAlive);
-        const allVoted = alivePlayers.every(p => p.vote !== null && p.vote !== undefined);
+        const connectedAlive = alivePlayers.filter(p => !p.disconnected);
+        const allVoted = connectedAlive.length > 0 && connectedAlive.every(p => p.vote !== null && p.vote !== undefined);
 
         if (allVoted) {
           return resolveOnlineVoting(state, alivePlayers);
@@ -1848,6 +2066,7 @@
       if (status !== 'day_vote_result') {
         return { abort: 'already_advanced' };
       }
+      cleanupGhostPlayers(state, true);
       const isWin = checkOnlineWin(state);
       state.players.forEach(p => { p.vote = null; });
       if (isWin) {
@@ -2119,7 +2338,7 @@
       if (activeChannel && supabaseClient) {
         try {
           await supabaseClient.removeChannel(activeChannel);
-        } catch {}
+        } catch { }
         activeChannel = null;
       }
 
@@ -2128,6 +2347,8 @@
       myPlayerId = null;
       myPlayerName = '';
       isHost = false;
+      hasHistoryGuard = false;
+      unloadSignalSent = false;
       lastRenderedNightKey = null;
       chatMessages = [];
       chatUnreadCount = 0;

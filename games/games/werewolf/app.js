@@ -188,6 +188,14 @@
     };
   }
 
+  let openLeaveModalFn = null;
+
+  function openLeaveRoomModal() {
+    if (typeof openLeaveModalFn === 'function') {
+      openLeaveModalFn();
+    }
+  }
+
   function initApp() {
     // Inisialisasi Audio UI
     window.WerewolfAudio.updateUI();
@@ -312,6 +320,7 @@
       leaveModal.classList.remove('hidden');
       leaveModal.style.display = 'flex';
     };
+    openLeaveModalFn = openLeaveModal;
 
     const btnCancelLeaveRoom = document.getElementById('btnCancelLeaveRoom');
     if (btnCancelLeaveRoom) {
@@ -442,7 +451,8 @@
     setHudStatus,
     setHudStatusKey,
     setHudRole,
-    showPrivacyScreen
+    showPrivacyScreen,
+    openLeaveRoomModal
   };
 
   // Jalankan saat DOM siap

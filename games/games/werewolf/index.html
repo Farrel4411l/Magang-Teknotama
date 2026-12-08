@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <html lang="id">
-<head><meta name="robots" content="noindex, follow"/><link rel="canonical" href="https://teknotama.com/games/play/werewolf"/>
+<head><link rel="canonical" href="https://teknotama.com/games/play/werewolf"/>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="robots" content="noindex, follow">
   <link rel="icon" href="data:,">
   <title>Werewolf: Malam & Desa - TeknoGame</title>
   <link rel="stylesheet" href="styles.css">
@@ -449,6 +450,13 @@
             <span><strong id="votingTimerDigits" style="font-family:monospace; font-size:13px;">45s</strong></span>
           </div>
         </div>
+        <div id="votingUrgentWarning" class="voting-urgent-banner hidden" style="display:none;">
+          <span data-icon="alertTriangle"></span>
+          <div>
+            <span data-i18n="voting_urgent_prefix">10 detik terakhir! Belum voting:</span>
+            <strong id="votingPendingNames" style="color:#fff; margin-left:4px;"></strong>
+          </div>
+        </div>
         <div id="votingTargetList" class="target-list">
           <!-- Target list rendered dynamically -->
         </div>
@@ -818,7 +826,11 @@
           confirm_leave_yes: "Ya, Keluar",
           kick_player_btn: "Keluarkan pemain",
           kicked_by_host: "Kamu telah dikeluarkan oleh Host dari room.",
-          notice_title: "Pemberitahuan"
+          notice_title: "Pemberitahuan",
+          creating_room_btn: "Membuat Room...",
+          joining_room_btn: "Bergabung...",
+          voting_urgent_prefix: "10 detik terakhir! Belum voting:",
+          badge_disconnected: "Terputus"
         },
         en: {
           page_title: "Werewolf: Night & Village - TeknoGame",
@@ -1039,7 +1051,11 @@
           confirm_leave_yes: "Yes, Leave",
           kick_player_btn: "Kick player",
           kicked_by_host: "You have been kicked from the room by the Host.",
-          notice_title: "Notice"
+          notice_title: "Notice",
+          creating_room_btn: "Creating Room...",
+          joining_room_btn: "Joining...",
+          voting_urgent_prefix: "Last 10 seconds! Not voted yet:",
+          badge_disconnected: "Disconnected"
         }
       };
 

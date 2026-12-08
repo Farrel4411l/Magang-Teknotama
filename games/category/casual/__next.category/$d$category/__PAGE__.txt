@@ -1,71 +1,58 @@
 1:"$Sreact.fragment"
-:HL["/games/_next/static/css/79ea0aad8c9aceb4.css","style"]
-2:T409,try {
-              document.documentElement.dataset.theme =
-                localStorage.getItem("teknogame-theme") === "dark" ? "dark" : "light";
-              var savedLang = localStorage.getItem("teknogame-lang");
-              if (savedLang === "en" || savedLang === "id") {
-                document.documentElement.dataset.lang = savedLang;
-                document.documentElement.lang = savedLang;
-              } else {
-                document.documentElement.dataset.lang = "id";
-                document.documentElement.lang = "id";
-              }
-              if (window.location.pathname === "/games/") {
-                window.history.replaceState(
-                  null,
-                  "",
-                  "/games/" + window.location.search + window.location.hash
-                );
-              }
-            } catch {
-              document.documentElement.dataset.theme = "light";
-              document.documentElement.dataset.lang = "id";
-              document.documentElement.lang = "id";
-            }9:X
+2:"static/chunks/246-765138ac6b8e4102.js"
+3:"static/chunks/166-ffd81ba8b38adf3d.js"
+4:"static/chunks/772-7b3b04b120cfcdc3.js"
+5:"static/chunks/804-0ccd33543a8da625.js"
+6:"static/chunks/app/layout-bb1bab18725d60e3.js"
+7:I[5237,["246","$2","166","$3","772","$4","804","$5","177","$6"],"default"]
+8:I[7121,[],""]
+9:I[4581,[],""]
+a:"static/chunks/app/not-found-cad0a89dccacd913.js"
+b:I[4572,["246","$2","804","$5","345","$a"],"default"]
+19:"ViewportBoundary"
+1a:I[484,[],"$19"]
+1b:"MetadataBoundary"
+1c:I[484,[],"$1b"]
+1d:"$Sreact.suspense"
+:HL["/games/_next/static/css/01abd43b34f62ad1.css","style"]
 d:X
+10:X
+10:C
+14:T431,{"@context":"https://schema.org","@type":"CollectionPage","name":"Game Santai Online Gratis - Teknogames","description":"Kumpulan game santai HTML5 gratis tanpa instalasi di Teknogames.","url":"https://teknotama.com/games/category/casual","inLanguage":"id-ID","mainEntity":{"@type":"ItemList","numberOfItems":6,"itemListElement":[{"@type":"ListItem","position":1,"name":"Candi Stacker: Megalitikum","url":"https://teknotama.com/games/play/candi-stacker"},{"@type":"ListItem","position":2,"name":"Kopi Klotok: Barista Rhythm","url":"https://teknotama.com/games/play/kopi-klotok"},{"@type":"ListItem","position":3,"name":"Werewolf: Malam & Desa","url":"https://teknotama.com/games/play/werewolf"},{"@type":"ListItem","position":4,"name":"Tekno Memory: Matrix Match","url":"https://teknotama.com/games/play/tekno-memory"},{"@type":"ListItem","position":5,"name":"Undercover: Classified Dossier","url":"https://teknotama.com/games/play/undercover"},{"@type":"ListItem","position":6,"name":"Buah Nusantara Merge","url":"https://teknotama.com/games/play/buah-nusantara-merge"}]}}13:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$1","c",{"children":[[["$","script",null,{"type":"application/ld+json","dangerouslySetInnerHTML":{"__html":"$14"}}],"$L15","$L16"],null,"$L17"]}],"p":"$@18","v":null,"s":"$d"}}]]
+11:[["children",{"s":{"n":"category","t":"d","k":"casual","s":[]},"h":96,"d":{"r":["$","$1","c",{"children":[null,["$","$L8",null,{"parallelRouterKey":"children","template":["$","$L9",null,{}]}]]}],"p":"$@12","v":"$10","s":"$d"},"c":"$Q13"}]]
+e:[["children",{"s":"category","h":96,"d":{"r":["$","$1","c",{"children":[null,["$","$L8",null,{"parallelRouterKey":"children","template":["$","$L9",null,{}]}]]}],"p":"$@f","v":"$10","s":"$d"},"c":"$Q11"}]]
+0:{"t":{"t":{"s":"","h":80,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/games/_next/static/css/01abd43b34f62ad1.css","precedence":"next"}]],["$","html",null,{"lang":"id","suppressHydrationWarning":true,"className":"antialiased dark","children":[["$","head",null,{"children":[["$","script",null,{"dangerouslySetInnerHTML":{"__html":"try {\n              document.documentElement.dataset.theme =\n                localStorage.getItem(\"teknogame-theme\") === \"dark\" ? \"dark\" : \"light\";\n              var savedLang = localStorage.getItem(\"teknogame-lang\");\n              if (savedLang === \"en\" || savedLang === \"id\") {\n                document.documentElement.dataset.lang = savedLang;\n                document.documentElement.lang = savedLang;\n              } else {\n                document.documentElement.dataset.lang = \"id\";\n                document.documentElement.lang = \"id\";\n              }\n            } catch {\n              document.documentElement.dataset.theme = \"light\";\n              document.documentElement.dataset.lang = \"id\";\n              document.documentElement.lang = \"id\";\n            }"}}],["$","script",null,{"type":"application/ld+json","dangerouslySetInnerHTML":{"__html":"{\"@context\":\"https://schema.org\",\"@type\":\"WebSite\",\"name\":\"Teknogames\",\"alternateName\":\"Teknotama Games\",\"url\":\"https://teknotama.com/games/\",\"description\":\"Portal game web HTML5 gratis tanpa download resmi PT Teknotama Prakarsa Mulia. Pilihan game arcade, olahraga, puzzle, petualangan, dan sosial ringan di browser.\",\"inLanguage\":\"id-ID\",\"publisher\":{\"@type\":\"Organization\",\"name\":\"PT Teknotama Prakarsa Mulia\",\"url\":\"https://teknotama.com\"}}"}}],["$","link",null,{"rel":"preconnect","href":"https://pagead2.googlesyndication.com"}],["$","link",null,{"rel":"preconnect","href":"https://teknotama.com"}],["$","link",null,{"rel":"dns-prefetch","href":"https://pagead2.googlesyndication.com"}],["$","link",null,{"rel":"dns-prefetch","href":"https://teknotama.com"}],["$","meta",null,{"name":"google-adsense-account","content":"ca-pub-2185327779136938"}],["$","script",null,{"async":true,"src":"https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2185327779136938","crossOrigin":"anonymous"}]]}],["$","body",null,{"className":"min-h-full","suppressHydrationWarning":true,"children":["$","$L7",null,{"children":["$","$L8",null,{"parallelRouterKey":"children","template":["$","$L9",null,{}],"notFound":[["$","$Lb",null,{}],[]]}]}]}]]}]]}],"p":"$@c","v":null,"s":"$d"},"c":"$Qe"},"h":{"r":["$","$1","h",{"children":[null,["$","$L1a",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, maximum-scale=5"}],["$","meta","2",{"name":"theme-color","content":"#170b0d"}]]}],["$","$L1c",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$1d",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Game Santai Online Gratis Tanpa Download | Teknogames"}],["$","meta","1",{"name":"description","content":"Mainkan 6 game santai online gratis seperti Candi Stacker, Kopi Klotok, Werewolf langsung di browser tanpa download."}],["$","meta","2",{"name":"application-name","content":"Teknogames"}],["$","link","3",{"rel":"author","href":"https://teknotama.com"}],["$","meta","4",{"name":"author","content":"PT Teknotama Prakarsa Mulia"}],["$","meta","5",{"name":"creator","content":"PT Teknotama Prakarsa Mulia"}],["$","meta","6",{"name":"publisher","content":"PT Teknotama Prakarsa Mulia"}],["$","meta","7",{"name":"robots","content":"index, follow"}],["$","meta","8",{"name":"googlebot","content":"index, follow, max-image-preview:large"}],["$","link","9",{"rel":"canonical","href":"https://teknotama.com/games/category/casual"}],["$","meta","10",{"property":"og:title","content":"Game Santai Online Gratis Tanpa Download | Teknogames"}],["$","meta","11",{"property":"og:description","content":"Mainkan 6 game santai online gratis seperti Candi Stacker, Kopi Klotok, Werewolf langsung di browser tanpa download."}],"$L1e","$L1f","$L20","$L21","$L22","$L23","$L24","$L25","$L26","$L27","$L28","$L29","$L2a","$L2b"]}]}],null]}],null]}],"p":"$@2c","v":null,"s":"$d"}},"a":"$@2d","u":"$@2e","b":"_aylOwbc_Spxv89lgTDXu"}
+2f:"static/chunks/11-bb5e2060912a0682.js"
+30:"static/chunks/932-561593479021c61d.js"
+31:"static/chunks/413-2318b268a68d1778.js"
+32:"static/chunks/app/category/%5Bcategory%5D/page-cc6a7bddf64e3300.js"
+33:I[4768,["246","$2","11","$2f","804","$5","932","$30","413","$31","956","$32"],"default"]
+34:I[484,[],"OutletBoundary"]
+36:I[6869,[],"IconMark"]
+15:["$","script",null,{"type":"application/ld+json","dangerouslySetInnerHTML":{"__html":"{\"@context\":\"https://schema.org\",\"@type\":\"BreadcrumbList\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Teknogames\",\"item\":\"https://teknotama.com/games/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Santai\",\"item\":\"https://teknotama.com/games/category/casual\"}]}"}}]
+16:["$","$L33",null,{"categoryId":"casual","defaultLabel":"Santai","games":[{"id":"candi-stacker","slug":"candi-stacker","title":"Candi Stacker: Megalitikum","description":"Tumpuk batu andesit bertingkat setinggi langit Borobudur! Pasang balok dengan presisi tanpa terpotong!","category":"casual","thumbnailUrl":"/games/candi-stacker/preview.png","gamePath":"/games/candi-stacker/index.html","playCount":11340,"likesCount":960,"rating":4.9,"badge":"HOT","controlsGuide":{"keyboard":["Spasi : Jatuhkan Balok Batu"],"touch":"Tap layar di mana saja untuk menjatuhkan balok"}},{"id":"kopi-klotok","slug":"kopi-klotok","title":"Kopi Klotok: Barista Rhythm","description":"Ketuk seduhan kopi tepat saat tetesan air mendidih & biji kopi panggang menyentuh cangkir tanah liat!","category":"casual","thumbnailUrl":"/games/kopi-klotok/preview.png","gamePath":"/games/kopi-klotok/index.html","playCount":7890,"likesCount":670,"rating":4.8,"badge":"HOT","controlsGuide":{"keyboard":["Spasi : Seduh Kopi Sesuai Ritme"],"touch":"Tap tombol SEDOH di bawah cangkir"}},{"id":"werewolf","slug":"werewolf","title":"Werewolf: Malam & Desa","description":"Permainan deduksi sosial legendaris! Temukan Werewolf di antara warga desa atau mangsa penduduk saat malam tiba.","category":"casual","thumbnailUrl":"/games/werewolf/preview.png","gamePath":"/games/werewolf/index.html","playCount":8940,"likesCount":820,"rating":4.9,"badge":"HOT","controlsGuide":{"keyboard":["Klik Menu & Pilih Aksi Moderator"],"touch":"Oper perangkat ke tiap pemain secara bergiliran"}},{"id":"tekno-memory","slug":"tekno-memory","title":"Tekno Memory: Matrix Match","description":"Asah daya ingatmu! Cocokkan kartu simbol teknologi sebelum waktu habis. Jumlah kartu bertambah di setiap level.","category":"casual","thumbnailUrl":"/games/tekno-memory/preview.png","gamePath":"/games/tekno-memory/index.html","playCount":5120,"likesCount":440,"rating":4.9,"badge":"BARU","controlsGuide":{"keyboard":["Klik Kartu untuk membuka simbol"],"touch":"Tap kartu untuk mencocokkan pasangan"}},{"id":"undercover","slug":"undercover","title":"Undercover: Classified Dossier","description":"Permainan deduksi kata dan penyamaran agen rahasia untuk 4-20 pemain secara online maupun pass-and-play.","category":"casual","thumbnailUrl":"/games/undercover/preview.png","gamePath":"/games/undercover/index.html","playCount":1200,"likesCount":150,"rating":4.9,"badge":"BARU","controlsGuide":{"keyboard":["Klik & Ketik Petunjuk / Pilihan Voting"],"touch":"Tap kartu pemain & ketik petunjuk di layar perangkat"}},{"id":"buah-nusantara-merge","slug":"buah-nusantara-merge","title":"Buah Nusantara Merge","description":"Jatuhkan dan gabungkan buah tropis Indonesia berfisika 2D mulai dari Duku, Rambutan, Salak, Manggis, hingga menjadi Durian Raja!","category":"casual","thumbnailUrl":"/games/buah-nusantara-merge/preview.png","gamePath":"/games/buah-nusantara-merge/index.html","playCount":2120,"likesCount":280,"rating":4.9,"badge":"BARU","controlsGuide":{"keyboard":["Panah Kiri/Kanan atau A/D : Geser Posisi Buah","Spasi / Panah Bawah : Jatuhkan Buah"],"touch":"Geser jari di atas keranjang untuk membidik lalu lepas untuk menjatuhkan"}}],"adSlot":""}]
+17:["$","$L34",null,{"children":["$","$1d",null,{"name":"Next.MetadataOutlet","children":"$@35"}]}]
+1e:["$","meta","12",{"property":"og:url","content":"https://teknotama.com/games/category/casual"}]
+1f:["$","meta","13",{"property":"og:site_name","content":"Teknogames"}]
+20:["$","meta","14",{"property":"og:locale","content":"id_ID"}]
+21:["$","meta","15",{"property":"og:image","content":"https://teknotama.com/games/images/games/candi-stacker.webp"}]
+22:["$","meta","16",{"property":"og:image:alt","content":"Kategori Game Santai - Teknogames"}]
+23:["$","meta","17",{"property":"og:type","content":"website"}]
+24:["$","meta","18",{"name":"twitter:card","content":"summary_large_image"}]
+25:["$","meta","19",{"name":"twitter:title","content":"Game Santai Online Gratis Tanpa Download | Teknogames"}]
+26:["$","meta","20",{"name":"twitter:description","content":"Mainkan 6 game santai online gratis seperti Candi Stacker, Kopi Klotok, Werewolf langsung di browser tanpa download."}]
+27:["$","meta","21",{"name":"twitter:image","content":"https://teknotama.com/games/images/games/candi-stacker.webp"}]
+28:["$","link","22",{"rel":"shortcut icon","href":"/games/TeknoGame_logo_red.png"}]
+29:["$","link","23",{"rel":"icon","href":"/games/TeknoGame_logo_red.png","type":"image/png"}]
+2a:["$","link","24",{"rel":"apple-touch-icon","href":"/games/TeknoGame_logo_red.png"}]
+2b:["$","$L36","25",{}]
+d:300
+35:null
+2e:true
 d:C
-11:[["children",{"s":"__PAGE__","h":160,"d":{"r":"$L12","p":"$@13","v":null,"s":"$9"}}]]
-e:[["children",{"s":{"n":"category","t":"d","k":"casual","s":[]},"h":96,"d":{"r":"$Lf","p":"$@10","v":"$d","s":"$9"},"c":"$Q11"}]]
-a:[["children",{"s":"category","h":96,"d":{"r":"$Lb","p":"$@c","v":"$d","s":"$9"},"c":"$Qe"}]]
-0:{"t":{"t":{"s":"","h":80,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/games/_next/static/css/79ea0aad8c9aceb4.css","precedence":"next"}]],["$","html",null,{"lang":"id","suppressHydrationWarning":true,"className":"antialiased dark","children":[["$","head",null,{"children":[["$","script",null,{"dangerouslySetInnerHTML":{"__html":"$2"}}],["$","link",null,{"rel":"preconnect","href":"https://pagead2.googlesyndication.com"}],["$","link",null,{"rel":"preconnect","href":"https://teknotama.com"}],"$L3","$L4","$L5","$L6"]}],"$L7"]}]]}],"p":"$@8","v":null,"s":"$9"},"c":"$Qa"},"h":{"r":"$L14","p":"$@15","v":null,"s":"$9"}},"a":"$@16","u":"$@17","b":"GveCDjGLdDVC4pmM-HpeS"}
-18:"static/chunks/246-765138ac6b8e4102.js"
-19:"static/chunks/166-ffd81ba8b38adf3d.js"
-1a:"static/chunks/772-7b3b04b120cfcdc3.js"
-1b:"static/chunks/804-a07d4cdcbd67094f.js"
-1c:"static/chunks/app/layout-1ec12e29c7df292b.js"
-1d:I[5237,["246","$18","166","$19","772","$1a","804","$1b","177","$1c"],"default"]
-1e:I[7121,[],""]
-1f:I[4581,[],""]
-20:"static/chunks/app/not-found-75e16455e0090d47.js"
-21:I[5589,["246","$18","804","$1b","345","$20"],"default"]
-22:"static/chunks/11-bb5e2060912a0682.js"
-23:"static/chunks/413-eb68805ecfbd58b7.js"
-24:"static/chunks/app/category/%5Bcategory%5D/page-dbe4a9b43514bcca.js"
-25:I[4768,["246","$18","11","$22","804","$1b","413","$23","956","$24"],"default"]
-26:I[484,[],"OutletBoundary"]
-27:"$Sreact.suspense"
-29:"ViewportBoundary"
-2a:I[484,[],"$29"]
-2b:"MetadataBoundary"
-2c:I[484,[],"$2b"]
-2d:I[6869,[],"IconMark"]
-3:["$","link",null,{"rel":"dns-prefetch","href":"https://pagead2.googlesyndication.com"}]
-4:["$","link",null,{"rel":"dns-prefetch","href":"https://teknotama.com"}]
-5:["$","meta",null,{"name":"google-adsense-account","content":"ca-pub-2185327779136938"}]
-6:["$","script",null,{"async":true,"src":"https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2185327779136938","crossOrigin":"anonymous"}]
-7:["$","body",null,{"className":"min-h-full","suppressHydrationWarning":true,"children":["$","$L1d",null,{"children":["$","$L1e",null,{"parallelRouterKey":"children","template":["$","$L1f",null,{}],"notFound":[["$","$L21",null,{}],[]]}]}]}]
-b:["$","$1","c",{"children":[null,["$","$L1e",null,{"parallelRouterKey":"children","template":["$","$L1f",null,{}]}]]}]
-f:["$","$1","c",{"children":[null,["$","$L1e",null,{"parallelRouterKey":"children","template":["$","$L1f",null,{}]}]]}]
-12:["$","$1","c",{"children":[["$","$L25",null,{"categoryId":"casual","defaultLabel":"Santai","games":[{"id":"candi-stacker","slug":"candi-stacker","title":"Candi Stacker: Megalitikum","description":"Tumpuk batu andesit bertingkat setinggi langit Borobudur! Pasang balok dengan presisi tanpa terpotong!","category":"casual","thumbnailUrl":"/games/images/games/candi-stacker.webp","gamePath":"/games/candi-stacker/index.html","playCount":11340,"likesCount":960,"rating":4.9,"badge":"HOT","controlsGuide":{"keyboard":["Spasi : Jatuhkan Balok Batu"],"touch":"Tap layar di mana saja untuk menjatuhkan balok"}},{"id":"kopi-klotok","slug":"kopi-klotok","title":"Kopi Klotok: Barista Rhythm","description":"Ketuk seduhan kopi tepat saat tetesan air mendidih & biji kopi panggang menyentuh cangkir tanah liat!","category":"casual","thumbnailUrl":"/games/images/games/kopi-klotok.webp","gamePath":"/games/kopi-klotok/index.html","playCount":7890,"likesCount":670,"rating":4.8,"badge":"HOT","controlsGuide":{"keyboard":["Spasi : Seduh Kopi Sesuai Ritme"],"touch":"Tap tombol SEDOH di bawah cangkir"}},{"id":"werewolf","slug":"werewolf","title":"Werewolf: Malam & Desa","description":"Permainan deduksi sosial legendaris! Temukan Werewolf di antara warga desa atau mangsa penduduk saat malam tiba.","category":"casual","thumbnailUrl":"/games/images/games/werewolf.webp","gamePath":"/games/werewolf/index.html","playCount":8940,"likesCount":820,"rating":4.9,"badge":"HOT","controlsGuide":{"keyboard":["Klik Menu & Pilih Aksi Moderator"],"touch":"Oper perangkat ke tiap pemain secara bergiliran"}},{"id":"tekno-memory","slug":"tekno-memory","title":"Tekno Memory: Matrix Match","description":"Asah daya ingatmu! Cocokkan kartu simbol teknologi sebelum waktu habis. Jumlah kartu bertambah di setiap level.","category":"casual","thumbnailUrl":"/games/images/games/tekno-memory.webp","gamePath":"/games/tekno-memory/index.html","playCount":5120,"likesCount":440,"rating":4.9,"badge":"BARU","controlsGuide":{"keyboard":["Klik Kartu untuk membuka simbol"],"touch":"Tap kartu untuk mencocokkan pasangan"}}],"adSlot":""}],null,["$","$L26",null,{"children":["$","$27",null,{"name":"Next.MetadataOutlet","children":"$@28"}]}]]}]
-14:["$","$1","h",{"children":[null,["$","$L2a",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, maximum-scale=5"}],["$","meta","2",{"name":"theme-color","content":"#170b0d"}]]}],["$","$L2c",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$27",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Game Santai Online Gratis Tanpa Download | TeknoGame"}],["$","meta","1",{"name":"description","content":"Main game santai online gratis tanpa download di TeknoGame: Candi Stacker, Kopi Klotok, Tekno Memory, Werewolf. Langsung main di browser HP & PC!"}],["$","link","2",{"rel":"author","href":"https://teknotama.com"}],["$","meta","3",{"name":"author","content":"PT Teknotama Prakarsa Mulia"}],["$","meta","4",{"name":"keywords","content":"TeknoGame,Game Online Gratis Tanpa Download,game web,game online gratis,game html5 indonesia,Tekno Game Teknotama,PT Teknotama Prakarsa Mulia,game peramban gratis,game tanpa download,arcade,puzzle,petualangan,balap"}],["$","meta","5",{"name":"creator","content":"PT Teknotama Prakarsa Mulia"}],["$","meta","6",{"name":"publisher","content":"PT Teknotama Prakarsa Mulia"}],["$","meta","7",{"name":"robots","content":"index, follow"}],["$","meta","8",{"name":"googlebot","content":"index, follow, max-image-preview:large"}],["$","link","9",{"rel":"canonical","href":"https://teknotama.com/games/category/casual"}],["$","meta","10",{"property":"og:title","content":"Game Santai Online Gratis Tanpa Download | TeknoGame"}],["$","meta","11",{"property":"og:description","content":"Main game santai online gratis tanpa download di TeknoGame: Candi Stacker, Kopi Klotok, Tekno Memory, Werewolf. Langsung main di browser HP & PC!"}],["$","meta","12",{"property":"og:url","content":"https://teknotama.com/games/category/casual"}],["$","meta","13",{"property":"og:site_name","content":"TeknoGame"}],["$","meta","14",{"property":"og:locale","content":"id_ID"}],["$","meta","15",{"property":"og:image","content":"https://teknotama.com/games/images/games/candi-stacker.webp"}],["$","meta","16",{"property":"og:image:alt","content":"TeknoGame - Portal Game Online Gratis"}],["$","meta","17",{"property":"og:type","content":"website"}],["$","meta","18",{"name":"twitter:card","content":"summary_large_image"}],["$","meta","19",{"name":"twitter:title","content":"Game Santai Online Gratis Tanpa Download | TeknoGame"}],["$","meta","20",{"name":"twitter:description","content":"Main game santai online gratis tanpa download di TeknoGame: Candi Stacker, Kopi Klotok, Tekno Memory, Werewolf. Langsung main di browser HP & PC!"}],["$","meta","21",{"name":"twitter:image","content":"https://teknotama.com/games/images/games/candi-stacker.webp"}],["$","link","22",{"rel":"shortcut icon","href":"/games/TeknoGame_logo_red.png"}],["$","link","23",{"rel":"icon","href":"/games/TeknoGame_logo_red.png","type":"image/png"}],["$","link","24",{"rel":"apple-touch-icon","href":"/games/TeknoGame_logo_red.png"}],["$","$L2d","25",{}]]}]}],null]}],null]}]
-28:null
-17:true
-9:300
-9:C
-16:0
-10:"$undefined"
+2d:0
+12:"$undefined"
+f:"$undefined"
 c:"$undefined"
-15:"$undefined"
-13:"$undefined"
-8:"$undefined"
+2c:"$undefined"
+18:"$undefined"

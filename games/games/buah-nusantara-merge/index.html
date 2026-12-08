@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="robots" content="noindex, follow" />
+  <link rel="canonical" href="https://teknotama.com/games/play/buah-nusantara-merge" />
+  <title>Buah Nusantara Merge | Tekno Game</title>
+  <meta name="google-adsense-account" content="ca-pub-2185327779136938" />
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2185327779136938" crossorigin="anonymous"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1a120b;
+      color: #fef3c7;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    .app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 15%, #3a2614 0%, #170f08 82%);
+    }
+    .hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: rgba(20, 13, 8, 0.92);
+      border-bottom: 1px solid rgba(251, 191, 36, 0.16);
+      flex-shrink: 0;
+      z-index: 10;
+    }
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .accent { color: #fbbf24; }
+    .danger { color: #ff6b70; }
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .next-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(251, 191, 36, 0.12);
+      border: 1px solid rgba(251, 191, 36, 0.3);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .icon-btn {
+      min-height: 36px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fef3c7;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .icon-btn:hover { background: rgba(217, 20, 29, 0.35); border-color: #ff6b70; }
+    .main-area {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      gap: 14px;
+    }
+    .board-shell {
+      position: relative;
+      height: 100%;
+      max-height: 540px;
+      aspect-ratio: 360 / 500;
+      max-width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 16px;
+      cursor: pointer;
+    }
+    .legend-panel {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      width: 196px;
+      background: rgba(24, 16, 10, 0.85);
+      border: 1px solid rgba(251, 191, 36, 0.18);
+      border-radius: 16px;
+      padding: 12px;
+      font-size: 11.5px;
+    }
+    @media (min-width: 720px) {
+      .legend-panel { display: flex; }
+    }
+    .legend-title {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: #fbbf24;
+      margin-bottom: 4px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 3px 6px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .swatch {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      background: rgba(14, 9, 5, 0.84);
+      backdrop-filter: blur(6px);
+      z-index: 20;
+    }
+    .overlay.hidden { display: none; }
+    .panel {
+      width: 100%;
+      max-width: 390px;
+      background: #23170e;
+      border: 1px solid rgba(251, 191, 36, 0.22);
+      border-radius: 18px;
+      padding: 20px;
+      text-align: center;
+      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.6);
+    }
+    .kicker {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #ff6b70;
+      margin-bottom: 6px;
+    }
+    .panel h1 { font-size: 21px; font-weight: 800; color: #fff; margin-bottom: 8px; }
+    .panel p { font-size: 12.5px; color: #e7d8c5; line-height: 1.5; margin-bottom: 14px; }
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .stat-box {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 8px 4px;
+    }
+    .stat-box small { display: block; font-size: 10px; color: #c4b099; }
+    .stat-box strong { font-size: 15px; color: #fff; }
+    .btn-primary {
+      width: 100%;
+      min-height: 44px;
+      border-radius: 12px;
+      border: 0;
+      background: linear-gradient(135deg, #d9141d, #b91c1c);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .controls-note { margin-top: 10px; font-size: 11px; color: #c4b099; }
+    @media (max-width: 440px) {
+      .hud { padding: 6px 8px; }
+      .pill, .next-badge { padding: 3px 8px; font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="hud">
+    <div class="hud-stats">
+      <div class="pill"><span class="accent" id="lblScore">SKOR</span> <strong id="valScore">0</strong></div>
+      <div class="pill"><span class="danger" id="lblBest">REKOR</span> <strong id="valBest">0</strong></div>
+    </div>
+    <div class="hud-right">
+      <div class="next-badge">
+        <span id="lblNext">BERIKUT</span>
+        <canvas id="nextPreview" width="24" height="24"></canvas>
+      </div>
+      <button type="button" class="icon-btn" id="btnRestartTop">ULANG</button>
+      <button type="button" class="icon-btn" id="btnMute">SFX ON</button>
+    </div>
+  </header>
+
+  <main class="main-area">
+    <div class="board-shell">
+      <canvas id="jar"></canvas>
+    </div>
+
+    <aside class="legend-panel">
+      <div class="legend-title" id="lblChain">URUTAN EVOLUSI BUAH</div>
+      <div id="legendList"></div>
+    </aside>
+
+    <!-- Start Overlay -->
+    <div class="overlay" id="startOverlay">
+      <div class="panel">
+        <span class="kicker" id="uiKicker">TEKA-TEKI FISIKA • BUAH NUSANTARA</span>
+        <h1 id="uiTitle">Buah Nusantara Merge</h1>
+        <p id="uiDesc">Jatuhkan dan gabungkan buah tropis Nusantara yang sama—mulai dari Duku, Rambutan, Salak, Manggis, hingga menjadi Durian Raja!</p>
+        <div class="stat-row">
+          <div class="stat-box"><small id="uiBestLbl">REKOR</small><strong id="uiBestVal">0</strong></div>
+          <div class="stat-box"><small id="uiTierLbl">EVOLUSI</small><strong>9 Buah</strong></div>
+          <div class="stat-box"><small id="uiBonusLbl">DURIAN MAX</small><strong>+150 PTS</strong></div>
+        </div>
+        <button type="button" class="btn-primary" id="btnStart">Mulai Bermain</button>
+        <div class="controls-note" id="uiHint">Geser jari/mouse untuk arahkan posisi lalu ketuk untuk menjatuhkan buah, atau pakai Panah Kiri/Kanan + Spasi.</div>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div class="overlay hidden" id="endOverlay">
+      <div class="panel">
+        <span class="kicker" id="endKicker">KERANJANG PENUH</span>
+        <h1 id="endTitle">Panen Raya Selesai!</h1>
+        <p id="endDesc">Buah melewati garis batas keranjang selama 2 detik. Coba susun kombinasi buah besar di dasar keranjang pada percobaan berikutnya!</p>
+        <div class="stat-row">
+          <div class="stat-box"><small id="endScoreLbl">SKOR AKHIR</small><strong id="endScoreVal">0</strong></div>
+          <div class="stat-box"><small id="endBestLbl">REKOR</small><strong id="endBestVal">0</strong></div>
+          <div class="stat-box"><small id="endMaxLbl">BUAH TERTINGGI</small><strong id="endMaxVal">Duku</strong></div>
+        </div>
+        <button type="button" class="btn-primary" id="btnRetry">Main Lagi</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const STORAGE_KEY = "teknogames_buah-nusantara-merge_highscore";
+  const MUTE_KEY = "teknogames_muted";
+
+  const FRUITS = [
+    { id: "duku", nameId: "Duku", nameEn: "Duku", r: 15, color: "#e9d8a6", rim: "#ca8a04", pts: 2 },
+    { id: "rambutan", nameId: "Rambutan", nameEn: "Rambutan", r: 20, color: "#dc2626", rim: "#991b1b", pts: 5 },
+    { id: "salak", nameId: "Salak", nameEn: "Snake Fruit", r: 26, color: "#7c2d12", rim: "#431407", pts: 10 },
+    { id: "manggis", nameId: "Manggis", nameEn: "Mangosteen", r: 33, color: "#6b21a8", rim: "#3b0764", pts: 16 },
+    { id: "belimbing", nameId: "Belimbing", nameEn: "Starfruit", r: 41, color: "#facc15", rim: "#ca8a04", pts: 24 },
+    { id: "jambu", nameId: "Jambu Merah", nameEn: "Guava", r: 49, color: "#fb7185", rim: "#be123c", pts: 34 },
+    { id: "mangga", nameId: "Mangga", nameEn: "Mango", r: 58, color: "#f97316", rim: "#c2410c", pts: 46 },
+    { id: "nanas", nameId: "Nanas", nameEn: "Pineapple", r: 67, color: "#eab308", rim: "#854d0e", pts: 60 },
+    { id: "durian", nameId: "Durian Raja", nameEn: "King Durian", r: 78, color: "#84cc16", rim: "#3f6212", pts: 90 },
+  ];
+
+  const TEXTS = {
+    id: {
+      score: "SKOR",
+      best: "REKOR",
+      next: "BERIKUT",
+      reset: "ULANG",
+      sfxOn: "SFX ON",
+      sfxOff: "SENYAP",
+      chain: "URUTAN EVOLUSI BUAH",
+      kicker: "TEKA-TEKI FISIKA • BUAH NUSANTARA",
+      title: "Buah Nusantara Merge",
+      desc: "Jatuhkan dan gabungkan buah tropis Nusantara yang sama—mulai dari Duku, Rambutan, Salak, Manggis, hingga Durian Raja!",
+      tierLbl: "EVOLUSI",
+      bonusLbl: "DURIAN x2",
+      start: "Mulai Bermain",
+      hint: "Geser mouse/jari untuk arahkan lalu klik untuk menjatuhkan buah, atau pakai A/D (Panah) + Spasi.",
+      endKicker: "KERANJANG PENUH",
+      endTitle: "Panen Raya Selesai!",
+      endDesc: "Buah melewati garis batas atas selama 2 detik. Gabungkan dua Durian Raja untuk ledakan bonus besar!",
+      endScore: "SKOR AKHIR",
+      endMax: "TERBESAR",
+      retry: "Main Lagi",
+      warnTxt: "AWAS PENUH!",
+    },
+    en: {
+      score: "SCORE",
+      best: "BEST",
+      next: "NEXT",
+      reset: "RESET",
+      sfxOn: "SFX ON",
+      sfxOff: "MUTED",
+      chain: "FRUIT MERGE CHAIN",
+      kicker: "PHYSICS PUZZLE • TROPICAL FRUITS",
+      title: "Buah Nusantara Merge",
+      desc: "Drop and merge matching Indonesian tropical fruits—from Duku, Rambutan, Salak, and Mangosteen all the way to King Durian!",
+      tierLbl: "TIERS",
+      bonusLbl: "KING MERGE",
+      start: "Start Playing",
+      hint: "Move pointer or finger to aim and tap to drop, or use Left/Right arrows + Spacebar.",
+      endKicker: "BASKET OVERFLOW",
+      endTitle: "Harvest Run Complete!",
+      endDesc: "Fruits stayed above the danger line for 2 seconds. Merge two King Durians to clear space with a huge bonus!",
+      endScore: "FINAL SCORE",
+      endMax: "HIGHEST FRUIT",
+      retry: "Play Again",
+      warnTxt: "DANGER!",
+    }
+  };
+
+  let lang = localStorage.getItem("teknogame-lang") === "en" ? "en" : "id";
+  let muted = localStorage.getItem(MUTE_KEY) === "1";
+  let bestScore = Number(localStorage.getItem(STORAGE_KEY) || "0") || 0;
+
+  // Web Audio Synth
+  let audioCtx = null;
+  function ensureAudio() {
+    if (muted) return null;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+  function sfxDrop() {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(240, now);
+    o.frequency.exponentialRampToValueAtTime(140, now + 0.08);
+    g.gain.setValueAtTime(0.11, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(now); o.stop(now + 0.09);
+  }
+  function sfxMerge(tier) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const base = 330 + tier * 58;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = "triangle";
+    o.frequency.setValueAtTime(base, now);
+    o.frequency.exponentialRampToValueAtTime(base * 1.45, now + 0.14);
+    g.gain.setValueAtTime(0.18, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(now); o.stop(now + 0.19);
+  }
+
+  // Physics Constants (Virtual Jar Space 360 x 500)
+  const VW = 360, VH = 500;
+  const WALL_L = 12, WALL_R = VW - 12, FLOOR_Y = VH - 14;
+  const DANGER_Y = 98;
+
+  const canvas = document.getElementById("jar");
+  const ctx = canvas.getContext("2d");
+  const nextCanvas = document.getElementById("nextPreview");
+  const nextCtx = nextCanvas.getContext("2d");
+  const startOverlay = document.getElementById("startOverlay");
+  const endOverlay = document.getElementById("endOverlay");
+
+  let nextId = 1;
+  const state = {
+    playing: false,
+    over: false,
+    score: 0,
+    highestTier: 0,
+    aimX: VW / 2,
+    curTier: 0,
+    nextTier: 1,
+    dropCooldown: 0,
+    combo: 0,
+    comboTimer: 0,
+    dangerTimer: 0,
+    bodies: [],
+    particles: [],
+    floatingTexts: [],
+  };
+
+  function setupCanvasResolution() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = VW * dpr;
+    canvas.height = VH * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  setupCanvasResolution();
+
+  function renderLegend() {
+    const list = document.getElementById("legendList");
+    list.innerHTML = "";
+    FRUITS.forEach((f, idx) => {
+      const row = document.createElement("div");
+      row.className = "legend-item";
+      const left = document.createElement("span");
+      const sw = document.createElement("span");
+      sw.className = "swatch";
+      sw.style.background = f.color;
+      sw.style.border = `1px solid ${f.rim}`;
+      left.appendChild(sw);
+      left.appendChild(document.createTextNode(`${idx + 1}. ${lang === "en" ? f.nameEn : f.nameId}`));
+      const right = document.createElement("strong");
+      right.textContent = `+${f.pts}`;
+      right.style.color = "#fbbf24";
+      row.appendChild(left);
+      row.appendChild(right);
+      list.appendChild(row);
+    });
+  }
+
+  function applyTexts() {
+    const T = TEXTS[lang];
+    document.getElementById("lblScore").textContent = T.score;
+    document.getElementById("lblBest").textContent = T.best;
+    document.getElementById("lblNext").textContent = T.next;
+    document.getElementById("btnRestartTop").textContent = T.reset;
+    document.getElementById("btnMute").textContent = muted ? T.sfxOff : T.sfxOn;
+    document.getElementById("lblChain").textContent = T.chain;
+    document.getElementById("uiKicker").textContent = T.kicker;
+    document.getElementById("uiTitle").textContent = T.title;
+    document.getElementById("uiDesc").textContent = T.desc;
+    document.getElementById("uiBestLbl").textContent = T.best;
+    document.getElementById("uiBestVal").textContent = String(bestScore);
+    document.getElementById("uiTierLbl").textContent = T.tierLbl;
+    document.getElementById("uiBonusLbl").textContent = T.bonusLbl;
+    document.getElementById("btnStart").textContent = T.start;
+    document.getElementById("uiHint").textContent = T.hint;
+    document.getElementById("endKicker").textContent = T.endKicker;
+    document.getElementById("endTitle").textContent = T.endTitle;
+    document.getElementById("endDesc").textContent = T.endDesc;
+    document.getElementById("endScoreLbl").textContent = T.endScore;
+    document.getElementById("endBestLbl").textContent = T.best;
+    document.getElementById("endMaxLbl").textContent = T.endMax;
+    document.getElementById("btnRetry").textContent = T.retry;
+    renderLegend();
+  }
+
+  function pickRandomDropTier() {
+    // Only spawn tiers 0..3 cleanly (Duku..Manggis)
+    const r = Math.random();
+    if (r < 0.36) return 0;
+    if (r < 0.68) return 1;
+    if (r < 0.88) return 2;
+    return 3;
+  }
+
+  function startGame() {
+    ensureAudio();
+    state.playing = true;
+    state.over = false;
+    state.score = 0;
+    state.highestTier = 0;
+    state.bodies = [];
+    state.particles = [];
+    state.floatingTexts = [];
+    state.combo = 0;
+    state.comboTimer = 0;
+    state.dangerTimer = 0;
+    state.dropCooldown = 0.15;
+    state.curTier = pickRandomDropTier();
+    state.nextTier = pickRandomDropTier();
+    state.aimX = VW / 2;
+    startOverlay.classList.add("hidden");
+    endOverlay.classList.add("hidden");
+    updateHud();
+    drawNextBadge();
+  }
+
+  function updateHud() {
+    document.getElementById("valScore").textContent = String(state.score);
+    document.getElementById("valBest").textContent = String(Math.max(bestScore, state.score));
+  }
+
+  function drawNextBadge() {
+    nextCtx.clearRect(0, 0, 24, 24);
+    const f = FRUITS[state.nextTier];
+    nextCtx.save();
+    nextCtx.translate(12, 12);
+    nextCtx.fillStyle = f.color;
+    nextCtx.strokeStyle = f.rim;
+    nextCtx.lineWidth = 1.5;
+    nextCtx.beginPath();
+    nextCtx.arc(0, 0, 8, 0, Math.PI * 2);
+    nextCtx.fill();
+    nextCtx.stroke();
+    nextCtx.restore();
+  }
+
+  function clampAimX(x) {
+    const r = FRUITS[state.curTier].r;
+    return Math.max(WALL_L + r + 2, Math.min(WALL_R - r - 2, x));
+  }
+
+  function dropCurrentFruit() {
+    if (!state.playing || state.over || state.dropCooldown > 0) return;
+    ensureAudio();
+    sfxDrop();
+    const x = clampAimX(state.aimX);
+    const tier = state.curTier;
+    state.bodies.push({
+      id: nextId++,
+      tier,
+      r: FRUITS[tier].r,
+      x,
+      y: 44,
+      vx: (Math.random() - 0.5) * 6,
+      vy: 40,
+      angle: 0,
+      angVel: 0,
+      age: 0,
+      scalePop: 1.15,
+    });
+    state.curTier = state.nextTier;
+    state.nextTier = pickRandomDropTier();
+    state.dropCooldown = 0.42;
+    drawNextBadge();
+  }
+
+  function spawnPopParticles(x, y, color, count = 14) {
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const spd = 45 + Math.random() * 110;
+      state.particles.push({
+        x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+        r: 2.5 + Math.random() * 3, color, life: 0.45, maxLife: 0.45,
+      });
+    }
+  }
+
+  function triggerGameOver() {
+    if (state.over) return;
+    state.over = true;
+    state.playing = false;
+    if (state.score > bestScore || localStorage.getItem(STORAGE_KEY) === null) {
+      bestScore = Math.max(bestScore, state.score);
+      localStorage.setItem(STORAGE_KEY, String(bestScore));
+    }
+    try {
+      window.parent.postMessage({ type: "GAME_OVER", score: state.score }, "*");
+    } catch {
+      // Ignore postMessage restriction
+    }
+    const maxF = FRUITS[state.highestTier];
+    document.getElementById("endScoreVal").textContent = String(state.score);
+    document.getElementById("endBestVal").textContent = String(bestScore);
+    document.getElementById("endMaxVal").textContent = lang === "en" ? maxF.nameEn : maxF.nameId;
+    endOverlay.classList.remove("hidden");
+  }
+
+  // Input listeners
+  function pointerToVirtualX(clientX) {
+    const rect = canvas.getBoundingClientRect();
+    return ((clientX - rect.left) / rect.width) * VW;
+  }
+
+  let pointerActive = false;
+  canvas.addEventListener("pointerdown", (e) => {
+    if (!state.playing || state.over) return;
+    pointerActive = true;
+    state.aimX = clampAimX(pointerToVirtualX(e.clientX));
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!state.playing || state.over) return;
+    state.aimX = clampAimX(pointerToVirtualX(e.clientX));
+  });
+  canvas.addEventListener("pointerup", (e) => {
+    if (!state.playing || state.over) return;
+    if (pointerActive) {
+      state.aimX = clampAimX(pointerToVirtualX(e.clientX));
+      dropCurrentFruit();
+    }
+    pointerActive = false;
+  });
+
+  const KEYS = {};
+  window.addEventListener("keydown", (e) => {
+    if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
+      e.preventDefault();
+    }
+    KEYS[e.code] = true;
+    if ((e.code === "Space" || e.code === "ArrowDown" || e.code === "Enter") && !e.repeat) {
+      if (state.playing && !state.over) dropCurrentFruit();
+    }
+  });
+  window.addEventListener("keyup", (e) => { KEYS[e.code] = false; });
+
+  document.getElementById("btnStart").addEventListener("click", startGame);
+  document.getElementById("btnRetry").addEventListener("click", startGame);
+  document.getElementById("btnRestartTop").addEventListener("click", startGame);
+  document.getElementById("btnMute").addEventListener("click", () => {
+    muted = !muted;
+    localStorage.setItem(MUTE_KEY, muted ? "1" : "0");
+    applyTexts();
+  });
+
+  function stepPhysics(dt) {
+    if (!state.playing || state.over) return;
+    if (state.dropCooldown > 0) state.dropCooldown = Math.max(0, state.dropCooldown - dt);
+    if (state.comboTimer > 0) {
+      state.comboTimer -= dt;
+      if (state.comboTimer <= 0) state.combo = 0;
+    }
+
+    // Keyboard slide aim
+    if (KEYS.ArrowLeft || KEYS.KeyA) state.aimX = clampAimX(state.aimX - 240 * dt);
+    if (KEYS.ArrowRight || KEYS.KeyD) state.aimX = clampAimX(state.aimX + 240 * dt);
+
+    const substeps = 6;
+    const sdt = dt / substeps;
+    const gravity = 1050;
+
+    for (let s = 0; s < substeps; s++) {
+      // Integrate bodies
+      for (let i = 0; i < state.bodies.length; i++) {
+        const b = state.bodies[i];
+        b.age += sdt;
+        if (b.scalePop > 1) b.scalePop = Math.max(1, b.scalePop - sdt * 1.4);
+        b.vy += gravity * sdt;
+        b.vx *= Math.pow(0.985, sdt * 60);
+        b.vy *= Math.pow(0.992, sdt * 60);
+        b.x += b.vx * sdt;
+        b.y += b.vy * sdt;
+        b.angle += (b.vx / Math.max(12, b.r)) * sdt;
+      }
+
+      // Circle-Circle Collisions & Merging
+      const mergedPairs = [];
+      const removed = new Set();
+
+      for (let i = 0; i < state.bodies.length; i++) {
+        if (removed.has(i)) continue;
+        const a = state.bodies[i];
+        for (let j = i + 1; j < state.bodies.length; j++) {
+          if (removed.has(j)) continue;
+          const b = state.bodies[j];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const dist = Math.hypot(dx, dy);
+          const minD = a.r + b.r;
+
+          if (dist < minD) {
+            if (a.tier === b.tier) {
+              removed.add(i);
+              removed.add(j);
+              mergedPairs.push({ a, b });
+              break;
+            }
+            const nx = dist > 0.001 ? dx / dist : 0;
+            const ny = dist > 0.001 ? dy / dist : 1;
+            const overlap = minD - dist;
+            const totalMass = a.r * a.r + b.r * b.r;
+            const wA = (b.r * b.r) / totalMass;
+            const wB = (a.r * a.r) / totalMass;
+
+            a.x -= nx * overlap * wA * 0.95;
+            a.y -= ny * overlap * wA * 0.95;
+            b.x += nx * overlap * wB * 0.95;
+            b.y += ny * overlap * wB * 0.95;
+
+            const rvx = b.vx - a.vx;
+            const rvy = b.vy - a.vy;
+            const velAlong = rvx * nx + rvy * ny;
+            if (velAlong < 0) {
+              const imp = -(1 + 0.18) * velAlong;
+              a.vx -= imp * nx * wA;
+              a.vy -= imp * ny * wA;
+              b.vx += imp * nx * wB;
+              b.vy += imp * ny * wB;
+            }
+          }
+        }
+      }
+
+      // Enforce rigid Walls & Floor after circle resolution so stacked weight never pushes fruits into the floor
+      for (let i = 0; i < state.bodies.length; i++) {
+        if (removed.has(i)) continue;
+        const b = state.bodies[i];
+        if (b.x - b.r < WALL_L) { b.x = WALL_L + b.r; b.vx = Math.abs(b.vx) * 0.25; }
+        if (b.x + b.r > WALL_R) { b.x = WALL_R - b.r; b.vx = -Math.abs(b.vx) * 0.25; }
+        if (b.y + b.r > FLOOR_Y) {
+          b.y = FLOOR_Y - b.r;
+          b.vy = -Math.abs(b.vy) * 0.22;
+          b.vx *= 0.94;
+        }
+      }
+
+      if (mergedPairs.length > 0) {
+        state.bodies = state.bodies.filter((_, idx) => !removed.has(idx));
+        mergedPairs.forEach(({ a, b }) => {
+          const mx = (a.x + b.x) / 2;
+          const my = (a.y + b.y) / 2;
+          state.combo++;
+          state.comboTimer = 1.2;
+
+          if (a.tier === FRUITS.length - 1) {
+            // Double King Durian clears cleanly for giant bonus!
+            const bonus = 150 + state.combo * 25;
+            state.score += bonus;
+            sfxMerge(9);
+            spawnPopParticles(mx, my, "#a3e635", 24);
+            state.floatingTexts.push({ x: mx, y: my, text: `+${bonus} KING!`, life: 1.0, maxLife: 1.0 });
+          } else {
+            const nextTier = a.tier + 1;
+            state.highestTier = Math.max(state.highestTier, nextTier);
+            const f = FRUITS[nextTier];
+            const pts = f.pts + (state.combo > 1 ? state.combo * 4 : 0);
+            state.score += pts;
+            sfxMerge(nextTier);
+            spawnPopParticles(mx, my, f.color, 14);
+            state.floatingTexts.push({
+              x: mx, y: my, text: state.combo > 1 ? `+${pts} x${state.combo}` : `+${pts}`,
+              life: 0.75, maxLife: 0.75,
+            });
+            state.bodies.push({
+              id: nextId++,
+              tier: nextTier,
+              r: f.r,
+              x: Math.max(WALL_L + f.r, Math.min(WALL_R - f.r, mx)),
+              y: Math.min(FLOOR_Y - f.r, my),
+              vx: (a.vx + b.vx) * 0.35,
+              vy: Math.min(0, (a.vy + b.vy) * 0.35) - 35,
+              angle: 0,
+              angVel: 0,
+              age: 0.5,
+              scalePop: 1.24,
+            });
+          }
+          updateHud();
+        });
+      }
+    }
+
+    // Overflow danger check (settled bodies touching top danger line)
+    let overflowing = false;
+    for (let i = 0; i < state.bodies.length; i++) {
+      const b = state.bodies[i];
+      if (b.age > 0.9 && b.y - b.r < DANGER_Y) {
+        overflowing = true;
+        break;
+      }
+    }
+    if (overflowing) {
+      state.dangerTimer += dt;
+      if (state.dangerTimer >= 2.0) triggerGameOver();
+    } else {
+      state.dangerTimer = Math.max(0, state.dangerTimer - dt * 1.5);
+    }
+
+    // Particles & Floating Texts
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+      if (p.life <= 0) state.particles.splice(i, 1);
+    }
+    for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+      const ft = state.floatingTexts[i];
+      ft.y -= 32 * dt; ft.life -= dt;
+      if (ft.life <= 0) state.floatingTexts.splice(i, 1);
+    }
+  }
+
+  function drawFruitSprite(targetCtx, tier, x, y, r, angle, scale = 1) {
+    const f = FRUITS[tier];
+    targetCtx.save();
+    targetCtx.translate(x, y);
+    targetCtx.scale(scale, scale);
+    targetCtx.rotate(angle);
+
+    // Subtle outer glow/body
+    const grad = targetCtx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
+    grad.addColorStop(0, "#ffffff55");
+    grad.addColorStop(0.35, f.color);
+    grad.addColorStop(1, f.rim);
+
+    // Special fruit silhouettes/details (100% vector, zero emoji)
+    if (tier === 1) {
+      // Rambutan spiky hair rays
+      targetCtx.strokeStyle = "#84cc16";
+      targetCtx.lineWidth = 2;
+      for (let i = 0; i < 12; i++) {
+        const a = (Math.PI * 2 * i) / 12;
+        targetCtx.beginPath();
+        targetCtx.moveTo(Math.cos(a) * (r - 2), Math.sin(a) * (r - 2));
+        targetCtx.lineTo(Math.cos(a) * (r + 4), Math.sin(a) * (r + 4));
+        targetCtx.stroke();
+      }
+    } else if (tier === 4) {
+      // Belimbing 5-point soft star overlay
+      targetCtx.fillStyle = "#fef08a";
+      targetCtx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const rad = i % 2 === 0 ? r * 1.04 : r * 0.68;
+        const a = (Math.PI * i) / 5 - Math.PI / 2;
+        if (i === 0) targetCtx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        else targetCtx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      }
+      targetCtx.closePath();
+      targetCtx.fill();
+    } else if (tier === 7) {
+      // Nanas green leafy crown
+      targetCtx.fillStyle = "#16a34a";
+      for (let i = -2; i <= 2; i++) {
+        targetCtx.beginPath();
+        targetCtx.moveTo(i * 6, -r + 5);
+        targetCtx.lineTo(i * 9, -r - 12);
+        targetCtx.lineTo(i * 6 + 6, -r + 2);
+        targetCtx.fill();
+      }
+    } else if (tier === 8) {
+      // Durian spikes around perimeter
+      targetCtx.fillStyle = "#bef264";
+      for (let i = 0; i < 16; i++) {
+        const a = (Math.PI * 2 * i) / 16;
+        targetCtx.beginPath();
+        targetCtx.moveTo(Math.cos(a - 0.14) * (r - 2), Math.sin(a - 0.14) * (r - 2));
+        targetCtx.lineTo(Math.cos(a) * (r + 6), Math.sin(a) * (r + 6));
+        targetCtx.lineTo(Math.cos(a + 0.14) * (r - 2), Math.sin(a + 0.14) * (r - 2));
+        targetCtx.fill();
+      }
+    }
+
+    // Core Sphere
+    targetCtx.fillStyle = grad;
+    targetCtx.beginPath();
+    targetCtx.arc(0, 0, r, 0, Math.PI * 2);
+    targetCtx.fill();
+    targetCtx.strokeStyle = f.rim;
+    targetCtx.lineWidth = 2;
+    targetCtx.stroke();
+
+    // Leaf/calyx for Manggis & Jambu & Mangga
+    if (tier === 3 || tier === 5 || tier === 6) {
+      targetCtx.fillStyle = "#22c55e";
+      targetCtx.beginPath();
+      targetCtx.ellipse(0, -r + 2, r * 0.28, r * 0.12, 0.25, 0, Math.PI * 2);
+      targetCtx.fill();
+    }
+
+    // Glossy specular highlight
+    targetCtx.fillStyle = "rgba(255, 255, 255, 0.26)";
+    targetCtx.beginPath();
+    targetCtx.ellipse(-r * 0.3, -r * 0.34, r * 0.26, r * 0.14, -0.5, 0, Math.PI * 2);
+    targetCtx.fill();
+
+    // Minimalist vector eyes on tier >= 1 for personality (zero emoji!)
+    if (tier >= 1) {
+      targetCtx.fillStyle = "#1c1917";
+      const eyeY = -r * 0.04;
+      const eyeX = r * 0.22;
+      targetCtx.beginPath();
+      targetCtx.arc(-eyeX, eyeY, Math.max(1.6, r * 0.065), 0, Math.PI * 2);
+      targetCtx.arc(eyeX, eyeY, Math.max(1.6, r * 0.065), 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.strokeStyle = "#1c1917";
+      targetCtx.lineWidth = Math.max(1.2, r * 0.04);
+      targetCtx.beginPath();
+      targetCtx.arc(0, eyeY + r * 0.08, r * 0.12, 0.15, Math.PI - 0.15);
+      targetCtx.stroke();
+    }
+
+    targetCtx.restore();
+  }
+
+  function renderJar() {
+    ctx.clearRect(0, 0, VW, VH);
+
+    // Basket container glass/wood backdrop
+    ctx.fillStyle = "#24180f";
+    ctx.fillRect(0, 0, VW, VH);
+
+    // Subtle vertical woven bamboo slats
+    ctx.fillStyle = "rgba(255, 255, 255, 0.02)";
+    for (let x = 20; x < VW; x += 28) ctx.fillRect(x, 60, 12, VH - 74);
+
+    // Danger overflow threshold line
+    const isDanger = state.dangerTimer > 0.15;
+    ctx.save();
+    ctx.strokeStyle = isDanger ? `rgba(239, 68, 68, ${0.55 + Math.sin(performance.now() * 0.015) * 0.4})` : "rgba(251, 191, 36, 0.32)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([7, 5]);
+    ctx.beginPath();
+    ctx.moveTo(WALL_L, DANGER_Y);
+    ctx.lineTo(WALL_R, DANGER_Y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (isDanger) {
+      ctx.fillStyle = "#ff6b70";
+      ctx.font = "800 11px sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText(`${TEXTS[lang].warnTxt} ${(2 - state.dangerTimer).toFixed(1)}s`, WALL_R - 8, DANGER_Y - 6);
+    }
+    ctx.restore();
+
+    // Aim Guide & Pending Fruit
+    if (state.playing && !state.over) {
+      const ax = clampAimX(state.aimX);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(ax, 44);
+      ctx.lineTo(ax, FLOOR_Y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (state.dropCooldown <= 0.15) {
+        drawFruitSprite(ctx, state.curTier, ax, 44, FRUITS[state.curTier].r, 0, 1);
+      }
+    }
+
+    // Active Bodies
+    state.bodies.forEach((b) => {
+      drawFruitSprite(ctx, b.tier, b.x, b.y, b.r, b.angle, b.scalePop);
+    });
+
+    // Basket Walls & Rim Frame
+    ctx.strokeStyle = "#b45309";
+    ctx.lineWidth = 10;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(WALL_L - 4, 58);
+    ctx.lineTo(WALL_L - 4, FLOOR_Y + 4);
+    ctx.lineTo(WALL_R + 4, FLOOR_Y + 4);
+    ctx.lineTo(WALL_R + 4, 58);
+    ctx.stroke();
+
+    // Particles
+    state.particles.forEach((p) => {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    // Floating Bonus Texts
+    state.floatingTexts.forEach((ft) => {
+      ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+      ctx.font = "800 14px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#fde047";
+      ctx.fillText(ft.text, ft.x, ft.y);
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  let lastTs = performance.now();
+  function loop(ts) {
+    const dt = Math.min(0.035, (ts - lastTs) / 1000);
+    lastTs = ts;
+    stepPhysics(dt);
+    renderJar();
+    requestAnimationFrame(loop);
+  }
+
+  window.addEventListener("message", (e) => {
+    if (e.data && e.data.type === "LANG_CHANGE" && (e.data.lang === "id" || e.data.lang === "en")) {
+      lang = e.data.lang;
+      applyTexts();
+    }
+  });
+
+  applyTexts();
+  updateHud();
+  drawNextBadge();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

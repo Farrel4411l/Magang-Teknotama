@@ -1,0 +1,4 @@
+:HL["/games/_next/static/css/01abd43b34f62ad1.css","style"]
+2:[["children",{"s":"__PAGE__","h":160}]]
+1:[["children",{"s":"privacy-policy","h":96,"c":"$Q2"}]]
+0:{"b":"_aylOwbc_Spxv89lgTDXu","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

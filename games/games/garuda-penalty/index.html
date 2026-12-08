@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="robots" content="noindex, follow" />
+  <link rel="canonical" href="https://teknotama.com/games/play/garuda-penalty" />
+  <title>Garuda Penalty: Adu Penalti Nusantara | Tekno Game</title>
+  <meta name="google-adsense-account" content="ca-pub-2185327779136938" />
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2185327779136938" crossorigin="anonymous"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0c141d;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    .app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 10%, #17273b 0%, #0b1118 75%);
+    }
+    .hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: rgba(10, 15, 22, 0.9);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      flex-shrink: 0;
+      z-index: 10;
+    }
+    .hud-team {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .score-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+    }
+    .badge-red { color: #ff6b70; }
+    .badge-gold { color: #fbbf24; }
+    .dots {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+    .dot.goal { background: #22c55e; border-color: #86efac; }
+    .dot.miss { background: #ef4444; border-color: #fca5a5; }
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .icon-btn {
+      min-width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 10px;
+      cursor: pointer;
+    }
+    .icon-btn:hover { background: rgba(217, 20, 29, 0.35); border-color: #ff6b70; }
+    .stage-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+    .banner-hint {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(12, 18, 28, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #e2e8f0;
+      pointer-events: none;
+      white-space: nowrap;
+      max-width: 92%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(8, 13, 21, 0.82);
+      backdrop-filter: blur(6px);
+      z-index: 20;
+    }
+    .overlay.hidden { display: none; }
+    .panel {
+      width: 100%;
+      max-width: 400px;
+      background: #131d2b;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 18px;
+      padding: 20px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+    .kicker {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #ff6b70;
+      margin-bottom: 6px;
+    }
+    .panel h1 {
+      font-size: 22px;
+      font-weight: 800;
+      line-height: 1.2;
+      margin-bottom: 8px;
+      color: #ffffff;
+    }
+    .panel p {
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.5;
+      margin-bottom: 14px;
+    }
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .stat-box {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 8px 4px;
+    }
+    .stat-box small {
+      display: block;
+      font-size: 10px;
+      color: #94a3b8;
+      margin-bottom: 2px;
+    }
+    .stat-box strong {
+      font-size: 15px;
+      color: #ffffff;
+    }
+    .btn-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .btn-primary, .btn-secondary {
+      width: 100%;
+      min-height: 44px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #d9141d, #b91c1c);
+      color: #ffffff;
+      box-shadow: 0 8px 20px rgba(217, 20, 29, 0.35);
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.16);
+      color: #f8fafc;
+    }
+    .btn-secondary:hover { background: rgba(255, 255, 255, 0.14); }
+    .controls-footer {
+      margin-top: 12px;
+      font-size: 11px;
+      color: #94a3b8;
+      line-height: 1.4;
+    }
+    .blind-box {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 12px 0;
+    }
+    .zone-btn {
+      min-height: 44px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.07);
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .zone-btn:hover { background: rgba(217, 20, 29, 0.35); border-color: #ff6b70; }
+    @media (max-width: 480px) {
+      .hud { padding: 6px 8px; gap: 4px; }
+      .score-pill { padding: 3px 7px; font-size: 11px; }
+      .hud-team { gap: 6px; font-size: 11px; }
+      .dot { width: 7px; height: 7px; }
+      .panel { padding: 16px; }
+      .panel h1 { font-size: 19px; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="hud">
+    <div class="hud-team">
+      <div class="score-pill">
+        <span class="badge-red" id="lblP1">GARUDA</span>
+        <strong id="scoreP1">0</strong>
+        <div class="dots" id="dotsP1"></div>
+      </div>
+      <div class="score-pill">
+        <span id="lblP2">LAWAN</span>
+        <strong id="scoreP2">0</strong>
+        <div class="dots" id="dotsP2"></div>
+      </div>
+    </div>
+    <div class="hud-actions">
+      <div class="score-pill">
+        <span class="badge-gold" id="lblPts">PTS</span>
+        <strong id="totalPts">0</strong>
+      </div>
+      <button type="button" class="icon-btn" id="btnMute" aria-label="Mute">SFX ON</button>
+    </div>
+  </header>
+
+  <main class="stage-wrap">
+    <canvas id="pitch"></canvas>
+    <div class="banner-hint" id="hintBar">Babak 1: Kualifikasi Nusantara - Giliran Anda Menendang</div>
+
+    <!-- Menu / Start Overlay -->
+    <div class="overlay" id="startOverlay">
+      <div class="panel">
+        <span class="kicker" id="uiKicker">STADION GELORA • E-SPORTS SEPAK BOLA</span>
+        <h1 id="uiTitle">Garuda Penalty: Adu Penalti Nusantara</h1>
+        <p id="uiSubtitle">Hadapi kiper terbaik Asia hingga Final Dunia atau tantang teman dalam duel penalti lokal 2 pemain di satu perangkat!</p>
+        <div class="stat-row">
+          <div class="stat-box">
+            <small id="uiBestLabel">REKOR TERTINGGI</small>
+            <strong id="uiBestScore">0</strong>
+          </div>
+          <div class="stat-box">
+            <small id="uiStagesLabel">BABAK</small>
+            <strong>3 Stage</strong>
+          </div>
+          <div class="stat-box">
+            <small id="uiModeLabel">DUKUNGAN</small>
+            <strong>1P &amp; 2P</strong>
+          </div>
+        </div>
+        <div class="btn-group">
+          <button type="button" class="btn-primary" id="btnStart1P">Main Turnamen (1P vs AI)</button>
+          <button type="button" class="btn-secondary" id="btnStart2P">Duel Lokal 2 Pemain (Pass &amp; Play)</button>
+        </div>
+        <div class="controls-footer" id="uiControlsHint">
+          Tendang: Geser/Klik gawang atau Arah + Spasi (tahan daya). Tangkis: Klik zona atau A/W/D sebelum tendangan!
+        </div>
+      </div>
+    </div>
+
+    <!-- 2P Blind Pick Overlay -->
+    <div class="overlay hidden" id="pick2pOverlay">
+      <div class="panel">
+        <span class="kicker" id="pickKicker">MODE DUEL 2 PEMAIN</span>
+        <h1 id="pickTitle">Pemain 1 Memilih Arah Tendangan</h1>
+        <p id="pickDesc">Pemain 2 dilarang mengintip layar! Pilih salah satu zona gawang di bawah ini untuk mengunci pilihan Anda.</p>
+        <div class="blind-box" id="pickZones"></div>
+        <button type="button" class="btn-secondary" id="btnExit2P">Kembali ke Menu</button>
+      </div>
+    </div>
+
+    <!-- Stage Clear / End Game Overlay -->
+    <div class="overlay hidden" id="endOverlay">
+      <div class="panel">
+        <span class="kicker" id="endKicker">HASIL PERTANDINGAN</span>
+        <h1 id="endTitle">Juara Nusantara!</h1>
+        <p id="endDesc">Garuda menang dramatis melalui adu penalti!</p>
+        <div class="stat-row">
+          <div class="stat-box">
+            <small id="endScoreLbl">SKOR TOTAL</small>
+            <strong id="endScoreVal">0</strong>
+          </div>
+          <div class="stat-box">
+            <small id="endGoalsLbl">GOL</small>
+            <strong id="endGoalsVal">0</strong>
+          </div>
+          <div class="stat-box">
+            <small id="endSavesLbl">TEPISAN</small>
+            <strong id="endSavesVal">0</strong>
+          </div>
+        </div>
+        <div class="btn-group">
+          <button type="button" class="btn-primary" id="btnEndPrimary">Lanjut Babak Berikutnya</button>
+          <button type="button" class="btn-secondary" id="btnEndMenu">Kembali ke Menu</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const STORAGE_KEY = "teknogames_garuda-penalty_highscore";
+  const MUTE_KEY = "teknogames_muted";
+
+  const TEXTS = {
+    id: {
+      p1: "GARUDA",
+      p2: "LAWAN",
+      p2Human: "PEMAIN 2",
+      pts: "PTS",
+      sfxOn: "SFX ON",
+      sfxOff: "SENYAP",
+      kicker: "STADION GELORA • PENALTI NUSANTARA",
+      title: "Garuda Penalty: Adu Penalti Nusantara",
+      subtitle: "Taklukkan 3 babak turnamen melawan kiper AI progresif atau adu gengsi bersama teman lewat mode 2 Pemain di satu perangkat!",
+      bestLabel: "REKOR TERBAIK",
+      stagesLabel: "BABAK",
+      modeLabel: "MODE",
+      start1P: "Main Turnamen (1P vs AI)",
+      start2P: "Duel Lokal 2 Pemain (Pass & Play)",
+      controlsHint: "Menendang: Drag/Klik zona gawang atau Tombol Arah + Spasi. Menangkis: Klik sisi gawang atau tekan Q/W/E/A/S/D!",
+      stageNames: ["Babak 1: Zona Nusantara", "Babak 2: Semifinal Asia", "Babak 3: Final Dunia"],
+      turnStrike: "Giliran Anda Menendang — Klik/Swipe ke sudut gawang!",
+      turnKeep: "Giliran Menjaga Gawang — Baca gerak lawan lalu klik zona gawang!",
+      suddenDeath: "SUDDEN DEATH!",
+      goalMsg: "GOL INDAH!",
+      savedMsg: "DITEPIS KIPER!",
+      missMsg: "MELENCENG / MISTAR!",
+      pickKicker: "DUEL 2 PEMAIN (TERSEMBUNYI)",
+      pickP1StrikeTitle: "Pemain 1: Pilih Sudut Tendangan",
+      pickP1StrikeDesc: "Pastikan Pemain 2 memalingkan pandangan dari layar lalu pilih target tendangan.",
+      pickP2KeepTitle: "Pemain 2: Pilih Arah Lompatan Kiper",
+      pickP2KeepDesc: "Pilihan penendang terkunci! Sekarang tentukan sudut blok kiper.",
+      pickP2StrikeTitle: "Pemain 2: Pilih Sudut Tendangan",
+      pickP2StrikeDesc: "Giliran Pemain 2 menendang! Pemain 1 dilarang mengintip layar.",
+      pickP1KeepTitle: "Pemain 1: Pilih Arah Lompatan Kiper",
+      pickP1KeepDesc: "Pilihan Pemain 2 terkunci! Sekarang tentukan sudut blok kiper.",
+      zones: ["Atas Kiri", "Atas Tengah", "Atas Kanan", "Bawah Kiri", "Bawah Tengah", "Bawah Kanan"],
+      backMenu: "Kembali ke Menu",
+      stageClearKicker: "LOLOS KE BABAK SELANJUTNYA",
+      stageClearTitle: "Kemenangan Gemilang!",
+      championTitle: "Juara Turnamen Garuda!",
+      loserTitle: "Tersingkir di Adu Penalti",
+      end2PTitle: "Hasil Duel Penalti",
+      nextStage: "Lanjut Babak Berikutnya",
+      playAgain: "Main Lagi",
+      scoreLbl: "SKOR TOTAL",
+      goalsLbl: "GOL",
+      savesLbl: "TEPISAN",
+      winnerGaruda: "Garuda unggul mutlak dan melaju dengan skor penalti meyakinkan!",
+      winnerP1: "Pemain 1 keluar sebagai pemenang duel adu penalti!",
+      winnerP2: "Pemain 2 berhasil mengalahkan Pemain 1 dalam adu penalti!",
+      lostDesc: "Kiper lawan berhasil membaca arah tendangan Anda. Tingkatkan akurasi dan coba lagi!",
+    },
+    en: {
+      p1: "GARUDA",
+      p2: "RIVAL",
+      p2Human: "PLAYER 2",
+      pts: "PTS",
+      sfxOn: "SFX ON",
+      sfxOff: "MUTED",
+      kicker: "GELORA STADIUM • PENALTY SHOWDOWN",
+      title: "Garuda Penalty: Nusantara Shootout",
+      subtitle: "Conquer 3 progressive AI championship rounds or challenge a friend in local 2-Player pass-and-play penalty duels!",
+      bestLabel: "HIGH SCORE",
+      stagesLabel: "ROUNDS",
+      modeLabel: "MODES",
+      start1P: "Play Tournament (1P vs AI)",
+      start2P: "Local 2-Player Duel (Pass & Play)",
+      controlsHint: "Strike: Drag/Click goal target or Arrow keys + hold Space. Save: Click goal zone or press Q/W/E/A/S/D!",
+      stageNames: ["Round 1: Nusantara Cup", "Round 2: Asia Semifinal", "Round 3: World Final"],
+      turnStrike: "Your Turn to Shoot — Swipe or click a corner!",
+      turnKeep: "Goalkeeper Turn — Read the kicker and tap a dive zone!",
+      suddenDeath: "SUDDEN DEATH!",
+      goalMsg: "BRILLIANT GOAL!",
+      savedMsg: "GREAT SAVE!",
+      missMsg: "OFF TARGET / WOODWORK!",
+      pickKicker: "2-PLAYER BLIND PICK",
+      pickP1StrikeTitle: "Player 1: Lock Your Shot Target",
+      pickP1StrikeDesc: "Ask Player 2 to look away from the screen and choose your shot corner.",
+      pickP2KeepTitle: "Player 2: Lock Your Keeper Dive",
+      pickP2KeepDesc: "Striker target is locked! Choose which corner to defend.",
+      pickP2StrikeTitle: "Player 2: Lock Your Shot Target",
+      pickP2StrikeDesc: "Player 2's turn to shoot! Ask Player 1 to look away first.",
+      pickP1KeepTitle: "Player 1: Lock Your Keeper Dive",
+      pickP1KeepDesc: "Shot target is locked! Choose which corner to defend.",
+      zones: ["Top Left", "Top Center", "Top Right", "Low Left", "Low Center", "Low Right"],
+      backMenu: "Back to Menu",
+      stageClearKicker: "ROUND CLEARED",
+      stageClearTitle: "Victory on Penalties!",
+      championTitle: "World Shootout Champions!",
+      loserTitle: "Knocked Out on Penalties",
+      end2PTitle: "Penalty Duel Complete",
+      nextStage: "Proceed to Next Round",
+      playAgain: "Play Again",
+      scoreLbl: "TOTAL SCORE",
+      goalsLbl: "GOALS",
+      savesLbl: "SAVES",
+      winnerGaruda: "Garuda wins the shootout cleanly and marches forward!",
+      winnerP1: "Player 1 claims victory in the head-to-head penalty duel!",
+      winnerP2: "Player 2 outsmarted Player 1 to win the shootout!",
+      lostDesc: "The rival goalkeeper guessed your strikes too well. Practice placement and retry!",
+    }
+  };
+
+  let lang = localStorage.getItem("teknogame-lang") === "en" ? "en" : "id";
+  let muted = localStorage.getItem(MUTE_KEY) === "1";
+  let bestScore = Number(localStorage.getItem(STORAGE_KEY) || "0") || 0;
+
+  // Audio Engine
+  let audioCtx = null;
+  function ensureAudio() {
+    if (muted) return null;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+  function playTone(freq, dur, type = "sine", gainVal = 0.14, freqEnd = null) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (freqEnd) osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + dur);
+    g.gain.setValueAtTime(gainVal, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + dur);
+  }
+  function sfxWhistle() { playTone(2150, 0.16, "triangle", 0.12, 2320); setTimeout(() => playTone(2250, 0.22, "triangle", 0.12, 2000), 170); }
+  function sfxKick() { playTone(180, 0.14, "sine", 0.28, 48); playTone(95, 0.1, "triangle", 0.18, 40); }
+  function sfxSave() { playTone(260, 0.12, "square", 0.16, 110); }
+  function sfxPost() { playTone(520, 0.3, "triangle", 0.22, 310); }
+  function sfxGoal() {
+    playTone(392, 0.14, "triangle", 0.16);
+    setTimeout(() => playTone(523.25, 0.16, "triangle", 0.18), 110);
+    setTimeout(() => playTone(659.25, 0.34, "triangle", 0.2), 230);
+  }
+
+  // DOM refs
+  const canvas = document.getElementById("pitch");
+  const ctx = canvas.getContext("2d");
+  const hintBar = document.getElementById("hintBar");
+  const scoreP1El = document.getElementById("scoreP1");
+  const scoreP2El = document.getElementById("scoreP2");
+  const dotsP1El = document.getElementById("dotsP1");
+  const dotsP2El = document.getElementById("dotsP2");
+  const totalPtsEl = document.getElementById("totalPts");
+  const btnMute = document.getElementById("btnMute");
+  const startOverlay = document.getElementById("startOverlay");
+  const pick2pOverlay = document.getElementById("pick2pOverlay");
+  const pickZonesEl = document.getElementById("pickZones");
+  const endOverlay = document.getElementById("endOverlay");
+
+  // State
+  const state = {
+    mode: "menu", // menu | 1p | 2p
+    phase: "idle", // aim | charging | waitingKeeper | resolving | between | over
+    stage: 1,
+    turn: "strike", // strike (P1) | keep (P1 saves P2)
+    roundNum: 1,
+    p1Goals: 0,
+    p2Goals: 0,
+    p1Log: [],
+    p2Log: [],
+    totalScore: 0,
+    totalGoals: 0,
+    totalSaves: 0,
+    streak: 0,
+    aimX: 0.5, // normalized goal x [-0.1..1.1]
+    aimY: 0.5, // normalized goal y [-0.1..1.1]
+    curve: 0,  // -1..1
+    power: 0.55,
+    chargeDir: 1,
+    charging: false,
+    keeper: { x: 0.5, y: 0.68, targetX: 0.5, targetY: 0.68, diveAnim: 0, side: 0 },
+    aiStriker: { telegraphX: 0.5, telegraphY: 0.5, waitTimer: 0, shotReady: false },
+    ball: { active: false, progress: 0, sx: 0.5, sy: 0.88, tx: 0.5, ty: 0.5, cx: 0, hitNet: false, spinAngle: 0 },
+    particles: [],
+    flashText: "",
+    flashColor: "#ffffff",
+    flashTimer: 0,
+    netRipple: 0,
+    pick2P: { step: "striker", strikeZone: 0, keepZone: 0 },
+    dragStart: null,
+  };
+
+  // Layout geometry calculated dynamically on resize
+  let W = 800, H = 540, dpr = 1;
+  const GOAL = { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 };
+
+  function resize() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    W = Math.max(320, Math.floor(rect.width));
+    H = Math.max(300, Math.floor(rect.height));
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const gWidth = Math.min(W * 0.78, H * 0.92, 540);
+    const gHeight = gWidth * 0.44;
+    GOAL.width = gWidth;
+    GOAL.height = gHeight;
+    GOAL.left = (W - gWidth) / 2;
+    GOAL.right = GOAL.left + gWidth;
+    GOAL.top = Math.max(54, H * 0.2);
+    GOAL.bottom = GOAL.top + gHeight;
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  function applyTexts() {
+    const T = TEXTS[lang];
+    document.getElementById("lblP1").textContent = T.p1;
+    document.getElementById("lblP2").textContent = state.mode === "2p" ? T.p2Human : T.p2;
+    document.getElementById("lblPts").textContent = T.pts;
+    btnMute.textContent = muted ? T.sfxOff : T.sfxOn;
+    document.getElementById("uiKicker").textContent = T.kicker;
+    document.getElementById("uiTitle").textContent = T.title;
+    document.getElementById("uiSubtitle").textContent = T.subtitle;
+    document.getElementById("uiBestLabel").textContent = T.bestLabel;
+    document.getElementById("uiBestScore").textContent = bestScore.toLocaleString();
+    document.getElementById("uiStagesLabel").textContent = T.stagesLabel;
+    document.getElementById("uiModeLabel").textContent = T.modeLabel;
+    document.getElementById("btnStart1P").textContent = T.start1P;
+    document.getElementById("btnStart2P").textContent = T.start2P;
+    document.getElementById("uiControlsHint").textContent = T.controlsHint;
+    document.getElementById("pickKicker").textContent = T.pickKicker;
+    document.getElementById("btnExit2P").textContent = T.backMenu;
+    document.getElementById("endScoreLbl").textContent = T.scoreLbl;
+    document.getElementById("endGoalsLbl").textContent = T.goalsLbl;
+    document.getElementById("endSavesLbl").textContent = T.savesLbl;
+    document.getElementById("btnEndMenu").textContent = T.backMenu;
+    updateHintBar();
+  }
+
+  function updateHud() {
+    scoreP1El.textContent = String(state.p1Goals);
+    scoreP2El.textContent = String(state.p2Goals);
+    totalPtsEl.textContent = String(state.totalScore);
+    const maxDots = Math.max(5, state.p1Log.length, state.p2Log.length);
+    const renderDots = (el, log) => {
+      el.innerHTML = "";
+      for (let i = 0; i < Math.min(7, maxDots); i++) {
+        const d = document.createElement("span");
+        d.className = "dot" + (log[i] === true ? " goal" : log[i] === false ? " miss" : "");
+        el.appendChild(d);
+      }
+    };
+    renderDots(dotsP1El, state.p1Log);
+    renderDots(dotsP2El, state.p2Log);
+  }
+
+  function updateHintBar() {
+    const T = TEXTS[lang];
+    if (state.mode === "menu") {
+      hintBar.textContent = T.title;
+      return;
+    }
+    const sd = state.roundNum > 5 ? ` • ${T.suddenDeath}` : ` • ${Math.min(state.roundNum, 5)}/5`;
+    if (state.mode === "2p") {
+      hintBar.textContent = `${T.p1} vs ${T.p2Human}${sd}`;
+    } else {
+      const stageLbl = T.stageNames[state.stage - 1] || T.stageNames[0];
+      const actLbl = state.turn === "strike" ? T.turnStrike : T.turnKeep;
+      hintBar.textContent = `${stageLbl}${sd} — ${actLbl}`;
+    }
+  }
+
+  function startMatch(mode, stage = 1, keepStats = false) {
+    ensureAudio();
+    state.mode = mode;
+    state.stage = stage;
+    if (!keepStats) {
+      state.totalScore = 0;
+      state.totalGoals = 0;
+      state.totalSaves = 0;
+      state.streak = 0;
+    }
+    state.p1Goals = 0;
+    state.p2Goals = 0;
+    state.p1Log = [];
+    state.p2Log = [];
+    state.roundNum = 1;
+    state.turn = "strike";
+    startOverlay.classList.add("hidden");
+    endOverlay.classList.add("hidden");
+    pick2pOverlay.classList.add("hidden");
+    applyTexts();
+    updateHud();
+    if (mode === "2p") {
+      open2PPick("striker");
+    } else {
+      setupTurn();
+    }
+    sfxWhistle();
+  }
+
+  function setupTurn() {
+    state.ball.active = false;
+    state.ball.progress = 0;
+    state.ball.hitNet = false;
+    state.keeper.x = 0.5;
+    state.keeper.y = 0.65;
+    state.keeper.targetX = 0.5;
+    state.keeper.targetY = 0.65;
+    state.keeper.diveAnim = 0;
+    state.keeper.side = 0;
+    state.aimX = 0.5;
+    state.aimY = 0.45;
+    state.curve = 0;
+    state.power = 0.55;
+    state.charging = false;
+
+    if (state.mode === "1p") {
+      if (state.turn === "strike") {
+        state.phase = "aim";
+      } else {
+        state.phase = "waitingKeeper";
+        const diff = state.stage;
+        const corners = [0.14, 0.34, 0.5, 0.66, 0.86];
+        state.aiStriker.telegraphX = corners[Math.floor(Math.random() * corners.length)];
+        state.aiStriker.telegraphY = Math.random() < 0.5 ? 0.24 : 0.72;
+        state.aiStriker.waitTimer = Math.max(1.05, 1.75 - diff * 0.22);
+        state.aiStriker.shotReady = false;
+      }
+    }
+    updateHintBar();
+  }
+
+  function open2PPick(step) {
+    const T = TEXTS[lang];
+    state.phase = "idle";
+    state.pick2P.step = step;
+    const isP1Shooting = state.turn === "strike";
+    if (step === "striker") {
+      document.getElementById("pickTitle").textContent = isP1Shooting ? T.pickP1StrikeTitle : T.pickP2StrikeTitle;
+      document.getElementById("pickDesc").textContent = isP1Shooting ? T.pickP1StrikeDesc : T.pickP2StrikeDesc;
+    } else {
+      document.getElementById("pickTitle").textContent = isP1Shooting ? T.pickP2KeepTitle : T.pickP1KeepTitle;
+      document.getElementById("pickDesc").textContent = isP1Shooting ? T.pickP2KeepDesc : T.pickP1KeepDesc;
+    }
+    pickZonesEl.innerHTML = "";
+    T.zones.forEach((lbl, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "zone-btn";
+      btn.textContent = lbl;
+      btn.addEventListener("click", () => handle2PZonePick(idx));
+      pickZonesEl.appendChild(btn);
+    });
+    pick2pOverlay.classList.remove("hidden");
+  }
+
+  const ZONE_COORDS = [
+    { x: 0.15, y: 0.22 }, { x: 0.5, y: 0.22 }, { x: 0.85, y: 0.22 },
+    { x: 0.15, y: 0.78 }, { x: 0.5, y: 0.78 }, { x: 0.85, y: 0.78 },
+  ];
+
+  function handle2PZonePick(idx) {
+    ensureAudio();
+    if (state.pick2P.step === "striker") {
+      state.pick2P.strikeZone = idx;
+      open2PPick("keeper");
+    } else {
+      state.pick2P.keepZone = idx;
+      pick2pOverlay.classList.add("hidden");
+      const sCoord = ZONE_COORDS[state.pick2P.strikeZone];
+      const kCoord = ZONE_COORDS[state.pick2P.keepZone];
+      state.keeper.targetX = kCoord.x;
+      state.keeper.targetY = kCoord.y;
+      state.keeper.diveAnim = 0.01;
+      state.keeper.side = kCoord.x < 0.4 ? -1 : kCoord.x > 0.6 ? 1 : 0;
+      launchBall(sCoord.x, sCoord.y, (Math.random() - 0.5) * 0.25, 0.72);
+    }
+  }
+
+  function launchBall(tx, ty, curveVal, powerVal) {
+    sfxKick();
+    state.phase = "resolving";
+    state.ball.active = true;
+    state.ball.progress = 0;
+    state.ball.sx = 0.5;
+    state.ball.sy = 0.88;
+    // Slight spread if overpowering (> 0.9)
+    const spread = powerVal > 0.88 ? (powerVal - 0.88) * 0.9 : 0.02;
+    state.ball.tx = tx + (Math.random() - 0.5) * spread;
+    state.ball.ty = ty - (powerVal - 0.55) * 0.08 + (Math.random() - 0.5) * spread;
+    state.ball.cx = curveVal * 0.18;
+    state.ball.hitNet = false;
+
+    if (state.mode === "1p" && state.turn === "strike") {
+      // AI keeper decision based on stage
+      const aiSkill = [0.28, 0.44, 0.62][state.stage - 1] || 0.35;
+      if (Math.random() < aiSkill) {
+        state.keeper.targetX = Math.max(0.1, Math.min(0.9, state.ball.tx + (Math.random() - 0.5) * 0.14));
+        state.keeper.targetY = Math.max(0.18, Math.min(0.84, state.ball.ty));
+      } else {
+        const randZone = ZONE_COORDS[Math.floor(Math.random() * ZONE_COORDS.length)];
+        state.keeper.targetX = randZone.x;
+        state.keeper.targetY = randZone.y;
+      }
+      state.keeper.diveAnim = 0.01;
+      state.keeper.side = state.keeper.targetX < 0.42 ? -1 : state.keeper.targetX > 0.58 ? 1 : 0;
+    }
+  }
+
+  function spawnParticles(px, py, color, count = 18) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 60 + Math.random() * 190;
+      state.particles.push({
+        x: px, y: py,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 40,
+        r: 2 + Math.random() * 3.5,
+        life: 0.5 + Math.random() * 0.4,
+        maxLife: 0.9,
+        color,
+      });
+    }
+  }
+
+  function resolveShotOutcome() {
+    const T = TEXTS[lang];
+    const bx = state.ball.tx;
+    const by = state.ball.ty;
+    const inGoalX = bx >= 0.03 && bx <= 0.97;
+    const inGoalY = by >= 0.04 && by <= 0.96;
+    const kx = state.keeper.targetX;
+    const ky = state.keeper.targetY;
+    const reach = state.mode === "2p" ? 0.2 : (state.turn === "keep" ? 0.23 : [0.22, 0.19, 0.17][state.stage - 1]);
+    const dist = Math.hypot(bx - kx, (by - ky) * 0.8);
+
+    let scored = false;
+    let outcomeMsg = T.missMsg;
+    let outcomeColor = "#f59e0b";
+
+    if (!inGoalX || !inGoalY) {
+      sfxPost();
+      outcomeMsg = T.missMsg;
+      outcomeColor = "#f59e0b";
+    } else if (dist <= reach) {
+      sfxSave();
+      outcomeMsg = T.savedMsg;
+      outcomeColor = "#38bdf8";
+      spawnParticles(GOAL.left + GOAL.width * bx, GOAL.top + GOAL.height * by, "#38bdf8", 16);
+    } else {
+      scored = true;
+      state.ball.hitNet = true;
+      state.netRipple = 1;
+      sfxGoal();
+      outcomeMsg = T.goalMsg;
+      outcomeColor = "#22c55e";
+      spawnParticles(GOAL.left + GOAL.width * bx, GOAL.top + GOAL.height * by, "#22c55e", 26);
+    }
+
+    if (state.turn === "strike") {
+      state.p1Log.push(scored);
+      if (scored) {
+        state.p1Goals++;
+        state.totalGoals++;
+        state.streak++;
+        const topCorner = (bx < 0.25 || bx > 0.75) && by < 0.35;
+        state.totalScore += (topCorner ? 220 : 150) + state.streak * 40 + (state.stage - 1) * 50;
+      } else {
+        state.streak = 0;
+      }
+    } else {
+      state.p2Log.push(scored);
+      if (scored) {
+        state.p2Goals++;
+        state.streak = 0;
+      } else if (inGoalX && inGoalY) {
+        state.totalSaves++;
+        state.streak++;
+        state.totalScore += 180 + state.streak * 35;
+      }
+    }
+
+    state.flashText = outcomeMsg;
+    state.flashColor = outcomeColor;
+    state.flashTimer = 1.25;
+    updateHud();
+    state.phase = "between";
+
+    setTimeout(() => {
+      if (checkShootoutWinner()) return;
+      if (state.turn === "strike") {
+        state.turn = "keep";
+      } else {
+        state.turn = "strike";
+        state.roundNum++;
+      }
+
+      if (state.mode === "2p") {
+        open2PPick("striker");
+      } else {
+        setupTurn();
+      }
+    }, 1150);
+  }
+
+  function checkShootoutWinner() {
+    const p1Kicked = state.p1Log.length;
+    const p2Kicked = state.p2Log.length;
+    if (p1Kicked !== p2Kicked) return false;
+
+    const rem = Math.max(0, 5 - p1Kicked);
+    const p1Uncatchable = state.p1Goals - state.p2Goals > rem;
+    const p2Uncatchable = state.p2Goals - state.p1Goals > rem;
+    const finishedRegular = p1Kicked >= 5 && state.p1Goals !== state.p2Goals;
+
+    if (!p1Uncatchable && !p2Uncatchable && !finishedRegular) {
+      return false;
+    }
+
+    const p1Won = state.p1Goals > state.p2Goals;
+    if (p1Won && state.mode === "1p") {
+      state.totalScore += 350 * state.stage + (state.p1Goals - state.p2Goals) * 120;
+    }
+    showMatchEnd(p1Won);
+    return true;
+  }
+
+  function emitGameOver(finalScore) {
+    if (finalScore > bestScore || localStorage.getItem(STORAGE_KEY) === null) {
+      bestScore = Math.max(bestScore, finalScore);
+      localStorage.setItem(STORAGE_KEY, String(bestScore));
+    }
+    try {
+      window.parent.postMessage({ type: "GAME_OVER", score: finalScore }, "*");
+    } catch {
+      // Ignore postMessage restriction
+    }
+  }
+
+  function showMatchEnd(p1Won) {
+    const T = TEXTS[lang];
+    state.phase = "over";
+    document.getElementById("endScoreVal").textContent = String(state.totalScore);
+    document.getElementById("endGoalsVal").textContent = String(state.totalGoals);
+    document.getElementById("endSavesVal").textContent = String(state.totalSaves);
+
+    const endKicker = document.getElementById("endKicker");
+    const endTitle = document.getElementById("endTitle");
+    const endDesc = document.getElementById("endDesc");
+    const primaryBtn = document.getElementById("btnEndPrimary");
+
+    if (state.mode === "2p") {
+      endKicker.textContent = `${T.p1} ${state.p1Goals} - ${state.p2Goals} ${T.p2Human}`;
+      endTitle.textContent = T.end2PTitle;
+      endDesc.textContent = p1Won ? T.winnerP1 : T.winnerP2;
+      primaryBtn.textContent = T.playAgain;
+      primaryBtn.onclick = () => startMatch("2p", 1, false);
+      emitGameOver(state.totalScore);
+    } else if (p1Won && state.stage < 3) {
+      endKicker.textContent = T.stageClearKicker;
+      endTitle.textContent = T.stageClearTitle;
+      endDesc.textContent = T.winnerGaruda;
+      primaryBtn.textContent = T.nextStage;
+      primaryBtn.onclick = () => startMatch("1p", state.stage + 1, true);
+    } else if (p1Won && state.stage >= 3) {
+      endKicker.textContent = T.stageClearKicker;
+      endTitle.textContent = T.championTitle;
+      endDesc.textContent = T.winnerGaruda;
+      primaryBtn.textContent = T.playAgain;
+      primaryBtn.onclick = () => startMatch("1p", 1, false);
+      emitGameOver(state.totalScore);
+    } else {
+      endKicker.textContent = `${T.p1} ${state.p1Goals} - ${state.p2Goals} ${T.p2}`;
+      endTitle.textContent = T.loserTitle;
+      endDesc.textContent = T.lostDesc;
+      primaryBtn.textContent = T.playAgain;
+      primaryBtn.onclick = () => startMatch("1p", 1, false);
+      emitGameOver(state.totalScore);
+    }
+    endOverlay.classList.remove("hidden");
+  }
+
+  // Input handlers
+  function canvasGoalNorm(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    return {
+      nx: Math.max(-0.08, Math.min(1.08, (x - GOAL.left) / GOAL.width)),
+      ny: Math.max(-0.08, Math.min(1.08, (y - GOAL.top) / GOAL.height)),
+      rawX: x,
+      rawY: y,
+    };
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    ensureAudio();
+    if (state.mode !== "1p") return;
+    const pt = canvasGoalNorm(e.clientX, e.clientY);
+
+    if (state.turn === "strike" && state.phase === "aim") {
+      // Allow clicking directly inside/near goal or swiping from spot
+      if (pt.rawY < GOAL.bottom + 45) {
+        state.aimX = pt.nx;
+        state.aimY = pt.ny;
+        launchBall(pt.nx, pt.ny, (pt.nx - 0.5) * 0.5, 0.7);
+      } else {
+        state.dragStart = pt;
+      }
+    } else if (state.turn === "keep" && state.phase === "waitingKeeper") {
+      state.keeper.targetX = Math.max(0.08, Math.min(0.92, pt.nx));
+      state.keeper.targetY = Math.max(0.15, Math.min(0.85, pt.ny));
+      state.keeper.diveAnim = 0.01;
+      state.keeper.side = state.keeper.targetX < 0.42 ? -1 : state.keeper.targetX > 0.58 ? 1 : 0;
+    }
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (state.mode !== "1p" || state.turn !== "strike" || state.phase !== "aim") return;
+    const pt = canvasGoalNorm(e.clientX, e.clientY);
+    if (pt.rawY < GOAL.bottom + 40) {
+      state.aimX = pt.nx;
+      state.aimY = pt.ny;
+    }
+  });
+
+  canvas.addEventListener("pointerup", (e) => {
+    if (!state.dragStart || state.phase !== "aim") {
+      state.dragStart = null;
+      return;
+    }
+    const end = canvasGoalNorm(e.clientX, e.clientY);
+    const dy = state.dragStart.rawY - end.rawY;
+    const dx = end.rawX - state.dragStart.rawX;
+    state.dragStart = null;
+    if (dy > 25) {
+      const tx = Math.max(0.05, Math.min(0.95, 0.5 + dx / (GOAL.width * 0.8)));
+      const ty = Math.max(0.1, Math.min(0.85, 0.85 - Math.min(1, dy / (H * 0.48)) * 0.72));
+      const pwr = Math.max(0.45, Math.min(0.96, dy / (H * 0.45)));
+      launchBall(tx, ty, dx / GOAL.width, pwr);
+    }
+  });
+
+  const KEYS = {};
+  window.addEventListener("keydown", (e) => {
+    if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
+      e.preventDefault();
+    }
+    KEYS[e.code] = true;
+    ensureAudio();
+
+    if (state.mode === "1p" && state.turn === "strike") {
+      if (e.code === "Space" && state.phase === "aim" && !state.charging) {
+        state.charging = true;
+        state.phase = "charging";
+        state.power = 0.35;
+        state.chargeDir = 1;
+      }
+    } else if (state.mode === "1p" && state.turn === "keep" && state.phase === "waitingKeeper") {
+      const map = {
+        KeyQ: [0.16, 0.24], KeyW: [0.5, 0.24], ArrowUp: [0.5, 0.24], KeyE: [0.84, 0.24],
+        KeyA: [0.16, 0.74], ArrowLeft: [0.16, 0.6], KeyS: [0.5, 0.74], ArrowDown: [0.5, 0.74],
+        KeyD: [0.84, 0.74], ArrowRight: [0.84, 0.6],
+      };
+      if (map[e.code]) {
+        const [kx, ky] = map[e.code];
+        state.keeper.targetX = kx;
+        state.keeper.targetY = ky;
+        state.keeper.diveAnim = 0.01;
+        state.keeper.side = kx < 0.42 ? -1 : kx > 0.58 ? 1 : 0;
+      }
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    KEYS[e.code] = false;
+    if (e.code === "Space" && state.phase === "charging") {
+      state.charging = false;
+      launchBall(state.aimX, state.aimY, state.curve, state.power);
+    }
+  });
+
+  // Main render & physics loop
+  let lastTs = performance.now();
+  function frame(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+
+    update(dt);
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  function update(dt) {
+    if (state.flashTimer > 0) state.flashTimer = Math.max(0, state.flashTimer - dt);
+    if (state.netRipple > 0) state.netRipple = Math.max(0, state.netRipple - dt * 1.4);
+
+    // Particles
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 320 * dt;
+      p.life -= dt;
+      if (p.life <= 0) state.particles.splice(i, 1);
+    }
+
+    // Keyboard aim adjustments
+    if (state.mode === "1p" && state.turn === "strike" && (state.phase === "aim" || state.phase === "charging")) {
+      const spd = 1.1 * dt;
+      if (KEYS.ArrowLeft || KEYS.KeyA) state.aimX = Math.max(-0.04, state.aimX - spd);
+      if (KEYS.ArrowRight || KEYS.KeyD) state.aimX = Math.min(1.04, state.aimX + spd);
+      if (KEYS.ArrowUp || KEYS.KeyW) state.aimY = Math.max(-0.04, state.aimY - spd);
+      if (KEYS.ArrowDown || KEYS.KeyS) state.aimY = Math.min(0.95, state.aimY + spd);
+      if (KEYS.KeyQ) state.curve = Math.max(-1, state.curve - 1.5 * dt);
+      if (KEYS.KeyE) state.curve = Math.min(1, state.curve + 1.5 * dt);
+    }
+
+    if (state.phase === "charging") {
+      state.power += state.chargeDir * dt * 1.35;
+      if (state.power >= 1) { state.power = 1; state.chargeDir = -1; }
+      if (state.power <= 0.25) { state.power = 0.25; state.chargeDir = 1; }
+    }
+
+    // AI Striker countdown when Player keeps
+    if (state.mode === "1p" && state.turn === "keep" && state.phase === "waitingKeeper") {
+      state.aiStriker.waitTimer -= dt;
+      if (state.aiStriker.waitTimer <= 0 && !state.aiStriker.shotReady) {
+        state.aiStriker.shotReady = true;
+        launchBall(state.aiStriker.telegraphX, state.aiStriker.telegraphY, (Math.random() - 0.5) * 0.4, 0.72);
+      }
+    }
+
+    // Animate Keeper Dive
+    if (state.keeper.diveAnim > 0 && state.keeper.diveAnim < 1) {
+      state.keeper.diveAnim = Math.min(1, state.keeper.diveAnim + dt * 2.9);
+      const ease = 1 - Math.pow(1 - state.keeper.diveAnim, 3);
+      state.keeper.x = 0.5 + (state.keeper.targetX - 0.5) * ease;
+      state.keeper.y = 0.65 + (state.keeper.targetY - 0.65) * ease;
+    }
+
+    // Animate Ball Flight
+    if (state.ball.active && state.phase === "resolving") {
+      state.ball.progress = Math.min(1, state.ball.progress + dt * 2.15);
+      state.ball.spinAngle += dt * 14;
+      if (state.ball.progress >= 1) {
+        resolveShotOutcome();
+      }
+    }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+
+    // Night sky & floodlights
+    const skyG = ctx.createLinearGradient(0, 0, 0, GOAL.bottom + 20);
+    skyG.addColorStop(0, "#0b1421");
+    skyG.addColorStop(1, "#16263a");
+    ctx.fillStyle = skyG;
+    ctx.fillRect(0, 0, W, GOAL.bottom + 20);
+
+    // Crowd stand silhouette + floodlight beams
+    ctx.fillStyle = "#0e1928";
+    ctx.fillRect(0, GOAL.top - 34, W, 34);
+    for (let x = 8; x < W; x += 22) {
+      ctx.fillStyle = ((x / 22) % 3 === 0) ? "#b91c1c" : ((x / 22) % 3 === 1) ? "#e2e8f0" : "#334155";
+      ctx.beginPath();
+      ctx.arc(x, GOAL.top - 14 + Math.sin(x + performance.now() * 0.004) * 1.5, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Floodlights
+    [W * 0.14, W * 0.86].forEach((fx) => {
+      const grad = ctx.createRadialGradient(fx, 18, 4, fx, 18, W * 0.45);
+      grad.addColorStop(0, "rgba(255, 250, 220, 0.45)");
+      grad.addColorStop(1, "rgba(255, 250, 220, 0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H * 0.7);
+      ctx.fillStyle = "#fef9c3";
+      ctx.fillRect(fx - 18, 12, 36, 10);
+    });
+
+    // Grass Pitch with perspective stripes
+    const grassTop = GOAL.bottom - 4;
+    const pitchG = ctx.createLinearGradient(0, grassTop, 0, H);
+    pitchG.addColorStop(0, "#156a36");
+    pitchG.addColorStop(1, "#0f4f28");
+    ctx.fillStyle = pitchG;
+    ctx.fillRect(0, grassTop, W, H - grassTop);
+
+    ctx.fillStyle = "rgba(255, 255, 255, 0.045)";
+    for (let i = 0; i < 6; i++) {
+      if (i % 2 === 0) {
+        const y1 = grassTop + ((H - grassTop) * i) / 6;
+        const y2 = (H - grassTop) / 6;
+        ctx.fillRect(0, y1, W, y2);
+      }
+    }
+
+    // Penalty box lines & spot
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.42)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, grassTop + 2);
+    ctx.lineTo(W, grassTop + 2);
+    ctx.moveTo(GOAL.left - 55, grassTop + 2);
+    ctx.lineTo(GOAL.left - 115, H - 18);
+    ctx.moveTo(GOAL.right + 55, grassTop + 2);
+    ctx.lineTo(GOAL.right + 115, H - 18);
+    ctx.stroke();
+
+    const spotX = W * 0.5;
+    const spotY = H * 0.88;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
+    ctx.beginPath();
+    ctx.ellipse(spotX, spotY + 4, 8, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Goal Net
+    const rip = Math.sin(state.netRipple * Math.PI * 5) * state.netRipple * 8;
+    ctx.save();
+    ctx.fillStyle = "rgba(15, 23, 42, 0.42)";
+    ctx.fillRect(GOAL.left, GOAL.top, GOAL.width, GOAL.height);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
+    ctx.lineWidth = 1;
+    const cols = 16, rows = 7;
+    for (let c = 1; c < cols; c++) {
+      const gx = GOAL.left + (GOAL.width * c) / cols;
+      ctx.beginPath();
+      ctx.moveTo(gx, GOAL.top);
+      ctx.quadraticCurveTo(gx + rip, GOAL.top + GOAL.height * 0.5, gx, GOAL.bottom);
+      ctx.stroke();
+    }
+    for (let r = 1; r < rows; r++) {
+      const gy = GOAL.top + (GOAL.height * r) / rows;
+      ctx.beginPath();
+      ctx.moveTo(GOAL.left, gy);
+      ctx.lineTo(GOAL.right, gy);
+      ctx.stroke();
+    }
+
+    // Goal Frame (posts + crossbar)
+    ctx.strokeStyle = "#f8fafc";
+    ctx.lineWidth = 7;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(GOAL.left, GOAL.bottom);
+    ctx.lineTo(GOAL.left, GOAL.top);
+    ctx.lineTo(GOAL.right, GOAL.top);
+    ctx.lineTo(GOAL.right, GOAL.bottom);
+    ctx.stroke();
+    ctx.restore();
+
+    // Target zones or Aim reticle
+    if (state.mode === "1p" && state.turn === "strike" && (state.phase === "aim" || state.phase === "charging")) {
+      const ax = GOAL.left + GOAL.width * state.aimX;
+      const ay = GOAL.top + GOAL.height * state.aimY;
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(ax, ay, 14, 0, Math.PI * 2);
+      ctx.moveTo(ax - 19, ay); ctx.lineTo(ax + 19, ay);
+      ctx.moveTo(ax, ay - 19); ctx.lineTo(ax, ay + 19);
+      ctx.stroke();
+
+      if (state.phase === "charging") {
+        const bw = 120, bh = 10, bx = W / 2 - bw / 2, by = spotY + 22;
+        ctx.fillStyle = "rgba(0,0,0,0.6)";
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.fillStyle = state.power > 0.86 ? "#ef4444" : "#22c55e";
+        ctx.fillRect(bx, by, bw * state.power, bh);
+        ctx.strokeStyle = "#fff";
+        ctx.strokeRect(bx, by, bw, bh);
+      }
+    }
+
+    // AI striker telegraph cue when Player is goalkeeper
+    if (state.mode === "1p" && state.turn === "keep" && state.phase === "waitingKeeper" && state.aiStriker.waitTimer < 0.75) {
+      const tx = GOAL.left + GOAL.width * state.aiStriker.telegraphX;
+      const ty = GOAL.top + GOAL.height * state.aiStriker.telegraphY;
+      ctx.strokeStyle = "rgba(255, 107, 112, 0.55)";
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(tx, ty, 18, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Goalkeeper Sprite
+    const kpx = GOAL.left + GOAL.width * state.keeper.x;
+    const kpy = GOAL.top + GOAL.height * state.keeper.y;
+    const tilt = state.keeper.side * state.keeper.diveAnim * 0.62;
+    ctx.save();
+    ctx.translate(kpx, kpy);
+    ctx.rotate(tilt);
+    // Shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.32)";
+    ctx.beginPath();
+    ctx.ellipse(0, GOAL.height * 0.24, 18, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Jersey & Shorts
+    ctx.fillStyle = state.turn === "keep" ? "#d9141d" : "#0284c7";
+    ctx.beginPath();
+    ctx.roundRect(-14, -18, 28, 30, 7);
+    ctx.fill();
+    // Head
+    ctx.fillStyle = "#fde68a";
+    ctx.beginPath();
+    ctx.arc(0, -27, 9, 0, Math.PI * 2);
+    ctx.fill();
+    // Gloves
+    ctx.fillStyle = "#fbbf24";
+    ctx.beginPath();
+    ctx.arc(-22, -8, 6.5, 0, Math.PI * 2);
+    ctx.arc(22, -8, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Football Position & Perspective
+    let bx = spotX, by = spotY, bScale = 1;
+    if (state.ball.active) {
+      const t = state.ball.progress;
+      const txPix = GOAL.left + GOAL.width * state.ball.tx;
+      const tyPix = GOAL.top + GOAL.height * state.ball.ty;
+      const arcLift = Math.sin(t * Math.PI) * 58;
+      const curvePix = Math.sin(t * Math.PI) * state.ball.cx * GOAL.width;
+      bx = spotX + (txPix - spotX) * t + curvePix;
+      by = spotY + (tyPix - spotY) * t - arcLift;
+      bScale = 1 - t * 0.45;
+    }
+
+    // Draw Football
+    const br = 17 * bScale;
+    ctx.save();
+    ctx.translate(bx, by);
+    ctx.rotate(state.ball.spinAngle);
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(0, 0, br, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#1e293b";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    // Pentagon patches
+    ctx.fillStyle = "#111827";
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const a = (i * 2 * Math.PI) / 5 - Math.PI / 2;
+      const px = Math.cos(a) * br * 0.42;
+      const py = Math.sin(a) * br * 0.42;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Particles
+    state.particles.forEach((p) => {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    // Flash Message
+    if (state.flashTimer > 0 && state.flashText) {
+      ctx.save();
+      ctx.font = `800 ${Math.min(34, Math.floor(W * 0.065))}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "rgba(0,0,0,0.65)";
+      ctx.fillText(state.flashText, W / 2 + 2, H * 0.48 + 2);
+      ctx.fillStyle = state.flashColor;
+      ctx.fillText(state.flashText, W / 2, H * 0.48);
+      ctx.restore();
+    }
+  }
+
+  // Events
+  btnMute.addEventListener("click", () => {
+    muted = !muted;
+    localStorage.setItem(MUTE_KEY, muted ? "1" : "0");
+    applyTexts();
+  });
+  document.getElementById("btnStart1P").addEventListener("click", () => startMatch("1p", 1, false));
+  document.getElementById("btnStart2P").addEventListener("click", () => startMatch("2p", 1, false));
+  document.getElementById("btnExit2P").addEventListener("click", () => {
+    pick2pOverlay.classList.add("hidden");
+    startOverlay.classList.remove("hidden");
+    state.mode = "menu";
+    applyTexts();
+  });
+  document.getElementById("btnEndMenu").addEventListener("click", () => {
+    endOverlay.classList.add("hidden");
+    startOverlay.classList.remove("hidden");
+    state.mode = "menu";
+    applyTexts();
+  });
+
+  window.addEventListener("message", (e) => {
+    if (e.data && e.data.type === "LANG_CHANGE" && (e.data.lang === "id" || e.data.lang === "en")) {
+      lang = e.data.lang;
+      applyTexts();
+    }
+  });
+
+  applyTexts();
+  updateHud();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

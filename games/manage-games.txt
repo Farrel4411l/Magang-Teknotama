@@ -1,63 +1,31 @@
 1:"$Sreact.fragment"
-e:I[7123,[],"default",1]
-:HL["/games/_next/static/css/79ea0aad8c9aceb4.css","style"]
-2:T409,try {
-              document.documentElement.dataset.theme =
-                localStorage.getItem("teknogame-theme") === "dark" ? "dark" : "light";
-              var savedLang = localStorage.getItem("teknogame-lang");
-              if (savedLang === "en" || savedLang === "id") {
-                document.documentElement.dataset.lang = savedLang;
-                document.documentElement.lang = savedLang;
-              } else {
-                document.documentElement.dataset.lang = "id";
-                document.documentElement.lang = "id";
-              }
-              if (window.location.pathname === "/games/") {
-                window.history.replaceState(
-                  null,
-                  "",
-                  "/games/" + window.location.search + window.location.hash
-                );
-              }
-            } catch {
-              document.documentElement.dataset.theme = "light";
-              document.documentElement.dataset.lang = "id";
-              document.documentElement.lang = "id";
-            }a:X
-b:[["children",{"s":"__PAGE__","h":512,"d":{"r":"$Lc","p":false,"v":null}}]]
-8:[["children",{"s":"manage-games","h":512,"d":{"r":"$L9","p":false,"v":"$a"},"c":"$Qb"}]]
-0:{"P":null,"c":["","manage-games"],"q":"","i":false,"t":{"t":{"s":"","h":528,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/games/_next/static/css/79ea0aad8c9aceb4.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]],["$","html",null,{"lang":"id","suppressHydrationWarning":true,"className":"antialiased dark","children":[["$","head",null,{"children":[["$","script",null,{"dangerouslySetInnerHTML":{"__html":"$2"}}],["$","link",null,{"rel":"preconnect","href":"https://pagead2.googlesyndication.com"}],["$","link",null,{"rel":"preconnect","href":"https://teknotama.com"}],"$L3","$L4","$L5","$L6"]}],"$L7"]}]]}],"p":false,"v":null},"c":"$Q8"},"h":{"r":"$Ld","p":false,"v":null}},"m":"$undefined","G":["$e",[]],"S":true,"r":"$undefined","s":"$undefined","a":"$undefined","l":"$undefined","p":"$undefined","d":"$undefined","b":"GveCDjGLdDVC4pmM-HpeS"}
-f:"static/chunks/246-765138ac6b8e4102.js"
-10:"static/chunks/166-ffd81ba8b38adf3d.js"
-11:"static/chunks/772-7b3b04b120cfcdc3.js"
-12:"static/chunks/804-a07d4cdcbd67094f.js"
-13:"static/chunks/app/layout-1ec12e29c7df292b.js"
-14:I[5237,["246","$f","166","$10","772","$11","804","$12","177","$13"],"default"]
-15:I[7121,[],""]
-16:I[4581,[],""]
-17:"static/chunks/app/not-found-75e16455e0090d47.js"
-18:I[5589,["246","$f","804","$12","345","$17"],"default"]
-19:I[1304,[],"ClientPageRoot"]
-1a:"static/chunks/app/manage-games/page-38647c239b2cee3a.js"
-1b:I[4332,["246","$f","772","$11","446","$1a"],"default"]
-1e:I[484,[],"OutletBoundary"]
-1f:"$Sreact.suspense"
-21:"ViewportBoundary"
-22:I[484,[],"$21"]
-24:"MetadataBoundary"
-25:I[484,[],"$24"]
-3:["$","link",null,{"rel":"dns-prefetch","href":"https://pagead2.googlesyndication.com"}]
-4:["$","link",null,{"rel":"dns-prefetch","href":"https://teknotama.com"}]
-5:["$","meta",null,{"name":"google-adsense-account","content":"ca-pub-2185327779136938"}]
-6:["$","script",null,{"async":true,"src":"https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2185327779136938","crossOrigin":"anonymous"}]
-7:["$","body",null,{"className":"min-h-full","suppressHydrationWarning":true,"children":["$","$L14",null,{"children":["$","$L15",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L16",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[["$","$L18",null,{}],[]],"forbidden":"$undefined","unauthorized":"$undefined"}]}]}]
-9:["$","$1","c",{"children":[null,["$","$L15",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L16",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}]
-c:["$","$1","c",{"children":[["$","$L19",null,{"Component":"$1b","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@1c","$@1d"]}}],null,["$","$L1e",null,{"children":["$","$1f",null,{"name":"Next.MetadataOutlet","children":"$@20"}]}]]}]
-d:["$","$1","h",{"children":[null,["$","$L22",null,{"children":"$L23"}],["$","$L25",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$1f",null,{"name":"Next.Metadata","children":"$L26"}]}],null]}],null]}]
-a:C
-1c:{}
-1d:"$c:props:children:0:props:serverProvidedParams:params"
-23:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, maximum-scale=5"}],["$","meta","2",{"name":"theme-color","content":"#170b0d"}]]
-27:I[6869,[],"IconMark"]
-20:null
-26:[["$","title","0",{"children":"CMS Manajemen Permainan | TeknoGame"}],["$","meta","1",{"name":"description","content":"Mainkan game online gratis tanpa download di TeknoGame! Nikmati game HTML5 arcade, petualangan, puzzle, balap, aksi, dan santai langsung di browser."}],["$","link","2",{"rel":"author","href":"https://teknotama.com"}],["$","meta","3",{"name":"author","content":"PT Teknotama Prakarsa Mulia"}],["$","meta","4",{"name":"keywords","content":"TeknoGame,Game Online Gratis Tanpa Download,game web,game online gratis,game html5 indonesia,Tekno Game Teknotama,PT Teknotama Prakarsa Mulia,game peramban gratis,game tanpa download,arcade,puzzle,petualangan,balap"}],["$","meta","5",{"name":"creator","content":"PT Teknotama Prakarsa Mulia"}],["$","meta","6",{"name":"publisher","content":"PT Teknotama Prakarsa Mulia"}],["$","meta","7",{"name":"robots","content":"index, follow"}],["$","meta","8",{"name":"googlebot","content":"noindex, nofollow"}],["$","link","9",{"rel":"canonical","href":"https://teknotama.com/games/manage-games"}],["$","meta","10",{"property":"og:title","content":"CMS Manajemen Permainan | TeknoGame"}],["$","meta","11",{"property":"og:description","content":"Jelajahi game HTML5 gratis: arcade, petualangan, puzzle, balap, dan aksi. Main langsung dari browser tanpa instalasi."}],["$","meta","12",{"property":"og:url","content":"https://teknotama.com/games/manage-games"}],["$","meta","13",{"property":"og:site_name","content":"TeknoGame"}],["$","meta","14",{"property":"og:locale","content":"id_ID"}],["$","meta","15",{"property":"og:image","content":"https://teknotama.com/games/images/games/nusantara-runner.webp"}],["$","meta","16",{"property":"og:image:alt","content":"TeknoGame - Portal Game Online Gratis"}],["$","meta","17",{"property":"og:type","content":"website"}],["$","meta","18",{"name":"twitter:card","content":"summary_large_image"}],["$","meta","19",{"name":"twitter:title","content":"CMS Manajemen Permainan | TeknoGame"}],["$","meta","20",{"name":"twitter:description","content":"Mainkan game HTML5 gratis langsung di browser. Pilih arcade, puzzle, petualangan, balap, dan lainnya."}],["$","meta","21",{"name":"twitter:image","content":"https://teknotama.com/games/images/games/nusantara-runner.webp"}],["$","link","22",{"rel":"shortcut icon","href":"/games/TeknoGame_logo_red.png"}],["$","link","23",{"rel":"icon","href":"/games/TeknoGame_logo_red.png","type":"image/png"}],["$","link","24",{"rel":"apple-touch-icon","href":"/games/TeknoGame_logo_red.png"}],["$","$L27","25",{}]]
+2:"static/chunks/246-765138ac6b8e4102.js"
+3:"static/chunks/166-ffd81ba8b38adf3d.js"
+4:"static/chunks/772-7b3b04b120cfcdc3.js"
+5:"static/chunks/804-0ccd33543a8da625.js"
+6:"static/chunks/app/layout-bb1bab18725d60e3.js"
+7:I[5237,["246","$2","166","$3","772","$4","804","$5","177","$6"],"default"]
+8:I[7121,[],""]
+9:I[4581,[],""]
+a:"static/chunks/app/not-found-cad0a89dccacd913.js"
+b:I[4572,["246","$2","804","$5","345","$a"],"default"]
+e:I[1304,[],"ClientPageRoot"]
+f:"static/chunks/app/manage-games/page-0606188390015582.js"
+10:I[4332,["246","$2","772","$4","446","$f"],"default"]
+13:I[484,[],"OutletBoundary"]
+14:"$Sreact.suspense"
+16:"ViewportBoundary"
+17:I[484,[],"$16"]
+19:"MetadataBoundary"
+1a:I[484,[],"$19"]
+1c:I[7123,[],"default",1]
+:HL["/games/_next/static/css/01abd43b34f62ad1.css","style"]
+d:[["children",{"s":"__PAGE__","h":512,"d":{"r":["$","$1","c",{"children":[["$","$Le",null,{"Component":"$10","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@11","$@12"]}}],null,["$","$L13",null,{"children":["$","$14",null,{"name":"Next.MetadataOutlet","children":"$@15"}]}]]}],"p":false,"v":null}}]]
+c:[["children",{"s":"manage-games","h":512,"d":{"r":["$","$1","c",{"children":[null,["$","$L8",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L9",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}],"p":false,"v":null},"c":"$Qd"}]]
+0:{"P":null,"c":["","manage-games"],"q":"","i":false,"t":{"t":{"s":"","h":528,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/games/_next/static/css/01abd43b34f62ad1.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]],["$","html",null,{"lang":"id","suppressHydrationWarning":true,"className":"antialiased dark","children":[["$","head",null,{"children":[["$","script",null,{"dangerouslySetInnerHTML":{"__html":"try {\n              document.documentElement.dataset.theme =\n                localStorage.getItem(\"teknogame-theme\") === \"dark\" ? \"dark\" : \"light\";\n              var savedLang = localStorage.getItem(\"teknogame-lang\");\n              if (savedLang === \"en\" || savedLang === \"id\") {\n                document.documentElement.dataset.lang = savedLang;\n                document.documentElement.lang = savedLang;\n              } else {\n                document.documentElement.dataset.lang = \"id\";\n                document.documentElement.lang = \"id\";\n              }\n            } catch {\n              document.documentElement.dataset.theme = \"light\";\n              document.documentElement.dataset.lang = \"id\";\n              document.documentElement.lang = \"id\";\n            }"}}],["$","script",null,{"type":"application/ld+json","dangerouslySetInnerHTML":{"__html":"{\"@context\":\"https://schema.org\",\"@type\":\"WebSite\",\"name\":\"Teknogames\",\"alternateName\":\"Teknotama Games\",\"url\":\"https://teknotama.com/games/\",\"description\":\"Portal game web HTML5 gratis tanpa download resmi PT Teknotama Prakarsa Mulia. Pilihan game arcade, olahraga, puzzle, petualangan, dan sosial ringan di browser.\",\"inLanguage\":\"id-ID\",\"publisher\":{\"@type\":\"Organization\",\"name\":\"PT Teknotama Prakarsa Mulia\",\"url\":\"https://teknotama.com\"}}"}}],["$","link",null,{"rel":"preconnect","href":"https://pagead2.googlesyndication.com"}],["$","link",null,{"rel":"preconnect","href":"https://teknotama.com"}],["$","link",null,{"rel":"dns-prefetch","href":"https://pagead2.googlesyndication.com"}],["$","link",null,{"rel":"dns-prefetch","href":"https://teknotama.com"}],["$","meta",null,{"name":"google-adsense-account","content":"ca-pub-2185327779136938"}],["$","script",null,{"async":true,"src":"https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2185327779136938","crossOrigin":"anonymous"}]]}],["$","body",null,{"className":"min-h-full","suppressHydrationWarning":true,"children":["$","$L7",null,{"children":["$","$L8",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L9",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[["$","$Lb",null,{}],[]],"forbidden":"$undefined","unauthorized":"$undefined"}]}]}]]}]]}],"p":false,"v":null},"c":"$Qc"},"h":{"r":["$","$1","h",{"children":[null,["$","$L17",null,{"children":"$L18"}],["$","$L1a",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$14",null,{"name":"Next.Metadata","children":"$L1b"}]}],null]}],null]}],"p":false,"v":null}},"m":"$undefined","G":["$1c",[]],"S":true,"r":"$undefined","s":"$undefined","a":"$undefined","l":"$undefined","p":"$undefined","d":"$undefined","b":"_aylOwbc_Spxv89lgTDXu"}
+11:{}
+12:"$d:0:1:d:r:props:children:0:props:serverProvidedParams:params"
+18:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, maximum-scale=5"}],["$","meta","2",{"name":"theme-color","content":"#170b0d"}]]
+1d:I[6869,[],"IconMark"]
+15:null
+1b:[["$","title","0",{"children":"Manage Games | Teknogames"}],["$","meta","1",{"name":"description","content":"Mainkan 17+ game online HTML5 gratis tanpa download di Teknogames! Arcade, olahraga, puzzle, strategi & multiplayer ringan langsung dari browser."}],["$","meta","2",{"name":"application-name","content":"Teknogames"}],["$","link","3",{"rel":"author","href":"https://teknotama.com"}],["$","meta","4",{"name":"author","content":"PT Teknotama Prakarsa Mulia"}],["$","meta","5",{"name":"creator","content":"PT Teknotama Prakarsa Mulia"}],["$","meta","6",{"name":"publisher","content":"PT Teknotama Prakarsa Mulia"}],["$","meta","7",{"name":"robots","content":"noindex, nofollow"}],["$","meta","8",{"property":"og:title","content":"Teknogames - Game Online Gratis Tanpa Download"}],["$","meta","9",{"property":"og:description","content":"Mainkan 17+ game HTML5 gratis: arcade, olahraga, puzzle, petualangan, aksi & kasual langsung di browser tanpa instalasi."}],["$","meta","10",{"property":"og:url","content":"https://teknotama.com/games/"}],["$","meta","11",{"property":"og:site_name","content":"Teknogames"}],["$","meta","12",{"property":"og:locale","content":"id_ID"}],["$","meta","13",{"property":"og:image","content":"https://teknotama.com/games/TeknoGame_logo_red.png"}],["$","meta","14",{"property":"og:image:alt","content":"Teknogames - Portal Game Web HTML5 Gratis"}],["$","meta","15",{"property":"og:type","content":"website"}],["$","meta","16",{"name":"twitter:card","content":"summary_large_image"}],["$","meta","17",{"name":"twitter:title","content":"Teknogames - Game Online Gratis Tanpa Download"}],["$","meta","18",{"name":"twitter:description","content":"Mainkan 17+ game HTML5 gratis langsung di browser. Pilih arcade, olahraga, puzzle, petualangan, dan kasual."}],["$","meta","19",{"name":"twitter:image","content":"https://teknotama.com/games/TeknoGame_logo_red.png"}],["$","link","20",{"rel":"shortcut icon","href":"/games/TeknoGame_logo_red.png"}],["$","link","21",{"rel":"icon","href":"/games/TeknoGame_logo_red.png","type":"image/png"}],["$","link","22",{"rel":"apple-touch-icon","href":"/games/TeknoGame_logo_red.png"}],["$","$L1d","23",{}]]

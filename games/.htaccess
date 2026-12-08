@@ -18,3 +18,12 @@ Options -Indexes
   # Fallback 404 Custom TeknoGame
   ErrorDocument 404 /games/404.html
 </IfModule>
+
+# 3. NOINDEX HEADER UNTUK IFRAME GAME & ADMIN
+<IfModule mod_headers.c>
+  <FilesMatch "^index\.html$">
+    <If "%{REQUEST_URI} =~ m#^/games/(?:games/)?[^/]+/index\.html$#">
+      Header set X-Robots-Tag "noindex, follow"
+    </If>
+  </FilesMatch>
+</IfModule>

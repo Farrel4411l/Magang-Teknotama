@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /games/
+Disallow: /games/manage-games
+
+Sitemap: https://teknotama.com/games/sitemap.xml

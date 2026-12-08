@@ -1,0 +1,50 @@
+1:"$Sreact.fragment"
+2:"static/chunks/246-765138ac6b8e4102.js"
+3:"static/chunks/166-ffd81ba8b38adf3d.js"
+4:"static/chunks/772-7b3b04b120cfcdc3.js"
+5:"static/chunks/804-0ccd33543a8da625.js"
+6:"static/chunks/app/layout-bb1bab18725d60e3.js"
+7:I[5237,["246","$2","166","$3","772","$4","804","$5","177","$6"],"default"]
+8:I[7121,[],""]
+9:I[4581,[],""]
+a:"static/chunks/app/not-found-cad0a89dccacd913.js"
+b:I[4572,["246","$2","804","$5","345","$a"],"default"]
+12:"static/chunks/894-988dd6a0fa5997ce.js"
+13:"static/chunks/app/terms/page-30be705cec193ebc.js"
+14:I[8114,["246","$2","804","$5","894","$12","66","$13"],"default"]
+15:I[484,[],"OutletBoundary"]
+16:"$Sreact.suspense"
+19:"ViewportBoundary"
+1a:I[484,[],"$19"]
+1b:"MetadataBoundary"
+1c:I[484,[],"$1b"]
+:HL["/games/_next/static/css/01abd43b34f62ad1.css","style"]
+d:X
+10:X
+10:C
+11:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$1","c",{"children":[[["$","script",null,{"type":"application/ld+json","dangerouslySetInnerHTML":{"__html":"{\"@context\":\"https://schema.org\",\"@type\":\"WebPage\",\"name\":\"Syarat & Ketentuan Penggunaan\",\"description\":\"Syarat dan ketentuan akses permainan web HTML5 gratis, hak cipta konten, dan batasan layanan portal Teknogames PT Teknotama Prakarsa Mulia.\",\"url\":\"https://teknotama.com/games/terms\",\"inLanguage\":\"id-ID\",\"publisher\":{\"@type\":\"Organization\",\"name\":\"PT Teknotama Prakarsa Mulia\",\"url\":\"https://teknotama.com/\",\"email\":\"admin@teknotama.com\"}}"}}],["$","$L14",null,{"pageKey":"terms"}]],null,["$","$L15",null,{"children":["$","$16",null,{"name":"Next.MetadataOutlet","children":"$@17"}]}]]}],"p":"$@18","v":null,"s":"$d"}}]]
+e:[["children",{"s":"terms","h":96,"d":{"r":["$","$1","c",{"children":[null,["$","$L8",null,{"parallelRouterKey":"children","template":["$","$L9",null,{}]}]]}],"p":"$@f","v":"$10","s":"$d"},"c":"$Q11"}]]
+0:{"t":{"t":{"s":"","h":80,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/games/_next/static/css/01abd43b34f62ad1.css","precedence":"next"}]],["$","html",null,{"lang":"id","suppressHydrationWarning":true,"className":"antialiased dark","children":[["$","head",null,{"children":[["$","script",null,{"dangerouslySetInnerHTML":{"__html":"try {\n              document.documentElement.dataset.theme =\n                localStorage.getItem(\"teknogame-theme\") === \"dark\" ? \"dark\" : \"light\";\n              var savedLang = localStorage.getItem(\"teknogame-lang\");\n              if (savedLang === \"en\" || savedLang === \"id\") {\n                document.documentElement.dataset.lang = savedLang;\n                document.documentElement.lang = savedLang;\n              } else {\n                document.documentElement.dataset.lang = \"id\";\n                document.documentElement.lang = \"id\";\n              }\n            } catch {\n              document.documentElement.dataset.theme = \"light\";\n              document.documentElement.dataset.lang = \"id\";\n              document.documentElement.lang = \"id\";\n            }"}}],["$","script",null,{"type":"application/ld+json","dangerouslySetInnerHTML":{"__html":"{\"@context\":\"https://schema.org\",\"@type\":\"WebSite\",\"name\":\"Teknogames\",\"alternateName\":\"Teknotama Games\",\"url\":\"https://teknotama.com/games/\",\"description\":\"Portal game web HTML5 gratis tanpa download resmi PT Teknotama Prakarsa Mulia. Pilihan game arcade, olahraga, puzzle, petualangan, dan sosial ringan di browser.\",\"inLanguage\":\"id-ID\",\"publisher\":{\"@type\":\"Organization\",\"name\":\"PT Teknotama Prakarsa Mulia\",\"url\":\"https://teknotama.com\"}}"}}],["$","link",null,{"rel":"preconnect","href":"https://pagead2.googlesyndication.com"}],["$","link",null,{"rel":"preconnect","href":"https://teknotama.com"}],["$","link",null,{"rel":"dns-prefetch","href":"https://pagead2.googlesyndication.com"}],["$","link",null,{"rel":"dns-prefetch","href":"https://teknotama.com"}],["$","meta",null,{"name":"google-adsense-account","content":"ca-pub-2185327779136938"}],["$","script",null,{"async":true,"src":"https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2185327779136938","crossOrigin":"anonymous"}]]}],["$","body",null,{"className":"min-h-full","suppressHydrationWarning":true,"children":["$","$L7",null,{"children":["$","$L8",null,{"parallelRouterKey":"children","template":["$","$L9",null,{}],"notFound":[["$","$Lb",null,{}],[]]}]}]}]]}]]}],"p":"$@c","v":null,"s":"$d"},"c":"$Qe"},"h":{"r":["$","$1","h",{"children":[null,["$","$L1a",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, maximum-scale=5"}],["$","meta","2",{"name":"theme-color","content":"#170b0d"}]]}],["$","$L1c",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$16",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Syarat & Ketentuan Penggunaan | Teknogames"}],["$","meta","1",{"name":"description","content":"Syarat dan ketentuan akses permainan web HTML5 gratis, hak cipta konten, dan batasan layanan portal Teknogames PT Teknotama Prakarsa Mulia."}],["$","meta","2",{"name":"application-name","content":"Teknogames"}],["$","link","3",{"rel":"author","href":"https://teknotama.com"}],["$","meta","4",{"name":"author","content":"PT Teknotama Prakarsa Mulia"}],["$","meta","5",{"name":"creator","content":"PT Teknotama Prakarsa Mulia"}],["$","meta","6",{"name":"publisher","content":"PT Teknotama Prakarsa Mulia"}],["$","meta","7",{"name":"robots","content":"index, follow"}],["$","link","8",{"rel":"canonical","href":"https://teknotama.com/games/terms"}],["$","meta","9",{"property":"og:title","content":"Syarat & Ketentuan Penggunaan | Teknogames"}],["$","meta","10",{"property":"og:description","content":"Syarat dan ketentuan akses permainan web HTML5 gratis, hak cipta konten, dan batasan layanan portal Teknogames PT Teknotama Prakarsa Mulia."}],["$","meta","11",{"property":"og:url","content":"https://teknotama.com/games/terms"}],"$L1d","$L1e","$L1f","$L20","$L21","$L22","$L23","$L24","$L25","$L26","$L27","$L28","$L29"]}]}],null]}],null]}],"p":"$@2a","v":null,"s":"$d"}},"a":"$@2b","u":"$@2c","b":"_aylOwbc_Spxv89lgTDXu"}
+2d:I[6869,[],"IconMark"]
+17:null
+1d:["$","meta","12",{"property":"og:site_name","content":"Teknogames"}]
+1e:["$","meta","13",{"property":"og:locale","content":"id_ID"}]
+1f:["$","meta","14",{"property":"og:image","content":"https://teknotama.com/games/TeknoGame_logo_red.png"}]
+20:["$","meta","15",{"property":"og:image:alt","content":"Syarat & Ketentuan Penggunaan"}]
+21:["$","meta","16",{"property":"og:type","content":"website"}]
+22:["$","meta","17",{"name":"twitter:card","content":"summary_large_image"}]
+23:["$","meta","18",{"name":"twitter:title","content":"Syarat & Ketentuan Penggunaan | Teknogames"}]
+24:["$","meta","19",{"name":"twitter:description","content":"Syarat dan ketentuan akses permainan web HTML5 gratis, hak cipta konten, dan batasan layanan portal Teknogames PT Teknotama Prakarsa Mulia."}]
+25:["$","meta","20",{"name":"twitter:image","content":"https://teknotama.com/games/TeknoGame_logo_red.png"}]
+26:["$","link","21",{"rel":"shortcut icon","href":"/games/TeknoGame_logo_red.png"}]
+27:["$","link","22",{"rel":"icon","href":"/games/TeknoGame_logo_red.png","type":"image/png"}]
+28:["$","link","23",{"rel":"apple-touch-icon","href":"/games/TeknoGame_logo_red.png"}]
+29:["$","$L2d","24",{}]
+d:300
+2c:true
+d:C
+2b:0
+f:"$undefined"
+c:"$undefined"
+2a:"$undefined"
+18:"$undefined"
