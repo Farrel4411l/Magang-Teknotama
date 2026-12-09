@@ -22,7 +22,7 @@ $isId = ($lang === 'id');
                 <?php echo tkt_e($isId ? 'Kebijakan Privasi & Cookie' : 'Privacy Policy & Cookie Notice'); ?>
             </h1>
             <p class="text-xs text-slate-500 dark:text-slate-400">
-                <?php echo tkt_e($isId ? 'Pembaruan terakhir: 8 Desember 2026 • Pengelola: PT Teknotama Prakarsa Mulia' : 'Last updated: December 8, 2026 • Controller: PT Teknotama Prakarsa Mulia'); ?>
+                <?php echo tkt_e($isId ? 'Pembaruan terakhir: 9 Desember 2026 • Pengelola: PT Teknotama Prakarsa Mulia' : 'Last updated: December 9, 2026 • Controller: PT Teknotama Prakarsa Mulia'); ?>
             </p>
         </header>
 
@@ -45,10 +45,15 @@ $isId = ($lang === 'id');
         </section>
 
         <section class="space-y-2.5">
-            <h2 class="text-lg font-extrabold text-slate-950 dark:text-white">3. Fitur Live Lookup, Papan Request, &amp; Keamanan</h2>
+            <h2 class="text-lg font-extrabold text-slate-950 dark:text-white">3. Fitur Live API (Server Lookup), Papan Usulan, &amp; Keamanan</h2>
             <p>
-                Pada alat <strong>Cek DNS &amp; SSL</strong> dan <strong>Papan Request Tool</strong>, server kami memproses kueri domain publik serta usulan fitur yang Anda kirim. Untuk mencegah penyalahgunaan (rate limiting dan anti-duplikat voting), alamat IP diolah menjadi hash HMAC satu arah yang tidak dapat dikembalikan ke alamat IP asli, tanpa mencatat nama maupun akun pribadi.
+                Dua utilitas di TeknoTools berstatus <strong>Live API</strong> karena secara teknis memerlukan kueri server atau model AI eksternal:
             </p>
+            <ul class="list-disc pl-5 space-y-1.5">
+                <li><strong>Cek DNS &amp; SSL:</strong> Mengirimkan nama domain publik ke micro-API PHP 8.3 TeknoTools (<code class="font-mono text-xs">/teknotools/api/dns-ssl.php</code>) untuk membaca record DNS &amp; sertifikat TLS port 443. Hasil valid di-cache sementara maksimal 120 detik tanpa mencatat riwayat pencarian user.</li>
+                <li><strong>AI PR &amp; KOL Strategist:</strong> Mengirimkan kata kunci brand, niche, estimasi budget, atau teks Voice of Customer (VoC) + opsional Gemini API key pribadi (jika diisi user) melalui gateway PHP 8.3 terproteksi ke layanan analitik Google Cloud Run (<code class="font-mono text-xs">asia-southeast2</code>) dan Gemini AI guna merangkum opini media publik serta menyusun strategi kampanye. Server TeknoTools tidak menyimpan riwayat riset brand, catatan VoC, maupun API key pribadi Anda; hasil kueri kata kunci publik hanya di-cache sementara selama 20 menit untuk menjaga performa.</li>
+                <li><strong>Papan Usulan Tool &amp; Keamanan:</strong> Untuk mencegah penyalahgunaan pada fitur Live API dan voting (rate limiting serta anti-duplikat vote), alamat IP diolah menjadi hash HMAC satu arah yang tidak dapat dikembalikan ke alamat IP asli tanpa menyimpan akun maupun identitas pribadi.</li>
+            </ul>
         </section>
 
         <section class="space-y-2.5">
@@ -79,10 +84,15 @@ $isId = ($lang === 'id');
         </section>
 
         <section class="space-y-2.5">
-            <h2 class="text-lg font-extrabold text-slate-950 dark:text-white">3. Server Lookups, Request Board, &amp; Rate Limiting</h2>
+            <h2 class="text-lg font-extrabold text-slate-950 dark:text-white">3. Live API Features, Tool Request Board, &amp; Rate Limiting</h2>
             <p>
-                When using the <strong>DNS &amp; SSL Checker</strong> or submitting/voting on the <strong>Tool Request Board</strong>, our PHP backend processes your public domain query or submitted text. For anti-abuse rate limiting and duplicate vote prevention, client IPs are transformed into irreversible keyed HMAC-SHA256 digests without storing raw IP addresses.
+                Two utilities on TeknoTools carry a <strong>Live API</strong> badge because they inherently require server or remote AI processing:
             </p>
+            <ul class="list-disc pl-5 space-y-1.5">
+                <li><strong>DNS &amp; SSL Checker:</strong> Sends the public domain name to our SSRF-hardened PHP 8.3 micro-API (<code class="font-mono text-xs">/teknotools/api/dns-ssl.php</code>) to inspect DNS records and port 443 SSL certificates. Valid responses are cached briefly for up to 120 seconds without archiving search histories.</li>
+                <li><strong>AI PR &amp; KOL Strategist:</strong> Routes your brand keyword, niche, budget, optional pasted Voice of Customer (VoC) notes, and optional custom Gemini API key (if provided) through an HMAC-signed PHP gateway to our Google Cloud Run (<code class="font-mono text-xs">asia-southeast2</code>) &amp; Gemini AI analytics engine to aggregate open public mentions and build campaign briefs. Neither our PHP gateway nor analytics service stores user search histories, pasted VoC text, or personal API keys; public keyword responses use volatile 20-minute performance caching.</li>
+                <li><strong>Tool Request Board &amp; Security:</strong> For anti-abuse rate limiting across Live APIs and duplicate vote prevention, client IPs are transformed into irreversible keyed HMAC-SHA256 digests without storing raw IP addresses.</li>
+            </ul>
         </section>
 
         <section class="space-y-2.5">

@@ -43,8 +43,8 @@ $isId = ($lang === 'id');
             <ul class="list-disc pl-5 space-y-2">
                 <li><strong>Tanpa Upload Server (Client-Side First):</strong> Berkas gambar, PDF, dan data bisnis Anda tidak pernah dikirim ke server penyimpanan kami.</li>
                 <li><strong>Tanpa Kuota Harian &amp; Tanpa Watermark:</strong> Seluruh utilitas dapat dipakai berulang kali secara gratis tanpa perlu registrasi akun.</li>
-                <li><strong>Transparansi Alat Jaringan:</strong> Untuk utilitas yang secara teknis memang membutuhkan koneksi jaringan (seperti Cek DNS &amp; SSL), kami memberi tanda jelas <em>Live Server Lookup</em> beserta jaminan bahwa kueri tidak disimpan sebagai profil pengguna.</li>
-                <li><strong>Dikembangkan Berkelanjutan:</strong> Pengguna dapat mengusulkan dan memberi suara pada tool baru melalui halaman <a href="<?php echo tkt_e(tkt_url($lang, 'request-tool')); ?>" class="text-brand-600 dark:text-brand-400 font-bold hover:underline">Request Tool</a>.</li>
+                <li><strong>Transparansi Alat Live API:</strong> Untuk utilitas yang secara teknis memang membutuhkan kueri jarak jauh (seperti <em>Cek DNS &amp; SSL</em> dan <em>AI PR &amp; KOL Strategist</em>), kami memberi tanda jelas <em>Live API</em> beserta penjelasan terbuka mengenai data yang diproses tanpa penyimpanan riwayat pengguna.</li>
+                <li><strong>Dikembangkan Berkelanjutan:</strong> Pengguna dapat mengusulkan dan memberi suara pada tool baru melalui halaman <a href="<?php echo tkt_e(tkt_url($lang, 'request-tool')); ?>" class="text-brand-600 dark:text-brand-400 font-bold hover:underline"><?php echo tkt_e($t['nav_requests']); ?></a>.</li>
             </ul>
         </section>
         <?php else: ?>
@@ -63,8 +63,8 @@ $isId = ($lang === 'id');
             <ul class="list-disc pl-5 space-y-2">
                 <li><strong>Zero-Upload Client Processing:</strong> Images, PDFs, passwords, JSON payloads, and invoices stay exclusively on your own machine.</li>
                 <li><strong>No Daily Quotas or Watermarks:</strong> Tools remain free to run repeatedly without signup walls.</li>
-                <li><strong>Clear Server-Lookup Disclosure:</strong> Utilities that inherently require remote queries (such as our DNS &amp; SSL Checker) are clearly badged as <em>Live Server Lookup</em> and never archive user query logs.</li>
-                <li><strong>Community Driven Roadmap:</strong> Anyone can suggest or upvote upcoming utilities on our <a href="<?php echo tkt_e(tkt_url($lang, 'request-tool')); ?>" class="text-brand-600 dark:text-brand-400 font-bold hover:underline">Tool Request Board</a>.</li>
+                <li><strong>Clear Live API Disclosure:</strong> Utilities that inherently require remote lookups or AI synthesis (such as <em>DNS &amp; SSL Checker</em> and <em>AI PR &amp; KOL Strategist</em>) are clearly badged as <em>Live API</em> with explicit data-flow disclosures and zero user search logging.</li>
+                <li><strong>Community Driven Roadmap:</strong> Anyone can suggest or upvote upcoming utilities via <a href="<?php echo tkt_e(tkt_url($lang, 'request-tool')); ?>" class="text-brand-600 dark:text-brand-400 font-bold hover:underline"><?php echo tkt_e($t['nav_requests']); ?></a>.</li>
             </ul>
         </section>
         <?php endif; ?>

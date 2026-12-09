@@ -241,6 +241,8 @@
       favGrid.textContent = '';
       if (favTools.length > 0) {
         favSection.classList.remove('hidden');
+        favSection.hidden = false;
+        favSection.removeAttribute('aria-hidden');
         favTools.forEach(function (item) {
           var card = document.createElement('a');
           card.href = item.url;
@@ -273,6 +275,8 @@
         });
       } else {
         favSection.classList.add('hidden');
+        favSection.hidden = true;
+        favSection.setAttribute('aria-hidden', 'true');
       }
     }
 
@@ -286,6 +290,8 @@
       recList.textContent = '';
       if (recTools.length > 0) {
         recSection.classList.remove('hidden');
+        recSection.hidden = false;
+        recSection.removeAttribute('aria-hidden');
         recTools.forEach(function (item) {
           var link = document.createElement('a');
           link.href = item.url;
@@ -295,6 +301,8 @@
         });
       } else {
         recSection.classList.add('hidden');
+        recSection.hidden = true;
+        recSection.setAttribute('aria-hidden', 'true');
       }
     }
   }

@@ -1,6 +1,6 @@
 # TeknoTools (`https://teknotama.com/teknotools/`)
 
-Pusat utilitas web gratis, cepat, dan ramah privasi (*100% Tanpa Upload Server & Tanpa Batas Harian*) milik **PT Teknotama Prakarsa Mulia**.
+Pusat utilitas web gratis, cepat, dan ramah privasi (*Lokal Browser & Live API Transparan*) milik **PT Teknotama Prakarsa Mulia**.
 
 > **Dokumentasi Lengkap & SOP:**
 > - **[TOOL_BUILDER_GUIDE.md](./TOOL_BUILDER_GUIDE.md)** — **Tool Builder Manifest** wajib untuk anggota tim & AI Agent pembuat tool baru (kontrak registry, i18n, CSS/JS, `GTM-K8MSKHH7`, SEO, & format handoff).
@@ -12,7 +12,7 @@ Pusat utilitas web gratis, cepat, dan ramah privasi (*100% Tanpa Upload Server &
 
 ---
 
-## Katalog Tool Aktif (`v1.1.0`)
+## Katalog Tool Aktif (`v1.1.1`)
 
 | # | Tool | URL Indonesia (`/id/`) | URL Inggris (`/en/`) | Mode Eksekusi |
 | :-: | :--- | :--- | :--- | :--- |

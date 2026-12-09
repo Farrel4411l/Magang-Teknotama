@@ -263,6 +263,8 @@ async function main() {
   // 3. Hub Interactive Tests (Ctrl+K Search, Category Filter, Pin Favorite)
   await navigateAndWait(`${baseUrl}/teknotools/id/`);
   const hubOk = await cdp.eval(`(function(){
+    var favEl = document.getElementById('tkt-favorites-section');
+    var initiallyHidden = favEl.classList.contains('hidden') && favEl.hidden === true && favEl.getAttribute('aria-hidden') === 'true';
     document.querySelector('[data-open-search]').click();
     var modal = document.getElementById('tkt-search-modal');
     var modalOpened = !modal.classList.contains('hidden');
@@ -273,9 +275,9 @@ async function main() {
     document.getElementById('tkt-search-close').click();
     var modalClosed = modal.classList.contains('hidden');
     document.querySelector('[data-pin-tool="image-compressor"]').click();
-    var favVisible = !document.getElementById('tkt-favorites-section').classList.contains('hidden');
+    var favVisible = !favEl.classList.contains('hidden') && favEl.hidden === false && favEl.getAttribute('aria-hidden') === null;
     var storedFavs = JSON.parse(localStorage.getItem('tkt_tools_favorites') || '[]');
-    return modalOpened && modalClosed && jsonCount === 1 && favVisible && storedFavs.includes('image-compressor');
+    return initiallyHidden && modalOpened && modalClosed && jsonCount === 1 && favVisible && storedFavs.includes('image-compressor');
   })()`);
   assert(hubOk === true, 'Hub Ctrl+K search modal & Pin Favorite localStorage work');
 

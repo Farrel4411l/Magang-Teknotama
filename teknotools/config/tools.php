@@ -388,12 +388,12 @@ return [
         'card'            => [
             'id' => [
                 'name'     => 'AI PR & KOL Strategist',
-                'tagline'  => 'Audit opini publik real-time, skor krisis Coombs SCCT, roster KOL, & simulator budget AI.',
+                'tagline'  => 'Analisis media publik real-time via server AI: skor krisis SCCT, roster KOL, & simulator budget.',
                 'keywords' => ['strategi pr', 'analisis krisis brand', 'rekomendasi kol', 'influencer budget', 'coombs scct'],
             ],
             'en' => [
                 'name'     => 'AI PR & KOL Strategist',
-                'tagline'  => 'Live brand sentiment audit, Coombs SCCT crisis scoring, creator discovery, & KOL budget AI.',
+                'tagline'  => 'Cloud AI public media & VoC audit: Coombs SCCT crisis score, KOL roster, & budget simulator.',
                 'keywords' => ['pr crisis analyzer', 'kol strategist', 'influencer budget', 'brand sentiment', 'coombs scct'],
             ],
         ],

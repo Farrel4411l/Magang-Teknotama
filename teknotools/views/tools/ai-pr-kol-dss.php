@@ -172,6 +172,18 @@ $niches = [
                 </div>
             </div>
         </form>
+
+        <!-- Explicit Live API & AI Data Flow Disclosure -->
+        <div class="rounded-xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/25 px-3.5 py-2.5 text-[11px] sm:text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+            <?php echo tkt_icon('info', 'w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5'); ?>
+            <p class="leading-relaxed">
+                <strong><?php echo tkt_e($isId ? 'Transparansi Live API & AI:' : 'Live API & AI Data Disclosure:'); ?></strong>
+                <?php echo tkt_e($isId
+                    ? 'Kata kunci brand, pilihan preset/VoC, budget, dan Gemini API key opsional dikirim melalui gateway PHP TeknoTools terenkripsi ke mesin analitik Google Cloud Run (asia-southeast2) & Gemini AI untuk merangkum berita/opini publik. Riwayat riset, teks VoC, dan key pribadi Anda tidak disimpan permanen di server.'
+                    : 'Your brand keyword, preset/VoC text, budget, and optional Gemini API key are routed securely via our PHP gateway to our Google Cloud Run (asia-southeast2) analytics & Gemini AI engine to aggregate public media mentions. Queries, VoC notes, and personal keys are never permanently stored.'); ?>
+                <a href="<?php echo tkt_e(tkt_url($lang, tkt_trust_slug($lang, 'privacy-policy'))); ?>" class="font-bold underline ml-1"><?php echo tkt_e($t['footer_privacy']); ?></a>
+            </p>
+        </div>
     </div>
 
     <!-- Progress / Error Notice -->

@@ -26,7 +26,7 @@ $t = $tktI18n[$lang];
         </div>
 
         <!-- Inline Quick Search & Action Bar -->
-        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 max-w-3xl pt-1">
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 max-w-4xl pt-1">
             <div class="relative flex-1">
                 <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
                     <?php echo tkt_icon('search', 'w-4 h-4'); ?>
@@ -43,10 +43,16 @@ $t = $tktI18n[$lang];
                     <?php echo tkt_e($t['nav_search_kbd']); ?>
                 </button>
             </div>
-            <a href="<?php echo tkt_e(tkt_url($lang, 'request-tool')); ?>" class="tkt-btn-secondary h-12 whitespace-nowrap">
-                <?php echo tkt_icon('plus', 'w-4 h-4 text-brand-600 dark:text-brand-400'); ?>
-                <span><?php echo tkt_e($t['hero_cta_request']); ?></span>
-            </a>
+            <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+                <a href="#tkt-catalog-heading" class="tkt-btn-primary h-12 flex-1 sm:flex-initial whitespace-nowrap">
+                    <?php echo tkt_icon('zap', 'w-4 h-4'); ?>
+                    <span><?php echo tkt_e($t['hero_cta_explore']); ?></span>
+                </a>
+                <a href="<?php echo tkt_e(tkt_url($lang, 'request-tool')); ?>" class="tkt-btn-secondary h-12 flex-1 sm:flex-initial whitespace-nowrap">
+                    <?php echo tkt_icon('plus', 'w-4 h-4 text-brand-600 dark:text-brand-400'); ?>
+                    <span><?php echo tkt_e($t['hero_cta_request']); ?></span>
+                </a>
+            </div>
         </div>
 
         <!-- Instant Category Filter Chips -->
@@ -66,7 +72,7 @@ $t = $tktI18n[$lang];
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-10">
 
     <!-- Dynamic Pinned Favorites (localStorage, tersembunyi bila kosong) -->
-    <section id="tkt-favorites-section" class="hidden space-y-4">
+    <section id="tkt-favorites-section" hidden aria-hidden="true" class="hidden space-y-4">
         <h2 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
             <?php echo tkt_icon('bookmark', 'w-4 h-4 text-brand-600 dark:text-brand-400'); ?>
             <span><?php echo tkt_e($t['section_favorites']); ?></span>
@@ -75,7 +81,7 @@ $t = $tktI18n[$lang];
     </section>
 
     <!-- Dynamic Recently Used (localStorage, tersembunyi bila kosong) -->
-    <section id="tkt-recent-section" class="hidden space-y-3">
+    <section id="tkt-recent-section" hidden aria-hidden="true" class="hidden space-y-3">
         <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
             <?php echo tkt_icon('clock', 'w-4 h-4'); ?>
             <span><?php echo tkt_e($t['section_recent']); ?></span>
