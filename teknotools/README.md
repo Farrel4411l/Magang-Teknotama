@@ -12,7 +12,7 @@ Pusat utilitas web gratis, cepat, dan ramah privasi (*100% Tanpa Upload Server &
 
 ---
 
-## Katalog 7 Tool Perdana (`v1.0.0`)
+## Katalog Tool Aktif (`v1.1.0`)
 
 | # | Tool | URL Indonesia (`/id/`) | URL Inggris (`/en/`) | Mode Eksekusi |
 | :-: | :--- | :--- | :--- | :--- |
@@ -23,6 +23,7 @@ Pusat utilitas web gratis, cepat, dan ramah privasi (*100% Tanpa Upload Server &
 | 5 | **Password & Hash Generator** | `/teknotools/id/generator-password/` | `/teknotools/en/password-generator/` | 100% Client-Side (`Web Crypto` + MD5) |
 | 6 | **DNS & SSL Checker** | `/teknotools/id/cek-dns-ssl/` | `/teknotools/en/dns-ssl-checker/` | Hybrid Micro-API PHP 8.3 (Anti-SSRF) |
 | 7 | **Simple Invoice Generator** | `/teknotools/id/buat-invoice-online/` | `/teknotools/en/invoice-generator/` | 100% Client-Side (`jspdf.umd.min.js`) |
+| 8 | **AI PR & KOL Strategist** | `/teknotools/id/strategi-pr-kol-ai/` | `/teknotools/en/ai-pr-kol-strategist/` | Hybrid Micro-API PHP 8.3 → Cloud Run AI |
 
 **Fitur Pendukung Tanpa Login:**
 - Pencarian Cepat Global (`Ctrl+K`) & filter kategori instan
@@ -40,7 +41,7 @@ Pusat utilitas web gratis, cepat, dan ramah privasi (*100% Tanpa Upload Server &
 # 1. Kompilasi Tailwind CSS ter-minify (hanya aset hasil build yang diupload)
 npm run build:css
 
-# 2. Regenerasi sitemap.xml bilingual (36 URL + xhtml:link hreflang)
+# 2. Regenerasi sitemap.xml bilingual (38 URL + xhtml:link hreflang)
 php scripts/build-sitemap.php
 
 # 3. Verifikasi sintaks PHP & kompatibilitas ketat PHP 8.3 (ea-php83)

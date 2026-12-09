@@ -349,4 +349,53 @@ return [
             ],
         ],
     ],
+
+    'ai-pr-kol-dss' => [
+        'id'              => 'ai-pr-kol-dss',
+        'category'        => 'marketing-qr',
+        'status'          => 'active',
+        'featured'        => true,
+        'icon'            => 'sparkles',
+        'execution_mode'  => 'hybrid_api',
+        'slugs'           => [
+            'id' => 'strategi-pr-kol-ai',
+            'en' => 'ai-pr-kol-strategist',
+        ],
+        'schema_category' => 'BusinessApplication',
+        'js_module'       => 'assets/js/tools/ai-pr-kol-dss.js',
+        'vendor_scripts'  => [],
+        'view_partial'    => 'views/tools/ai-pr-kol-dss.php',
+        'related_tools'   => ['simple-invoice-generator', 'qr-whatsapp-generator', 'dns-ssl-checker'],
+        'workflow_next'   => [
+            [
+                'tool_id' => 'qr-whatsapp-generator',
+                'label'   => [
+                    'id' => 'Buat QR Code & link WhatsApp brief kampanye untuk kreator KOL',
+                    'en' => 'Build a QR Code & WhatsApp campaign onboarding link for KOL creators',
+                ],
+            ],
+            [
+                'tool_id' => 'simple-invoice-generator',
+                'label'   => [
+                    'id' => 'Siapkan invoice PDF kerja sama endorsement sesuai budget plan',
+                    'en' => 'Generate a printable PDF invoice matching your KOL campaign budget',
+                ],
+            ],
+        ],
+        'cta_teknotama'   => null,
+        'date_published'  => '2026-12-09',
+        'date_modified'   => '2026-12-09',
+        'card'            => [
+            'id' => [
+                'name'     => 'AI PR & KOL Strategist',
+                'tagline'  => 'Audit opini publik real-time, skor krisis Coombs SCCT, roster KOL, & simulator budget AI.',
+                'keywords' => ['strategi pr', 'analisis krisis brand', 'rekomendasi kol', 'influencer budget', 'coombs scct'],
+            ],
+            'en' => [
+                'name'     => 'AI PR & KOL Strategist',
+                'tagline'  => 'Live brand sentiment audit, Coombs SCCT crisis scoring, creator discovery, & KOL budget AI.',
+                'keywords' => ['pr crisis analyzer', 'kol strategist', 'influencer budget', 'brand sentiment', 'coombs scct'],
+            ],
+        ],
+    ],
 ];

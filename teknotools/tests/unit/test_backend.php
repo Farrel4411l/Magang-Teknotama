@@ -12,6 +12,7 @@ require_once dirname(__DIR__, 2) . '/includes/csrf_token.php';
 require_once dirname(__DIR__, 2) . '/includes/request_repository.php';
 require_once dirname(__DIR__, 2) . '/api/dns-ssl.php';
 require_once dirname(__DIR__, 2) . '/api/requests.php';
+require_once dirname(__DIR__, 2) . '/api/pr-kol-dss.php';
 
 $passed = 0;
 $failed = 0;
@@ -128,6 +129,60 @@ tkt_handle_requests_api('POST', [], ['action' => 'create', 'title' => 'Tool Requ
 tkt_handle_requests_api('POST', [], ['action' => 'create', 'title' => 'Tool Request Three', 'description' => 'Third useful tool description.', 'category' => 'other'], $oldTok, $pdo, $tktCategories, $ipHashA, $voterA, true);
 $fourth = tkt_handle_requests_api('POST', [], ['action' => 'create', 'title' => 'Tool Request Four', 'description' => 'Fourth useful tool description.', 'category' => 'other'], $oldTok, $pdo, $tktCategories, $ipHashA, $voterA, true);
 tkt_assert($fourth['status_code'] === 429, 'Blocks 4th tool suggestion within 24 hours');
+
+// 5. Tool #8 AI PR & KOL DSS Gateway Security & Input Validation (Mocked Transport)
+putenv('DSS_CLOUD_BACKEND_URL=https://unit-test.invalid');
+putenv('DSS_BACKEND_API_KEY=unit_test_dummy_key_123456');
+
+$vShort = tkt_dss_validate_audit_input(['mode' => 'live', 'keyword' => 'x']);
+tkt_assert($vShort['ok'] === false, 'DSS rejects keyword shorter than 2 chars');
+
+$vXss = tkt_dss_validate_audit_input(['mode' => 'custom', 'keyword' => 'BrandX', 'custom_text' => '<script>alert(1)</script> keluhan panjang sekali untuk test']);
+tkt_assert($vXss['ok'] === false, 'DSS rejects HTML tags in custom VoC input');
+
+$vKey = tkt_dss_validate_audit_input(['mode' => 'live', 'keyword' => 'BrandX', 'gemini_api_key' => "bad\nheader"]);
+tkt_assert($vKey['ok'] === false, 'DSS rejects malformed/newline Gemini API key');
+
+$vValid = tkt_dss_validate_audit_input(['mode' => 'live', 'keyword' => '  Tolak   Angin  ', 'niche' => 'UnknownNiche', 'total_budget' => 99]);
+tkt_assert($vValid['ok'] === true && $vValid['payload']['keyword'] === 'Tolak Angin' && $vValid['payload']['niche'] === 'All' && $vValid['payload']['total_budget'] === 1000000, 'DSS normalizes whitespace, invalid niche, and clamps min budget');
+
+$mockTransport = static function (string $m, string $path, ?array $payload = null) use (&$mockStatus, &$mockData): array {
+    if ($path === '/crisis-presets') {
+        return ['status_code' => 200, 'ok' => true, 'data' => ['presets' => ['ecommerce_logistics' => ['title' => 'E-commerce Logistics', 'brand' => 'ShopX', 'data_points' => 12]]]];
+    }
+    if ($path === '/health') {
+        return ['status_code' => 200, 'ok' => true, 'data' => ['status' => 'healthy']];
+    }
+    if ($path === '/generate-campaign-auto') {
+        return ['status_code' => $mockStatus, 'ok' => $mockStatus >= 200 && $mockStatus < 300, 'data' => $mockData, 'error' => 'Upstream mock error'];
+    }
+    return ['status_code' => 404, 'ok' => false, 'error' => 'Not found'];
+};
+
+$dssBoot = tkt_dss_handle_api('GET', ['action' => 'bootstrap'], [], '', $pdo, $ipHashA, true, $mockTransport);
+tkt_assert($dssBoot['status_code'] === 200 && !empty($dssBoot['body']['token']) && count($dssBoot['body']['presets']) === 1, 'DSS bootstrap returns HMAC token and normalized presets');
+
+$dssBadTok = tkt_dss_handle_api('POST', ['action' => 'audit'], ['keyword' => 'Tolak Angin'], 'bad.token', $pdo, $ipHashA, true, $mockTransport);
+tkt_assert($dssBadTok['status_code'] === 403, 'DSS rejects invalid HMAC security token');
+
+// Upstream 422 array detail guard (must not emit Array to string warning)
+$mockStatus = 422;
+$mockData = ['detail' => [['loc' => ['body', 'keyword'], 'msg' => 'Empty mentions returned']]];
+$dss422 = tkt_dss_handle_api('POST', ['action' => 'audit'], ['mode' => 'live', 'keyword' => 'BrandValid'], $freshTok, $pdo, $ipHashA, true, $mockTransport);
+tkt_assert($dss422['status_code'] === 422 && ($dss422['body']['error'] ?? '') === 'Empty mentions returned', 'DSS handles upstream FastAPI array detail cleanly without PHP warning');
+
+// Rate limit enforcement: 1st hit already consumed above -> remaining 7 hits pass -> 9th returns 429
+$mockStatus = 200;
+$mockData = ['keyword_tracked' => 'BrandValid', 'data' => []];
+$dssBurstOk = true;
+for ($i = 0; $i < 7; $i++) {
+    $resDss = tkt_dss_handle_api('POST', ['action' => 'audit'], ['mode' => 'live', 'keyword' => 'BrandValid'], $freshTok, $pdo, $ipHashA, true, $mockTransport);
+    if ($resDss['status_code'] !== 200) {
+        $dssBurstOk = false;
+    }
+}
+$dss9th = tkt_dss_handle_api('POST', ['action' => 'audit'], ['mode' => 'live', 'keyword' => 'BrandValid'], $freshTok, $pdo, $ipHashA, true, $mockTransport);
+tkt_assert($dssBurstOk === true && $dss9th['status_code'] === 429, 'DSS enforces 8 audits/15m rate limit and returns 429 on 9th request');
 
 // Clean up temp sqlite
 $pdo = null;

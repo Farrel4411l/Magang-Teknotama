@@ -174,6 +174,12 @@ async function main() {
   const rCfg = await fetch(`${baseUrl}/teknotools/config/tools.php`, { redirect: 'manual' });
   assert(rCfg.status === 403, 'config/tools.php returns 403');
 
+  const rDssSecret = await fetch(`${baseUrl}/teknotools/config/dss_secrets.php`, { redirect: 'manual' });
+  assert(rDssSecret.status === 403, 'config/dss_secrets.php returns 403');
+
+  const rDssEx = await fetch(`${baseUrl}/teknotools/config/dss_secrets.example.php`, { redirect: 'manual' });
+  assert(rDssEx.status === 403, 'config/dss_secrets.example.php returns 403');
+
   const rData = await fetch(`${baseUrl}/teknotools/data/teknotools.sqlite3`, { redirect: 'manual' });
   assert(rData.status === 403, 'data/ returns 403');
 
@@ -192,6 +198,8 @@ async function main() {
     '/teknotools/id/generator-password/',
     '/teknotools/id/cek-dns-ssl/',
     '/teknotools/id/buat-invoice-online/',
+    '/teknotools/id/strategi-pr-kol-ai/',
+    '/teknotools/en/ai-pr-kol-strategist/',
     '/teknotools/id/request-tool/',
     '/teknotools/id/kebijakan-privasi/',
     '/teknotools/en/about/'
@@ -369,7 +377,26 @@ async function main() {
   })()`);
   assert(invOk === true, 'Tool #7 adds dynamic item & has self-hosted jsPDF ready');
 
-  // 11. Request & Voting Board (loads seeds, toggles upvote, enforces XSS rejection, allows valid submit after 2.2s)
+  // 11. Tool #8 AI PR & KOL Strategist UI, Mode Switch, Validation & GTM check
+  await navigateAndWait(`${baseUrl}/teknotools/id/strategi-pr-kol-ai/`);
+  const dssOk = await cdp.eval(`(function(){
+    var root = document.getElementById('tkt-dss-tool');
+    if (!root) return false;
+    document.querySelector('[data-dss-mode="custom"]').click();
+    var customVisible = !document.getElementById('dss-custom-field').classList.contains('hidden');
+    document.getElementById('dss-custom-text').value = 'terlalu pendek';
+    document.getElementById('dss-submit-btn').click();
+    var customErrVisible = !document.getElementById('dss-error-box').classList.contains('hidden');
+    document.querySelector('[data-dss-mode="live"]').click();
+    document.getElementById('dss-keyword-input').value = 'a';
+    document.getElementById('dss-submit-btn').click();
+    var kwErrVisible = !document.getElementById('dss-error-box').classList.contains('hidden');
+    var dlEventSeen = (window.dataLayer || []).some(e => e.event === 'teknotools_tool_open');
+    return customVisible && customErrVisible && kwErrVisible && dlEventSeen;
+  })()`);
+  assert(dssOk === true, 'Tool #8 switches modes, validates VoC & keyword inputs, and fires GTM tool_open');
+
+  // 12. Request & Voting Board (loads seeds, toggles upvote, enforces XSS rejection, allows valid submit after 2.2s)
   await navigateAndWait(`${baseUrl}/teknotools/id/request-tool/`);
   await new Promise((r) => setTimeout(r, 2200));
   const reqOk = await cdp.eval(`(async function(){
