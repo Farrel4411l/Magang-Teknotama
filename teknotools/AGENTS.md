@@ -79,13 +79,16 @@ Sebelum mendesain UI, auth, atau skema SEO, pastikan kejelasan 4 poin ini:
 - Jika kelak layanan membutuhkan **API key atau rahasia backend**: simpan hanya di server (atau di luar Git lewat `.gitignore`), **DILARANG keras** menaruh API key di JavaScript frontend atau meng-commit file `.env` / secret ke Git.
 
 ### Langkah 3 — Standar Kualitas & Checklist Sebelum Commit / Request Deploy
+0. **Kepatuhan Tool Builder & Intake Kontributor:**
+   - Sebelum membuat atau menerima tool baru, patuhi kontrak pada **[TOOL_BUILDER_GUIDE.md](./TOOL_BUILDER_GUIDE.md)** (`Tool Registry`, bilingual `id`/`en`, `GTM-K8MSKHH7`, SEO JSON-LD, anti-upload server, & format `tool-handoff`).
+   - Jika menerima kontribusi via tautan GitHub anggota tim/AI lain, jalankan **SOP Intake** di **[GITHUB_INTAKE_SOP.md](./GITHUB_INTAKE_SOP.md)** serta audit otomatis `php scripts/intake-audit.php <path-to-cloned-repo>` di direktori terisolasi (`%TEMP%`) sebelum mengintegrasikan kode ke `teknotools/`.
 1. **PHP Quality & Safety:**
-   - Jalankan `php -l` pada seluruh file `.php` di `teknotools/` (nol error/warning pada PHP `8.3.37`; sebisa mungkin hindari sintaks yang mudah pecah dan tetap rapikan validasi input, CSRF, escaping XSS, serta anti-SSRF bila melakukan `curl`).
-   - Pastikan seluruh direktori sensitif (`data/`, `config/`, `includes/`, `secrets/`) tetap berada di balik proteksi HTTP `403` `teknotools/.htaccess`.
+   - Jalankan `php -l` pada seluruh file `.php` di `teknotools/` dan `php scripts/check-php83-compat.php` (nol error/warning pada PHP `8.3.37`, bebas sintaks `8.4`/`8.5`; rapikan validasi input, CSRF, escaping XSS, serta anti-SSRF bila melakukan `curl`).
+   - Pastikan seluruh direktori sensitif (`data/`, `config/`, `includes/`, `secrets/`, `views/`) tetap berada di balik proteksi HTTP `403` `teknotools/.htaccess`.
 2. **JS & Responsive UI Verification:**
    - Jalankan `node --check` untuk seluruh file `.js`.
    - Verifikasi tampilan di ukuran layar **`360x640`**, **`768x1024`**, dan **`1440x900`**: nol *horizontal overflow*, nol *console error*, dan menu mobile/desktop sinkron 1:1.
 3. **Dokumentasi Internal:**
-   - Perbarui `teknotools/README.md` (dan buat `teknotools/LOGS.md` bila rilis berjalan rutin) — file `*.md` diblokir HTTP `403` oleh `.htaccess` dan tetap dikecualikan dari upload produksi.
+   - Selalu perbarui `teknotools/README.md`, `teknotools/IMPLEMENTATION_PLAN.md`, dan `teknotools/LOGS.md` untuk setiap perubahan fitur/rilis — file `*.md` diblokir HTTP `403` oleh `.htaccess` dan tetap dikecualikan dari upload produksi.
 4. **Siapkan Deployment Manifest untuk Ops Agent:**
    - Setelah siap naik ke `https://teknotama.com/teknotools/`, serahkan **Deployment Manifest** sesuai protokol di `../AGENTS.md` agar Ops Agent mengunggah file dengan aman ke `/public_html/teknotools/`.

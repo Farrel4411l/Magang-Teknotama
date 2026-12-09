@@ -3,6 +3,8 @@
 Pusat utilitas web gratis, cepat, dan ramah privasi (*100% Tanpa Upload Server & Tanpa Batas Harian*) milik **PT Teknotama Prakarsa Mulia**.
 
 > **Dokumentasi Lengkap & SOP:**
+> - **[TOOL_BUILDER_GUIDE.md](./TOOL_BUILDER_GUIDE.md)** — **Tool Builder Manifest** wajib untuk anggota tim & AI Agent pembuat tool baru (kontrak registry, i18n, CSS/JS, `GTM-K8MSKHH7`, SEO, & format handoff).
+> - **[GITHUB_INTAKE_SOP.md](./GITHUB_INTAKE_SOP.md)** — **SOP Pengecekan & Porting Link GitHub** dari kontributor (pola repositori, *safety audit* via `scripts/intake-audit.php`, konversi ke PHP `8.3.37`/Static Export, & QA gate).
 > - **[IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md)** — Blueprint arsitektur bilingual, skema *Tool Registry*, *Architecture Decision Records* (`ADR-01` s.d. `ADR-06`), keamanan micro-API PHP 8.3, dan ruang lingkup Sprint.
 > - **[LOGS.md](./LOGS.md)** — Log kronologis pengembangan `v1.0.0`, hasil QA terukur, & *lessons learned*.
 > - **[AGENTS.md](./AGENTS.md)** — Profil server cPanel/LiteSpeed aktual (`ea-php83`), limitasi keras, & SOP Deployment Manifest.
@@ -52,6 +54,9 @@ php tests/unit/test_backend.php
 
 # 6. Automated Chrome Headless E2E & lintas viewport (360x640, 768x1024, 1440x900)
 node tests/e2e/run_e2e.mjs
+
+# 7. Audit kompatibilitas & keamanan repo GitHub eksternal dari kontributor
+php scripts/intake-audit.php <path-to-cloned-repo>
 ```
 
 ---
