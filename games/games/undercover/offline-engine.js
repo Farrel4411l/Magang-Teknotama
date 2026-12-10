@@ -476,6 +476,15 @@
     document.getElementById('mrWhiteGuessWaitingText').classList.add('hidden');
     const input = document.getElementById('inputMrWhiteGuess');
     input.value = '';
+    input.disabled = false;
+    input.readOnly = false;
+    input.onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        submitGuess();
+      }
+    };
+    setTimeout(() => { try { input.focus(); } catch {} }, 50);
 
     let remain = 20;
     const badge = document.getElementById('mrWhiteGuessTimerBadge');

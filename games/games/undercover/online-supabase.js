@@ -19,6 +19,7 @@
   let isStartingGame = false;
   let isSubmittingVote = false;
   let isSubmittingClue = false;
+  let isSubmittingMrWhiteGuess = false;
   let isReadySubmitting = false;
   let isLeavingRoom = false;
   let isMigratingHost = false;
@@ -33,11 +34,38 @@
   let wordRevealCountdownTimer = null;
   let mrWhiteCountdownTimer = null;
 
+  let lastWordRevealKey = null;
   let lastClueKey = null;
+  let lastDiscussionKey = null;
   let lastVotingKey = null;
+  let lastVoteResultKey = null;
+  let lastMrWhiteKey = null;
   let selectedVoteTargetId = null;
   let voteResultTransitionedAt = null;
   let gameOverCleanupRoom = null;
+
+  // Hitung deadline lokal agar perbedaan jam antar perangkat tidak menyebabkan fase ter-skip
+  function resolveLocalEndsAt(state, defaultDurationMs) {
+    const dur = Number(state && state.phase_duration_ms) || defaultDurationMs;
+    const endsAt = Number(state && state.phase_ends_at);
+    if (!Number.isFinite(endsAt)) return Date.now() + dur;
+    const rawRemain = endsAt - Date.now();
+    // Jika perbedaan jam membuat sisa waktu negatif/terlalu besar, anchor ke durasi fase
+    if (rawRemain <= 0 || rawRemain > dur + 5000) {
+      return Date.now() + dur;
+    }
+    return endsAt;
+  }
+
+  function isHostOrDesignatedFallback(state) {
+    if (isHost) return true;
+    if (!state || !Array.isArray(state.players)) return false;
+    const hostObj = state.players.find((p) => p.id === state.host_id || p.is_host);
+    const hostStale = !hostObj || (hostObj.disconnected && Date.now() - (hostObj.disconnected_at || 0) > 15000);
+    if (!hostStale) return false;
+    const fallback = state.players.find((p) => !p.disconnected);
+    return Boolean(fallback && fallback.id === myPlayerId);
+  }
 
   const SESSION_CACHE_KEY = 'teknogame_undercover_session';
 
@@ -209,6 +237,23 @@
   });
   window.addEventListener('pagehide', sendEmergencyDisconnectKeepalive);
   window.addEventListener('beforeunload', sendEmergencyDisconnectKeepalive);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && currentRoomCode && myPlayerId) {
+      unloadSignalSent = false;
+      const me = currentRoomData && currentRoomData.game_state && currentRoomData.game_state.players
+        ? currentRoomData.game_state.players.find((p) => p.id === myPlayerId)
+        : null;
+      if (me && me.disconnected && supabaseClient) {
+        updateRoomStateAtomically((freshState, st) => {
+          const p = freshState.players.find((x) => x.id === myPlayerId);
+          if (!p || !p.disconnected) return { abort: 'no_change' };
+          p.disconnected = false;
+          p.disconnected_at = null;
+          return { status: st, state: freshState };
+        });
+      }
+    }
+  });
 
   async function restoreSessionOnLoad() {
     const readFromWin = (win) => {
@@ -240,7 +285,7 @@
         .from('undercover_rooms')
         .select('*')
         .eq('room_code', session.room_code)
-        .single();
+        .maybeSingle();
 
       if (error || !room || !room.game_state || room.status === 'finished') {
         clearSessionCache();
@@ -290,7 +335,7 @@
           .from('undercover_rooms')
           .select('room_code, status, game_state, updated_at')
           .eq('room_code', currentRoomCode)
-          .single();
+          .maybeSingle();
         if (fetchErr || !freshRow) return { ok: false, reason: 'not_found' };
         baseRow = freshRow;
       }
@@ -346,7 +391,7 @@
 
       let code = generate6DigitCode();
       for (let i = 0; i < 5; i++) {
-        const { data } = await client.from('undercover_rooms').select('room_code').eq('room_code', code).single();
+        const { data } = await client.from('undercover_rooms').select('room_code').eq('room_code', code).maybeSingle();
         if (!data) break;
         code = generate6DigitCode();
       }
@@ -389,7 +434,7 @@
         .from('undercover_rooms')
         .insert([{ room_code: code, status: 'lobby', game_state: initialGameState, updated_at: new Date().toISOString() }])
         .select('*')
-        .single();
+        .maybeSingle();
 
       if (error) {
         window.UndercoverApp.showNotice('Gagal membuat room: ' + error.message, 'Gagal');
@@ -439,7 +484,7 @@
           .from('undercover_rooms')
           .select('*')
           .eq('room_code', roomCode)
-          .single();
+          .maybeSingle();
 
         if (error || !room) { errReason = `Room ${roomCode} tidak ditemukan.`; break; }
         if (room.status !== 'lobby') { errReason = `Permainan di room ${roomCode} sudah dimulai.`; break; }
@@ -639,7 +684,23 @@
         }
       })
       .on('broadcast', { event: 'room_chat' }, ({ payload }) => handleIncomingChat(payload))
-      .subscribe();
+      .subscribe(async (status) => {
+        if (status === 'SUBSCRIBED' && currentRoomCode === roomCode && supabaseClient) {
+          try {
+            const { data: latestRow } = await supabaseClient
+              .from('undercover_rooms')
+              .select('room_code, status, game_state, updated_at')
+              .eq('room_code', roomCode)
+              .maybeSingle();
+            if (latestRow && latestRow.game_state && currentRoomCode === roomCode) {
+              const prevTs = currentRoomData && currentRoomData.updated_at;
+              if (!prevTs || latestRow.updated_at !== prevTs) {
+                handleRoomStateSync(latestRow);
+              }
+            }
+          } catch {}
+        }
+      });
   }
 
   function migrateHostIfNeeded(state) {
@@ -740,10 +801,18 @@
   // ==========================================
   // LOBBY SCREEN
   // ==========================================
+  function clearPhaseRenderKeys() {
+    lastWordRevealKey = null;
+    lastClueKey = null;
+    lastDiscussionKey = null;
+    lastVotingKey = null;
+    lastVoteResultKey = null;
+    lastMrWhiteKey = null;
+  }
+
   function renderLobby(state) {
     clearAllTimers();
-    lastClueKey = null;
-    lastVotingKey = null;
+    clearPhaseRenderKeys();
     window.UndercoverApp.setHudSecretWord(null, false);
     window.UndercoverApp.switchScreen('screenOnlineLobby');
     window.UndercoverApp.setHudStatus(`LOBI: ${state.room_code}`);
@@ -937,7 +1006,9 @@
         s.speaker_idx = 0;
         s.clues = [];
         s.phase = 'word_reveal';
-        s.phase_ends_at = Date.now() + 15000;
+        s.phase_started_at = Date.now();
+        s.phase_duration_ms = 15000;
+        s.phase_ends_at = s.phase_started_at + s.phase_duration_ms;
         return { status: 'playing', state: s };
       });
     } finally {
@@ -949,11 +1020,28 @@
   // WORD REVEAL & CLUE PHASE
   // ==========================================
   function renderWordReveal(state) {
-    clearAllTimers();
-    window.UndercoverApp.switchScreen('screenWordReveal');
-    window.UndercoverApp.setHudStatus('DOSSIER RAHASIA');
     const me = state.players.find((p) => p.id === myPlayerId);
     if (me) window.UndercoverApp.setHudSecretWord(me.word, me.role === 'mr_white');
+
+    const btn = document.getElementById('btnConfirmWordReveal');
+    const notReady = state.players.filter((p) => !p.ready && !p.disconnected).length;
+    btn.disabled = Boolean(me && me.ready);
+    btn.textContent = (me && me.ready) ? `Menunggu Agen Lain (${notReady})...` : 'Saya Siap';
+    btn.onclick = async () => {
+      window.UndercoverAudio.play('click');
+      btn.disabled = true;
+      await syncReadyState(false);
+    };
+
+    const revealKey = `${state.round}:word_reveal:${state.phase_started_at || state.phase_ends_at || 1}`;
+    if (lastWordRevealKey === revealKey) return;
+    lastWordRevealKey = revealKey;
+
+    clearAllTimers();
+    clearPhaseRenderKeys();
+    lastWordRevealKey = revealKey;
+    window.UndercoverApp.switchScreen('screenWordReveal');
+    window.UndercoverApp.setHudStatus('DOSSIER RAHASIA');
 
     document.getElementById('wordRevealPlayerLabel').textContent = me ? me.name : 'Agen';
     const valEl = document.getElementById('wordRevealValue');
@@ -970,28 +1058,18 @@
 
     const timerBadge = document.getElementById('wordRevealTimerBadge');
     timerBadge.classList.remove('hidden');
-    const endsAt = state.phase_ends_at || (Date.now() + 15000);
+    const endsAt = resolveLocalEndsAt(state, 15000);
     const updateT = async () => {
       const remain = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
       timerBadge.textContent = `${remain}s`;
       if (remain <= 0) {
         clearInterval(wordRevealCountdownTimer);
         wordRevealCountdownTimer = null;
-        if ((me && !me.ready) || isHost) await syncReadyState(true);
+        if ((me && !me.ready) || isHostOrDesignatedFallback(state)) await syncReadyState(true);
       }
     };
     timerBadge.textContent = `${Math.max(0, Math.ceil((endsAt - Date.now()) / 1000))}s`;
     wordRevealCountdownTimer = setInterval(updateT, 1000);
-
-    const btn = document.getElementById('btnConfirmWordReveal');
-    const notReady = state.players.filter((p) => !p.ready && !p.disconnected).length;
-    btn.disabled = Boolean(me && me.ready);
-    btn.textContent = (me && me.ready) ? `Menunggu Agen Lain (${notReady})...` : 'Saya Siap';
-    btn.onclick = async () => {
-      window.UndercoverAudio.play('click');
-      btn.disabled = true;
-      await syncReadyState(false);
-    };
   }
 
   async function syncReadyState(forceTimeout) {
@@ -1001,8 +1079,12 @@
       await updateRoomStateAtomically((s, st) => {
         if (st !== 'playing' || s.phase !== 'word_reveal') return { abort: 'stale' };
         const me = s.players.find((p) => p.id === myPlayerId);
-        if (me) { me.ready = true; me.disconnected = false; }
-        const connected = s.players.filter((p) => !p.disconnected);
+        if (me) {
+          me.ready = true;
+          me.disconnected = false;
+          me.disconnected_at = null;
+        }
+        const connected = s.players.filter((p) => !(p.disconnected && Date.now() - (p.disconnected_at || 0) > 15000));
         const allReady = connected.length > 0 && connected.every((p) => p.ready);
         if (allReady || forceTimeout) {
           if (forceTimeout) cleanupGhostPlayers(s, true);
@@ -1010,7 +1092,9 @@
           s.speaker_idx = 0;
           s.clues = [];
           s.speaking_order = buildSpeakingOrder(s.players, s.round || 1);
-          s.phase_ends_at = Date.now() + 25000;
+          s.phase_started_at = Date.now();
+          s.phase_duration_ms = 25000;
+          s.phase_ends_at = s.phase_started_at + s.phase_duration_ms;
           return { status: st, state: s };
         }
         return { status: st, state: s };
@@ -1028,9 +1112,10 @@
     const speaker = state.players.find((p) => p.id === speakerId);
     const clueKey = `${state.round}:${state.speaker_idx}:${speakerId}:${(state.clues || []).length}`;
     if (lastClueKey === clueKey) return;
-    lastClueKey = clueKey;
 
     clearAllTimers();
+    clearPhaseRenderKeys();
+    lastClueKey = clueKey;
     window.UndercoverApp.switchScreen('screenCluePhase');
     window.UndercoverApp.setHudStatus(`RONDE ${state.round || 1}`);
     document.getElementById('clueRoundLabel').textContent = `Ronde ${state.round || 1} — Fase Petunjuk`;
@@ -1044,11 +1129,15 @@
     const inputBox = document.getElementById('clueInputBox');
     const inputEl = document.getElementById('inputClueText');
     const errEl = document.getElementById('clueValidationError');
+    const submitBtn = document.getElementById('btnSubmitClue');
     if (isMyTurn) {
       inputBox.classList.remove('hidden');
+      inputEl.disabled = false;
+      inputEl.readOnly = false;
       inputEl.value = '';
+      submitBtn.disabled = false;
       errEl.classList.add('hidden');
-      document.getElementById('btnSubmitClue').onclick = async () => {
+      const handleClueSubmit = async () => {
         const clue = (inputEl.value || '').trim();
         if (!clue) {
           errEl.textContent = 'Petunjuk tidak boleh kosong.';
@@ -1061,10 +1150,21 @@
           return;
         }
         errEl.classList.add('hidden');
-        await submitClueOnline(clue);
+        submitBtn.disabled = true;
+        await submitClueOnline(clue, speakerId);
+        submitBtn.disabled = false;
       };
+      submitBtn.onclick = handleClueSubmit;
+      inputEl.onkeydown = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleClueSubmit();
+        }
+      };
+      setTimeout(() => { try { inputEl.focus(); } catch {} }, 50);
     } else {
       inputBox.classList.add('hidden');
+      inputEl.onkeydown = null;
     }
 
     const board = document.getElementById('clueBoardList');
@@ -1078,22 +1178,24 @@
 
     const timerBadge = document.getElementById('clueTimerBadge');
     timerBadge.classList.remove('hidden');
-    const endsAt = state.phase_ends_at || (Date.now() + 25000);
+    const endsAt = resolveLocalEndsAt(state, 25000);
     const tick = async () => {
       const remain = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
       timerBadge.textContent = `${remain}s`;
       if (remain <= 0) {
         clearInterval(clueCountdownTimer);
         clueCountdownTimer = null;
-        if (isMyTurn || isHost) {
+        if (isMyTurn) {
           await submitClueOnline('[Waktu Habis]', speakerId);
+        } else if (isHostOrDesignatedFallback(state)) {
+          setTimeout(() => submitClueOnline('[Waktu Habis]', speakerId), 2000);
         }
       }
     };
     timerBadge.textContent = `${Math.max(0, Math.ceil((endsAt - Date.now()) / 1000))}s`;
     clueCountdownTimer = setInterval(tick, 1000);
 
-    if (isHost && (!speaker || !isPlayerAlive(speaker) || speaker.disconnected)) {
+    if (isHost && (!speaker || !isPlayerAlive(speaker) || (speaker.disconnected && Date.now() - (speaker.disconnected_at || 0) > 15000))) {
       setTimeout(() => submitClueOnline('[Terputus]', speakerId), 1500);
     }
   }
@@ -1104,6 +1206,8 @@
     try {
       await updateRoomStateAtomically((s, st) => {
         if (st !== 'playing' || s.phase !== 'clue') return { abort: 'stale' };
+        const me = s.players.find((p) => p.id === myPlayerId);
+        if (me) { me.disconnected = false; me.disconnected_at = null; }
         const currentSid = (s.speaking_order || [])[s.speaker_idx || 0];
         if (expectedSpeakerId && currentSid !== expectedSpeakerId) return { abort: 'speaker_changed' };
         const speaker = s.players.find((p) => p.id === currentSid);
@@ -1112,9 +1216,13 @@
         s.speaker_idx = (s.speaker_idx || 0) + 1;
         if (s.speaker_idx >= (s.speaking_order || []).length) {
           s.phase = 'discussion';
-          s.phase_ends_at = Date.now() + 90000;
+          s.phase_started_at = Date.now();
+          s.phase_duration_ms = 90000;
+          s.phase_ends_at = s.phase_started_at + s.phase_duration_ms;
         } else {
-          s.phase_ends_at = Date.now() + 25000;
+          s.phase_started_at = Date.now();
+          s.phase_duration_ms = 25000;
+          s.phase_ends_at = s.phase_started_at + s.phase_duration_ms;
         }
         return { status: st, state: s };
       });
@@ -1127,12 +1235,27 @@
   // DISCUSSION, VOTING (45s + 10s WARNING) & RESULT (6s)
   // ==========================================
   function renderDiscussionPhase(state) {
-    clearAllTimers();
-    lastClueKey = null;
-    window.UndercoverApp.switchScreen('screenDiscussion');
-    window.UndercoverApp.setHudStatus('DISKUSI');
     const me = state.players.find((p) => p.id === myPlayerId);
     if (me) window.UndercoverApp.setHudSecretWord(me.word, me.role === 'mr_white');
+
+    const btnSkip = document.getElementById('btnSkipToVoting');
+    btnSkip.disabled = !isHost;
+    btnSkip.textContent = isHost ? 'Lanjut ke Voting' : 'Menunggu Host ke Voting...';
+    btnSkip.onclick = async () => {
+      if (!isHost) return;
+      btnSkip.disabled = true;
+      window.UndercoverAudio.play('gavel');
+      await moveToVotingPhase();
+    };
+
+    const discKey = `${state.round}:discussion:${state.phase_started_at || state.phase_ends_at || 1}`;
+    if (lastDiscussionKey === discKey) return;
+
+    clearAllTimers();
+    clearPhaseRenderKeys();
+    lastDiscussionKey = discKey;
+    window.UndercoverApp.switchScreen('screenDiscussion');
+    window.UndercoverApp.setHudStatus('DISKUSI');
 
     const board = document.getElementById('discussionClueBoard');
     board.innerHTML = '';
@@ -1143,16 +1266,7 @@
       board.appendChild(row);
     });
 
-    const btnSkip = document.getElementById('btnSkipToVoting');
-    btnSkip.disabled = !isHost;
-    btnSkip.textContent = isHost ? 'Lanjut ke Voting' : 'Menunggu Host ke Voting...';
-    btnSkip.onclick = async () => {
-      if (!isHost) return;
-      window.UndercoverAudio.play('gavel');
-      await moveToVotingPhase();
-    };
-
-    const endsAt = state.phase_ends_at || (Date.now() + 90000);
+    const endsAt = resolveLocalEndsAt(state, 90000);
     const digits = document.getElementById('discussionTimerDigits');
     const tick = async () => {
       const remain = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
@@ -1162,7 +1276,7 @@
       if (remain <= 0) {
         clearInterval(discussionCountdownTimer);
         discussionCountdownTimer = null;
-        if (isHost) await moveToVotingPhase();
+        if (isHostOrDesignatedFallback(state)) await moveToVotingPhase();
       }
     };
     tick();
@@ -1173,32 +1287,89 @@
     await updateRoomStateAtomically((s, st) => {
       if (st !== 'playing' || s.phase !== 'discussion') return { abort: 'stale' };
       s.phase = 'voting';
-      s.phase_ends_at = Date.now() + 45000;
+      s.phase_started_at = Date.now();
+      s.phase_duration_ms = 45000;
+      s.phase_ends_at = s.phase_started_at + s.phase_duration_ms;
       s.players.forEach((p) => { p.vote = null; });
       return { status: st, state: s };
     });
   }
 
-  function renderVotingPhase(state) {
-    lastClueKey = null;
-    clearAllTimers();
-    window.UndercoverApp.switchScreen('screenVoting');
-    window.UndercoverApp.setHudStatus('VOTING');
+  function updateVotingDynamicUI(state, remainSec) {
     const me = state.players.find((p) => p.id === myPlayerId);
-    if (me) window.UndercoverApp.setHudSecretWord(me.word, me.role === 'mr_white');
-
     const hasVoted = Boolean(me && me.vote !== null && me.vote !== undefined);
     const alivePlayers = state.players.filter(isPlayerAlive);
     const pendingVoters = alivePlayers.filter((p) => p.vote === null || p.vote === undefined);
 
     const list = document.getElementById('votingTargetList');
+    if (list && (!isPlayerAlive(me) || hasVoted)) {
+      list.querySelectorAll('.target-card').forEach((c) => {
+        c.classList.add('disabled');
+        c.classList.remove('selected');
+        c.onclick = null;
+      });
+    }
+
+    const btn = document.getElementById('btnConfirmVote');
+    if (btn) {
+      if (!isPlayerAlive(me)) {
+        btn.textContent = 'Kamu Sudah Tereliminasi (Menonton)';
+        btn.disabled = true;
+      } else if (hasVoted) {
+        btn.textContent = `Suara Terkirim (Menunggu ${pendingVoters.length} agen...)`;
+        btn.disabled = true;
+      } else {
+        btn.textContent = 'Kirim Suara Voting';
+        btn.disabled = false;
+      }
+    }
+
+    const urgentBanner = document.getElementById('votingUrgentWarning');
+    const pendingNamesEl = document.getElementById('votingPendingNames');
+    if (urgentBanner && pendingNamesEl && typeof remainSec === 'number') {
+      if (remainSec <= 10 && remainSec > 0 && pendingVoters.length > 0) {
+        pendingNamesEl.textContent = pendingVoters.map((p) => p.name).join(', ');
+        urgentBanner.classList.remove('hidden');
+        urgentBanner.style.display = 'flex';
+      } else {
+        urgentBanner.classList.add('hidden');
+        urgentBanner.style.display = 'none';
+      }
+    }
+  }
+
+  function renderVotingPhase(state) {
+    const me = state.players.find((p) => p.id === myPlayerId);
+    if (me) window.UndercoverApp.setHudSecretWord(me.word, me.role === 'mr_white');
+
+    const votingKey = `${state.round}:voting:${state.phase_started_at || state.phase_ends_at || 1}`;
+    const isSameVotingRound = (lastVotingKey === votingKey);
+
+    if (isSameVotingRound) {
+      const digits = document.getElementById('votingTimerDigits');
+      const curRem = digits ? parseInt(digits.textContent, 10) : 45;
+      updateVotingDynamicUI(state, Number.isFinite(curRem) ? curRem : 45);
+      return;
+    }
+
+    clearAllTimers();
+    clearPhaseRenderKeys();
+    lastVotingKey = votingKey;
+    selectedVoteTargetId = null;
+
+    window.UndercoverApp.switchScreen('screenVoting');
+    window.UndercoverApp.setHudStatus('VOTING');
+
+    const hasVoted = Boolean(me && me.vote !== null && me.vote !== undefined);
+    const alivePlayers = state.players.filter(isPlayerAlive);
+
+    const list = document.getElementById('votingTargetList');
     list.innerHTML = '';
-    if (hasVoted || !isPlayerAlive(me)) selectedVoteTargetId = null;
 
     alivePlayers.forEach((p) => {
       const card = document.createElement('div');
       card.className = 'target-card' + ((!isPlayerAlive(me) || hasVoted) ? ' disabled' : '');
-      if (selectedVoteTargetId === p.id && !hasVoted) card.classList.add('selected');
+      card.dataset.playerId = p.id;
       card.innerHTML = `<span class="target-name">${p.name}</span><div class="target-radio-indicator"></div>`;
       if (isPlayerAlive(me) && !hasVoted) {
         card.onclick = () => {
@@ -1212,55 +1383,35 @@
     });
 
     const btn = document.getElementById('btnConfirmVote');
-    if (!isPlayerAlive(me)) {
-      btn.textContent = 'Kamu Sudah Tereliminasi (Menonton)';
-      btn.disabled = true;
-    } else if (hasVoted) {
-      btn.textContent = `Suara Terkirim (Menunggu ${pendingVoters.length} agen...)`;
-      btn.disabled = true;
-    } else {
-      btn.textContent = 'Kirim Suara Voting';
-      btn.disabled = false;
-      btn.onclick = async () => {
-        if (!selectedVoteTargetId) {
-          window.UndercoverApp.showNotice('Pilih 1 agen terlebih dahulu.', 'Pilih Target');
-          return;
-        }
-        window.UndercoverAudio.play('click');
-        await submitVoteOnline(selectedVoteTargetId);
-      };
-    }
-
-    const endsAt = state.phase_ends_at || (Date.now() + 45000);
-    const digits = document.getElementById('votingTimerDigits');
-    const urgentBanner = document.getElementById('votingUrgentWarning');
-    const pendingNamesEl = document.getElementById('votingPendingNames');
-
-    const updateUrgent = (remainSec) => {
-      if (!urgentBanner || !pendingNamesEl) return;
-      if (remainSec <= 10 && remainSec > 0 && pendingVoters.length > 0) {
-        pendingNamesEl.textContent = pendingVoters.map((p) => p.name).join(', ');
-        urgentBanner.classList.remove('hidden');
-        urgentBanner.style.display = 'flex';
-      } else {
-        urgentBanner.classList.add('hidden');
-        urgentBanner.style.display = 'none';
+    btn.onclick = async () => {
+      if (!selectedVoteTargetId) {
+        window.UndercoverApp.showNotice('Pilih 1 agen terlebih dahulu.', 'Pilih Target');
+        return;
       }
+      window.UndercoverAudio.play('click');
+      btn.disabled = true;
+      await submitVoteOnline(selectedVoteTargetId);
     };
+
+    const endsAt = resolveLocalEndsAt(state, 45000);
+    const digits = document.getElementById('votingTimerDigits');
 
     const tick = async () => {
       const remain = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
       if (digits) digits.textContent = `${remain}s`;
-      updateUrgent(remain);
+      const latestState = (currentRoomData && currentRoomData.game_state) || state;
+      updateVotingDynamicUI(latestState, remain);
       if (remain <= 0) {
         clearInterval(votingCountdownTimer);
         votingCountdownTimer = null;
-        await finalizeVotingOnTimeout(endsAt);
+        if (isHostOrDesignatedFallback(latestState)) {
+          await finalizeVotingOnTimeout(latestState.phase_started_at || latestState.phase_ends_at);
+        }
       }
     };
     const initRem = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
     if (digits) digits.textContent = `${initRem}s`;
-    updateUrgent(initRem);
+    updateVotingDynamicUI(state, initRem);
     votingCountdownTimer = setInterval(tick, 1000);
   }
 
@@ -1285,18 +1436,21 @@
       result_start_time: Date.now()
     };
     state.phase = 'vote_result';
+    state.phase_started_at = Date.now();
+    state.phase_duration_ms = 6000;
     state.phase_ends_at = null;
     return { status: 'playing', state };
   }
 
-  async function finalizeVotingOnTimeout(expectedEndsAt) {
+  async function finalizeVotingOnTimeout(expectedMarker) {
     if (isSubmittingVote) return;
     isSubmittingVote = true;
     try {
       await updateRoomStateAtomically((s, st) => {
         if (st !== 'playing' || s.phase !== 'voting') return { abort: 'not_voting' };
-        if (s.phase_ends_at && Date.now() < s.phase_ends_at - 500) return { abort: 'not_expired' };
-        if (expectedEndsAt && s.phase_ends_at && s.phase_ends_at !== expectedEndsAt) return { abort: 'mismatch' };
+        const marker = s.phase_started_at || s.phase_ends_at;
+        if (expectedMarker && marker && marker !== expectedMarker) return { abort: 'mismatch' };
+        if (isHost && s.phase_ends_at && Date.now() < s.phase_ends_at - 1000) return { abort: 'not_expired' };
         return resolveVotingState(s, s.players.filter(isPlayerAlive));
       });
     } finally {
@@ -1313,9 +1467,11 @@
         const me = s.players.find((p) => p.id === myPlayerId);
         const target = s.players.find((p) => p.id === targetId);
         if (!isPlayerAlive(me) || !isPlayerAlive(target)) return { abort: 'invalid' };
+        me.disconnected = false;
+        me.disconnected_at = null;
         if (me.vote === null || me.vote === undefined) me.vote = targetId;
         const alive = s.players.filter(isPlayerAlive);
-        const connected = alive.filter((p) => !p.disconnected);
+        const connected = alive.filter((p) => !(p.disconnected && Date.now() - (p.disconnected_at || 0) > 15000));
         if (connected.length > 0 && connected.every((p) => p.vote !== null && p.vote !== undefined)) {
           return resolveVotingState(s, alive);
         }
@@ -1327,10 +1483,15 @@
   }
 
   function renderVoteResultPhase(state) {
+    const res = state.last_vote_result || { counts: {}, eliminated: null, result_start_time: Date.now() };
+    const voteResKey = `${state.round}:vote_result:${res.result_start_time || 1}`;
+    if (lastVoteResultKey === voteResKey) return;
+
     clearAllTimers();
+    clearPhaseRenderKeys();
+    lastVoteResultKey = voteResKey;
     window.UndercoverApp.switchScreen('screenVoteResult');
     window.UndercoverApp.setHudStatus('HASIL VOTING');
-    const res = state.last_vote_result || { counts: {}, eliminated: null, result_start_time: Date.now() };
     const roleLabel = (r) => r === 'civilian' ? 'Civilian' : (r === 'undercover' ? 'Undercover' : 'Mr. White');
 
     document.getElementById('voteResultEliminatedText').textContent = res.eliminated
@@ -1352,18 +1513,19 @@
     btn.textContent = isHost ? 'Lanjut' : 'Menunggu Host...';
     btn.onclick = async () => { if (isHost) await proceedAfterVoteResult(); };
 
-    const startTime = res.result_start_time || Date.now();
+    const localStartTime = Date.now();
+    const transitionMarker = res.result_start_time || localStartTime;
     const digits = document.getElementById('voteResultTimerDigits');
     const bar = document.getElementById('voteResultProgressBar');
     voteResultCountdownTimer = setInterval(async () => {
-      const remainMs = Math.max(0, 6000 - (Date.now() - startTime));
+      const remainMs = Math.max(0, 6000 - (Date.now() - localStartTime));
       if (digits) digits.textContent = `${Math.ceil(remainMs / 1000)}s`;
       if (bar) bar.style.width = `${(remainMs / 6000) * 100}%`;
       if (remainMs <= 0) {
         clearInterval(voteResultCountdownTimer);
         voteResultCountdownTimer = null;
-        if (isHost && voteResultTransitionedAt !== startTime) {
-          voteResultTransitionedAt = startTime;
+        if (isHostOrDesignatedFallback(state) && voteResultTransitionedAt !== transitionMarker) {
+          voteResultTransitionedAt = transitionMarker;
           await proceedAfterVoteResult();
         }
       }
@@ -1380,7 +1542,9 @@
       if (elim && elim.role === 'mr_white') {
         s.phase = 'mr_white_guess';
         s.mr_white_pending = elim;
-        s.phase_ends_at = Date.now() + 20000;
+        s.phase_started_at = Date.now();
+        s.phase_duration_ms = 20000;
+        s.phase_ends_at = s.phase_started_at + s.phase_duration_ms;
         return { status: st, state: s };
       }
       if (checkOnlineWin(s)) {
@@ -1392,67 +1556,108 @@
       s.clues = [];
       s.speaker_idx = 0;
       s.speaking_order = buildSpeakingOrder(s.players, s.round);
-      s.phase_ends_at = Date.now() + 25000;
+      s.phase_started_at = Date.now();
+      s.phase_duration_ms = 25000;
+      s.phase_ends_at = s.phase_started_at + s.phase_duration_ms;
       return { status: 'playing', state: s };
     });
   }
 
   function renderMrWhiteGuessPhase(state) {
+    const pending = state.mr_white_pending || {};
+    const mwKey = `${state.round}:mr_white_guess:${pending.id || ''}:${state.phase_started_at || state.phase_ends_at || 1}`;
+    if (lastMrWhiteKey === mwKey) return;
+
     clearAllTimers();
+    clearPhaseRenderKeys();
+    lastMrWhiteKey = mwKey;
     window.UndercoverApp.switchScreen('screenMrWhiteGuess');
     window.UndercoverApp.setHudStatus('MR. WHITE');
-    const pending = state.mr_white_pending || {};
     const isMeMw = pending.id === myPlayerId;
     document.getElementById('mrWhiteGuessNameLabel').textContent = `Tebakan: ${pending.name || 'Mr. White'}`;
 
     const inputBox = document.getElementById('mrWhiteGuessInputBox');
     const waitText = document.getElementById('mrWhiteGuessWaitingText');
     const input = document.getElementById('inputMrWhiteGuess');
+    const btn = document.getElementById('btnSubmitMrWhiteGuess');
     input.value = '';
+    input.disabled = false;
+    input.readOnly = false;
+    btn.disabled = false;
+
     if (isMeMw) {
       inputBox.classList.remove('hidden');
+      inputBox.style.display = 'block';
       waitText.classList.add('hidden');
-      document.getElementById('btnSubmitMrWhiteGuess').onclick = () => submitMrWhiteGuess(input.value);
+      const doSubmit = () => submitMrWhiteGuess(input.value);
+      btn.onclick = doSubmit;
+      input.onkeydown = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          doSubmit();
+        }
+      };
+      setTimeout(() => { try { input.focus(); } catch {} }, 60);
     } else {
       inputBox.classList.add('hidden');
+      inputBox.style.display = 'none';
       waitText.classList.remove('hidden');
+      input.onkeydown = null;
     }
 
-    const endsAt = state.phase_ends_at || (Date.now() + 20000);
+    const endsAt = resolveLocalEndsAt(state, 20000);
     const badge = document.getElementById('mrWhiteGuessTimerBadge');
+    if (badge) badge.textContent = `${Math.max(0, Math.ceil((endsAt - Date.now()) / 1000))}s`;
     mrWhiteCountdownTimer = setInterval(async () => {
       const remain = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
       if (badge) badge.textContent = `${remain}s`;
       if (remain <= 0) {
         clearInterval(mrWhiteCountdownTimer);
         mrWhiteCountdownTimer = null;
-        if (isMeMw || isHost) await submitMrWhiteGuess(isMeMw ? input.value : '');
+        if (isMeMw) {
+          await submitMrWhiteGuess(input.value);
+        } else if (isHostOrDesignatedFallback(state)) {
+          setTimeout(() => submitMrWhiteGuess(''), 4000);
+        }
       }
     }, 1000);
   }
 
   async function submitMrWhiteGuess(guessRaw) {
-    await updateRoomStateAtomically((s, st) => {
-      if (st !== 'playing' || s.phase !== 'mr_white_guess') return { abort: 'stale' };
-      const guess = (guessRaw || '').trim().toLowerCase();
-      const target = (s.words && s.words.civilianWord || '').trim().toLowerCase();
-      if (guess && guess === target) {
-        s.winner = 'mr_white';
-        s.phase = 'finished';
-        return { status: 'finished', state: s };
-      }
-      if (checkOnlineWin(s)) {
-        s.phase = 'finished';
-        return { status: 'finished', state: s };
-      }
-      s.round = (s.round || 1) + 1;
-      s.phase = 'clue';
-      s.clues = [];
-      s.speaker_idx = 0;
-      s.speaking_order = buildSpeakingOrder(s.players, s.round);
-      s.phase_ends_at = Date.now() + 25000;
-      return { status: 'playing', state: s };
-    });
+    if (isSubmittingMrWhiteGuess || !currentRoomData) return;
+    isSubmittingMrWhiteGuess = true;
+    const btn = document.getElementById('btnSubmitMrWhiteGuess');
+    if (btn) btn.disabled = true;
+    try {
+      await updateRoomStateAtomically((s, st) => {
+        if (st !== 'playing' || s.phase !== 'mr_white_guess') return { abort: 'stale' };
+        const me = s.players.find((p) => p.id === myPlayerId);
+        if (me) { me.disconnected = false; me.disconnected_at = null; }
+        const guess = (guessRaw || '').trim().toLowerCase();
+        const target = (s.words && s.words.civilianWord || '').trim().toLowerCase();
+        if (guess && guess === target) {
+          s.winner = 'mr_white';
+          s.phase = 'finished';
+          return { status: 'finished', state: s };
+        }
+        if (checkOnlineWin(s)) {
+          s.phase = 'finished';
+          return { status: 'finished', state: s };
+        }
+        s.round = (s.round || 1) + 1;
+        s.phase = 'clue';
+        s.clues = [];
+        s.speaker_idx = 0;
+        s.speaking_order = buildSpeakingOrder(s.players, s.round);
+        s.phase_started_at = Date.now();
+        s.phase_duration_ms = 25000;
+        s.phase_ends_at = s.phase_started_at + s.phase_duration_ms;
+        return { status: 'playing', state: s };
+      });
+    } finally {
+      isSubmittingMrWhiteGuess = false;
+      if (btn) btn.disabled = false;
+    }
   }
 
   function checkOnlineWin(state) {
@@ -1533,7 +1738,7 @@
             .from('undercover_rooms')
             .select('room_code, status, game_state, updated_at')
             .eq('room_code', leavingCode)
-            .single();
+            .maybeSingle();
           if (freshRow && freshRow.game_state) {
             const s = freshRow.game_state;
             const idx = s.players.findIndex((p) => p.id === leavingId);
@@ -1574,8 +1779,7 @@
       isHost = false;
       hasHistoryGuard = false;
       unloadSignalSent = false;
-      lastClueKey = null;
-      lastVotingKey = null;
+      clearPhaseRenderKeys();
       chatMessages = [];
       chatUnreadCount = 0;
       isChatOpen = false;

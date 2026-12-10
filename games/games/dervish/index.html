@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex, follow" />
+    <link rel="canonical" href="https://teknotama.com/games/play/dervish" />
+    <title>Dervish</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='12' y='12' width='40' height='40' rx='6' fill='%234cc9f0' transform='rotate(12 32 32)'/%3E%3C/svg%3E"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="claude:viewport-fit-sides" content="cover" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+
+    <div id="menu">
+      <div class="bgfx">
+        <i></i><i></i><i></i>
+        <div
+          class="p p1"
+          style="
+            left: -3.75%;
+            top: -8.9%;
+            width: 36.25%;
+            height: 55.6%;
+            clip-path: polygon(0 40%, 100% 0, 75.9% 100%);
+          "
+        ></div>
+        <div
+          class="p p2"
+          style="
+            left: 40%;
+            top: -4.4%;
+            width: 33.75%;
+            height: 62.2%;
+            clip-path: polygon(0 0, 100% 35.7%, 22.2% 100%);
+          "
+        ></div>
+        <div
+          class="p p3"
+          style="
+            left: 62.5%;
+            top: 28.9%;
+            width: 41.25%;
+            height: 75.6%;
+            clip-path: polygon(0 23.5%, 100% 0, 87.9% 100%, 27.3% 82.4%);
+          "
+        ></div>
+        <div
+          class="p p4"
+          style="
+            left: -5%;
+            top: 52.2%;
+            width: 37.5%;
+            height: 56.7%;
+            clip-path: polygon(0 17.6%, 83.3% 0, 100% 92.2%, 6.7% 100%);
+          "
+        ></div>
+        <div
+          class="p p5"
+          style="
+            left: 32.5%;
+            top: 60%;
+            width: 23.75%;
+            height: 40%;
+            clip-path: polygon(0 27.8%, 100% 0, 78.9% 100%);
+          "
+        ></div>
+        <div
+          class="p p6"
+          style="
+            left: 77.5%;
+            top: -6.7%;
+            width: 26.25%;
+            height: 40%;
+            clip-path: polygon(0 0, 100% 5.6%, 90.5% 100%);
+          "
+        ></div>
+        <div class="whirl" aria-hidden="true">
+          <div class="ring1"></div>
+          <div class="ring2"></div>
+          <div class="orbit o1"><b class="os sq"></b></div>
+          <div class="orbit o2"><b class="os tri"></b></div>
+          <div class="orbit o3"><b class="os dot"></b></div>
+          <div class="orbit o4"><b class="os pent"></b></div>
+        </div>
+      </div>
+      <div class="screen" id="title">
+        <h1 aria-label="DERVISH" class="logo">
+          <svg viewBox="0 0 640 150" role="img" aria-hidden="true">
+            <defs>
+              <linearGradient
+                id="dvg"
+                gradientUnits="userSpaceOnUse"
+                x1="0"
+                y1="0"
+                x2="640"
+                y2="150"
+              >
+                <stop offset="0" stop-color="#ffffff" />
+                <stop offset=".38" stop-color="#9ff0ff" />
+                <stop offset=".78" stop-color="#4cc9f0" />
+                <stop offset="1" stop-color="#8f8cff" />
+              </linearGradient>
+            </defs>
+            <g
+              class="strokes"
+              fill="none"
+              stroke="url(#dvg)"
+              stroke-width="15"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path
+                pathLength="1"
+                style="--i: 0"
+                d="M14 22 H50 A46 46 0 0 1 50 128 H14 Z"
+              />
+              <path
+                pathLength="1"
+                style="--i: 1"
+                d="M176 22 H122 V128 H176 M122 75 H164"
+              />
+              <path
+                pathLength="1"
+                style="--i: 2"
+                d="M212 128 V22 H246 A27 27 0 0 1 246 76 H212 M240 76 L276 128"
+              />
+              <path
+                pathLength="1"
+                style="--i: 3"
+                d="M300 22 L343 128 L386 22"
+              />
+              <path pathLength="1" style="--i: 4" d="M420 52 V128" />
+              <path
+                pathLength="1"
+                style="--i: 5"
+                d="M514 44 C508 14 452 16 452 48 C452 84 514 70 514 108 C514 140 458 142 448 110"
+              />
+              <path
+                pathLength="1"
+                style="--i: 6"
+                d="M552 22 V128 M618 22 V128 M552 75 H618"
+              />
+            </g>
+            <g class="spinner" transform="translate(420 24)">
+              <rect
+                x="-10"
+                y="-10"
+                width="20"
+                height="20"
+                rx="3"
+                fill="#ffd166"
+              />
+            </g>
+            <path
+              class="vtip"
+              d="M326 22 H360 L343 62 Z"
+              fill="#ff5d9e"
+              opacity=".0"
+            />
+          </svg>
+        </h1>
+        <div class="menu-list">
+          <button class="btn main" id="bResume" hidden>Resume</button>
+          <button class="btn main" id="bPlay">Play</button>
+          <button class="btn" id="bOptions">Settings</button>
+          <button class="btn" id="bExit">Exit</button>
+        </div>
+      </div>
+      <canvas id="tball" hidden></canvas>
+      <div class="dvbar" aria-hidden="true">
+        <span class="dvico"></span><span class="dvname">Dervish</span
+        ><span class="dvhint"
+          ><kbd>W S</kbd> select <kbd>Enter</kbd> accept
+          <kbd>Esc</kbd> back</span
+        >
+      </div>
+      <div class="screen" id="play" hidden>
+        <div class="label">Play</div>
+        <div class="pstack">
+          <div class="prow" id="rowSingle">
+            <button class="pbar" id="bSingle" style="--c: #4cc9f0">
+              <small>Solo</small><b>Single player</b
+              ><span class="d">Bots, or a run of your own.</span
+              ><span class="chev">&rsaquo;</span>
+            </button>
+            <div class="pext">
+              <div class="pin">
+                <button class="mcard" id="bDM" style="--c: #ff6b6b">
+                  <small>Mode 01</small><b>Deathmatch</b
+                  ><span class="d"
+                    >5 bots, everyone respawns. 5 minutes, most kills
+                    wins.</span
+                  >
+                </button>
+                <button class="mcard" id="bBR" style="--c: #ffb347">
+                  <small>Mode 02</small><b>Battle Royale</b
+                  ><span class="d"
+                    >10 fighters, no respawns, a shrinking zone.</span
+                  >
+                </button>
+                <button class="mcard" id="bRogue" style="--c: #c77dff">
+                  <small>Mode 03</small><b>Roguelite</b
+                  ><span class="d"
+                    >Clear rooms, loot relics, descend. Essence carries
+                    over.</span
+                  >
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="prow" id="rowMulti">
+            <button class="pbar" id="bMulti" style="--c: #c77dff">
+              <small>Online</small><b>Multiplayer</b
+              ><span class="d">Play with friends on a server.</span
+              ><span class="chev">&rsaquo;</span>
+            </button>
+            <div class="pext">
+              <div class="pin">
+                <button class="mcard soon" id="bMp1" style="--c: #7b8cff">
+                  <small>Mode 01</small><b>Quick match</b
+                  ><span class="d">Jump into a lobby.</span
+                  ><em class="tag">Soon</em>
+                </button>
+                <button class="mcard soon" id="bMp2" style="--c: #4cc9f0">
+                  <small>Mode 02</small><b>Private room</b
+                  ><span class="d">Invite friends with a code.</span
+                  ><em class="tag">Soon</em>
+                </button>
+                <button class="mcard soon" id="bMp3" style="--c: #ff5d9e">
+                  <small>Mode 03</small><b>Ranked</b
+                  ><span class="d">Climb the ladder.</span
+                  ><em class="tag">Soon</em>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn" id="bPlayBack">Back</button>
+        </div>
+      </div>
+      <div class="screen" id="single" hidden>
+        <button id="bSingleBack" hidden></button>
+      </div>
+      <div class="screen" id="multi" hidden>
+        <div class="label">Multiplayer</div>
+        <p class="info">
+          Multiplayer needs a game server, and this build isn't connected to one
+          yet. Single player is under Play.
+        </p>
+        <div class="actions">
+          <button class="btn" id="bMultiBack">Back</button>
+        </div>
+      </div>
+      <div class="screen" id="rogue" hidden>
+        <div class="rg-top">
+          <div class="label">Roguelite</div>
+          <div class="rg-head">
+            <span class="rg-ess"
+              ><img
+                class="ico"
+                src=""
+                data-ico="essence"
+                alt=""
+                style="
+                  width: 18px;
+                  height: 18px;
+                  vertical-align: -4px;
+                  margin-right: 4px;
+                "
+              /><b id="rgEss">0</b></span
+            ><span id="rgStats"></span>
+          </div>
+        </div>
+        <div class="rg-left">
+          <div class="label">Class</div>
+          <div class="wcar">
+            <button class="warr" id="wPrev">&lsaquo;</button>
+            <div class="wstage" id="rgCls"></div>
+            <button class="warr" id="wNext">&rsaquo;</button>
+          </div>
+          <div class="clsinfo" id="clsInfo"></div>
+          <div class="skmini">
+            <div class="skcol">
+              <div class="label">Skill &middot; Q</div>
+              <div class="skgrid" id="skGrid"></div>
+            </div>
+          </div>
+          <div class="skinfo" id="skInfo"></div>
+        </div>
+        <div class="rg-right">
+          <canvas id="rgHero"></canvas>
+          <div class="rgname" id="rgHeroName"></div>
+        </div>
+        <div class="rg-foot">
+          <button class="btn" id="rgBack">Back</button
+          ><button class="btn go" id="rgGo">Descend</button>
+        </div>
+      </div>
+      <div class="screen" id="setup" hidden>
+        <div class="label">Mode</div>
+        <div class="row" id="modes"></div>
+        <div class="label">Primary</div>
+        <div class="row" id="loads"></div>
+        <div class="label">Secondary</div>
+        <div class="row" id="sides"></div>
+        <p class="info" id="info"></p>
+        <div class="actions">
+          <button class="btn" id="bBack">Back</button>
+          <button class="btn go" id="start">Fight</button>
+        </div>
+      </div>
+      <div class="screen" id="options" hidden>
+        <div class="label">Settings</div>
+        <div
+          class="row"
+          style="
+            flex-direction: column;
+            align-items: stretch;
+            gap: 10px;
+            min-width: 260px;
+          "
+        >
+          <button class="btn" id="bSetAudio">Audio &amp; Music</button>
+          <button class="btn" id="bControls">Controls</button>
+          <button class="btn" id="bSetGame">Gameplay</button>
+        </div>
+        <div class="actions">
+          <button class="btn" id="bOptBack">Back</button>
+        </div>
+      </div>
+      <div class="screen" id="audio" hidden>
+        <div class="label">Audio &amp; Music</div>
+        <label class="opt"
+          >Master <input id="oMaster" type="range" min="0" max="100" /><output
+            id="vMaster"
+          ></output
+        ></label>
+        <label class="opt"
+          >Music <input id="oMusic" type="range" min="0" max="100" /><output
+            id="vMusic"
+          ></output
+        ></label>
+        <label class="opt"
+          >SFX <input id="oSfx" type="range" min="0" max="100" /><output
+            id="vSfx"
+          ></output
+        ></label>
+        <label class="optchk"><input id="oMute" type="checkbox" /> Mute</label>
+        <div class="actions">
+          <button class="btn" id="bAudBack">Back</button>
+        </div>
+      </div>
+      <div class="screen" id="gameplay" hidden>
+        <div class="label" id="gLabel">Gameplay</div>
+        <label class="opt"
+          ><span data-g="sens">Mouse sensitivity</span>
+          <input id="oSens" type="range" min="30" max="250" /><output
+            id="vSens"
+          ></output
+        ></label>
+        <label class="opt"
+          ><span data-g="lead">Camera lead (aim)</span>
+          <input id="oLead" type="range" min="0" max="200" /><output
+            id="vLead"
+          ></output
+        ></label>
+        <label class="opt"
+          ><span data-g="shake">Screen shake</span>
+          <input id="oShake" type="range" min="0" max="100" /><output
+            id="vShake"
+          ></output
+        ></label>
+        <label class="optchk"
+          ><input id="oTrails" type="checkbox" />
+          <span data-g="trails">Slide trails &amp; skid marks</span></label
+        >
+        <label class="optchk"
+          ><input id="oTogSprint" type="checkbox" />
+          <span data-g="tog">Toggle sprint (tap Shift to switch)</span></label
+        >
+        <label class="optchk"
+          ><input id="oHints" type="checkbox" />
+          <span data-g="hints">Hints &amp; tutorial</span></label
+        >
+        <div class="info" id="gInfo" data-g="info">
+          Kill fighters to refill your ammo. Cover blocks bullets. Hits in a row
+          build a combo of up to +50% damage. Hold right-click or Z to aim down
+          sights.
+        </div>
+        <div class="actions">
+          <button class="btn" id="bLang">Language</button
+          ><button class="btn" id="bTutReplay">Replay tutorial</button
+          ><button class="btn" id="bOptReset">Reset</button
+          ><button class="btn" id="bGameBack">Back</button>
+        </div>
+      </div>
+      <div class="screen" id="controls" hidden>
+        <div class="label">Controls</div>
+        <div class="ctl">
+          <div class="ctlcol">
+            <h3>Keyboard &amp; mouse</h3>
+            <p><kbd>WASD</kbd> move</p>
+            <p><kbd>Mouse</kbd> aim</p>
+            <p><kbd>Left-click</kbd> / <kbd>L</kbd> shoot</p>
+            <p><kbd>Hold right-click</kbd> / <kbd>Z</kbd> aim down sights</p>
+            <p><kbd>F</kbd> melee</p>
+            <p><kbd>1</kbd> primary &nbsp; <kbd>2</kbd> secondary</p>
+            <p><kbd>Q</kbd> <kbd>E</kbd> <kbd>C</kbd> abilities</p>
+            <p><kbd>R</kbd> reload</p>
+            <p><kbd>Shift</kbd> sprint</p>
+            <p><kbd>Space</kbd> / <kbd>K</kbd> slide</p>
+            <p>
+              <kbd>Tab</kbd> (hold) leaderboard &nbsp; <kbd>Scroll</kbd> camera
+              distance
+            </p>
+            <p>
+              Roguelite: click or <kbd>J</kbd> attack, <kbd>Q</kbd> skill,
+              <kbd>E</kbd> interact
+            </p>
+            <p>
+              <kbd>Esc</kbd> menu &nbsp; <kbd>M</kbd> mute &nbsp;
+              <kbd>G</kbd> fullscreen
+            </p>
+            <p><kbd>Tab</kbd> (hold) items &amp; stats in the Roguelite</p>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn" id="bCtlBack">Back</button>
+        </div>
+      </div>
+      <div class="screen" id="bye" hidden>
+        <h1 style="font-size: clamp(32px, 8vw, 64px); letter-spacing: 0.2em">
+          Bye
+        </h1>
+        <p class="info">Thanks for playing. You can close this tab.</p>
+        <button class="btn" id="bBye">Back</button>
+      </div>
+    </div>
+
+    <div id="boot"><i></i></div>
+    <div id="intro">
+      <div class="flash"></div>
+      <div class="ring"></div>
+      <div class="ring r2"></div>
+      <div class="il">
+        <svg viewBox="0 0 640 150" role="img" aria-hidden="true">
+          <defs>
+            <linearGradient
+              id="dvg2"
+              gradientUnits="userSpaceOnUse"
+              x1="0"
+              y1="0"
+              x2="640"
+              y2="150"
+            >
+              <stop offset="0" stop-color="#ffffff" />
+              <stop offset=".38" stop-color="#9ff0ff" />
+              <stop offset=".78" stop-color="#4cc9f0" />
+              <stop offset="1" stop-color="#8f8cff" />
+            </linearGradient>
+          </defs>
+          <g
+            class="strokes"
+            fill="none"
+            stroke="url(#dvg2)"
+            stroke-width="15"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              pathLength="1"
+              style="--i: 0"
+              d="M14 22 H50 A46 46 0 0 1 50 128 H14 Z"
+            />
+            <path
+              pathLength="1"
+              style="--i: 1"
+              d="M176 22 H122 V128 H176 M122 75 H164"
+            />
+            <path
+              pathLength="1"
+              style="--i: 2"
+              d="M212 128 V22 H246 A27 27 0 0 1 246 76 H212 M240 76 L276 128"
+            />
+            <path pathLength="1" style="--i: 3" d="M300 22 L343 128 L386 22" />
+            <path pathLength="1" style="--i: 4" d="M420 52 V128" />
+            <path
+              pathLength="1"
+              style="--i: 5"
+              d="M514 44 C508 14 452 16 452 48 C452 84 514 70 514 108 C514 140 458 142 448 110"
+            />
+            <path
+              pathLength="1"
+              style="--i: 6"
+              d="M552 22 V128 M618 22 V128 M552 75 H618"
+            />
+          </g>
+          <g class="spinner" transform="translate(420 24)">
+            <rect
+              x="-10"
+              y="-10"
+              width="20"
+              height="20"
+              rx="3"
+              fill="#ffd166"
+            />
+          </g>
+          <path
+            class="vtip"
+            d="M326 22 H360 L343 62 Z"
+            fill="#ff5d9e"
+            opacity=".0"
+          />
+        </svg>
+      </div>
+      <div class="iskip">click to skip</div>
+    </div>
+    <button id="fsBtn">⛶</button>
+
+    <script src="game-1.js"></script>
+    <script src="game-2.js"></script>
+
+    <script src="game-3.js"></script>
+
+    <script src="game-4.js"></script>
+  </body>
+</html>
