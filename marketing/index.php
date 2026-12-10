@@ -226,7 +226,7 @@ $esc = function ($val) {
 
                 <div class="grid lg:grid-cols-12 gap-6">
                     <!-- Left: Follow-Up Radar & Executive Field Updates -->
-                    <div class="lg:col-span-7 space-y-5">
+                    <div class="lg:col-span-7 min-w-0 space-y-5">
                         <div class="tkt-card rounded-2xl p-5 space-y-4">
                             <div class="flex items-center justify-between gap-2">
                                 <div>
@@ -252,7 +252,7 @@ $esc = function ($val) {
                     </div>
 
                     <!-- Export & Health -->
-                    <div class="lg:col-span-5 space-y-5">
+                    <div class="lg:col-span-5 min-w-0 space-y-5">
                         <div class="tkt-card rounded-2xl p-5 space-y-3">
                             <div class="flex items-center justify-between gap-2">
                                 <h2 class="text-sm font-extrabold text-slate-950">Ekspor Laporan Excel &amp; PDF Manajemen</h2>
@@ -500,7 +500,7 @@ $esc = function ($val) {
             <section id="view-pricing" class="portal-view hidden space-y-6">
                 <div class="grid lg:grid-cols-12 gap-6 items-start">
                     <!-- Editable Pricing Table -->
-                    <div class="lg:col-span-7 tkt-card rounded-2xl p-5 space-y-4">
+                    <div class="lg:col-span-7 min-w-0 tkt-card rounded-2xl p-5 space-y-4">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div>
                                 <h2 class="text-sm font-extrabold text-slate-950">Master Harga Internal</h2>
@@ -531,7 +531,7 @@ $esc = function ($val) {
                     </div>
 
                     <!-- Dynamic Sales Quick Estimator -->
-                    <div class="lg:col-span-5 bg-[#090d16] text-white rounded-2xl p-5 space-y-4 border border-slate-800">
+                    <div class="lg:col-span-5 min-w-0 bg-[#090d16] text-white rounded-2xl p-5 space-y-4 border border-slate-800">
                         <div>
                             <span class="text-[10px] font-bold uppercase tracking-widest text-red-400">Sales Internal Tool</span>
                             <h2 class="text-sm font-extrabold mt-0.5">Kalkulator Rentang Estimasi Cepat</h2>
@@ -556,7 +556,7 @@ $esc = function ($val) {
             <!-- VIEW 5: AI CASE STUDY & PROPOSAL GENERATOR -->
             <section id="view-casestudy" class="portal-view hidden space-y-6">
                 <div class="grid lg:grid-cols-12 gap-6 items-start">
-                    <form id="casestudy-form" class="lg:col-span-5 tkt-card rounded-2xl p-5 space-y-3.5 no-print">
+                    <form id="casestudy-form" class="lg:col-span-5 min-w-0 tkt-card rounded-2xl p-5 space-y-3.5 no-print">
                         <div>
                             <h2 class="text-sm font-extrabold text-slate-950">Form Proyek Selesai (3 Menit)</h2>
                             <p class="text-xs text-slate-500">Ubah catatan lapangan menjadi Draf Artikel Studi Kasus SEO + Outline Proposal B2B.</p>
@@ -588,7 +588,7 @@ $esc = function ($val) {
                         </button>
                     </form>
 
-                    <div class="lg:col-span-7 space-y-4 print-area">
+                    <div class="lg:col-span-7 min-w-0 space-y-4 print-area">
                         <div class="tkt-card rounded-2xl p-5 space-y-4">
                             <div class="flex flex-wrap items-center justify-between gap-2 no-print">
                                 <h2 class="text-sm font-extrabold text-slate-950">Hasil Draf &amp; Arsip Studi Kasus</h2>
@@ -607,7 +607,7 @@ $esc = function ($val) {
             <section id="view-settings" class="portal-view hidden space-y-6">
                 <div class="grid lg:grid-cols-12 gap-6 items-start">
                     <!-- Admin IT Only: Business Profile & Technical Integrations -->
-                    <div id="settings-admin-col" class="lg:col-span-6 space-y-6">
+                    <div id="settings-admin-col" class="lg:col-span-6 min-w-0 space-y-6">
                         <form id="business-profile-form" class="tkt-card rounded-2xl p-5 space-y-3.5">
                             <div>
                                 <span class="text-[10px] font-bold uppercase tracking-wider text-[#d9141d]">Modular White-Label Config</span>
@@ -689,7 +689,7 @@ $esc = function ($val) {
                     </div>
 
                     <!-- Main Settings Column: Account Security, Team Management, Trash Bin, SOP & Admin Logs -->
-                    <div id="settings-main-col" class="lg:col-span-6 space-y-6">
+                    <div id="settings-main-col" class="lg:col-span-6 min-w-0 space-y-6">
                         <!-- Account Security & Recovery Email (All Logged-In Users) -->
                         <div id="account-security-card" class="tkt-card rounded-2xl p-5 space-y-3">
                             <div>
@@ -788,23 +788,23 @@ $esc = function ($val) {
             <!-- VIEW 7: CARI TARGET KLIEN & RADAR BERITA B2B -->
             <section id="view-research" class="portal-view hidden space-y-5">
                 <div class="rounded-2xl bg-slate-950 text-slate-100 border border-slate-800 p-4 grid md:grid-cols-3 gap-3 text-xs">
-                    <div class="flex items-start gap-2.5">
+                    <div class="flex items-start gap-2.5 min-w-0">
                         <span class="w-5 h-5 rounded-full bg-[#d9141d] text-white font-extrabold text-[11px] flex items-center justify-center flex-shrink-0 mt-0.5">1</span>
-                        <div>
+                        <div class="min-w-0">
                             <strong class="block text-white">Cari &amp; Analisa Website</strong>
                             <span class="text-slate-300 text-[11px]">Masukkan nama + website resmi perusahaan target di bawah untuk mengambil email, telepon, &amp; kebutuhan IT-nya.</span>
                         </div>
                     </div>
-                    <div class="flex items-start gap-2.5">
+                    <div class="flex items-start gap-2.5 min-w-0">
                         <span class="w-5 h-5 rounded-full bg-amber-500 text-slate-950 font-extrabold text-[11px] flex items-center justify-center flex-shrink-0 mt-0.5">2</span>
-                        <div>
+                        <div class="min-w-0">
                             <strong class="block text-white">Lengkapi Website Bila Dari Berita</strong>
                             <span class="text-slate-300 text-[11px]">Jika kandidat muncul dari berita, klik <em>Cari Website di Google</em> di panel kanan, tempel URL-nya, lalu cek website.</span>
                         </div>
                     </div>
-                    <div class="flex items-start gap-2.5">
+                    <div class="flex items-start gap-2.5 min-w-0">
                         <span class="w-5 h-5 rounded-full bg-emerald-500 text-slate-950 font-extrabold text-[11px] flex items-center justify-center flex-shrink-0 mt-0.5">3</span>
-                        <div>
+                        <div class="min-w-0">
                             <strong class="block text-white">Pilih Langkah Lanjut</strong>
                             <span class="text-slate-300 text-[11px]"><strong>Buat Draf Email Perkenalan</strong> untuk sapaan awal, atau <strong>Pindahkan ke Pipeline &amp; Site</strong> jika siap ditindaklanjuti.</span>
                         </div>
@@ -813,7 +813,7 @@ $esc = function ($val) {
 
                 <div class="grid lg:grid-cols-12 gap-6 items-start">
                     <!-- Left: Analisa Website / Batch Opsional / Radar Berita -->
-                    <div class="lg:col-span-5 space-y-4">
+                    <div class="lg:col-span-5 min-w-0 space-y-4">
                         <form id="research-form" class="tkt-card rounded-2xl p-5 space-y-3.5">
                             <div>
                                 <span class="text-[10px] font-bold uppercase tracking-wider text-[#d9141d]">Langkah 1 &bull; Analisa Calon Klien</span>
@@ -866,9 +866,9 @@ $esc = function ($val) {
                                 </summary>
                                 <div class="mt-3 space-y-3">
                                     <form id="rss-feed-form" class="space-y-2.5">
-                                        <div class="grid grid-cols-2 gap-2">
-                                            <input id="rss-label" type="text" placeholder="Label (mis: Google Alert Pabrik)" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                                            <input id="rss-url" type="url" required placeholder="https://www.google.co.id/alerts/feeds/..." class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                            <input id="rss-label" type="text" placeholder="Label (mis: Google Alert Pabrik)" class="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                            <input id="rss-url" type="url" required placeholder="https://www.google.co.id/alerts/feeds/..." class="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                                         </div>
                                         <input id="rss-keywords" type="text" placeholder="Kata kunci (pisah koma, opsional)" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                                         <button type="submit" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">+ Tambah Sumber Radar</button>
@@ -895,23 +895,23 @@ $esc = function ($val) {
                     </div>
 
                     <!-- Right: Research Results & Market Signals Feed -->
-                    <div class="lg:col-span-7 space-y-5">
-                        <div id="research-detail-card" class="tkt-card rounded-2xl p-5 space-y-4">
+                    <div class="lg:col-span-7 min-w-0 space-y-5">
+                        <div id="research-detail-card" class="tkt-card rounded-2xl p-5 space-y-4 min-w-0">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <h2 class="text-sm font-extrabold text-slate-950">Hasil Analisa &amp; Kontak Perusahaan</h2>
                                 <div class="flex items-center gap-2">
                                     <a href="./api.php?action=export_csv&module=research" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-800">Ekspor Riset CSV</a>
                                 </div>
                             </div>
-                            <div id="research-detail-body" class="text-xs text-slate-500">
+                            <div id="research-detail-body" class="text-xs text-slate-500 min-w-0">
                                 Pilih perusahaan dari daftar di bawah atau masukkan Nama + Website perusahaan di panel kiri untuk melihat skor kecocokan, kontak publik, dan kebutuhan IT-nya.
                             </div>
                         </div>
 
-                        <div class="tkt-card rounded-2xl p-5 space-y-3">
-                            <div class="flex items-center justify-between gap-2">
+                        <div class="tkt-card rounded-2xl p-5 space-y-3 min-w-0">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
                                 <h3 class="text-sm font-extrabold text-slate-950">Daftar Calon Klien Diriset</h3>
-                                <input id="research-search" type="search" placeholder="Cari perusahaan / industri..." class="w-48 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                <input id="research-search" type="search" placeholder="Cari perusahaan / industri..." class="w-full sm:w-48 min-w-0 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                             </div>
                             <div id="research-accounts-list" class="space-y-2.5 max-h-80 overflow-y-auto tkt-scroll"></div>
                         </div>
@@ -950,7 +950,7 @@ $esc = function ($val) {
 
                 <div class="grid lg:grid-cols-12 gap-6 items-start">
                     <!-- Funnel Stages Bar Visualization -->
-                    <div class="lg:col-span-7 tkt-card rounded-2xl p-5 space-y-4">
+                    <div class="lg:col-span-7 min-w-0 tkt-card rounded-2xl p-5 space-y-4">
                         <div>
                             <h2 class="text-sm font-extrabold text-slate-950">Alur Konversi Klien (Prospek &rarr; Survey &rarr; Deal)</h2>
                             <p class="text-xs text-slate-500">Dihitung otomatis dari data Cari Target Klien, Kirim Email Prospek, dan Pipeline &amp; Site.</p>
@@ -970,7 +970,7 @@ $esc = function ($val) {
                     </div>
 
                     <!-- Top-of-Funnel Traffic Input + AI Funnel Coach -->
-                    <div class="lg:col-span-5 space-y-5">
+                    <div class="lg:col-span-5 min-w-0 space-y-5">
                         <form id="funnel-traffic-form" class="tkt-card rounded-2xl p-5 space-y-3">
                             <div>
                                 <h3 class="text-sm font-extrabold text-slate-950">Catat Pengunjung Website (GA4)</h3>
@@ -1570,6 +1570,6 @@ $esc = function ($val) {
     <!-- Toast Notification -->
     <div id="toast-container" class="hidden fixed bottom-5 right-5 z-[60] bg-[#090d16] text-white border border-red-500/60 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold no-print"></div>
 
-    <script src="./assets/app.js?v=20261210" defer></script>
+    <script src="./assets/app.js?v=20261210b" defer></script>
 </body>
 </html>

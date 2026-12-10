@@ -1597,54 +1597,54 @@
                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                 : (selected.icp_score >= 55 ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-slate-100 text-slate-600 border-slate-200');
             const emailsHtml = (selected.emails_found || []).length
-                ? selected.emails_found.map(function (em) { return '<span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-mono text-[10px]">' + escapeHtml(em) + '</span>'; }).join(' ')
+                ? selected.emails_found.map(function (em) { return '<span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-mono text-[10px] break-all">' + escapeHtml(em) + '</span>'; }).join(' ')
                 : '<span class="text-slate-400">Belum ditemukan (isi website resmi perusahaan di bawah)</span>';
             const phonesHtml = (selected.phones_found || []).length
-                ? selected.phones_found.map(function (ph) { return '<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono text-[10px]">' + escapeHtml(ph) + '</span>'; }).join(' ')
+                ? selected.phones_found.map(function (ph) { return '<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono text-[10px] break-all">' + escapeHtml(ph) + '</span>'; }).join(' ')
                 : '<span class="text-slate-400">-</span>';
             const locHtml = (selected.locations_found || []).length ? selected.locations_found.join(', ') : '-';
             const googleSearchUrl = 'https://www.google.com/search?q=' + encodeURIComponent((selected.company_name || '') + ' official website kontak');
             const needsWebsite = !selected.website_url;
-            const urlInlineBar = '<form id="res-detail-url-form" data-id="' + escapeHtml(selected.research_id) + '" class="p-3 rounded-xl border ' + (needsWebsite ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-200') + ' space-y-2">'
-                + '<div class="flex flex-wrap items-center justify-between gap-2">'
-                + '<span class="text-[11px] font-bold ' + (needsWebsite ? 'text-amber-900' : 'text-slate-700') + '">'
+            const urlInlineBar = '<form id="res-detail-url-form" data-id="' + escapeHtml(selected.research_id) + '" class="p-3 rounded-xl border min-w-0 ' + (needsWebsite ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-200') + ' space-y-2">'
+                + '<div class="flex flex-wrap items-center justify-between gap-2 min-w-0">'
+                + '<span class="text-[11px] font-bold break-words min-w-0 ' + (needsWebsite ? 'text-amber-900' : 'text-slate-700') + '">'
                 + (needsWebsite ? 'Website perusahaan ini belum ada (berasal dari berita). Cari di Google lalu tempel untuk tarik email &amp; telepon:' : 'Perbarui / cek ulang website perusahaan:')
                 + '</span>'
-                + '<a href="' + escapeHtml(googleSearchUrl) + '" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-[#d9141d] hover:underline">Cari Website di Google &rarr;</a>'
+                + '<a href="' + escapeHtml(googleSearchUrl) + '" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-[#d9141d] hover:underline flex-shrink-0">Cari Website di Google &rarr;</a>'
                 + '</div>'
-                + '<div class="flex flex-col sm:flex-row gap-2">'
-                + '<input id="res-detail-url-input" type="text" value="' + escapeHtml(selected.website_url || '') + '" placeholder="https://websiteperusahaan.co.id" class="flex-1 px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs focus:outline-none focus:border-[#d9141d]">'
-                + '<button type="submit" class="px-3 py-1.5 rounded-lg bg-[#090d16] hover:bg-[#d9141d] text-white text-[11px] font-bold flex-shrink-0">' + (needsWebsite ? 'Cek Website &amp; Analisa' : 'Analisa Ulang Website') + '</button>'
+                + '<div class="flex flex-col sm:flex-row gap-2 min-w-0">'
+                + '<input id="res-detail-url-input" type="text" value="' + escapeHtml(selected.website_url || '') + '" placeholder="https://websiteperusahaan.co.id" class="w-full min-w-0 sm:flex-1 px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs focus:outline-none focus:border-[#d9141d]">'
+                + '<button type="submit" class="w-full sm:w-auto px-3 py-1.5 rounded-lg bg-[#090d16] hover:bg-[#d9141d] text-white text-[11px] font-bold flex-shrink-0">' + (needsWebsite ? 'Cek Website &amp; Analisa' : 'Analisa Ulang Website') + '</button>'
                 + '</div>'
                 + '</form>';
 
-            detailBox.innerHTML = '<div class="space-y-3.5">'
+            detailBox.innerHTML = '<div class="space-y-3.5 min-w-0">'
                 + '<div class="flex flex-wrap items-start justify-between gap-2 border-b border-slate-200 pb-3">'
                 + '<div class="min-w-0 flex-1">'
                 + '<div class="flex flex-wrap items-center gap-1.5 mb-1">'
                 + '<span class="text-[10px] font-bold uppercase text-slate-500">' + escapeHtml(selected.industry) + '</span>'
                 + '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ' + stBadge.cls + '">' + escapeHtml(stBadge.text) + '</span>'
                 + '</div>'
-                + '<h3 class="text-base font-extrabold text-slate-950">' + escapeHtml(selected.company_name) + '</h3>'
+                + '<h3 class="text-base font-extrabold text-slate-950 break-words">' + escapeHtml(selected.company_name) + '</h3>'
                 + (selected.website_url ? '<a href="' + escapeHtml(safeHttpUrl(selected.website_url)) + '" target="_blank" rel="noopener noreferrer" class="text-[11px] text-[#d9141d] hover:underline break-all">' + escapeHtml(selected.website_url) + '</a>' : '')
-                + '<span class="block text-[10px] text-slate-400 mt-0.5">' + escapeHtml(selected.crawl_note) + '</span>'
+                + '<span class="block text-[10px] text-slate-400 mt-0.5 break-words">' + escapeHtml(selected.crawl_note) + '</span>'
                 + '</div>'
-                + '<span class="px-3 py-1 rounded-full text-xs font-extrabold border ' + tierBadge + '">Skor Kecocokan: ' + escapeHtml(selected.icp_score) + '/100 (' + escapeHtml(fitText) + ')</span>'
+                + '<span class="px-3 py-1 rounded-full text-xs font-extrabold border flex-shrink-0 ' + tierBadge + '">Skor Kecocokan: ' + escapeHtml(selected.icp_score) + '/100 (' + escapeHtml(fitText) + ')</span>'
                 + '</div>'
                 + urlInlineBar
-                + '<p class="text-slate-700 leading-relaxed">' + escapeHtml(selected.company_summary) + '</p>'
+                + '<p class="text-slate-700 leading-relaxed break-words">' + escapeHtml(selected.company_summary) + '</p>'
                 + '<div class="grid sm:grid-cols-2 gap-2.5 bg-slate-50 border border-slate-200 rounded-xl p-3">'
-                + '<div><span class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Email Publik Terdeteksi</span><div class="flex flex-wrap gap-1">' + emailsHtml + '</div></div>'
-                + '<div><span class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Telepon / Lokasi Terdeteksi</span><div class="flex flex-wrap gap-1 mb-1">' + phonesHtml + '</div><span class="text-[11px] text-slate-600">' + escapeHtml(locHtml) + '</span></div>'
+                + '<div class="min-w-0"><span class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Email Publik Terdeteksi</span><div class="flex flex-wrap gap-1">' + emailsHtml + '</div></div>'
+                + '<div class="min-w-0"><span class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Telepon / Lokasi Terdeteksi</span><div class="flex flex-wrap gap-1 mb-1">' + phonesHtml + '</div><span class="text-[11px] text-slate-600 break-words">' + escapeHtml(locHtml) + '</span></div>'
                 + '</div>'
-                + '<div><strong class="block text-slate-900 mb-1">Potensi Kebutuhan Infrastruktur IT:</strong><ul class="list-disc ml-4 space-y-1 text-slate-700">'
+                + '<div><strong class="block text-slate-900 mb-1">Potensi Kebutuhan Infrastruktur IT:</strong><ul class="list-disc ml-4 space-y-1 text-slate-700 break-words">'
                 + (selected.it_infrastructure_signals || []).map(function (s) { return '<li>' + escapeHtml(s) + '</li>'; }).join('')
                 + '</ul></div>'
                 + '<div class="grid sm:grid-cols-2 gap-3">'
-                + '<div class="p-3 rounded-xl bg-red-50/60 border border-red-200/80"><strong class="block text-[11px] text-[#d9141d] mb-1">Jabatan Pengambil Keputusan</strong><span class="text-slate-800">' + escapeHtml((selected.decision_maker_roles || []).join(', ')) + '</span></div>'
-                + '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><strong class="block text-[11px] text-slate-900 mb-1">Ide Penawaran Awal</strong><span class="text-slate-700">' + escapeHtml(selected.recommended_entry_offer) + '</span></div>'
+                + '<div class="p-3 rounded-xl bg-red-50/60 border border-red-200/80 min-w-0 break-words"><strong class="block text-[11px] text-[#d9141d] mb-1">Jabatan Pengambil Keputusan</strong><span class="text-slate-800">' + escapeHtml((selected.decision_maker_roles || []).join(', ')) + '</span></div>'
+                + '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 min-w-0 break-words"><strong class="block text-[11px] text-slate-900 mb-1">Ide Penawaran Awal</strong><span class="text-slate-700">' + escapeHtml(selected.recommended_entry_offer) + '</span></div>'
                 + '</div>'
-                + '<div class="p-3 rounded-xl bg-slate-900 text-slate-100 text-xs leading-relaxed"><strong class="text-red-400">Strategi Pendekatan:</strong> ' + escapeHtml(selected.approach_strategy) + '</div>'
+                + '<div class="p-3 rounded-xl bg-slate-900 text-slate-100 text-xs leading-relaxed break-words"><strong class="text-red-400">Strategi Pendekatan:</strong> ' + escapeHtml(selected.approach_strategy) + '</div>'
                 + '<div class="flex flex-wrap gap-2 pt-1">'
                 + '<button type="button" data-action="res-promote-lead" data-id="' + escapeHtml(selected.research_id) + '" class="px-3.5 py-2 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold">Pindahkan ke Pipeline &amp; Site</button>'
                 + '<button type="button" data-action="res-promote-out" data-id="' + escapeHtml(selected.research_id) + '" class="px-3.5 py-2 rounded-xl bg-[#090d16] hover:bg-slate-800 text-white text-xs font-bold">Buat Draf Email Perkenalan</button>'
@@ -1666,12 +1666,12 @@
             listBox.innerHTML = filtered.map(function (r) {
                 const isSel = selected && r.research_id === selected.research_id;
                 const stText = itemStatusLabels[r.status] || r.status || 'Siap';
-                return '<div class="p-3 rounded-xl border flex items-center justify-between gap-2 ' + (isSel ? 'border-[#d9141d] bg-red-50/30' : 'border-slate-200 bg-white') + '">'
+                return '<div class="p-3 rounded-xl border flex items-center justify-between gap-2 min-w-0 ' + (isSel ? 'border-[#d9141d] bg-red-50/30' : 'border-slate-200 bg-white') + '">'
                     + '<button type="button" data-action="res-select" data-id="' + escapeHtml(r.research_id) + '" class="text-left min-w-0 flex-1">'
                     + '<span class="block text-xs font-extrabold text-slate-950 truncate">' + escapeHtml(r.company_name) + ' <span class="font-mono text-[10px] text-[#d9141d]">(Skor ' + escapeHtml(r.icp_score) + ')</span></span>'
                     + '<span class="block text-[11px] text-slate-500 truncate">' + escapeHtml(r.industry) + ' &bull; ' + escapeHtml(stText) + (r.website_url ? ' &bull; Web OK' : '') + '</span>'
                     + '</button>'
-                    + '<button type="button" data-action="res-delete" data-id="' + escapeHtml(r.research_id) + '" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-bold">Hapus</button>'
+                    + '<button type="button" data-action="res-delete" data-id="' + escapeHtml(r.research_id) + '" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-bold flex-shrink-0">Hapus</button>'
                     + '</div>';
             }).join('');
         }
@@ -1679,9 +1679,9 @@
         feedsBox.innerHTML = state.rssFeeds.length === 0
             ? '<p class="text-[11px] text-slate-400">Belum ada feed RSS tersimpan.</p>'
             : state.rssFeeds.map(function (f) {
-                return '<div class="p-2 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">'
-                    + '<div class="min-w-0"><span class="block font-bold text-slate-800 truncate">' + escapeHtml(f.label) + '</span><span class="block text-[10px] text-slate-500 truncate">' + escapeHtml(f.feed_url) + '</span></div>'
-                    + '<button type="button" data-action="rss-delete" data-id="' + escapeHtml(f.feed_id) + '" class="px-2 py-1 rounded bg-red-50 text-red-700 text-[10px] font-bold">Hapus</button>'
+                return '<div class="p-2 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 min-w-0">'
+                    + '<div class="min-w-0 flex-1"><span class="block font-bold text-slate-800 truncate">' + escapeHtml(f.label) + '</span><span class="block text-[10px] text-slate-500 truncate">' + escapeHtml(f.feed_url) + '</span></div>'
+                    + '<button type="button" data-action="rss-delete" data-id="' + escapeHtml(f.feed_id) + '" class="px-2 py-1 rounded bg-red-50 text-red-700 text-[10px] font-bold flex-shrink-0">Hapus</button>'
                     + '</div>';
             }).join('');
 
@@ -1689,18 +1689,18 @@
             ? '<p class="text-slate-500 py-3 text-center">Belum ada berita peluang. Klik <strong>Scan Berita Peluang B2B</strong> di panel kiri jika ingin mencari berita ekspansi pabrik/kantor baru di Indonesia.</p>'
             : state.marketSignals.map(function (s) {
                 const detPill = s.detected_company
-                    ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">PT Terdeteksi: ' + escapeHtml(s.detected_company) + '</span>'
+                    ? '<span class="inline-block max-w-full truncate px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">PT Terdeteksi: ' + escapeHtml(s.detected_company) + '</span>'
                     : '';
-                return '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">'
-                    + '<div class="flex items-start justify-between gap-2">'
-                    + '<a href="' + escapeHtml(safeHttpUrl(s.link)) + '" target="_blank" rel="noopener noreferrer" class="font-bold text-slate-950 hover:text-[#d9141d]">' + escapeHtml(s.title) + '</a>'
+                return '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 min-w-0">'
+                    + '<div class="flex items-start justify-between gap-2 min-w-0">'
+                    + '<a href="' + escapeHtml(safeHttpUrl(s.link)) + '" target="_blank" rel="noopener noreferrer" class="font-bold text-slate-950 hover:text-[#d9141d] min-w-0 break-words">' + escapeHtml(s.title) + '</a>'
                     + '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 flex-shrink-0">Relevansi ' + escapeHtml(s.relevance_score) + '</span>'
                     + '</div>'
                     + (detPill ? '<div>' + detPill + '</div>' : '')
-                    + '<p class="text-[11px] text-slate-600">' + escapeHtml(s.summary) + '</p>'
-                    + '<div class="flex flex-wrap items-center justify-between gap-2 pt-1">'
-                    + '<span class="text-[10px] text-slate-500">' + escapeHtml(s.source_label) + ' &bull; ' + escapeHtml(s.published_at) + ((s.matched_keywords || []).length ? ' &bull; Kata kunci: ' + escapeHtml(s.matched_keywords.join(', ')) : '') + '</span>'
-                    + '<div class="space-x-1">'
+                    + '<p class="text-[11px] text-slate-600 break-words">' + escapeHtml(s.summary) + '</p>'
+                    + '<div class="flex flex-wrap items-center justify-between gap-2 pt-1 min-w-0">'
+                    + '<span class="text-[10px] text-slate-500 min-w-0 break-words">' + escapeHtml(s.source_label) + ' &bull; ' + escapeHtml(s.published_at) + ((s.matched_keywords || []).length ? ' &bull; Kata kunci: ' + escapeHtml(s.matched_keywords.join(', ')) : '') + '</span>'
+                    + '<div class="flex flex-wrap gap-1 flex-shrink-0">'
                     + '<button type="button" data-action="sig-analyze" data-id="' + escapeHtml(s.signal_id) + '" class="px-2.5 py-1 rounded-lg bg-[#090d16] hover:bg-[#d9141d] text-white text-[10px] font-bold">Riset Perusahaan</button>'
                     + '<button type="button" data-action="sig-delete" data-id="' + escapeHtml(s.signal_id) + '" class="px-2 py-1 rounded-lg bg-red-50 text-red-700 text-[10px] font-bold">Hapus</button>'
                     + '</div></div></div>';
