@@ -150,8 +150,9 @@ function tkt_mkt_fetch_public_http($rawUrl, $maxBytes, $timeoutSec)
             CURLOPT_RETURNTRANSFER => false,
             CURLOPT_HEADER         => true,
             CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_CONNECTTIMEOUT => 4,
             CURLOPT_TIMEOUT        => (int) $timeoutSec,
+            CURLOPT_ENCODING       => '',
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_USERAGENT      => 'TeknotamaResearchBot/1.0 (+https://teknotama.com/)',
@@ -231,6 +232,122 @@ function tkt_mkt_is_robots_disallow_all($robotsTxt)
     return false;
 }
 
+function tkt_mkt_decode_cf_email($hex)
+{
+    $clean = preg_replace('/[^0-9a-fA-F]/', '', (string) $hex);
+    if (strlen($clean) < 4 || (strlen($clean) % 2) !== 0) {
+        return '';
+    }
+    $key = hexdec(substr($clean, 0, 2));
+    $out = '';
+    for ($i = 2; $i < strlen($clean); $i += 2) {
+        $out .= chr(hexdec(substr($clean, $i, 2)) ^ $key);
+    }
+    $out = strtolower(trim($out));
+    return filter_var($out, FILTER_VALIDATE_EMAIL) ? $out : '';
+}
+
+function tkt_mkt_is_junk_scraped_email($emLow)
+{
+    $emLow = strtolower(trim((string) $emLow));
+    if ($emLow === '' || !filter_var($emLow, FILTER_VALIDATE_EMAIL)) {
+        return true;
+    }
+    if (preg_match('/\.(png|jpg|jpeg|webp|gif|svg|css|js|woff2?|ico|map)$/i', $emLow)) {
+        return true;
+    }
+    $blockedSubstrings = array(
+        'example.', 'sentry.', 'wixpress.', 'yourdomain.', 'domain.com',
+        'email.com', 'test@', 'noreply@', 'no-reply@', 'u003e'
+    );
+    foreach ($blockedSubstrings as $bad) {
+        if (strpos($emLow, $bad) !== false) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function tkt_mkt_prioritize_emails_for_host($emails, $baseHost)
+{
+    $rootHost = preg_replace('/^www\./i', '', strtolower((string) $baseHost));
+    $matched = array();
+    $others = array();
+    foreach ($emails as $em) {
+        $emLow = strtolower(trim((string) $em));
+        if (tkt_mkt_is_junk_scraped_email($emLow)) {
+            continue;
+        }
+        $atPos = strrpos($emLow, '@');
+        $emDom = $atPos !== false ? substr($emLow, $atPos + 1) : '';
+        $isHostMatch = ($rootHost !== '' && $emDom !== '' && ($emDom === $rootHost || substr($emDom, -strlen('.' . $rootHost)) === '.' . $rootHost));
+        if ($isHostMatch) {
+            $matched[$emLow] = $emLow;
+        } else {
+            $others[$emLow] = $emLow;
+        }
+    }
+    return array_values(array_merge($matched, $others));
+}
+
+function tkt_mkt_normalize_indo_phone_candidate($raw, &$normKey = '', &$isMobile = false, $forceMobile = false)
+{
+    $clean = trim(preg_replace('/^(?:tel:|href=["\']tel:)/i', '', (string) $raw));
+    $clean = trim(preg_replace('/\s+/', ' ', $clean), " \t\n\r\0\x0B,;:|\"'");
+    $digits = preg_replace('/\D+/', '', $clean);
+
+    // Tangani format campuran +62 (021) -> buang 0 tepat setelah 62
+    if (substr($digits, 0, 3) === '620' && strlen($digits) >= 10) {
+        $digits = '62' . substr($digits, 3);
+    }
+
+    // Jika berasal dari wa.me/62... atau 08... pastikan panjang valid 9-14 digit
+    if (strlen($digits) < 9 || strlen($digits) > 14) {
+        return '';
+    }
+    if (!preg_match('/^(?:62|0)[2-9]\d{6,12}$/', $digits)) {
+        return '';
+    }
+
+    $normKey = substr($digits, 0, 1) === '0' ? ('62' . substr($digits, 1)) : $digits;
+    $isMobile = $forceMobile || (bool) preg_match('/^628[1-9]/', $normKey);
+    if ($clean === '' || preg_match('/^\d+$/', $clean)) {
+        $clean = '+' . $normKey;
+    }
+    return $clean;
+}
+
+function tkt_mkt_sort_and_dedupe_phones($rawList)
+{
+    $mobiles = array();
+    $landlines = array();
+    foreach ($rawList as $raw) {
+        $normKey = '';
+        $isMobile = false;
+        $forceMob = false;
+        if (is_array($raw)) {
+            $val = isset($raw['value']) ? $raw['value'] : '';
+            $forceMob = !empty($raw['mobile']);
+        } else {
+            $val = (string) $raw;
+        }
+        $display = tkt_mkt_normalize_indo_phone_candidate($val, $normKey, $isMobile, $forceMob);
+        if ($display === '' || $normKey === '') {
+            continue;
+        }
+        if ($isMobile) {
+            if (!isset($mobiles[$normKey])) {
+                $mobiles[$normKey] = $display;
+            }
+        } else {
+            if (!isset($landlines[$normKey]) && !isset($mobiles[$normKey])) {
+                $landlines[$normKey] = $display;
+            }
+        }
+    }
+    return array_values(array_merge($mobiles, $landlines));
+}
+
 function tkt_mkt_extract_company_intel_from_html($html, $baseUrl)
 {
     $rawHtml = (string) $html;
@@ -244,52 +361,94 @@ function tkt_mkt_extract_company_intel_from_html($html, $baseUrl)
         $metaDesc = tkt_mkt_clean_text(html_entity_decode($m[1], ENT_QUOTES, 'UTF-8'), 320);
     }
 
-    $emails = array();
-    if (preg_match_all('/[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,10}/', $rawHtml, $emMatches)) {
-        foreach ($emMatches[0] as $em) {
-            $emLow = strtolower($em);
-            if (preg_match('/\.(png|jpg|jpeg|webp|gif|svg|css|js)$/i', $emLow)) {
-                continue;
-            }
-            if (strpos($emLow, 'example.') !== false || strpos($emLow, 'sentry.') !== false || strpos($emLow, 'wixpress.') !== false) {
-                continue;
-            }
-            $emails[$emLow] = $emLow;
-        }
-    }
-
-    $phones = array();
-    if (preg_match_all('/(?:tel:|href=["\']tel:|\b)(?:\+?62|0)(?:21|8[1-9])[0-9\-\s\(\)]{6,15}/i', $rawHtml, $phMatches)) {
-        foreach ($phMatches[0] as $ph) {
-            $cleanPh = trim(preg_replace('/^(?:tel:|href=["\']tel:)/i', '', $ph));
-            $digits = preg_replace('/\D+/', '', $cleanPh);
-            if (strlen($digits) >= 9 && strlen($digits) <= 15) {
-                $phones[$digits] = $cleanPh;
-            }
-        }
-    }
-
     $baseHost = strtolower((string) parse_url($baseUrl, PHP_URL_HOST));
-    $candidateLinks = array();
-    if (preg_match_all('#<a[^>]+href=["\']([^"\']+)["\'][^>]*>([\s\S]*?)</a>#i', $rawHtml, $lkMatches, PREG_SET_ORDER)) {
-        foreach ($lkMatches as $lk) {
-            $href = $lk[1];
-            $anchor = strip_tags($lk[2]);
-            if (preg_match('/(tentang|about|profil|profile|kontak|contact|hubungi|layanan|services|cabang|karir|career)/i', $href . ' ' . $anchor)) {
-                $resolved = tkt_mkt_resolve_relative_url($baseUrl, $href);
-                if ($resolved !== '') {
-                    $lh = strtolower((string) parse_url($resolved, PHP_URL_HOST));
-                    if ($lh === $baseHost && $resolved !== $baseUrl) {
-                        $candidateLinks[$resolved] = $resolved;
-                    }
-                }
+    $rawEmails = array();
+    if (preg_match_all('/href=["\']mailto:([^"\'?#]+)/i', $rawHtml, $mtMatches)) {
+        foreach ($mtMatches[1] as $em) {
+            $rawEmails[] = html_entity_decode(urldecode($em), ENT_QUOTES, 'UTF-8');
+        }
+    }
+    if (preg_match_all('/data-cfemail=["\']([0-9a-fA-F]{6,})["\']/i', $rawHtml, $cfMatches)) {
+        foreach ($cfMatches[1] as $hex) {
+            $decoded = tkt_mkt_decode_cf_email($hex);
+            if ($decoded !== '') {
+                $rawEmails[] = $decoded;
             }
+        }
+    }
+    $entityDecodedHtml = html_entity_decode($rawHtml, ENT_QUOTES, 'UTF-8');
+    if (preg_match_all('/[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,10}/', $entityDecodedHtml, $emMatches)) {
+        foreach ($emMatches[0] as $em) {
+            $rawEmails[] = $em;
+        }
+    }
+    $emails = tkt_mkt_prioritize_emails_for_host($rawEmails, $baseHost);
+
+    // Ekstrak nomor WA/Telepon: utamakan link wa.me / api.whatsapp.com, lalu tel:, lalu teks terlihat
+    $rawPhoneEntries = array();
+    if (preg_match_all('/(?:wa\.me\/|whatsapp\.com\/send[^"\']*?[?&]phone=)(\+?[0-9]{9,15})/i', $rawHtml, $waMatches)) {
+        foreach ($waMatches[1] as $wa) {
+            $rawPhoneEntries[] = array('value' => '+' . ltrim($wa, '+'), 'mobile' => true);
+        }
+    }
+    if (preg_match_all('/href=["\']tel:([^"\']+)["\']/i', $rawHtml, $telMatches)) {
+        foreach ($telMatches[1] as $tel) {
+            $rawPhoneEntries[] = array('value' => urldecode($tel), 'mobile' => false);
         }
     }
 
     $noScripts = preg_replace('#<(script|style|noscript|svg)\b[^>]*>[\s\S]*?</\1>#is', ' ', $rawHtml);
-    $plain = html_entity_decode(strip_tags((string) $noScripts), ENT_QUOTES, 'UTF-8');
+    $spacedTags = preg_replace('#<[^>]+>#', ' ', (string) $noScripts);
+    $plain = html_entity_decode((string) $spacedTags, ENT_QUOTES, 'UTF-8');
     $plain = trim(preg_replace('/\s+/', ' ', $plain));
+
+    if (preg_match_all('/(?<![0-9A-Za-z_])(?:\+\s*62\s*(?:\(\s*0?\s*[2-9]\d{0,2}\s*\))?|\(\s*0[2-9]\d{1,2}\s*\)|0[2-9]\d{1,2})(?:[\s.\-()]*\d){5,12}(?!\d)/', $plain, $phMatches)) {
+        foreach ($phMatches[0] as $ph) {
+            $rawPhoneEntries[] = array('value' => $ph, 'mobile' => false);
+        }
+    }
+    $phones = tkt_mkt_sort_and_dedupe_phones($rawPhoneEntries);
+
+    // Prioritaskan halaman Kontak / Hubungi Kami terlebih dahulu, baru Profil / Tentang
+    $rootBaseHost = preg_replace('/^www\./i', '', $baseHost);
+    $contactLinks = array();
+    $profileLinks = array();
+    if (preg_match_all('#<a[^>]+href=["\']([^"\']+)["\'][^>]*>([\s\S]*?)</a>#i', $rawHtml, $lkMatches, PREG_SET_ORDER)) {
+        foreach ($lkMatches as $lk) {
+            $href = trim($lk[1]);
+            if ($href === '' || substr($href, 0, 1) === '#' || preg_match('/^(?:mailto:|tel:|javascript:)/i', $href)) {
+                continue;
+            }
+            $anchor = trim(strip_tags(html_entity_decode($lk[2], ENT_QUOTES, 'UTF-8')));
+            $haystack = $href . ' ' . $anchor;
+            $isContact = (bool) preg_match('/(kontak|contact|hubungi|lokasi|cabang|reach-us|get-in-touch)/i', $haystack);
+            $isProfile = (bool) preg_match('/(tentang|about|profil|profile|layanan|services|perusahaan|company)/i', $haystack);
+            if (!$isContact && !$isProfile) {
+                continue;
+            }
+            $resolved = tkt_mkt_resolve_relative_url($baseUrl, $href);
+            if ($resolved === '') {
+                continue;
+            }
+            $hashPos = strpos($resolved, '#');
+            if ($hashPos !== false) {
+                $resolved = substr($resolved, 0, $hashPos);
+            }
+            $pathOnly = (string) parse_url($resolved, PHP_URL_PATH);
+            if (preg_match('/(?:\/wp-json\/|\/feed\/?|\.(?:pdf|jpe?g|png|webp|gif|svg|zip|rar|docx?|xlsx?|mp4|css|js)$)/i', $pathOnly)) {
+                continue;
+            }
+            $lh = preg_replace('/^www\./i', '', strtolower((string) parse_url($resolved, PHP_URL_HOST)));
+            if ($lh === $rootBaseHost && rtrim($resolved, '/') !== rtrim($baseUrl, '/')) {
+                if ($isContact) {
+                    $contactLinks[$resolved] = $resolved;
+                } elseif (!isset($contactLinks[$resolved])) {
+                    $profileLinks[$resolved] = $resolved;
+                }
+            }
+        }
+    }
+    $candidateLinks = array_values(array_merge($contactLinks, $profileLinks));
 
     $locations = array();
     if (preg_match_all('/\b(Jakarta(?:\s+(?:Selatan|Pusat|Barat|Timur|Utara))?|Tangerang(?:\s+Selatan)?|Bekasi|Depok|Bogor|Cikarang|Karawang|BSD|SCBD|Surabaya|Bandung|Semarang|Medan|Bali|Balikpapan)\b/i', $plain, $locMatches)) {
@@ -304,9 +463,9 @@ function tkt_mkt_extract_company_intel_from_html($html, $baseUrl)
         'meta_desc'       => $metaDesc,
         'text_excerpt'    => tkt_mkt_utf8_substr($plain, 2600),
         'emails'          => array_values(array_slice($emails, 0, 6)),
-        'phones'          => array_values(array_slice($phones, 0, 5)),
+        'phones'          => array_values(array_slice($phones, 0, 6)),
         'locations'       => array_values(array_slice($locations, 0, 6)),
-        'candidate_links' => array_values(array_slice($candidateLinks, 0, 2)),
+        'candidate_links' => array_values(array_slice($candidateLinks, 0, 3)),
     );
 }
 
@@ -330,7 +489,7 @@ function tkt_mkt_fetch_company_public_pages($rawUrl)
         );
     }
 
-    $homeRes = tkt_mkt_fetch_public_http($check['url'], 240000, 5);
+    $homeRes = tkt_mkt_fetch_public_http($check['url'], 750000, 7);
     if (empty($homeRes['ok'])) {
         return array(
             'ok'             => false,
@@ -349,12 +508,12 @@ function tkt_mkt_fetch_company_public_pages($rawUrl)
     $pagesChecked = 1;
 
     foreach ($homeIntel['candidate_links'] as $subUrl) {
-        $subRes = tkt_mkt_fetch_public_http($subUrl, 160000, 4);
+        $subRes = tkt_mkt_fetch_public_http($subUrl, 450000, 5);
         if (!empty($subRes['ok'])) {
             $pagesChecked++;
             $subIntel = tkt_mkt_extract_company_intel_from_html($subRes['body'], $subRes['url']);
-            $allEmails = array_values(array_unique(array_merge($allEmails, $subIntel['emails'])));
-            $allPhones = array_values(array_unique(array_merge($allPhones, $subIntel['phones'])));
+            $allEmails = tkt_mkt_prioritize_emails_for_host(array_merge($allEmails, $subIntel['emails']), $homeRes['host']);
+            $allPhones = tkt_mkt_sort_and_dedupe_phones(array_merge($allPhones, $subIntel['phones']));
             $allLocations = array_values(array_unique(array_merge($allLocations, $subIntel['locations'])));
             $combinedText .= "\nSUBPAGE ({$subUrl}): " . tkt_mkt_utf8_substr($subIntel['text_excerpt'], 1400);
         }
@@ -369,7 +528,7 @@ function tkt_mkt_fetch_company_public_pages($rawUrl)
         'meta_desc'      => $homeIntel['meta_desc'],
         'text_excerpt'   => tkt_mkt_utf8_substr($combinedText, 4500),
         'emails'         => array_slice($allEmails, 0, 6),
-        'phones'         => array_slice($allPhones, 0, 5),
+        'phones'         => array_slice($allPhones, 0, 6),
         'locations'      => array_slice($allLocations, 0, 6),
         'pages_checked'  => $pagesChecked,
     );

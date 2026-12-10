@@ -3,7 +3,7 @@
 **Proyek:** Tekno AI Marketing (`https://teknotama.com/marketing/`)  
 **Perusahaan:** PT Teknotama Prakarsa Mulia  
 **Repository:** `Magang-Teknotama` (branch `main`)  
-**Terakhir Diperbarui:** 2026-12-10 (Baseline rilis `v6.1` pasca-dogfooding marketing)  
+**Terakhir Diperbarui:** 2026-12-10 (Baseline rilis `v6.2` — perbaikan ekstraksi kontak scraper & UX modal balas cepat AI)  
 **Dokumen Terkait:** [README.md](./README.md) &bull; [LOGS.md](./LOGS.md) &bull; [../AGENTS.md](../AGENTS.md)
 
 > Dokumen ini berfungsi sebagai acuan resmi pengembangan, dokumentasi *thought process*, serta bahan pertanggungjawaban teknis dan bisnis selama program magang. Setiap perubahan arsitektur, hak akses, atau struktur menu wajib dicatat di sini dan dilogkan di `LOGS.md`.
@@ -139,6 +139,16 @@ Bagian ini mendokumentasikan **thought process** di balik setiap keputusan besar
   3. Menambahkan pemotong kata-utuh `tkt_mkt_clean_sentence()` (limit dinaikkan ke `1200`), stop-words judul berita di `tkt_mkt_extract_company_from_signal()`, serta deduplikasi kanonik `tkt_mkt_canonical_company_key()`.
   4. Menyediakan bar inline **Cari Website di Google + Tempel URL & Cek Website** di panel detail calon klien, dan mengarahkan URL berita RSS ke kolom catatan referensi agar tidak meng-crawl portal berita.
 
+### ADR-11: Perbaikan Ekstraksi Kontak Website & Guardrail Modal Balas Cepat AI (`v6.2` — 10 Des 2026)
+- **Masalah (Temuan Lapangan di `https://kiindonesia.com/` & `#modal-lead-ai`):**
+  1. Saat meriset website korporat WordPress/modern berukuran >240 KB (misalnya `https://kiindonesia.com/` homepage `~303 KB` dan `/hubungi-kami/` `~229 KB`), email dan telepon di footer tidak ikut terbaca karena batas fetch `tkt_mkt_fetch_company_public_pages()` terhenti di `240 KB` / `160 KB` subpage dan pilihan `candidate_links` mengambil 2 link navigasi terawal (`/mengenal-danareksa/`, `/visi-misi/`) alih-alih memprioritaskan halaman `/hubungi-kami/` / `/kontak/`.
+  2. Regex telepon di `tkt_mkt_extract_company_intel_from_html()` gagal membaca format telepon Indonesia berkurung atau berkode wilayah non-Jakarta seperti `+62 (21) 29555 888` dan `+6231 8439981` (diakibatkan batas `\b` sebelum karakter `+` dan pola ketat `(?:21|8[1-9])`), serta belum mendahulukan tautan `wa.me/` maupun mendekode `mailto:` / `data-cfemail`.
+  3. Ketika lead hasil riset dipromosikan ke `Pipeline & Site` tanpa email/WA lalu pengguna membuka modal **`AI Score & Balas`** (`#modal-lead-ai`): klik **`Buka WhatsApp (wa.me) dengan Draf`** justru membuka tab baru menuju `https://teknotama.com/marketing/index.php#` (karena `<a id="btn-lead-open-wa" href="#" target="_blank">` tidak dicegah saat nomor kosong), dan staf tidak memiliki input di dalam modal untuk melengkapi Email/WA atau menyalin draf untuk formulir kontak website target.
+- **Keputusan & Alasan:**
+  1. Menaikkan batas baca aman crawler publik di `researcher.php` (`750 KB` beranda, `450 KB` per subpage hingga 3 subpage), menambahkan `CURLOPT_ENCODING => ''`, memprioritaskan tautan `/hubungi`/`/contact`/`/kontak` di urutan atas, memprioritaskan email berdomain host utama, mendekode `mailto:` & Cloudflare `data-cfemail`, menyapu `<script|style|noscript|svg>` sebelum pencocokan telepon teks, mengekstrak `wa.me/` & `tel:`, dan menormalisasi seluruh nomor Indonesia (mengurutkan nomor WA `08xx` sebelum telepon kantor `021/031/024`).
+  2. Menambahkan input **`Email Tujuan Klien`** (`#ai-lead-to-email`), **`No. WhatsApp / Telepon Tujuan`** (`#ai-lead-to-wa`), tombol **`Simpan Kontak ke Lead`** (`api.php?action=lead_quick_contact_save`), tombol cepat **`Salin Email`** & **`Salin Draf WA`** (berguna saat website klien hanya menyediakan web contact form), deteksi otomatis nomor telepon kantor `(021)` vs nomor HP/WA `08xx`, serta mengizinkan override email/WA langsung saat klik `Kirim Email` (`lead_send_email`).
+  3. Menghapus `target="_blank"` statis pada `#btn-lead-open-wa` saat nomor WA kosong dan menambahkan pencegahan klik (`preventDefault()` + fokus otomatis ke `#ai-lead-to-wa` + toast jelas) sehingga portal **tidak pernah lagi membuka tab baru ke `index.php#`**.
+
 ---
 
 ## 4. Matriks Hak Akses (RBAC) Saat Ini
@@ -171,6 +181,7 @@ Bagian ini mendokumentasikan **thought process** di balik setiap keputusan besar
 - [x] **v5 (4 Des 2026):** Perpanjangan Sliding Session 8 Jam di direktori sesi terisolasi `data/sessions/`.
 - [x] **v6 (5 Des 2026):** Penyederhanaan Sidebar 5 Menu + Lipatan Alat Bantu, Soft-Delete Kotak Sampah, 4-Tier RBAC Penuh + Guardrail CEO vs Admin IT, PIC Marketing (`assigned_to`), & Panel Pantauan BAST/Update Tim di Ringkasan.
 - [x] **v6.1 (10 Des 2026):** Perbaikan UX hasil *dogfooding* peran Marketing: alur panduan `1 → 2 → 3`, Bahasa Indonesia polos di `Cari Target Klien`, penghentian auto-seed berita saat login bersih, inline bar *Cari di Google & Cek Website*, perbaikan bug `sig-analyze` URL berita, pemotong kalimat utuh `tkt_mkt_clean_sentence()`, serta deduplikasi PT berita `tkt_mkt_canonical_company_key()`.
+- [x] **v6.2 (10 Des 2026):** Perbaikan ekstraksi kontak website korporat (`researcher.php` 750 KB / prioritas `/hubungi-kami` / normalisasi telepon Indonesia + `wa.me` + `mailto:` + `cfemail`), edit & simpan kontak inline langsung di `#modal-lead-ai`, deteksi telepon kantor `(021)` vs HP/WA `08xx`, tombol salin draf, serta perbaikan bug `#btn-lead-open-wa` agar tidak membuka tab baru `index.php#`.
 
 ### Backlog Terencana (Hanya Dikerjakan Bila Dibutuhkan Bisnis)
 - [ ] **Filter Pipeline per PIC Marketing:** Menambahkan dropdown filter PIC di toolbar `Pipeline & Site` apabila jumlah proyek aktif sudah >30 kartu agar tiap staf cepat memfilter site miliknya.

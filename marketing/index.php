@@ -1347,22 +1347,42 @@ $esc = function ($val) {
     </div>
 
     <!-- MODAL: AI LEAD SCORE & HUMAN-APPROVED QUICK RESPONSE -->
-    <div id="modal-lead-ai" class="hidden fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-y-auto tkt-scroll p-6 space-y-4 shadow-2xl">
-            <div class="flex items-center justify-between">
-                <div>
+    <div id="modal-lead-ai" class="hidden fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-white rounded-2xl sm:rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-y-auto tkt-scroll p-4 sm:p-6 space-y-4 shadow-2xl min-w-0">
+            <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
                     <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">PII Masking Aktif</span>
                     <h3 id="ai-lead-modal-title" class="text-base font-extrabold text-slate-950 mt-1">AI Lead Scoring &amp; Draf Balas Cepat</h3>
                 </div>
-                <button type="button" data-close-modal="modal-lead-ai" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+                <button type="button" data-close-modal="modal-lead-ai" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 flex-shrink-0"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
             <div id="ai-lead-score-banner" class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1"></div>
             <details class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px]">
                 <summary class="font-bold text-slate-700 cursor-pointer">Audit Masking PII (Data yang Dikirim ke LLM Free-Tier)</summary>
-                <pre id="ai-lead-masked-preview" class="mt-2 whitespace-pre-wrap text-slate-600 font-mono text-[10px]"></pre>
+                <pre id="ai-lead-masked-preview" class="mt-2 whitespace-pre-wrap text-slate-600 font-mono text-[10px] break-all"></pre>
             </details>
-            <div class="space-y-3">
+            <div class="space-y-3 min-w-0">
                 <input type="hidden" id="ai-lead-id" value="">
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2 min-w-0">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
+                        <div class="min-w-0">
+                            <label for="ai-lead-to-email" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Email Tujuan Klien</label>
+                            <input id="ai-lead-to-email" type="email" placeholder="Isi email resmi (mis. info@perusahaan.co.id)" class="min-w-0 w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs">
+                        </div>
+                        <div class="min-w-0">
+                            <label for="ai-lead-to-wa" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">No. WhatsApp / Telepon Tujuan</label>
+                            <input id="ai-lead-to-wa" type="text" placeholder="Nomor HP/WA aktif, mis. 0812..." class="min-w-0 w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs">
+                        </div>
+                    </div>
+                    <p id="ai-lead-contact-hint" class="hidden text-[11px] leading-relaxed rounded-lg px-2.5 py-1.5 border"></p>
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                        <button id="btn-lead-save-contact" type="button" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition-colors">Simpan Kontak ke Lead</button>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" data-action="copy-text" data-target="ai-lead-email-body" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold">Salin Email</button>
+                            <button type="button" data-action="copy-text" data-target="ai-lead-wa-draft" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold">Salin Draf WA</button>
+                        </div>
+                    </div>
+                </div>
                 <div>
                     <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Subject Email (Dapat Diedit)</label>
                     <input id="ai-lead-email-subject" type="text" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
@@ -1376,14 +1396,14 @@ $esc = function ($val) {
                     <textarea id="ai-lead-wa-draft" rows="3" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"></textarea>
                 </div>
             </div>
-            <div class="flex flex-wrap gap-2.5 pt-2">
+            <div class="flex flex-col sm:flex-row gap-2.5 pt-2">
                 <button id="btn-lead-send-approved-email" type="button" class="flex-1 py-2.5 px-4 rounded-xl bg-[#090d16] hover:bg-[#d9141d] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
                     <i data-lucide="mail" class="w-4 h-4"></i>
                     <span>Kirim Email (Human-Approved)</span>
                 </button>
-                <a id="btn-lead-open-wa" href="#" target="_blank" rel="noopener noreferrer" class="flex-1 py-2.5 px-4 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
+                <a id="btn-lead-open-wa" href="#" rel="noopener noreferrer" data-wa-ready="0" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-200 text-slate-600 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
                     <i data-lucide="message-circle" class="w-4 h-4"></i>
-                    <span>Buka WhatsApp (wa.me) dengan Draf</span>
+                    <span id="btn-lead-open-wa-label">Isi No. WA untuk Buka wa.me</span>
                 </a>
             </div>
         </div>
@@ -1570,6 +1590,6 @@ $esc = function ($val) {
     <!-- Toast Notification -->
     <div id="toast-container" class="hidden fixed bottom-5 right-5 z-[60] bg-[#090d16] text-white border border-red-500/60 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold no-print"></div>
 
-    <script src="./assets/app.js?v=20261210b" defer></script>
+    <script src="./assets/app.js?v=20261210c" defer></script>
 </body>
 </html>

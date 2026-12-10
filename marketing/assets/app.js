@@ -2118,28 +2118,152 @@
             syncLeadBlockerField();
         }
 
+        function normalizeWaDigits(raw) {
+            let digits = String(raw || '').replace(/\D+/g, '');
+            if (digits.indexOf('620') === 0 && digits.length >= 10) {
+                digits = '62' + digits.slice(3);
+            }
+            if (digits.indexOf('0') === 0) {
+                digits = '62' + digits.slice(1);
+            } else if (digits && digits.indexOf('62') !== 0) {
+                digits = '62' + digits;
+            }
+            return digits.length >= 9 ? digits : '';
+        }
+
+        function syncAiModalContactState() {
+            const emailEl = document.getElementById('ai-lead-to-email');
+            const waEl = document.getElementById('ai-lead-to-wa');
+            const draftEl = document.getElementById('ai-lead-wa-draft');
+            const waBtn = document.getElementById('btn-lead-open-wa');
+            const waLbl = document.getElementById('btn-lead-open-wa-label');
+            const hintEl = document.getElementById('ai-lead-contact-hint');
+            if (!waBtn) { return; }
+
+            const emailVal = emailEl ? emailEl.value.trim() : '';
+            const waRaw = waEl ? waEl.value.trim() : '';
+            const draftVal = draftEl ? draftEl.value : '';
+            const waDigits = normalizeWaDigits(waRaw);
+            const isMobileWa = /^628[1-9]/.test(waDigits);
+            const isLandline = !!waDigits && !isMobileWa && /^62[2-79]/.test(waDigits);
+
+            if (waDigits) {
+                waBtn.href = 'https://wa.me/' + waDigits + '?text=' + encodeURIComponent(draftVal);
+                waBtn.setAttribute('target', '_blank');
+                waBtn.dataset.waReady = '1';
+                if (isLandline) {
+                    waBtn.className = 'flex-1 py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors';
+                    if (waLbl) { waLbl.textContent = 'Coba Buka wa.me (Telepon Kantor)'; }
+                } else {
+                    waBtn.className = 'flex-1 py-2.5 px-4 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors';
+                    if (waLbl) { waLbl.textContent = 'Buka WhatsApp (wa.me) dengan Draf'; }
+                }
+            } else {
+                waBtn.setAttribute('href', '#');
+                waBtn.removeAttribute('target');
+                waBtn.dataset.waReady = '0';
+                waBtn.className = 'flex-1 py-2.5 px-4 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors';
+                if (waLbl) { waLbl.textContent = 'Isi No. WA untuk Buka wa.me'; }
+            }
+
+            if (hintEl) {
+                if (!emailVal && !waDigits) {
+                    hintEl.className = 'text-[11px] leading-relaxed rounded-lg px-2.5 py-1.5 border bg-amber-50 text-amber-900 border-amber-200';
+                    hintEl.textContent = 'Email & No. WA lead ini masih kosong. Isi kontak tujuan di atas (mis. info@perusahaan.co.id / 0812...), atau pakai tombol Salin Email / Salin Draf WA untuk ditempel ke formulir Kontak website klien.';
+                } else if (isLandline && !emailVal) {
+                    hintEl.className = 'text-[11px] leading-relaxed rounded-lg px-2.5 py-1.5 border bg-amber-50 text-amber-900 border-amber-200';
+                    hintEl.textContent = 'Nomor terdeteksi (' + waRaw + ') tampak seperti telepon kantor (bukan HP/WA 08xx). Lengkapi Email Tujuan atau ganti dengan nomor WA HP agar wa.me terhubung.';
+                } else if (isLandline) {
+                    hintEl.className = 'text-[11px] leading-relaxed rounded-lg px-2.5 py-1.5 border bg-sky-50 text-sky-900 border-sky-200';
+                    hintEl.textContent = 'Catatan: Nomor ' + waRaw + ' adalah telepon kantor (bukan HP/WA 08xx). Bila tidak aktif di WhatsApp, gunakan Kirim Email atau hubungi nomor kantor tersebut.';
+                } else if (!emailVal) {
+                    hintEl.className = 'text-[11px] leading-relaxed rounded-lg px-2.5 py-1.5 border bg-amber-50 text-amber-900 border-amber-200';
+                    hintEl.textContent = 'Email tujuan belum terisi — isi Email Tujuan di atas sebelum klik Kirim Email, atau langsung klik Buka WhatsApp.';
+                } else if (!waDigits) {
+                    hintEl.className = 'text-[11px] leading-relaxed rounded-lg px-2.5 py-1.5 border bg-slate-100 text-slate-700 border-slate-200';
+                    hintEl.textContent = 'No. WhatsApp belum terisi — Anda dapat langsung klik Kirim Email, atau isi No. WA HP (08...) untuk mengaktifkan tombol wa.me.';
+                } else {
+                    hintEl.className = 'hidden text-[11px] leading-relaxed rounded-lg px-2.5 py-1.5 border';
+                    hintEl.textContent = '';
+                }
+            }
+        }
+
         document.getElementById('btn-lead-send-approved-email').addEventListener('click', async function () {
             const leadId = document.getElementById('ai-lead-id').value;
+            const toEmailEl = document.getElementById('ai-lead-to-email');
+            const toWaEl = document.getElementById('ai-lead-to-wa');
+            const toEmail = toEmailEl ? toEmailEl.value.trim() : '';
+            const toWa = toWaEl ? toWaEl.value.trim() : '';
             const subject = document.getElementById('ai-lead-email-subject').value;
             const body = document.getElementById('ai-lead-email-body').value;
+            if (!toEmail) {
+                showToast('Isi Email Tujuan Klien terlebih dahulu (atau klik Salin Email untuk form website klien).', true);
+                if (toEmailEl) { toEmailEl.focus(); }
+                return;
+            }
+            const sendBtn = this;
+            sendBtn.disabled = true;
             try {
-                await apiPost('lead_send_email', { lead_id: leadId, subject: subject, body: body });
+                await apiPost('lead_send_email', { lead_id: leadId, email: toEmail, whatsapp: toWa, subject: subject, body: body });
                 closeModal('modal-lead-ai');
                 await loadBootstrap();
                 showToast('Email penawaran berhasil dikirim.');
             } catch (err) {
                 showToast(err.message, true);
+            } finally {
+                sendBtn.disabled = false;
             }
         });
 
-        document.getElementById('ai-lead-wa-draft').addEventListener('input', function () {
-            const leadId = document.getElementById('ai-lead-id').value;
-            const lead = state.leads.find(function (x) { return x.lead_id === leadId; });
-            const waBtn = document.getElementById('btn-lead-open-wa');
-            if (lead && waBtn) {
-                const digits = String(lead.whatsapp || '').replace(/\D+/g, '');
-                const norm = digits.startsWith('0') ? ('62' + digits.slice(1)) : (digits.startsWith('62') ? digits : (digits ? '62' + digits : ''));
-                waBtn.href = norm ? ('https://wa.me/' + norm + '?text=' + encodeURIComponent(this.value)) : '#';
+        const btnLeadSaveContact = document.getElementById('btn-lead-save-contact');
+        if (btnLeadSaveContact) {
+            btnLeadSaveContact.addEventListener('click', async function () {
+                const leadId = document.getElementById('ai-lead-id').value;
+                const toEmailEl = document.getElementById('ai-lead-to-email');
+                const toWaEl = document.getElementById('ai-lead-to-wa');
+                const toEmail = toEmailEl ? toEmailEl.value.trim() : '';
+                const toWa = toWaEl ? toWaEl.value.trim() : '';
+                btnLeadSaveContact.disabled = true;
+                try {
+                    await apiPost('lead_quick_contact_save', { lead_id: leadId, email: toEmail, whatsapp: toWa });
+                    await loadBootstrap();
+                    syncAiModalContactState();
+                    showToast('Kontak tujuan lead berhasil disimpan.');
+                } catch (err) {
+                    showToast(err.message, true);
+                } finally {
+                    btnLeadSaveContact.disabled = false;
+                }
+            });
+        }
+
+        const aiLeadOpenWaBtn = document.getElementById('btn-lead-open-wa');
+        if (aiLeadOpenWaBtn) {
+            aiLeadOpenWaBtn.addEventListener('click', function (e) {
+                if (this.dataset.waReady !== '1') {
+                    e.preventDefault();
+                    showToast('Isi No. WhatsApp tujuan terlebih dahulu (misal 0812...) sebelum membuka wa.me.', true);
+                    const waEl = document.getElementById('ai-lead-to-wa');
+                    if (waEl) { waEl.focus(); }
+                    return;
+                }
+                const leadId = document.getElementById('ai-lead-id').value;
+                const waEl = document.getElementById('ai-lead-to-wa');
+                const toWa = waEl ? waEl.value.trim() : '';
+                const lead = state.leads.find(function (x) { return x.lead_id === leadId; });
+                if (lead && toWa && toWa !== (lead.whatsapp || '')) {
+                    apiPost('lead_quick_contact_save', { lead_id: leadId, whatsapp: toWa }).then(function () {
+                        return loadBootstrap();
+                    }).catch(function () {});
+                }
+            });
+        }
+
+        ['ai-lead-to-email', 'ai-lead-to-wa', 'ai-lead-wa-draft'].forEach(function (elId) {
+            const el = document.getElementById(elId);
+            if (el) {
+                el.addEventListener('input', syncAiModalContactState);
             }
         });
 
@@ -2645,16 +2769,20 @@
                     showToast('Menilai prioritas & menyusun draf (PII Masked)...');
                     const res = await apiPost('lead_score_draft', { lead_id: id });
                     const d = res.draft;
+                    const lead = state.leads.find(function (x) { return x.lead_id === id; });
                     document.getElementById('ai-lead-id').value = id;
                     document.getElementById('ai-lead-score-banner').innerHTML = '<strong>Skor AI: ' + escapeHtml(d.ai_score) + ' (' + escapeHtml(d.score_numeric) + '/100)</strong> &bull; Engine: <code>' + escapeHtml(d.engine) + '</code><br>'
                         + '<span class="text-slate-600">' + escapeHtml((d.score_reasons || []).join(' • ')) + '</span><br>'
                         + '<span class="text-[#d9141d] font-semibold">Tip Sales: ' + escapeHtml(d.next_step_tip) + '</span>';
                     document.getElementById('ai-lead-masked-preview').textContent = d.masked_prompt_preview || '';
+                    const toEmailEl = document.getElementById('ai-lead-to-email');
+                    const toWaEl = document.getElementById('ai-lead-to-wa');
+                    if (toEmailEl) { toEmailEl.value = (d.lead_email !== undefined ? d.lead_email : (lead ? lead.email : '')) || ''; }
+                    if (toWaEl) { toWaEl.value = (d.lead_whatsapp !== undefined ? d.lead_whatsapp : (lead ? lead.whatsapp : '')) || ''; }
                     document.getElementById('ai-lead-email-subject').value = d.email_subject || '';
                     document.getElementById('ai-lead-email-body').value = d.email_body || '';
                     document.getElementById('ai-lead-wa-draft').value = d.wa_draft || '';
-                    const waLink = document.getElementById('btn-lead-open-wa');
-                    waLink.href = d.wa_url || '#';
+                    syncAiModalContactState();
                     trackEvent('tkt_mkt_ai_draft', 'leads');
                     openModal('modal-lead-ai');
                     await loadBootstrap();
@@ -2705,10 +2833,14 @@
                     showToast('Studi kasus dihapus.');
                 } else if (action === 'copy-text') {
                     const target = document.getElementById(btn.getAttribute('data-target'));
-                    if (target && navigator.clipboard) {
+                    if (target) {
                         const rawText = typeof target.value === 'string' ? target.value : target.textContent;
-                        await navigator.clipboard.writeText(rawText);
-                        showToast('Teks berhasil disalin ke clipboard.');
+                        if (!rawText || !rawText.trim()) {
+                            showToast('Belum ada teks untuk disalin.', true);
+                        } else if (navigator.clipboard) {
+                            await navigator.clipboard.writeText(rawText);
+                            showToast('Teks berhasil disalin ke clipboard.');
+                        }
                     }
                 } else if (action === 'user-reset-pass') {
                     const targetName = btn.getAttribute('data-name') || id;

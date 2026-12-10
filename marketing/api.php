@@ -1041,20 +1041,57 @@ if ($action === 'lead_score_draft') {
     tkt_mkt_upsert_item('leads', 'lead_id', $lead, false);
 
     $result['wa_url'] = tkt_mkt_build_wa_url(isset($lead['whatsapp']) ? $lead['whatsapp'] : '', $result['wa_draft']);
+    $result['lead_email'] = isset($lead['email']) ? (string) $lead['email'] : '';
+    $result['lead_whatsapp'] = isset($lead['whatsapp']) ? (string) $lead['whatsapp'] : '';
+    $result['company_name'] = isset($lead['company_name']) ? (string) $lead['company_name'] : '';
     tkt_mkt_log('ai_proxy', 'INFO', 'AI draft dibuat untuk ' . $leadId . ' via ' . $result['engine'] . ' (' . $result['model'] . ')', $user['username'], $config);
     tkt_mkt_send_json(array('ok' => true, 'draft' => $result), 200);
+}
+
+if ($action === 'lead_quick_contact_save') {
+    $leadId = tkt_mkt_clean_text(isset($input['lead_id']) ? $input['lead_id'] : '', 40);
+    $lead = tkt_mkt_find_item('leads', 'lead_id', $leadId);
+    if ($lead === null) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Lead tidak ditemukan.'), 404);
+    }
+    $lead = tkt_mkt_normalize_lead($lead);
+    if (array_key_exists('email', $input)) {
+        $newEmail = tkt_mkt_clean_text($input['email'], 120);
+        if ($newEmail !== '' && !filter_var($newEmail, FILTER_VALIDATE_EMAIL)) {
+            tkt_mkt_send_json(array('ok' => false, 'error' => 'Format alamat email tujuan tidak valid.'), 422);
+        }
+        $lead['email'] = $newEmail;
+    }
+    if (array_key_exists('whatsapp', $input)) {
+        $lead['whatsapp'] = tkt_mkt_clean_text($input['whatsapp'], 40);
+    }
+    tkt_mkt_upsert_item('leads', 'lead_id', $lead, false);
+    tkt_mkt_log('leads', 'INFO', 'Kontak cepat lead diperbarui untuk ' . $leadId, $user['username'], $config);
+    tkt_mkt_send_json(array('ok' => true, 'item' => $lead), 200);
 }
 
 if ($action === 'lead_send_email') {
     $leadId = tkt_mkt_clean_text(isset($input['lead_id']) ? $input['lead_id'] : '', 40);
     $subject = tkt_mkt_clean_text(isset($input['subject']) ? $input['subject'] : '', 180);
     $body = tkt_mkt_clean_multiline(isset($input['body']) ? $input['body'] : '', 4000);
+    $overrideEmail = tkt_mkt_clean_text(isset($input['email']) ? $input['email'] : '', 120);
+    $overrideWa = tkt_mkt_clean_text(isset($input['whatsapp']) ? $input['whatsapp'] : '', 40);
     $lead = tkt_mkt_find_item('leads', 'lead_id', $leadId);
     if ($lead === null) {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Lead tidak ditemukan.'), 404);
     }
+    $lead = tkt_mkt_normalize_lead($lead);
+    if ($overrideEmail !== '') {
+        if (!filter_var($overrideEmail, FILTER_VALIDATE_EMAIL)) {
+            tkt_mkt_send_json(array('ok' => false, 'error' => 'Format alamat email tujuan tidak valid.'), 422);
+        }
+        $lead['email'] = $overrideEmail;
+    }
+    if ($overrideWa !== '') {
+        $lead['whatsapp'] = $overrideWa;
+    }
     if (empty($lead['email'])) {
-        tkt_mkt_send_json(array('ok' => false, 'error' => 'Lead ini tidak memiliki alamat email.'), 422);
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Lead ini belum memiliki alamat email. Isi kolom Email Tujuan pada modal lalu kirim ulang.'), 422);
     }
     if ($subject === '' || $body === '') {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Subject dan isi email wajib diisi sebelum mengirim.'), 422);
