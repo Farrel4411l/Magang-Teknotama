@@ -9,13 +9,13 @@ Portal internal manajemen prospek B2B, pelacakan site lapangan, dokumentasi BAST
 
 ---
 
-## Ringkasan Fitur & Arsitektur (Rilis `v6.0` / `af6e6d1`)
+## Ringkasan Fitur & Arsitektur (Rilis `v6.1` — 10 Des 2026)
 
 - **Stack:** HTML5, Tailwind CSS CDN, Vanilla JS ES6+, **PHP 8.3 (`ea-php83`)**, JSON Atomic Storage + Protected File Storage (`.htaccess` `403`), serta Google Apps Script opsional (`gas/Code.gs`).
 - **5 Menu Utama (Fokus Harian Tim Marketing & CEO):**
-  1. **Ringkasan:** KPI prospek & closing, antrean follow-up H+3/H+7, kartu **Pantauan BAST & Update Terbaru Tim**, ekspor cepat CSV, dan status layanan.
+  1. **Ringkasan:** Panduan *Alur Harian Tim*, KPI prospek & closing, antrean follow-up H+3/H+7, kartu **Pantauan BAST & Update Terbaru Tim**, ekspor cepat CSV, dan status layanan.
   2. **Pipeline & Site (Kanban + Tabel):** Kelola *New Candidate* & *Existing Partner*, skema *Turnkey A–Z* vs *Jasa Pasang Saja*, multi-cabang, **PIC Marketing (`assigned_to`)**, 7 tahap pipeline, checklist 4 tahap (Follow-Up, Meeting, Site Visit, BAST Lengkap), wajib catat *Reason* saat *Stuck/Lost*, **Riwayat Kunjungan Kronologis**, **Internal Mini-GDrive** (upload foto terkompresi, PDF BAST, video ≤ 10 MB via `doc_view` HTTP 206, plus *in-page preview* Google Drive/YouTube), serta tombol **Kotak Sampah**.
-  3. **Cari Target Klien:** Pemindai website resmi target (proteksi SSRF + `robots.txt`), ekstraksi kontak publik, analisa kecocokan ICP AI, impor batch CSV, & **Radar Sinyal Pasar (RSS B2B RI + Google Alerts)** dengan deteksi nama `PT` otomatis.
+  3. **Cari Target Klien:** Panduan 3 langkah (`Cari & Analisa Website` → `Lengkapi Website Bila Dari Berita` → `Pilih Langkah Lanjut`), pemindai website resmi target (proteksi SSRF + `robots.txt`), ekstraksi kontak publik, skor kecocokan layanan (`Sangat Cocok` / `Cukup Cocok`), tautan cepat **Cari Website di Google + bar Cek Website inline**, & **Radar Berita Ekspansi** (scan opsional dengan deduplikasi nama PT bersih).
   4. **Laporan Manajemen:** Filter periode Bulanan/Tahunan/Semua, KPI Deal vs Stuck/Lost + Win Rate, alert kelengkapan BAST penagihan, rekap alasan kendala, unduh **Excel (CSV UTF-8 BOM)**, dan **Cetak / Simpan PDF Manajemen** A4 bersih.
   5. **Pengaturan (Menyesuaikan Peran):**
      - **Semua Peran:** Keamanan Akun & Email Pemulihan OTP, ganti password mandiri, pintasan Kotak Sampah, & Panduan Singkat.

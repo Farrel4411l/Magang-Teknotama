@@ -411,6 +411,48 @@ function tkt_mkt_heuristic_company_icp($companyName, $industry, $contextText, $c
     return array('score' => $score, 'tier' => $tier, 'signals' => $signals);
 }
 
+function tkt_mkt_clean_sentence($val, $maxLen)
+{
+    $clean = tkt_mkt_clean_text($val, 0);
+    if ($maxLen <= 0 || $clean === '') {
+        return $clean;
+    }
+    $len = function_exists('mb_strlen') ? mb_strlen($clean, 'UTF-8') : strlen($clean);
+    if ($len <= $maxLen) {
+        return $clean;
+    }
+    $slice = trim(tkt_mkt_utf8_substr($clean, $maxLen));
+    $minKeep = (int) floor($maxLen * 0.6);
+    $bestEnd = -1;
+    foreach (array('. ', '! ', '? ') as $sep) {
+        $pos = function_exists('mb_strrpos') ? mb_strrpos($slice, $sep, 0, 'UTF-8') : strrpos($slice, $sep);
+        if ($pos !== false && $pos >= $minKeep && $pos > $bestEnd) {
+            $bestEnd = $pos + 1;
+        }
+    }
+    if ($bestEnd > 0) {
+        return trim(tkt_mkt_utf8_substr($slice, $bestEnd));
+    }
+    $sp = function_exists('mb_strrpos') ? mb_strrpos($slice, ' ', 0, 'UTF-8') : strrpos($slice, ' ');
+    if ($sp !== false && $sp >= (int) floor($maxLen * 0.4)) {
+        $slice = trim(tkt_mkt_utf8_substr($slice, $sp));
+    }
+    return rtrim($slice, ".,;:- ") . '...';
+}
+
+function tkt_mkt_canonical_company_key($name)
+{
+    $raw = strtolower(trim((string) $name));
+    if ($raw === '') {
+        return '';
+    }
+    $raw = preg_replace('/\((?:persero|tbk)\)/i', ' ', $raw);
+    $raw = preg_replace('/\b(?:persero|tbk)\b\.?/i', ' ', $raw);
+    $raw = preg_replace('/[^a-z0-9\s]/', ' ', $raw);
+    $raw = trim(preg_replace('/\s+/', ' ', $raw));
+    return $raw;
+}
+
 function tkt_mkt_analyze_company_account($config, $business, $input, $crawlResult)
 {
     $companyName = isset($input['company_name']) ? $input['company_name'] : '';
@@ -424,10 +466,10 @@ function tkt_mkt_analyze_company_account($config, $business, $input, $crawlResul
     $scrubbedText = tkt_mkt_scrub_pii_patterns(tkt_mkt_utf8_substr($websiteText, 3200));
     $scrubbedNotes = tkt_mkt_scrub_pii_patterns($notes);
 
-    $systemPrompt = "Anda adalah Principal B2B Account Researcher & Solutions Strategist untuk {$business['company_name']} ({$business['industry_focus']}).\n"
+    $systemPrompt = "Anda adalah B2B Account Researcher & Solutions Strategist untuk {$business['company_name']} ({$business['industry_focus']}).\n"
         . "Layanan kami: {$business['services_summary']}.\n"
-        . "Tugas: Analisa profil perusahaan calon klien B2B berdasarkan teks publik situsnya, identifikasi potensi kebutuhan infrastruktur IT yang relevan dengan Teknotama, dan susun strategi pendekatan.\n"
-        . "Dilarang menyebut nominal harga Rupiah. Balas HANYA JSON valid dengan struktur:\n"
+        . "Tugas: Analisa profil perusahaan calon klien B2B berdasarkan teks publik situsnya, identifikasi potensi kebutuhan infrastruktur IT yang relevan dengan Teknotama, dan susun strategi pendekatan yang singkat dan utuh.\n"
+        . "Dilarang menyebut nominal harga Rupiah. Pastikan setiap kalimat selesai utuh (ringkasan 2-3 kalimat, penawaran pembuka 1 kalimat, strategi pendekatan 2-3 kalimat). Balas HANYA JSON valid dengan struktur:\n"
         . '{"icp_score":80,"company_summary":"...","it_infrastructure_signals":["..."],"pain_points":["..."],"decision_maker_roles":["..."],"recommended_entry_offer":"...","approach_strategy":"..."}';
 
     $userPrompt = "Analisa Akun B2B:\n"
@@ -474,12 +516,12 @@ function tkt_mkt_analyze_company_account($config, $business, $input, $crawlResul
     return array(
         'icp_score'                 => $scoreVal,
         'icp_tier'                  => $tierVal,
-        'company_summary'           => tkt_mkt_clean_text(isset($parsed['company_summary']) ? $parsed['company_summary'] : '', 600),
+        'company_summary'           => tkt_mkt_clean_sentence(isset($parsed['company_summary']) ? $parsed['company_summary'] : '', 1200),
         'it_infrastructure_signals' => isset($parsed['it_infrastructure_signals']) && is_array($parsed['it_infrastructure_signals']) ? array_slice($parsed['it_infrastructure_signals'], 0, 5) : $heuristic['signals'],
         'pain_points'               => isset($parsed['pain_points']) && is_array($parsed['pain_points']) ? array_slice($parsed['pain_points'], 0, 4) : array(),
         'decision_maker_roles'      => isset($parsed['decision_maker_roles']) && is_array($parsed['decision_maker_roles']) ? array_slice($parsed['decision_maker_roles'], 0, 4) : array('IT Manager', 'GA Manager'),
-        'recommended_entry_offer'   => tkt_mkt_clean_text(isset($parsed['recommended_entry_offer']) ? $parsed['recommended_entry_offer'] : 'Free Site Survey & Technical Audit', 240),
-        'approach_strategy'         => tkt_mkt_clean_text(isset($parsed['approach_strategy']) ? $parsed['approach_strategy'] : '', 450),
+        'recommended_entry_offer'   => tkt_mkt_clean_sentence(isset($parsed['recommended_entry_offer']) ? $parsed['recommended_entry_offer'] : 'Free Site Survey & Technical Audit', 400),
+        'approach_strategy'         => tkt_mkt_clean_sentence(isset($parsed['approach_strategy']) ? $parsed['approach_strategy'] : '', 1200),
         'engine'                    => $usedEngine,
         'model'                     => $usedModel,
     );
@@ -534,15 +576,18 @@ function tkt_mkt_extract_company_from_signal($title, $summary)
     // Buang nama media di belakang tanda " - Kompas.com / Bisnis.com" agar tidak salah deteksi
     $cleanTitle = preg_replace('/\s+-\s+[^\-]{2,45}$/', '', (string) $title);
     $text = trim($cleanTitle . ' ' . (string) $summary);
+    $stopWordsRegex = '\s+(?:sah|resmi|resmikan|jadi|siap|buka|bangun|pindah|ekspansi|investasi|target|targetkan|teken|gandeng|dorong|gelar|mulai|operasikan|kembangkan|luncurkan|perluas|perkuat|catat|raih|cetak|senilai|untuk|pada|yang|di|ke|dari|akan|telah|kini|berhasil|segera|gelontorkan|umumkan|siapkan|relokasi|terpilih|merger|berubah|suntik|raup)\b.*$';
 
-    if (preg_match('/\b((?:PT|CV|UD)\s+[A-Z0-9][A-Za-z0-9&.\']*(?:\s+(?:[A-Z0-9][A-Za-z0-9&.\']*|Indonesia|Tbk|Persero)){0,4}(?:\s*\(?(?:Persero|Tbk)\)?\.?)?)/', $text, $m)) {
-        $cand = trim(preg_replace('/\s+(?:di|ke|dari|senilai|untuk|pada|yang|dorong|gelar|buka|resmikan)\b.*$/i', '', $m[1]));
+    if (preg_match('/\b((?:PT|CV|UD)\s+[A-Z0-9][A-Za-z0-9&.\']*(?:\s+(?:[A-Z0-9][A-Za-z0-9&.\']*|Indonesia|Tbk|Persero)){0,4}(?:\s*\((?:Persero|Tbk)\)\.?)?)/', $text, $m)) {
+        $cand = trim(preg_replace('/' . $stopWordsRegex . '/i', '', $m[1]));
+        $cand = rtrim($cand, ".,;:- ");
         if (strlen($cand) >= 5) {
             return tkt_mkt_clean_text($cand, 90);
         }
     }
     if (preg_match('/\b([A-Z][A-Za-z0-9&]{2,25}(?:\s+[A-Z][A-Za-z0-9&]{2,20}){0,2}\s+Tbk)\b/', $text, $m)) {
-        return tkt_mkt_clean_text($m[1], 90);
+        $cand = trim(preg_replace('/' . $stopWordsRegex . '/i', '', $m[1]));
+        return tkt_mkt_clean_text(rtrim($cand, ".,;:- "), 90);
     }
     return '';
 }

@@ -443,18 +443,36 @@ function tkt_mkt_run_rss_scan($config, $business, $user, $autoQueueProspects)
     $queuedCount = 0;
     if ($autoQueueProspects) {
         $accounts = tkt_mkt_read_json('research_accounts', array());
-        $knownNames = array();
+        $knownKeys = array();
         foreach ($accounts as $acc) {
             if (!empty($acc['company_name'])) {
-                $knownNames[strtolower(trim((string) $acc['company_name']))] = true;
+                $ck = tkt_mkt_canonical_company_key($acc['company_name']);
+                if ($ck !== '') {
+                    $knownKeys[$ck] = true;
+                }
             }
         }
+        $isKnownOrVariant = function ($candKey) use (&$knownKeys) {
+            if ($candKey === '' || isset($knownKeys[$candKey])) {
+                return true;
+            }
+            foreach (array_keys($knownKeys) as $existingKey) {
+                if (strlen($existingKey) >= 8 && strlen($candKey) >= 8) {
+                    if (strpos($candKey, $existingKey . ' ') === 0 || strpos($existingKey, $candKey . ' ') === 0) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        };
+
         foreach ($merged as $sig) {
             if ($queuedCount >= 5) {
                 break;
             }
             $comp = isset($sig['detected_company']) ? trim((string) $sig['detected_company']) : '';
-            if ($comp === '' || isset($knownNames[strtolower($comp)])) {
+            $candKey = tkt_mkt_canonical_company_key($comp);
+            if ($comp === '' || $isKnownOrVariant($candKey)) {
                 continue;
             }
             $heur = tkt_mkt_heuristic_company_icp($comp, 'Industri / Korporat (Sinyal Berita)', $sig['title'] . ' ' . $sig['summary'], false);
@@ -466,23 +484,23 @@ function tkt_mkt_run_rss_scan($config, $business, $user, $autoQueueProspects)
                 'industry'                  => 'Sinyal Ekspansi B2B',
                 'notes'                     => 'Auto-temuan Radar Pasar: ' . $sig['title'] . ($sig['link'] ? ' (' . $sig['link'] . ')' : ''),
                 'crawl_ok'                  => false,
-                'crawl_note'                => 'Terdeteksi otomatis dari berita ekspansi — tambahkan URL website resmi & klik Analisa Ulang',
+                'crawl_note'                => 'Berasal dari berita — isi website resmi perusahaan lalu klik Cek Website untuk tarik email & telepon',
                 'emails_found'              => array(),
                 'phones_found'              => array(),
                 'locations_found'           => array(),
                 'icp_score'                 => max($heur['score'], (int) $sig['relevance_score']),
                 'icp_tier'                  => ($heur['score'] >= 75 ? 'High Fit' : 'Medium Fit'),
-                'company_summary'           => $comp . ' terdeteksi dalam berita peluang ekspansi: "' . $sig['title'] . '".',
+                'company_summary'           => $comp . ' terdeteksi dalam berita peluang ekspansi: "' . $sig['title'] . '". Tempel website resminya agar portal menarik email & telepon kantor.',
                 'it_infrastructure_signals' => $heur['signals'],
                 'pain_points'               => array('Kebutuhan infrastruktur jaringan, CCTV, dan rack server untuk lokasi/ekspansi baru'),
                 'decision_maker_roles'      => array('IT Manager', 'GA / Procurement Manager'),
-                'recommended_entry_offer'   => 'Free Site Survey & Technical Audit',
-                'approach_strategy'         => 'Cari website/kontak resmi ' . $comp . ' lalu promosikan ke Outbound atau Lead Pipeline.',
+                'recommended_entry_offer'   => 'Free Site Survey & Audit Jaringan / CCTV',
+                'approach_strategy'         => 'Cari website & kontak resmi ' . $comp . ', kirim email perkenalan atau pindahkan ke Pipeline & Site untuk follow-up.',
                 'engine'                    => 'auto_radar_discovery',
                 'status'                    => 'Auto Discovered',
             );
             tkt_mkt_upsert_item('research_accounts', 'research_id', $rec, true);
-            $knownNames[strtolower($comp)] = true;
+            $knownKeys[$candKey] = true;
             $queuedCount++;
         }
     }
@@ -1426,6 +1444,14 @@ if ($action === 'research_analyze') {
         'notes'        => $notes,
     ), $crawl);
 
+    $newStatus = 'Analyzed';
+    if ($existing !== null && !empty($existing['status'])) {
+        $prevResStatus = (string) $existing['status'];
+        if ($prevResStatus === 'Promoted Outbound' || $prevResStatus === 'Promoted CRM') {
+            $newStatus = $prevResStatus;
+        }
+    }
+
     $record = array(
         'research_id'               => $existing !== null ? $existing['research_id'] : tkt_mkt_new_id('RES'),
         'created_at'                => $existing !== null ? $existing['created_at'] : date('Y-m-d H:i:s'),
@@ -1447,7 +1473,7 @@ if ($action === 'research_analyze') {
         'recommended_entry_offer'   => $analysis['recommended_entry_offer'],
         'approach_strategy'         => $analysis['approach_strategy'],
         'engine'                    => $analysis['engine'],
-        'status'                    => ($existing !== null && !empty($existing['status'])) ? $existing['status'] : 'Analyzed',
+        'status'                    => $newStatus,
     );
 
     tkt_mkt_upsert_item('research_accounts', 'research_id', $record, true);

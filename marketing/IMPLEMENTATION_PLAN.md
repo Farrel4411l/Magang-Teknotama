@@ -3,7 +3,7 @@
 **Proyek:** Tekno AI Marketing (`https://teknotama.com/marketing/`)  
 **Perusahaan:** PT Teknotama Prakarsa Mulia  
 **Repository:** `Magang-Teknotama` (branch `main`)  
-**Terakhir Diperbarui:** 2026-12-05 (Baseline commit `af6e6d1`)  
+**Terakhir Diperbarui:** 2026-12-10 (Baseline rilis `v6.1` pasca-dogfooding marketing)  
 **Dokumen Terkait:** [README.md](./README.md) &bull; [LOGS.md](./LOGS.md) &bull; [../AGENTS.md](../AGENTS.md)
 
 > Dokumen ini berfungsi sebagai acuan resmi pengembangan, dokumentasi *thought process*, serta bahan pertanggungjawaban teknis dan bisnis selama program magang. Setiap perubahan arsitektur, hak akses, atau struktur menu wajib dicatat di sini dan dilogkan di `LOGS.md`.
@@ -127,6 +127,18 @@ Bagian ini mendokumentasikan **thought process** di balik setiap keputusan besar
 - **Masalah:** Dengan 2–3 staf marketing yang melapor langsung ke CEO, Pak Bram perlu segera mengetahui siapa penanggung jawab setiap site, proyek Deal mana yang BAST-nya belum lengkap, serta update kunjungan terbaru tanpa harus membuka kartu satu per satu.
 - **Keputusan:** Menambahkan field `assigned_to` (**PIC Marketing**, otomatis terisi nama pembuat, editable lewat dropdown tim, tampil di Kanban, Tabel, Detail Site, Laporan Manajemen, dan CSV) serta kartu **Pantauan BAST & Update Terbaru Tim** langsung di halaman `Ringkasan`.
 
+### ADR-10: UX Dogfooding & Pembersihan Bahasa `Cari Target Klien` (`v6.1` — 10 Des 2026)
+- **Masalah (Ditemukan Saat Pengembang Simulasi Menjadi Marketing):** Saat mencoba peran staf marketing di halaman `Cari Target Klien`, pengguna non-IT mengalami kebingungan oleh 4 masalah nyata:
+  1. Login bersih langsung menampilkan 5 kandidat PT otomatis dari Google News RSS (`Auto Discovered`) tanpa website/email/telepon, plus 3 entri duplikat perusahaan yang sama karena judul berita terpotong di kata kerja (`... Sah`, `... Danareksa Resmi`, `... (Persero)`).
+  2. Teks `Strategi Pendekatan` terpotong di tengah kata (`... fokus bisnis sebag`) akibat pemotongan karakter `450` byte di `researcher.php`.
+  3. Tidak ada panduan alur langkah `1 → 2 → 3` dan istilah `AI ACCOUNT INTELLIGENCE`, `ICP High Fit`, `Promosikan ke Outbound`, dan `Target Decision Maker` membingungkan staf lapangan.
+  4. Kandidat dari berita tidak memiliki input inline untuk menempelkan website resminya, dan klik `Riset Perusahaan` pada berita justru mengisi URL berita `news.google.com` ke kolom website perusahaan.
+- **Keputusan & Alasan:**
+  1. Menambah banner panduan **Alur Kerja `1 → 2 → 3`** di `Cari Target Klien` dan strip **Alur Harian Tim** di `Ringkasan`, melokalkan label ke bahasa kerja sehari-hari (`Skor Kecocokan: Sangat Cocok`, `Buat Draf Email Perkenalan`, `Pindahkan ke Pipeline & Site`), serta melipat form sekunder Batch & RSS feeds.
+  2. Menghentikan pemanggilan otomatis `rss_auto_discover` saat login awal agar halaman target tetap bersih sampai staf menekan **Scan Berita Peluang B2B**.
+  3. Menambahkan pemotong kata-utuh `tkt_mkt_clean_sentence()` (limit dinaikkan ke `1200`), stop-words judul berita di `tkt_mkt_extract_company_from_signal()`, serta deduplikasi kanonik `tkt_mkt_canonical_company_key()`.
+  4. Menyediakan bar inline **Cari Website di Google + Tempel URL & Cek Website** di panel detail calon klien, dan mengarahkan URL berita RSS ke kolom catatan referensi agar tidak meng-crawl portal berita.
+
 ---
 
 ## 4. Matriks Hak Akses (RBAC) Saat Ini
@@ -158,6 +170,7 @@ Bagian ini mendokumentasikan **thought process** di balik setiap keputusan besar
 - [x] **v4 (4 Des 2026):** Dual Forgot Password (OTP Email + Server Key), Keamanan Akun Mandiri, Modal Email & Reset Password Anggota, QA Live penuh BE-1..BE-5.
 - [x] **v5 (4 Des 2026):** Perpanjangan Sliding Session 8 Jam di direktori sesi terisolasi `data/sessions/`.
 - [x] **v6 (5 Des 2026):** Penyederhanaan Sidebar 5 Menu + Lipatan Alat Bantu, Soft-Delete Kotak Sampah, 4-Tier RBAC Penuh + Guardrail CEO vs Admin IT, PIC Marketing (`assigned_to`), & Panel Pantauan BAST/Update Tim di Ringkasan.
+- [x] **v6.1 (10 Des 2026):** Perbaikan UX hasil *dogfooding* peran Marketing: alur panduan `1 → 2 → 3`, Bahasa Indonesia polos di `Cari Target Klien`, penghentian auto-seed berita saat login bersih, inline bar *Cari di Google & Cek Website*, perbaikan bug `sig-analyze` URL berita, pemotong kalimat utuh `tkt_mkt_clean_sentence()`, serta deduplikasi PT berita `tkt_mkt_canonical_company_key()`.
 
 ### Backlog Terencana (Hanya Dikerjakan Bila Dibutuhkan Bisnis)
 - [ ] **Filter Pipeline per PIC Marketing:** Menambahkan dropdown filter PIC di toolbar `Pipeline & Site` apabila jumlah proyek aktif sudah >30 kartu agar tiap staf cepat memfilter site miliknya.

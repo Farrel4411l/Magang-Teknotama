@@ -40,7 +40,7 @@
 
     const VIEW_TITLES = {
         overview: 'Ringkasan & Pantauan Tim',
-        research: 'Cari Target Klien & Radar Pasar',
+        research: 'Cari Target Klien & Radar Berita',
         funnel: 'Analisa Funnel Konversi',
         leads: 'Pipeline Proyek & Site Tracker',
         reports: 'Laporan Manajemen (Excel & PDF)',
@@ -1577,57 +1577,99 @@
         }
 
         if (!selected) {
-            detailBox.innerHTML = '<p class="text-slate-500">Belum ada perusahaan diriset. Masukkan Nama &amp; Website Perusahaan target di panel sebelah kiri untuk memulai riset otomatis.</p>';
+            detailBox.innerHTML = '<p class="text-slate-500">Belum ada calon klien dipilih. Masukkan <strong>Nama + Website</strong> perusahaan di panel kiri, atau klik <strong>Scan Berita Peluang B2B</strong> untuk mencari target baru.</p>';
         } else {
+            const fitLabels = {
+                'High Fit': 'Sangat Cocok',
+                'Medium Fit': 'Cukup Cocok',
+                'Low Fit': 'Kurang Cocok'
+            };
+            const resStatusMeta = {
+                'Auto Discovered': { text: 'Dari Berita (Belum Cek Web)', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+                'Queued': { text: 'Antrean Riset', cls: 'bg-slate-100 text-slate-700 border-slate-200' },
+                'Analyzed': { text: 'Sudah Dicek', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
+                'Promoted Outbound': { text: 'Masuk Email Prospek', cls: 'bg-purple-50 text-purple-700 border-purple-200' },
+                'Promoted CRM': { text: 'Sudah di Pipeline', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
+            };
+            const fitText = fitLabels[selected.icp_tier] || (selected.icp_score >= 75 ? 'Sangat Cocok' : (selected.icp_score >= 55 ? 'Cukup Cocok' : 'Kurang Cocok'));
+            const stBadge = resStatusMeta[selected.status] || resStatusMeta.Analyzed;
             const tierBadge = selected.icp_score >= 75
                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                 : (selected.icp_score >= 55 ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-slate-100 text-slate-600 border-slate-200');
             const emailsHtml = (selected.emails_found || []).length
                 ? selected.emails_found.map(function (em) { return '<span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-mono text-[10px]">' + escapeHtml(em) + '</span>'; }).join(' ')
-                : '<span class="text-slate-400">Tidak ditemukan di halaman publik</span>';
+                : '<span class="text-slate-400">Belum ditemukan (isi website resmi perusahaan di bawah)</span>';
             const phonesHtml = (selected.phones_found || []).length
                 ? selected.phones_found.map(function (ph) { return '<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono text-[10px]">' + escapeHtml(ph) + '</span>'; }).join(' ')
                 : '<span class="text-slate-400">-</span>';
             const locHtml = (selected.locations_found || []).length ? selected.locations_found.join(', ') : '-';
+            const googleSearchUrl = 'https://www.google.com/search?q=' + encodeURIComponent((selected.company_name || '') + ' official website kontak');
+            const needsWebsite = !selected.website_url;
+            const urlInlineBar = '<form id="res-detail-url-form" data-id="' + escapeHtml(selected.research_id) + '" class="p-3 rounded-xl border ' + (needsWebsite ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-200') + ' space-y-2">'
+                + '<div class="flex flex-wrap items-center justify-between gap-2">'
+                + '<span class="text-[11px] font-bold ' + (needsWebsite ? 'text-amber-900' : 'text-slate-700') + '">'
+                + (needsWebsite ? 'Website perusahaan ini belum ada (berasal dari berita). Cari di Google lalu tempel untuk tarik email &amp; telepon:' : 'Perbarui / cek ulang website perusahaan:')
+                + '</span>'
+                + '<a href="' + escapeHtml(googleSearchUrl) + '" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-[#d9141d] hover:underline">Cari Website di Google &rarr;</a>'
+                + '</div>'
+                + '<div class="flex flex-col sm:flex-row gap-2">'
+                + '<input id="res-detail-url-input" type="text" value="' + escapeHtml(selected.website_url || '') + '" placeholder="https://websiteperusahaan.co.id" class="flex-1 px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs focus:outline-none focus:border-[#d9141d]">'
+                + '<button type="submit" class="px-3 py-1.5 rounded-lg bg-[#090d16] hover:bg-[#d9141d] text-white text-[11px] font-bold flex-shrink-0">' + (needsWebsite ? 'Cek Website &amp; Analisa' : 'Analisa Ulang Website') + '</button>'
+                + '</div>'
+                + '</form>';
 
             detailBox.innerHTML = '<div class="space-y-3.5">'
                 + '<div class="flex flex-wrap items-start justify-between gap-2 border-b border-slate-200 pb-3">'
-                + '<div><span class="text-[10px] font-bold uppercase text-slate-500">' + escapeHtml(selected.industry) + ' &bull; ' + escapeHtml(selected.crawl_note) + '</span>'
+                + '<div class="min-w-0 flex-1">'
+                + '<div class="flex flex-wrap items-center gap-1.5 mb-1">'
+                + '<span class="text-[10px] font-bold uppercase text-slate-500">' + escapeHtml(selected.industry) + '</span>'
+                + '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ' + stBadge.cls + '">' + escapeHtml(stBadge.text) + '</span>'
+                + '</div>'
                 + '<h3 class="text-base font-extrabold text-slate-950">' + escapeHtml(selected.company_name) + '</h3>'
                 + (selected.website_url ? '<a href="' + escapeHtml(safeHttpUrl(selected.website_url)) + '" target="_blank" rel="noopener noreferrer" class="text-[11px] text-[#d9141d] hover:underline break-all">' + escapeHtml(selected.website_url) + '</a>' : '')
+                + '<span class="block text-[10px] text-slate-400 mt-0.5">' + escapeHtml(selected.crawl_note) + '</span>'
                 + '</div>'
-                + '<span class="px-3 py-1 rounded-full text-xs font-extrabold border ' + tierBadge + '">ICP ' + escapeHtml(selected.icp_score) + '/100 (' + escapeHtml(selected.icp_tier) + ')</span>'
+                + '<span class="px-3 py-1 rounded-full text-xs font-extrabold border ' + tierBadge + '">Skor Kecocokan: ' + escapeHtml(selected.icp_score) + '/100 (' + escapeHtml(fitText) + ')</span>'
                 + '</div>'
+                + urlInlineBar
                 + '<p class="text-slate-700 leading-relaxed">' + escapeHtml(selected.company_summary) + '</p>'
                 + '<div class="grid sm:grid-cols-2 gap-2.5 bg-slate-50 border border-slate-200 rounded-xl p-3">'
                 + '<div><span class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Email Publik Terdeteksi</span><div class="flex flex-wrap gap-1">' + emailsHtml + '</div></div>'
                 + '<div><span class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Telepon / Lokasi Terdeteksi</span><div class="flex flex-wrap gap-1 mb-1">' + phonesHtml + '</div><span class="text-[11px] text-slate-600">' + escapeHtml(locHtml) + '</span></div>'
                 + '</div>'
-                + '<div><strong class="block text-slate-900 mb-1">Sinyal Kebutuhan Infrastruktur IT:</strong><ul class="list-disc ml-4 space-y-1 text-slate-700">'
+                + '<div><strong class="block text-slate-900 mb-1">Potensi Kebutuhan Infrastruktur IT:</strong><ul class="list-disc ml-4 space-y-1 text-slate-700">'
                 + (selected.it_infrastructure_signals || []).map(function (s) { return '<li>' + escapeHtml(s) + '</li>'; }).join('')
                 + '</ul></div>'
                 + '<div class="grid sm:grid-cols-2 gap-3">'
-                + '<div class="p-3 rounded-xl bg-red-50/60 border border-red-200/80"><strong class="block text-[11px] text-[#d9141d] mb-1">Target Decision Maker</strong><span class="text-slate-800">' + escapeHtml((selected.decision_maker_roles || []).join(', ')) + '</span></div>'
-                + '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><strong class="block text-[11px] text-slate-900 mb-1">Penawaran Pembuka</strong><span class="text-slate-700">' + escapeHtml(selected.recommended_entry_offer) + '</span></div>'
+                + '<div class="p-3 rounded-xl bg-red-50/60 border border-red-200/80"><strong class="block text-[11px] text-[#d9141d] mb-1">Jabatan Pengambil Keputusan</strong><span class="text-slate-800">' + escapeHtml((selected.decision_maker_roles || []).join(', ')) + '</span></div>'
+                + '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><strong class="block text-[11px] text-slate-900 mb-1">Ide Penawaran Awal</strong><span class="text-slate-700">' + escapeHtml(selected.recommended_entry_offer) + '</span></div>'
                 + '</div>'
-                + '<div class="p-3 rounded-xl bg-slate-900 text-slate-100 text-xs"><strong class="text-red-400">Strategi Pendekatan:</strong> ' + escapeHtml(selected.approach_strategy) + '</div>'
+                + '<div class="p-3 rounded-xl bg-slate-900 text-slate-100 text-xs leading-relaxed"><strong class="text-red-400">Strategi Pendekatan:</strong> ' + escapeHtml(selected.approach_strategy) + '</div>'
                 + '<div class="flex flex-wrap gap-2 pt-1">'
-                + '<button type="button" data-action="res-promote-out" data-id="' + escapeHtml(selected.research_id) + '" class="px-3.5 py-2 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold">Promosikan ke Outbound (Auto-Draf)</button>'
-                + '<button type="button" data-action="res-promote-lead" data-id="' + escapeHtml(selected.research_id) + '" class="px-3.5 py-2 rounded-xl bg-[#090d16] hover:bg-slate-800 text-white text-xs font-bold">Masukkan ke Lead Pipeline</button>'
+                + '<button type="button" data-action="res-promote-lead" data-id="' + escapeHtml(selected.research_id) + '" class="px-3.5 py-2 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold">Pindahkan ke Pipeline &amp; Site</button>'
+                + '<button type="button" data-action="res-promote-out" data-id="' + escapeHtml(selected.research_id) + '" class="px-3.5 py-2 rounded-xl bg-[#090d16] hover:bg-slate-800 text-white text-xs font-bold">Buat Draf Email Perkenalan</button>'
                 + '<button type="button" data-action="res-reanalyze" data-id="' + escapeHtml(selected.research_id) + '" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">Analisa Ulang</button>'
                 + '</div>'
                 + '</div>';
         }
 
+        const itemStatusLabels = {
+            'Auto Discovered': 'Belum Cek Web',
+            'Queued': 'Antrean',
+            'Analyzed': 'Sudah Dicek',
+            'Promoted Outbound': 'Di Email Prospek',
+            'Promoted CRM': 'Di Pipeline'
+        };
         if (filtered.length === 0) {
-            listBox.innerHTML = '<p class="text-xs text-slate-500 py-4 text-center">Belum ada perusahaan dalam daftar riset.</p>';
+            listBox.innerHTML = '<p class="text-xs text-slate-500 py-4 text-center">Belum ada calon klien diriset.</p>';
         } else {
             listBox.innerHTML = filtered.map(function (r) {
                 const isSel = selected && r.research_id === selected.research_id;
+                const stText = itemStatusLabels[r.status] || r.status || 'Siap';
                 return '<div class="p-3 rounded-xl border flex items-center justify-between gap-2 ' + (isSel ? 'border-[#d9141d] bg-red-50/30' : 'border-slate-200 bg-white') + '">'
                     + '<button type="button" data-action="res-select" data-id="' + escapeHtml(r.research_id) + '" class="text-left min-w-0 flex-1">'
-                    + '<span class="block text-xs font-extrabold text-slate-950 truncate">' + escapeHtml(r.company_name) + ' <span class="font-mono text-[10px] text-[#d9141d]">(ICP ' + escapeHtml(r.icp_score) + ')</span></span>'
-                    + '<span class="block text-[11px] text-slate-500 truncate">' + escapeHtml(r.industry) + ' &bull; ' + escapeHtml(r.status) + '</span>'
+                    + '<span class="block text-xs font-extrabold text-slate-950 truncate">' + escapeHtml(r.company_name) + ' <span class="font-mono text-[10px] text-[#d9141d]">(Skor ' + escapeHtml(r.icp_score) + ')</span></span>'
+                    + '<span class="block text-[11px] text-slate-500 truncate">' + escapeHtml(r.industry) + ' &bull; ' + escapeHtml(stText) + (r.website_url ? ' &bull; Web OK' : '') + '</span>'
                     + '</button>'
                     + '<button type="button" data-action="res-delete" data-id="' + escapeHtml(r.research_id) + '" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-bold">Hapus</button>'
                     + '</div>';
@@ -1644,7 +1686,7 @@
             }).join('');
 
         signalsBox.innerHTML = state.marketSignals.length === 0
-            ? '<p class="text-slate-500 py-3 text-center">Belum ada sinyal pasar. Klik <strong>Scan &amp; Kumpulkan Kandidat Otomatis</strong> di panel kiri untuk menarik peluang perusahaan Indonesia terbaru.</p>'
+            ? '<p class="text-slate-500 py-3 text-center">Belum ada berita peluang. Klik <strong>Scan Berita Peluang B2B</strong> di panel kiri jika ingin mencari berita ekspansi pabrik/kantor baru di Indonesia.</p>'
             : state.marketSignals.map(function (s) {
                 const detPill = s.detected_company
                     ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">PT Terdeteksi: ' + escapeHtml(s.detected_company) + '</span>'
@@ -1744,17 +1786,6 @@
         state.quota = data.quota || state.quota;
         state.integrations = data.integrations || {};
         renderAll();
-
-        // Auto-seed & auto-scan sumber B2B jika portal masih kosong sinyal pasar (non-blocking)
-        if (state.rssFeeds.length === 0 && state.marketSignals.length === 0 && window.sessionStorage && !sessionStorage.getItem('tkt_auto_rss_tried')) {
-            sessionStorage.setItem('tkt_auto_rss_tried', '1');
-            apiPost('rss_auto_discover', {}).then(function (scanRes) {
-                if (scanRes && (scanRes.presets_loaded > 0 || scanRes.new_count > 0 || scanRes.queued_count > 0)) {
-                    return loadBootstrap();
-                }
-                return null;
-            }).catch(function () {});
-        }
     }
 
     /* ========================================================================
@@ -2538,6 +2569,30 @@
             }
         });
 
+        document.body.addEventListener('submit', async function (e) {
+            const urlForm = e.target.closest('#res-detail-url-form');
+            if (!urlForm) {
+                return;
+            }
+            e.preventDefault();
+            const rid = urlForm.getAttribute('data-id') || '';
+            const urlInp = document.getElementById('res-detail-url-input');
+            const newUrl = urlInp ? urlInp.value.trim() : '';
+            if (!newUrl) {
+                showToast('Masukkan alamat website resmi perusahaan terlebih dahulu.', true);
+                if (urlInp) { urlInp.focus(); }
+                return;
+            }
+            showToast('Memindai website perusahaan & memperbarui kontak...');
+            try {
+                await apiPost('research_analyze', { research_id: rid, website_url: newUrl });
+                await loadBootstrap();
+                showToast('Website perusahaan selesai dipindai & dianalisa.');
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        });
+
         // Delegasi tombol dinamis di tabel & daftar
         document.body.addEventListener('click', async function (e) {
             const btn = e.target.closest('[data-action]');
@@ -2743,12 +2798,12 @@
                     await apiPost('research_promote_outbound', { research_id: id });
                     await loadBootstrap();
                     switchView('outbound');
-                    showToast('Berhasil masuk ke Outbound Console lengkap dengan draf AI!');
+                    showToast('Masuk ke Daftar Email Prospek lengkap dengan draf AI!');
                 } else if (action === 'res-promote-lead') {
                     await apiPost('research_promote_lead', { research_id: id });
                     await loadBootstrap();
                     switchView('leads');
-                    showToast('Berhasil ditambahkan ke Lead Pipeline CRM.');
+                    showToast('Berhasil dipindahkan ke Pipeline & Site.');
                 } else if (action === 'rss-delete') {
                     await apiPost('rss_feed_delete', { feed_id: id });
                     await loadBootstrap();
@@ -2756,16 +2811,21 @@
                 } else if (action === 'sig-delete') {
                     await apiPost('signal_delete', { signal_id: id });
                     await loadBootstrap();
-                    showToast('Sinyal dihapus.');
+                    showToast('Berita sinyal dihapus.');
                 } else if (action === 'sig-analyze') {
                     const sig = state.marketSignals.find(function (x) { return x.signal_id === id; });
                     if (!sig) { return; }
                     switchView('research');
+                    const isNewsUrl = /https?:\/\/(?:[^/]+\.)?(?:news\.google\.|antaranews\.|kontan\.co\.id|kompas\.|bisnis\.com|cnbcindonesia\.|detik\.com|tempo\.co)/i.test(sig.link || '');
                     document.getElementById('res-company').value = sig.detected_company || '';
-                    document.getElementById('res-url').value = sig.link || '';
-                    document.getElementById('res-notes').value = sig.title + ' — ' + (sig.summary || '');
+                    document.getElementById('res-url').value = isNewsUrl ? '' : (sig.link || '');
+                    document.getElementById('res-notes').value = sig.title + (sig.summary ? ' — ' + sig.summary : '') + (isNewsUrl && sig.link ? '\nSumber berita: ' + sig.link : '');
+                    const resForm = document.getElementById('research-form');
+                    if (resForm && typeof resForm.scrollIntoView === 'function') {
+                        resForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    }
                     (sig.detected_company ? document.getElementById('res-url') : document.getElementById('res-company')).focus();
-                    showToast(sig.detected_company ? ('Kandidat "' + sig.detected_company + '" diisi ke form — tambahkan domain perusahaan & klik Riset.') : 'Sinyal diterapkan ke form Riset — lengkapi nama/domain perusahaan lalu klik Riset.');
+                    showToast(sig.detected_company ? ('Kandidat "' + sig.detected_company + '" diisi ke form — tempel website resminya lalu klik Riset Website.') : 'Berita diterapkan ke form — isi nama & website perusahaan lalu klik Riset.');
                 }
             } catch (err) {
                 showToast(err.message, true);
