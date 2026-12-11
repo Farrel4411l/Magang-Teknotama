@@ -1,0 +1,49 @@
+{
+  "slug": "enterprise-zero-trust-campus-network-architecture",
+  "status": "published",
+  "featured": true,
+  "type": "technical-whitepaper",
+  "language": "en",
+  "title": "Zero-Trust Segmentation Architecture for Multi-Site Enterprise Campus Networks",
+  "title_id": "Arsitektur Segmentasi Zero-Trust untuk Jaringan Kampus Enterprise Multi-Lokasi",
+  "seo_title": "Zero-Trust Campus Network Architecture | TeknoResearch",
+  "seo_description": "Technical whitepaper by PT Teknotama Prakarsa Mulia detailing phased zero-trust micro-segmentation, VLAN isolation, and deterministic failover telemetry.",
+  "entity_id": "teknotama",
+  "authors": [
+    "budi-hartono",
+    "teknotama-systems-engineering-group"
+  ],
+  "published_date": "2026-11-18",
+  "updated_date": "2026-12-10",
+  "version": "1.1",
+  "doi": "",
+  "identifier": "TR-WP-2026-001",
+  "publisher": "PT Teknotama Prakarsa Mulia",
+  "topics": [
+    "Zero-Trust Security",
+    "Enterprise Networking"
+  ],
+  "keywords": [
+    "zero-trust network architecture",
+    "enterprise campus segmentation",
+    "VLAN micro-segmentation",
+    "east-west traffic isolation",
+    "deterministic failover"
+  ],
+  "abstract": "Enterprise campus networks across distributed commercial and industrial facilities face increasing lateral-movement exposure due to flat Layer-2 broadcast domains and unmanaged IoT endpoints. This whitepaper presents a phased zero-trust reference architecture validated across multi-building deployments in Indonesia, combining 802.1X identity enforcement, VRF-lite zone isolation, and sub-second core failover without requiring complete legacy hardware replacement.",
+  "abstract_id": "Jaringan kampus enterprise pada fasilitas komersial dan industri tersebar menghadapi risiko pergerakan lateral akibat domain broadcast Layer-2 yang datar serta perangkat IoT tak terkelola. Whitepaper ini memaparkan arsitektur referensi zero-trust bertahap yang tervalidasi pada implementasi multi-gedung di Indonesia melalui kombinasi otentikasi 802.1X, isolasi zona VRF-lite, dan failover core di bawah satu detik.",
+  "takeaways": [
+    "Phased 802.1X + MAB profiling isolates corporate, guest, CCTV, and OT segments without disrupting active warehouse operations.",
+    "Dual-homed L3 distribution with BFD timers sustains failover convergence under 450 ms during core link faults.",
+    "Policy telemetry exported via sFlow/IPFIX cuts mean-time-to-contain lateral anomalies from hours to under 6 minutes."
+  ],
+  "takeaways_id": [
+    "Segmentasi bertahap 802.1X + MAB memisahkan zona korporat, tamu, CCTV, dan OT tanpa menghentikan operasional gudang.",
+    "Distribusi Layer-3 redundan dengan timer BFD menjaga konvergensi failover di bawah 450 ms saat gangguan tautan inti.",
+    "Telemetri kebijakan melalui sFlow/IPFIX memangkas waktu isolasi anomali lateral menjadi di bawah 6 menit."
+  ],
+  "pdf_file": "paper.pdf",
+  "page_count": 14,
+  "body_file": "body.md",
+  "body_id_file": "body_id.md"
+}

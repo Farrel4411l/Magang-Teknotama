@@ -1,0 +1,73 @@
+# Reference FTP Deployment Workflow (Template — Isolated in teknoresearch/docs/)
+#
+# Sesuai protokol AGENTS.md perusahaan, rilis produksi utama dikendalikan lewat
+# Deployment Manifest ke Ops Agent. Jika kelak tim mengaktifkan GitHub Actions
+# FTP manual, salin file ini ke .github/workflows/deploy-teknoresearch-ftp.yml
+# atas izin mentor/lead, lalu isi GitHub Repository Secrets:
+#   - FTP_SERVER
+#   - FTP_USERNAME
+#   - FTP_PASSWORD
+#   - FTP_TARGET_DIR  (misal: /public_html/teknoresearch/)
+
+name: Deploy TeknoResearch via FTPS (Manual)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy-teknoresearch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Setup PHP 8.3 & Run Checks
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, json, fileinfo, openssl, xml
+
+      - name: Build Production Tailwind CSS
+        working-directory: teknoresearch
+        run: |
+          npm ci
+          npm run build:css
+
+      - name: Run PHP 8.3 Lint, Content Validation & SEO Audit
+        working-directory: teknoresearch
+        run: |
+          find . -path ./node_modules -prune -o -name '*.php' -print0 | xargs -0 -n1 php -l
+          php scripts/check-php83-compat.php
+          php scripts/validate-content.php
+          php scripts/audit-seo.php
+
+      - name: Sync Production Files via FTPS
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          local-dir: teknoresearch/
+          server-dir: ${{ secrets.FTP_TARGET_DIR }}
+          dangerous-clean-slate: false
+          exclude: |
+            **/.git*
+            **/.env*
+            **/node_modules/**
+            src-css/**
+            scripts/**
+            tests/**
+            docs/**
+            data/**
+            config/*secrets*.php
+            !config/admin_secrets.example.php
+            *.md
+            package.json
+            package-lock.json
+            tailwind.config.js

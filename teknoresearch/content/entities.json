@@ -1,0 +1,31 @@
+[
+  {
+    "id": "teknotama",
+    "slug": "pt-teknotama-prakarsa-mulia",
+    "name": "PT Teknotama Prakarsa Mulia",
+    "short_name": "Teknotama",
+    "type": "parent",
+    "locked": true,
+    "status": "active",
+    "website": "https://teknotama.com/",
+    "logo": "",
+    "founded_year": 2018,
+    "headquarters": "Jakarta, Indonesia",
+    "tagline": {
+      "en": "Enterprise IT Infrastructure, Network Engineering, and Applied Systems R&D",
+      "id": "Infrastruktur IT Enterprise, Rekayasa Jaringan, dan Riset Sistem Terapan"
+    },
+    "description": {
+      "en": "Parent technology entity conducting applied research in zero-trust campus networking, edge AI telemetry, and resilient hybrid-cloud architecture for Indonesian enterprises.",
+      "id": "Entitas teknologi induk yang menjalankan riset terapan di bidang arsitektur jaringan zero-trust, telemetri edge AI, dan infrastruktur hybrid cloud tangguh untuk perusahaan Indonesia."
+    },
+    "research_focus": [
+      "Zero-Trust Security",
+      "Enterprise Networking",
+      "Edge AI & Telemetry",
+      "Cloud & ERP Resilience"
+    ],
+    "created_at": "2026-12-11T00:00:00+07:00",
+    "updated_at": "2026-12-11T00:00:00+07:00"
+  }
+]

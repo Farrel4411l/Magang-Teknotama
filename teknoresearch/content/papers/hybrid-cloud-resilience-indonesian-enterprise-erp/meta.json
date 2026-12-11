@@ -1,0 +1,49 @@
+{
+  "slug": "hybrid-cloud-resilience-indonesian-enterprise-erp",
+  "status": "published",
+  "featured": false,
+  "type": "academic-paper",
+  "language": "en",
+  "title": "Active-Passive Hybrid Cloud Failover Topologies for Distributed Enterprise ERP Systems",
+  "title_id": "Topologi Failover Hybrid Cloud Aktif-Pasif untuk Sistem ERP Enterprise Terdistribusi",
+  "seo_title": "Hybrid Cloud ERP Failover Topology | TeknoResearch",
+  "seo_description": "Study evaluating RPO/RTO bounds, PostgreSQL synchronous WAL shipping, and DNS failover orchestration for distributed Indonesian enterprise ERP workloads.",
+  "entity_id": "teknotama",
+  "authors": [
+    "nadia-kusuma",
+    "teknotama-systems-engineering-group"
+  ],
+  "published_date": "2025-11-12",
+  "updated_date": "2026-02-04",
+  "version": "1.2",
+  "doi": "",
+  "identifier": "TR-AP-2025-004",
+  "publisher": "PT Teknotama Prakarsa Mulia",
+  "topics": [
+    "Cloud & ERP Resilience",
+    "Enterprise Networking"
+  ],
+  "keywords": [
+    "hybrid cloud failover",
+    "enterprise ERP availability",
+    "RPO RTO optimization",
+    "PostgreSQL replication",
+    "disaster recovery Indonesia"
+  ],
+  "abstract": "Mid-to-large Indonesian enterprises operating warehouse and financial ERP stacks across on-premise server rooms and regional cloud zones require predictable Recovery Time Objectives (RTO) without incurring multi-region active-active database licensing overhead. This paper formalizes a split-horizon active-passive topology combining WireGuard IPsec tunnels, asynchronous-to-semi-synchronous WAL replication, and automated health fencing.",
+  "abstract_id": "Perusahaan menengah hingga besar di Indonesia yang menjalankan sistem ERP gudang dan keuangan lintas server on-premise dan cloud regional membutuhkan target waktu pemulihan (RTO) yang terukur tanpa biaya kompleksitas basis data multi-region aktif-aktif. Makalah ini memformalkan topologi aktif-pasif dengan tunnel WireGuard terenkripsi, replikasi WAL terukur, dan mekanisme fencing otomatis.",
+  "takeaways": [
+    "Automated split-brain fencing prevents dual-writer database divergence during transient WAN brownouts.",
+    "Semi-synchronous replication over Jakarta-Surabaya links keeps RPO under 5 seconds while adding less than 9 ms write overhead.",
+    "Pre-warmed standby app containers reduce full ERP cutover RTO from 42 minutes to 2 minutes 15 seconds."
+  ],
+  "takeaways_id": [
+    "Mekanisme fencing otomatis mencegah kondisi dual-writer pada basis data saat koneksi WAN mengalami fluktuasi singkat.",
+    "Replikasi semi-sinkron lintas Jakarta-Surabaya menjaga RPO di bawah 5 detik dengan tambahan latensi tulis kurang dari 9 ms.",
+    "Kontainer aplikasi standby yang siap pakai memangkas RTO pemulihan ERP dari 42 menit menjadi 2 menit 15 detik."
+  ],
+  "pdf_file": "paper.pdf",
+  "page_count": 18,
+  "body_file": "body.md",
+  "body_id_file": "body_id.md"
+}

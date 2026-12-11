@@ -1,0 +1,88 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 1529 >>
+stream
+BT
+/F2 11 Tf
+56 760 Td
+(TEKNORESEARCH - PT TEKNOTAMA PRAKARSA MULIA) Tj
+/F1 16 Tf
+0 -28 Td
+(Edge AI Inference Latency and Power Benchmark for) Tj
+0 -20 Td
+(Industrial Telemetry Gateways) Tj
+/F2 9 Tf
+0 -24 Td
+(TR-BM-2026-002 | Version 1.0 | Published 2026-10-09 | PT Teknotama Prakarsa Mulia) Tj
+0 -24 Td
+/F1 10 Tf
+(ABSTRACT: Streaming high-frequency vibration and thermal telemetry from factory) Tj
+0 -15 Td
+(floor sensors to cloud inference endpoints introduces unacceptable bandwidth) Tj
+0 -15 Td
+(overhead and jitter over intermittent industrial links. This benchmark evaluates) Tj
+0 -15 Td
+(FP32, FP16, and INT8 quantized 1D-CNN and gradient-boosted anomaly models across) Tj
+0 -15 Td
+(three fanless ARM64 gateways, quantifying p99 inference latency, RAM ceiling,) Tj
+0 -15 Td
+(and alert precision under sustained 45C enclosure stress.) Tj
+0 -15 Td
+0 -9 Td
+(KEY TAKEAWAYS:) Tj
+0 -15 Td
+0 -9 Td
+(1. INT8 post-training quantization lowers p99 inference latency by 3.4x on) Tj
+0 -15 Td
+(Cortex-A72 gateways with under 0.6% F1 drop.) Tj
+0 -15 Td
+0 -9 Td
+(2. Batching 250 ms telemetry windows reduces backhaul MQTT payload volume by 91%) Tj
+0 -15 Td
+(via local edge filtering.) Tj
+0 -15 Td
+0 -9 Td
+(3. Passive aluminum chassis gateways sustain continuous 45C ambient operation) Tj
+0 -15 Td
+(without thermal throttling below 1.2 GHz.) Tj
+0 -15 Td
+0 -9 Td
+(Canonical HTML Edition:) Tj
+0 -15 Td
+(https://teknotama.com/teknoresearch/en/papers/edge-ai-predictive-maintenance-tel) Tj
+0 -15 Td
+(emetry-benchmark/) Tj
+0 -15 Td
+0 -9 Td
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000251 00000 n 
+0000001831 00000 n 
+0000001901 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+1976
+%%EOF

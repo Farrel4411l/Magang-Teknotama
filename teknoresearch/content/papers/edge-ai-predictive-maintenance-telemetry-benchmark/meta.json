@@ -1,0 +1,49 @@
+{
+  "slug": "edge-ai-predictive-maintenance-telemetry-benchmark",
+  "status": "published",
+  "featured": true,
+  "type": "engineering-benchmark",
+  "language": "en",
+  "title": "Edge AI Inference Latency and Power Benchmark for Industrial Telemetry Gateways",
+  "title_id": "Benchmark Latensi & Konsumsi Daya Inferensi Edge AI pada Gateway Telemetri Industri",
+  "seo_title": "Edge AI Industrial Telemetry Benchmark | TeknoResearch",
+  "seo_description": "Empirical latency, quantization accuracy, and thermal power benchmark of quantized anomaly detection models on ARM edge gateways by TeknoResearch.",
+  "entity_id": "teknotama",
+  "authors": [
+    "nadia-kusuma",
+    "budi-hartono"
+  ],
+  "published_date": "2026-10-09",
+  "updated_date": "2026-11-02",
+  "version": "1.0",
+  "doi": "",
+  "identifier": "TR-BM-2026-002",
+  "publisher": "PT Teknotama Prakarsa Mulia",
+  "topics": [
+    "Edge AI & Telemetry",
+    "Industrial IoT"
+  ],
+  "keywords": [
+    "edge AI benchmark",
+    "INT8 quantization",
+    "industrial telemetry gateway",
+    "predictive maintenance",
+    "ARM inference latency"
+  ],
+  "abstract": "Streaming high-frequency vibration and thermal telemetry from factory floor sensors to cloud inference endpoints introduces unacceptable bandwidth overhead and jitter over intermittent industrial links. This benchmark evaluates FP32, FP16, and INT8 quantized 1D-CNN and gradient-boosted anomaly models across three fanless ARM64 gateways, quantifying p99 inference latency, RAM ceiling, and alert precision under sustained 45C enclosure stress.",
+  "abstract_id": "Pengiriman data getaran dan suhu berfrekuensi tinggi dari sensor pabrik ke endpoint cloud menimbulkan beban bandwidth dan jitter tinggi pada koneksi WAN yang tidak stabil. Benchmark ini menguji model deteksi anomali FP32, FP16, dan INT8 pada tiga gateway ARM64 tanpa kipas dengan mengukur latensi p99, batas memori, dan presisi deteksi di suhu ruang 45°C.",
+  "takeaways": [
+    "INT8 post-training quantization lowers p99 inference latency by 3.4x on Cortex-A72 gateways with under 0.6% F1 drop.",
+    "Batching 250 ms telemetry windows reduces backhaul MQTT payload volume by 91% via local edge filtering.",
+    "Passive aluminum chassis gateways sustain continuous 45C ambient operation without thermal throttling below 1.2 GHz."
+  ],
+  "takeaways_id": [
+    "Kuantisasi INT8 menurunkan latensi inferensi p99 sebesar 3,4x di prosesor Cortex-A72 dengan penurunan F1 di bawah 0,6%.",
+    "Agregasi jendela telemetri 250 ms menekan volume trafik MQTT keluar hingga 91% melalui penyaringan lokal di edge.",
+    "Gateway sasis aluminium pasif tetap stabil di suhu ambien 45°C tanpa penurunan clock di bawah 1,2 GHz."
+  ],
+  "pdf_file": "paper.pdf",
+  "page_count": 11,
+  "body_file": "body.md",
+  "body_id_file": "body_id.md"
+}

@@ -1,0 +1,88 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 1526 >>
+stream
+BT
+/F2 11 Tf
+56 760 Td
+(TEKNORESEARCH - PT TEKNOTAMA PRAKARSA MULIA) Tj
+/F1 16 Tf
+0 -28 Td
+(Active-Passive Hybrid Cloud Failover Topologies for) Tj
+0 -20 Td
+(Distributed Enterprise ERP Systems) Tj
+/F2 9 Tf
+0 -24 Td
+(TR-AP-2025-004 | Version 1.2 | Published 2025-11-12 | PT Teknotama Prakarsa Mulia) Tj
+0 -24 Td
+/F1 10 Tf
+(ABSTRACT: Mid-to-large Indonesian enterprises operating warehouse and financial) Tj
+0 -15 Td
+(ERP stacks across on-premise server rooms and regional cloud zones require) Tj
+0 -15 Td
+(predictable Recovery Time Objectives \(RTO\) without incurring multi-region) Tj
+0 -15 Td
+(active-active database licensing overhead. This paper formalizes a split-horizon) Tj
+0 -15 Td
+(active-passive topology combining WireGuard IPsec tunnels,) Tj
+0 -15 Td
+(asynchronous-to-semi-synchronous WAL replication, and automated health fencing.) Tj
+0 -15 Td
+0 -9 Td
+(KEY TAKEAWAYS:) Tj
+0 -15 Td
+0 -9 Td
+(1. Automated split-brain fencing prevents dual-writer database divergence during) Tj
+0 -15 Td
+(transient WAN brownouts.) Tj
+0 -15 Td
+0 -9 Td
+(2. Semi-synchronous replication over Jakarta-Surabaya links keeps RPO under 5) Tj
+0 -15 Td
+(seconds while adding less than 9 ms write overhead.) Tj
+0 -15 Td
+0 -9 Td
+(3. Pre-warmed standby app containers reduce full ERP cutover RTO from 42 minutes) Tj
+0 -15 Td
+(to 2 minutes 15 seconds.) Tj
+0 -15 Td
+0 -9 Td
+(Canonical HTML Edition:) Tj
+0 -15 Td
+(https://teknotama.com/teknoresearch/en/papers/hybrid-cloud-resilience-indonesian) Tj
+0 -15 Td
+(-enterprise-erp/) Tj
+0 -15 Td
+0 -9 Td
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000251 00000 n 
+0000001828 00000 n 
+0000001898 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+1973
+%%EOF

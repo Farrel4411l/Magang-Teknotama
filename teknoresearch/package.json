@@ -1,0 +1,13 @@
+{
+  "name": "teknoresearch",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Tailwind CSS build pipeline for TeknoResearch (compiled assets only uploaded to cPanel)",
+  "scripts": {
+    "dev:css": "tailwindcss -i ./src-css/input.css -o ./assets/css/app.min.css --watch",
+    "build:css": "tailwindcss -i ./src-css/input.css -o ./assets/css/app.min.css --minify"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
+  }
+}

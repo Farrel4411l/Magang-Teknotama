@@ -1,0 +1,77 @@
+[
+  {
+    "id": "teknotama-systems-group",
+    "slug": "teknotama-systems-engineering-group",
+    "name": "Teknotama Systems Engineering Group",
+    "is_organization": true,
+    "role": {
+      "en": "Core Infrastructure & Applied Research Collective",
+      "id": "Kelompok Riset Infrastruktur Inti & Sistem Terapan"
+    },
+    "entity_id": "teknotama",
+    "bio": {
+      "en": "Applied engineering research team at PT Teknotama Prakarsa Mulia publishing reference architectures, field benchmarks, and network reliability studies.",
+      "id": "Tim riset rekayasa terapan di PT Teknotama Prakarsa Mulia yang mempublikasikan arsitektur referensi, benchmark lapangan, dan studi keandalan jaringan."
+    },
+    "avatar": "",
+    "links": {
+      "google_scholar": "",
+      "orcid": "",
+      "linkedin": "https://www.linkedin.com/",
+      "github": ""
+    },
+    "status": "active",
+    "created_at": "2026-12-11T00:00:00+07:00",
+    "updated_at": "2026-12-11T00:00:00+07:00"
+  },
+  {
+    "id": "budi-hartono",
+    "slug": "budi-hartono",
+    "name": "Budi Hartono",
+    "is_organization": false,
+    "role": {
+      "en": "Principal Network & Zero-Trust Architect",
+      "id": "Arsitek Utama Jaringan & Zero-Trust"
+    },
+    "entity_id": "teknotama",
+    "bio": {
+      "en": "Specializes in multi-site enterprise campus segmentation, deterministic L2/L3 failover, and industrial OT network isolation across Southeast Asia.",
+      "id": "Berfokus pada segmentasi jaringan kampus enterprise multi-lokasi, failover L2/L3 deterministik, dan isolasi jaringan OT industri."
+    },
+    "avatar": "",
+    "links": {
+      "google_scholar": "",
+      "orcid": "",
+      "linkedin": "",
+      "github": ""
+    },
+    "status": "active",
+    "created_at": "2026-12-11T00:00:00+07:00",
+    "updated_at": "2026-12-11T00:00:00+07:00"
+  },
+  {
+    "id": "nadia-kusuma",
+    "slug": "nadia-kusuma",
+    "name": "Nadia Kusuma",
+    "is_organization": false,
+    "role": {
+      "en": "Lead Applied AI & Cloud Reliability Researcher",
+      "id": "Peneliti Utama Applied AI & Keandalan Cloud"
+    },
+    "entity_id": "teknotama",
+    "bio": {
+      "en": "Researches lightweight edge inference telemetry, distributed ERP high-availability topologies, and latency optimization under constrained WAN links.",
+      "id": "Meneliti telemetri inferensi edge ringan, topologi ketersediaan tinggi ERP terdistribusi, dan optimasi latensi pada tautan WAN terbatas."
+    },
+    "avatar": "",
+    "links": {
+      "google_scholar": "",
+      "orcid": "",
+      "linkedin": "",
+      "github": ""
+    },
+    "status": "active",
+    "created_at": "2026-12-11T00:00:00+07:00",
+    "updated_at": "2026-12-11T00:00:00+07:00"
+  }
+]

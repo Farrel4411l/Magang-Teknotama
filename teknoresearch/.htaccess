@@ -1,19 +1,36 @@
 # ==============================================================================
-# TeknoResearch (/teknoresearch/) — Baseline Proteksi, Keamanan, & PHP 8.3 Handler
+# TeknoResearch (/teknoresearch/) — Routing, Isolasi Keamanan, & PHP 8.3 Handler
 # ==============================================================================
-# Cegah directory listing ketika folder kosong atau belum memiliki index
 Options -Indexes
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /teknoresearch/
 
-  # Blokir akses langsung HTTP ke folder backend, data, template, & perkakas dev lokal
-  RewriteRule ^(config|data|includes|secrets|views|src|scripts|tests|node_modules)(/|$) - [F,L]
+  # 1. Blokir akses HTTP langsung ke direktori backend, data runtime, template, & perkakas dev lokal
+  RewriteRule ^(config|data|includes|secrets|views|src|templates|scripts|tests|docs|src-css|node_modules)(/|$) - [F,L]
+
+  # 2. Kanonikalisasi /teknoresearch/index.php -> /teknoresearch/id/ (jaga ?ref=...)
+  RewriteCond %{THE_REQUEST} \s/+teknoresearch/index\.(?:php|html)[\s?] [NC]
+  RewriteRule ^index\.(?:php|html)$ https://teknotama.com/teknoresearch/id/ [R=301,L,QSA]
+
+  # 3. Redirect root /teknoresearch/ -> /teknoresearch/id/ (pertahankan ?ref=teknotamacom)
+  RewriteRule ^$ https://teknotama.com/teknoresearch/id/ [R=301,L,QSA]
+
+  # 4. Pastikan akses folder media/upload & aset fisik yang diizinkan tetap lewat
+  # (File PDF & media di data/store/ tetap dilayani aman via index.php -> MediaResponder)
+
+  # 5. Dispatch seluruh rute bersih (/id/*, /en/*, /papers/*/paper.pdf, /sitemap.xml, /feed.xml, /admin/*) ke front-controller
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^ index.php [QSA,L]
 </IfModule>
 
-# Blokir akses HTTP langsung ke file konfigurasi sensitif, rahasia, log, DB SQLite, Markdown, & dev files
-<FilesMatch "^(\.htaccess|\.gitignore|\.env.*|.*secrets.*\.php|.*portal_config.*\.php|.*local\.php|.*\.md|.*\.log|.*\.sqlite3?(?:-(?:wal|shm|journal))?|package(-lock)?\.json|tailwind\.config\.(?:js|cjs|mjs))$">
+# Custom 404 ditangani langsung oleh Router di index.php (mengembalikan HTTP 404 + X-Robots-Tag: noindex, nofollow)
+ErrorDocument 404 /teknoresearch/index.php
+
+# Blokir akses HTTP langsung ke file konfigurasi, rahasia, konten mentah (.json/.md), log, SQLite, & berkas dev lokal
+<FilesMatch "^(\.htaccess|\.gitignore|\.env.*|.*secrets.*\.php|.*portal_config.*\.php|.*local\.php|.*\.json|.*\.md|.*\.log|.*\.lock|.*\.ya?ml|.*\.sqlite3?(?:-(?:wal|shm|journal))?|package(-lock)?\.json|tailwind\.config\.(?:js|cjs|mjs))$">
   <IfModule mod_authz_core.c>
     Require all denied
   </IfModule>
@@ -23,7 +40,13 @@ Options -Indexes
   </IfModule>
 </FilesMatch>
 
-# Sub-portal ini bersifat PUBLIK (SEO-ready); JANGAN pasang header global X-Robots-Tag: noindex kecuali pada route 404/API.
+# Header Keamanan Tambahan (Sub-portal ini PUBLIK; JANGAN pasang header global X-Robots-Tag: noindex)
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+  Header set X-Frame-Options "SAMEORIGIN"
+  Header set Referrer-Policy "strict-origin-when-cross-origin"
+  Header set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+</IfModule>
 
 # Kunci handler PHP subfolder ke ea-php83 (PHP 8.3.37) agar kebal bila .htaccess root ter-revert ke ea-php72
 <IfModule mime_module>

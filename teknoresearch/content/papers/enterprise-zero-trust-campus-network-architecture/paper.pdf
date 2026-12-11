@@ -1,0 +1,90 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 1580 >>
+stream
+BT
+/F2 11 Tf
+56 760 Td
+(TEKNORESEARCH - PT TEKNOTAMA PRAKARSA MULIA) Tj
+/F1 16 Tf
+0 -28 Td
+(Zero-Trust Segmentation Architecture for Multi-Site) Tj
+0 -20 Td
+(Enterprise Campus Networks) Tj
+/F2 9 Tf
+0 -24 Td
+(TR-WP-2026-001 | Version 1.1 | Published 2026-11-18 | PT Teknotama Prakarsa Mulia) Tj
+0 -24 Td
+/F1 10 Tf
+(ABSTRACT: Enterprise campus networks across distributed commercial and) Tj
+0 -15 Td
+(industrial facilities face increasing lateral-movement exposure due to flat) Tj
+0 -15 Td
+(Layer-2 broadcast domains and unmanaged IoT endpoints. This whitepaper presents) Tj
+0 -15 Td
+(a phased zero-trust reference architecture validated across multi-building) Tj
+0 -15 Td
+(deployments in Indonesia, combining 802.1X identity enforcement, VRF-lite zone) Tj
+0 -15 Td
+(isolation, and sub-second core failover without requiring complete legacy) Tj
+0 -15 Td
+(hardware replacement.) Tj
+0 -15 Td
+0 -9 Td
+(KEY TAKEAWAYS:) Tj
+0 -15 Td
+0 -9 Td
+(1. Phased 802.1X + MAB profiling isolates corporate, guest, CCTV, and OT) Tj
+0 -15 Td
+(segments without disrupting active warehouse operations.) Tj
+0 -15 Td
+0 -9 Td
+(2. Dual-homed L3 distribution with BFD timers sustains failover convergence) Tj
+0 -15 Td
+(under 450 ms during core link faults.) Tj
+0 -15 Td
+0 -9 Td
+(3. Policy telemetry exported via sFlow/IPFIX cuts mean-time-to-contain lateral) Tj
+0 -15 Td
+(anomalies from hours to under 6 minutes.) Tj
+0 -15 Td
+0 -9 Td
+(Canonical HTML Edition:) Tj
+0 -15 Td
+(https://teknotama.com/teknoresearch/en/papers/enterprise-zero-trust-campus-netwo) Tj
+0 -15 Td
+(rk-architecture/) Tj
+0 -15 Td
+0 -9 Td
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000251 00000 n 
+0000001882 00000 n 
+0000001952 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+2027
+%%EOF
