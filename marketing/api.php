@@ -140,7 +140,13 @@ if ($action === 'bootstrap' && $_SERVER['REQUEST_METHOD'] === 'GET') {
     }
 
     $outbound = tkt_mkt_read_json('outbound', array());
-    $researchAccounts = tkt_mkt_read_json('research_accounts', array());
+    $rawResearchAccounts = tkt_mkt_read_json('research_accounts', array());
+    $researchAccounts = array();
+    if (is_array($rawResearchAccounts)) {
+        foreach ($rawResearchAccounts as $ra) {
+            $researchAccounts[] = tkt_mkt_enrich_research_account($ra, $rawResearchAccounts);
+        }
+    }
     $rssFeeds = tkt_mkt_read_json('rss_feeds', array());
     $marketSignals = tkt_mkt_read_json('market_signals', array());
     $funnelTraffic = tkt_mkt_read_json('funnel_traffic', array('web_visits' => 0, 'boq_calculator_uses' => 0, 'period_label' => 'Bulan Berjalan'));
@@ -1710,6 +1716,37 @@ if ($action === 'sync_gas') {
     tkt_mkt_send_json(array('ok' => true), 200);
 }
 
+if ($action === 'research_set_entity_level') {
+    $rid = tkt_mkt_clean_text(isset($input['research_id']) ? $input['research_id'] : '', 40);
+    $account = $rid !== '' ? tkt_mkt_find_item('research_accounts', 'research_id', $rid) : null;
+    if ($account === null) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Data calon klien tidak ditemukan.'), 404);
+    }
+    $newLevel = tkt_mkt_normalize_entity_level(isset($input['entity_level']) ? $input['entity_level'] : 'subsidiary');
+    $account['entity_level'] = $newLevel;
+    $url = isset($account['website_url']) ? (string) $account['website_url'] : '';
+    $emailsParts = tkt_mkt_partition_emails_by_host(isset($account['emails_found']) ? $account['emails_found'] : array(), tkt_mkt_normalize_root_host($url));
+    $account['emails_primary'] = $emailsParts['primary'];
+    $account['emails_affiliated'] = $emailsParts['affiliated'];
+    if ($url !== '') {
+        $prevTitle = isset($account['crawl_title']) && $account['crawl_title'] !== '' ? (string) $account['crawl_title'] : (string) $account['company_name'];
+        $prevBody = (isset($account['company_summary']) ? (string) $account['company_summary'] : '') . ' ' . (isset($account['crawl_note']) ? (string) $account['crawl_note'] : '');
+        $prevRedir = isset($account['website_verification']['redirected_from']) ? (string) $account['website_verification']['redirected_from'] : '';
+        $account['website_verification'] = tkt_mkt_verify_website_entity_match(
+            (string) $account['company_name'],
+            $url,
+            $prevTitle,
+            $prevBody,
+            $newLevel,
+            $prevRedir !== '' ? ('https://' . $prevRedir . '/') : '',
+            $emailsParts['affiliated']
+        );
+    }
+    tkt_mkt_upsert_item('research_accounts', 'research_id', $account, false);
+    $allNow = tkt_mkt_read_json('research_accounts', array());
+    tkt_mkt_send_json(array('ok' => true, 'item' => tkt_mkt_enrich_research_account($account, $allNow)), 200);
+}
+
 if ($action === 'research_auto_resolve_site') {
     if (!tkt_mkt_check_rate_limit('ai_research_' . $user['username'], 25, 600)) {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Batas pencarian & riset sementara tercapai. Tunggu beberapa menit.'), 429);
@@ -1721,31 +1758,63 @@ if ($action === 'research_auto_resolve_site') {
     }
     $companyName = isset($account['company_name']) ? (string) $account['company_name'] : '';
     $notes = isset($account['notes']) ? (string) $account['notes'] : '';
+    $entityLevel = tkt_mkt_normalize_entity_level(isset($account['entity_level']) ? $account['entity_level'] : 'subsidiary');
     $resolveRes = tkt_mkt_find_official_website($companyName, $config, $notes, empty($input['skip_domain_probe']));
     if (empty($resolveRes['ok']) || empty($resolveRes['best_url'])) {
         $account['website_candidates'] = isset($resolveRes['candidates']) ? $resolveRes['candidates'] : array();
         $account['website_resolution_source'] = 'none';
         $account['crawl_note'] = $resolveRes['note'];
         tkt_mkt_upsert_item('research_accounts', 'research_id', $account, false);
-        tkt_mkt_send_json(array('ok' => false, 'error' => $resolveRes['note'], 'item' => $account), 404);
+        $allNow = tkt_mkt_read_json('research_accounts', array());
+        tkt_mkt_send_json(array('ok' => false, 'error' => $resolveRes['note'], 'item' => tkt_mkt_enrich_research_account($account, $allNow)), 404);
+    }
+
+    // Verify-Before-Lock: bila kandidat belum terverifikasi tinggi (misal terindikasi website induk / redirect),
+    // tampilkan kandidat dulu untuk dikonfirmasi staf agar tidak salah sasaran.
+    if (empty($resolveRes['auto_lock']) && empty($input['force_lock'])) {
+        $account['website_candidates'] = $resolveRes['candidates'];
+        $account['website_resolution_source'] = $resolveRes['provider'];
+        $account['crawl_note'] = $resolveRes['note'];
+        tkt_mkt_upsert_item('research_accounts', 'research_id', $account, false);
+        $allNow = tkt_mkt_read_json('research_accounts', array());
+        tkt_mkt_send_json(array(
+            'ok'                 => true,
+            'needs_confirmation' => true,
+            'message'            => $resolveRes['note'],
+            'item'               => tkt_mkt_enrich_research_account($account, $allNow),
+            'resolution'         => $resolveRes,
+        ), 200);
     }
 
     $foundUrl = $resolveRes['best_url'];
     $crawl = tkt_mkt_fetch_company_public_pages($foundUrl);
+    $finalUrl = !empty($crawl['url']) ? $crawl['url'] : $foundUrl;
+    $emailsAff = isset($crawl['emails_affiliated']) ? $crawl['emails_affiliated'] : array();
+    $verification = !empty($crawl['ok'])
+        ? tkt_mkt_verify_website_entity_match($companyName, $finalUrl, isset($crawl['title']) ? $crawl['title'] : '', isset($crawl['text_excerpt']) ? $crawl['text_excerpt'] : '', $entityLevel, $foundUrl, $emailsAff)
+        : null;
+
     $analysis = tkt_mkt_analyze_company_account($config, $business, array(
-        'company_name' => $companyName,
-        'industry'     => isset($account['industry']) ? $account['industry'] : '',
-        'notes'        => $notes,
+        'company_name'         => $companyName,
+        'industry'             => isset($account['industry']) ? $account['industry'] : '',
+        'notes'                => $notes,
+        'entity_level'         => $entityLevel,
+        'website_verification' => $verification,
     ), $crawl);
 
-    $account['website_url'] = !empty($crawl['url']) ? $crawl['url'] : $foundUrl;
+    $account['entity_level'] = $entityLevel;
+    $account['website_url'] = $finalUrl;
     $account['website_candidates'] = $resolveRes['candidates'];
     $account['website_resolution_source'] = $resolveRes['provider'];
+    $account['website_verification'] = $verification;
+    $account['crawl_title'] = isset($crawl['title']) ? $crawl['title'] : '';
     $account['crawl_ok'] = !empty($crawl['ok']);
     $account['crawl_note'] = !empty($crawl['ok'])
         ? ($resolveRes['note'] . ' Membaca ' . $crawl['pages_checked'] . ' halaman publik.')
         : ($resolveRes['note'] . ' Namun crawl gagal: ' . (isset($crawl['error']) ? $crawl['error'] : 'timeout'));
     $account['emails_found'] = isset($crawl['emails']) ? $crawl['emails'] : array();
+    $account['emails_primary'] = isset($crawl['emails_primary']) ? $crawl['emails_primary'] : array();
+    $account['emails_affiliated'] = $emailsAff;
     $account['phones_found'] = isset($crawl['phones']) ? $crawl['phones'] : array();
     $account['locations_found'] = isset($crawl['locations']) ? $crawl['locations'] : array();
     $account['icp_score'] = $analysis['icp_score'];
@@ -1762,28 +1831,36 @@ if ($action === 'research_auto_resolve_site') {
     }
     tkt_mkt_upsert_item('research_accounts', 'research_id', $account, false);
     tkt_mkt_log('research', 'INFO', 'Website resmi ditemukan otomatis (' . $resolveRes['provider'] . '): ' . $account['website_url'], $user['username'], $config);
-    tkt_mkt_send_json(array('ok' => true, 'item' => $account, 'resolution' => $resolveRes), 200);
+    $allNow = tkt_mkt_read_json('research_accounts', array());
+    tkt_mkt_send_json(array('ok' => true, 'needs_confirmation' => false, 'item' => tkt_mkt_enrich_research_account($account, $allNow), 'resolution' => $resolveRes), 200);
 }
 
 if ($action === 'research_analyze') {
     $researchId = tkt_mkt_clean_text(isset($input['research_id']) ? $input['research_id'] : '', 40);
     $forceRegenerate = !empty($input['force_regenerate']);
+    $autoNameFromTitle = !empty($input['auto_name_from_title']);
     $existing = $researchId !== '' ? tkt_mkt_find_item('research_accounts', 'research_id', $researchId) : null;
     $companyName = tkt_mkt_clean_text(isset($input['company_name']) ? $input['company_name'] : ($existing !== null ? $existing['company_name'] : ''), 140);
     $websiteUrl = tkt_mkt_clean_text(isset($input['website_url']) ? $input['website_url'] : ($existing !== null ? $existing['website_url'] : ''), 260);
     $industry = tkt_mkt_clean_text(isset($input['industry']) ? $input['industry'] : ($existing !== null ? $existing['industry'] : ''), 80);
     $notes = tkt_mkt_clean_multiline(isset($input['notes']) ? $input['notes'] : ($existing !== null ? $existing['notes'] : ''), 500);
+    $entityLevel = tkt_mkt_normalize_entity_level(isset($input['entity_level']) ? $input['entity_level'] : ($existing !== null && isset($existing['entity_level']) ? $existing['entity_level'] : 'subsidiary'));
 
     if ($companyName === '' && $websiteUrl === '') {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Nama perusahaan atau URL website wajib diisi.'), 422);
     }
 
-    // Zero-waste AI cache check: jika data kanonik sama & tidak force_regenerate, kembalikan data tersimpan
+    // Zero-waste AI cache check: hanya pakai cache bila URL dan entitas sama (mencegah beda anak perusahaan tertukar cache)
     if (!$forceRegenerate && $existing === null && $websiteUrl !== '') {
-        $normReqUrl = rtrim(strtolower(tkt_mkt_normalize_target_url($websiteUrl)), '/');
-        foreach (tkt_mkt_read_json('research_accounts', array()) as $candAcc) {
-            if (!empty($candAcc['website_url']) && rtrim(strtolower((string) $candAcc['website_url']), '/') === $normReqUrl && !empty($candAcc['company_summary'])) {
-                tkt_mkt_send_json(array('ok' => true, 'cached' => true, 'item' => $candAcc), 200);
+        $normReqHost = tkt_mkt_normalize_root_host($websiteUrl);
+        $reqKey = tkt_mkt_canonical_company_key($companyName);
+        $allAccs = tkt_mkt_read_json('research_accounts', array());
+        foreach ($allAccs as $candAcc) {
+            $candHost = tkt_mkt_normalize_root_host(isset($candAcc['website_url']) ? (string) $candAcc['website_url'] : '');
+            $candKey = tkt_mkt_canonical_company_key(isset($candAcc['company_name']) ? (string) $candAcc['company_name'] : '');
+            $sameEntity = ($reqKey === '' || $candKey === $reqKey);
+            if ($candHost !== '' && $candHost === $normReqHost && $sameEntity && !empty($candAcc['company_summary'])) {
+                tkt_mkt_send_json(array('ok' => true, 'cached' => true, 'item' => tkt_mkt_enrich_research_account($candAcc, $allAccs)), 200);
             }
         }
     }
@@ -1792,35 +1869,55 @@ if ($action === 'research_analyze') {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Batas riset AI sementara tercapai. Tunggu beberapa menit.'), 429);
     }
 
-    $resolveMeta = array('ok' => false, 'provider' => ($websiteUrl !== '' ? 'manual' : 'none'), 'candidates' => ($existing !== null && isset($existing['website_candidates']) ? $existing['website_candidates'] : array()), 'note' => '');
+    $needsConfirmation = false;
+    $resolveMeta = array('ok' => false, 'auto_lock' => false, 'provider' => ($websiteUrl !== '' ? 'manual' : 'none'), 'candidates' => ($existing !== null && isset($existing['website_candidates']) ? $existing['website_candidates'] : array()), 'note' => '');
     if ($websiteUrl === '' && $companyName !== '' && empty($input['skip_auto_resolve'])) {
         $allowProbe = !empty($input['auto_resolve']) || (!empty($config['tavily_api_key']) || !empty($config['serper_api_key']));
         $resAuto = tkt_mkt_find_official_website($companyName, $config, $notes, $allowProbe);
         if (!empty($resAuto['ok']) && !empty($resAuto['best_url'])) {
-            $websiteUrl = $resAuto['best_url'];
             $resolveMeta = $resAuto;
+            if (!empty($resAuto['auto_lock'])) {
+                $websiteUrl = $resAuto['best_url'];
+            } else {
+                // Verify-Before-Lock: simpan kandidat agar user pilih manual sebelum dikunci
+                $needsConfirmation = true;
+            }
         }
     }
 
-    $crawl = array('ok' => false, 'pages_checked' => 0, 'emails' => array(), 'phones' => array(), 'locations' => array(), 'error' => '');
+    $crawl = array('ok' => false, 'pages_checked' => 0, 'emails' => array(), 'emails_primary' => array(), 'emails_affiliated' => array(), 'phones' => array(), 'locations' => array(), 'title' => '', 'text_excerpt' => '', 'error' => '');
     if ($websiteUrl !== '') {
         $crawl = tkt_mkt_fetch_company_public_pages($websiteUrl);
         if (empty($crawl['ok']) && strpos((string) $crawl['error'], 'SSRF') !== false) {
             tkt_mkt_log('research', 'WARN', 'Percobaan URL terlarang diblokir: ' . $websiteUrl, $user['username'], $config);
             tkt_mkt_send_json(array('ok' => false, 'error' => $crawl['error']), 422);
         }
+        if (($companyName === '' || $autoNameFromTitle) && !empty($crawl['title'])) {
+            $cleanSiteTitle = trim(preg_replace('/\s*[\|\-\x{2013}\x{2014}]\s*(?:Home|Beranda|Official\s+Website|Website\s+Resmi|Contact|Hubungi\s+Kami).*$/iu', '', (string) $crawl['title']));
+            if (strlen($cleanSiteTitle) >= 4) {
+                $companyName = tkt_mkt_clean_text($cleanSiteTitle, 110);
+            }
+        }
         if ($companyName === '' && !empty($crawl['host'])) {
             $companyName = ucfirst(preg_replace('/^www\./i', '', $crawl['host']));
         }
     }
 
+    $finalUrl = !empty($crawl['url']) ? $crawl['url'] : ($websiteUrl !== '' ? tkt_mkt_normalize_target_url($websiteUrl) : '');
+    $emailsAff = isset($crawl['emails_affiliated']) ? $crawl['emails_affiliated'] : array();
+    $verification = ($finalUrl !== '' && !empty($crawl['ok']))
+        ? tkt_mkt_verify_website_entity_match($companyName, $finalUrl, isset($crawl['title']) ? $crawl['title'] : '', isset($crawl['text_excerpt']) ? $crawl['text_excerpt'] : '', $entityLevel, $websiteUrl, $emailsAff)
+        : null;
+
     $analysis = tkt_mkt_analyze_company_account($config, $business, array(
-        'company_name' => $companyName,
-        'industry'     => $industry,
-        'notes'        => $notes,
+        'company_name'         => $companyName,
+        'industry'             => $industry,
+        'notes'                => $notes,
+        'entity_level'         => $entityLevel,
+        'website_verification' => $verification,
     ), $crawl);
 
-    $newStatus = 'Analyzed';
+    $newStatus = $needsConfirmation ? 'Queued' : 'Analyzed';
     if ($existing !== null && !empty($existing['status'])) {
         $prevResStatus = (string) $existing['status'];
         if ($prevResStatus === 'Promoted Outbound' || $prevResStatus === 'Promoted CRM') {
@@ -1830,20 +1927,27 @@ if ($action === 'research_analyze') {
 
     $crawlNoteText = !empty($crawl['ok'])
         ? ((!empty($resolveMeta['note']) ? $resolveMeta['note'] . ' ' : '') . 'Berhasil membaca ' . $crawl['pages_checked'] . ' halaman publik')
-        : (isset($crawl['error']) && $crawl['error'] !== '' ? $crawl['error'] : 'Analisa dari profil input');
+        : ($needsConfirmation && !empty($resolveMeta['note'])
+            ? $resolveMeta['note']
+            : (isset($crawl['error']) && $crawl['error'] !== '' ? $crawl['error'] : 'Analisa dari profil input'));
 
     $record = array(
         'research_id'               => $existing !== null ? $existing['research_id'] : tkt_mkt_new_id('RES'),
         'created_at'                => $existing !== null ? $existing['created_at'] : date('Y-m-d H:i:s'),
         'company_name'              => $companyName,
-        'website_url'               => !empty($crawl['url']) ? $crawl['url'] : ($websiteUrl !== '' ? tkt_mkt_normalize_target_url($websiteUrl) : ''),
+        'entity_level'              => $entityLevel,
+        'website_url'               => $finalUrl,
         'website_candidates'        => isset($resolveMeta['candidates']) ? $resolveMeta['candidates'] : array(),
         'website_resolution_source' => isset($resolveMeta['provider']) ? $resolveMeta['provider'] : 'manual',
+        'website_verification'      => $verification,
+        'crawl_title'               => isset($crawl['title']) ? $crawl['title'] : '',
         'industry'                  => $industry !== '' ? $industry : 'Korporat B2B',
         'notes'                     => $notes,
         'crawl_ok'                  => !empty($crawl['ok']),
         'crawl_note'                => $crawlNoteText,
         'emails_found'              => isset($crawl['emails']) ? $crawl['emails'] : array(),
+        'emails_primary'            => isset($crawl['emails_primary']) ? $crawl['emails_primary'] : array(),
+        'emails_affiliated'         => $emailsAff,
         'phones_found'              => isset($crawl['phones']) ? $crawl['phones'] : array(),
         'locations_found'           => isset($crawl['locations']) ? $crawl['locations'] : array(),
         'icp_score'                 => $analysis['icp_score'],
@@ -1861,7 +1965,8 @@ if ($action === 'research_analyze') {
     tkt_mkt_upsert_item('research_accounts', 'research_id', $record, true);
     tkt_mkt_log('research', 'INFO', 'Riset akun selesai: ' . $record['company_name'] . ' (ICP ' . $record['icp_score'] . ')', $user['username'], $config);
     tkt_mkt_push_gas_webhook($config, 'research_upsert', $record);
-    tkt_mkt_send_json(array('ok' => true, 'cached' => false, 'item' => $record), 200);
+    $allNow = tkt_mkt_read_json('research_accounts', array());
+    tkt_mkt_send_json(array('ok' => true, 'cached' => false, 'needs_confirmation' => $needsConfirmation, 'item' => tkt_mkt_enrich_research_account($record, $allNow)), 200);
 }
 
 if ($action === 'research_batch_import') {
@@ -1936,7 +2041,9 @@ if ($action === 'research_promote_outbound') {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Data riset perusahaan tidak ditemukan.'), 404);
     }
 
-    $email = tkt_mkt_clean_text(isset($input['email']) ? $input['email'] : (!empty($account['emails_found'][0]) ? $account['emails_found'][0] : ''), 120);
+    $emailParts = tkt_mkt_partition_emails_by_host(isset($account['emails_found']) ? $account['emails_found'] : array(), tkt_mkt_normalize_root_host(isset($account['website_url']) ? $account['website_url'] : ''));
+    $defaultEmail = !empty($emailParts['primary'][0]) ? $emailParts['primary'][0] : (!empty($account['emails_found'][0]) ? $account['emails_found'][0] : '');
+    $email = tkt_mkt_clean_text(isset($input['email']) && trim((string) $input['email']) !== '' ? $input['email'] : $defaultEmail, 120);
     if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Email target belum ditemukan otomatis di website. Masukkan alamat email resmi perusahaan untuk masuk ke Outbound Console.'), 422);
     }
@@ -1944,8 +2051,9 @@ if ($action === 'research_promote_outbound') {
     $segment = tkt_mkt_clean_text(isset($input['segment']) ? $input['segment'] : 'IT Manager / Head of Infra', 60);
     $picName = tkt_mkt_clean_text(isset($input['pic_name']) ? $input['pic_name'] : 'Tim Manajemen / IT', 80);
     $picRole = tkt_mkt_clean_text(isset($input['pic_role']) ? $input['pic_role'] : (!empty($account['decision_maker_roles'][0]) ? $account['decision_maker_roles'][0] : 'IT Manager'), 80);
-    $wa = tkt_mkt_clean_text(isset($input['whatsapp']) ? $input['whatsapp'] : (!empty($account['phones_found'][0]) ? $account['phones_found'][0] : ''), 32);
-    $trigger = tkt_mkt_clean_text('Riset ICP ' . $account['icp_score'] . ' (' . $account['industry'] . '): ' . implode('; ', array_slice($account['it_infrastructure_signals'], 0, 2)), 240);
+    $wa = tkt_mkt_clean_text(isset($input['whatsapp']) && trim((string) $input['whatsapp']) !== '' ? $input['whatsapp'] : (!empty($account['phones_found'][0]) ? $account['phones_found'][0] : ''), 32);
+    $entLbl = tkt_mkt_normalize_entity_level(isset($account['entity_level']) ? $account['entity_level'] : 'subsidiary') === 'holding' ? 'Induk/Holding' : 'Anak Usaha/Site';
+    $trigger = tkt_mkt_clean_text('Riset ' . $entLbl . ' ICP ' . $account['icp_score'] . ' (' . $account['industry'] . '): ' . implode('; ', array_slice($account['it_infrastructure_signals'], 0, 2)), 240);
 
     $prospect = array(
         'prospect_id'      => tkt_mkt_new_id('OUT'),
@@ -1986,9 +2094,14 @@ if ($action === 'research_promote_lead') {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Data riset perusahaan tidak ditemukan.'), 404);
     }
 
-    $email = !empty($account['emails_found'][0]) ? $account['emails_found'][0] : '';
-    $phone = !empty($account['phones_found'][0]) ? $account['phones_found'][0] : '';
+    $emailParts = tkt_mkt_partition_emails_by_host(isset($account['emails_found']) ? $account['emails_found'] : array(), tkt_mkt_normalize_root_host(isset($account['website_url']) ? $account['website_url'] : ''));
+    $defaultEmail = !empty($emailParts['primary'][0]) ? $emailParts['primary'][0] : (!empty($account['emails_found'][0]) ? $account['emails_found'][0] : '');
+    $reqEmail = isset($input['email']) ? tkt_mkt_clean_text($input['email'], 120) : '';
+    $email = ($reqEmail !== '' && filter_var($reqEmail, FILTER_VALIDATE_EMAIL)) ? $reqEmail : $defaultEmail;
+    $reqPhone = isset($input['whatsapp']) ? tkt_mkt_clean_text($input['whatsapp'], 32) : (isset($input['phone']) ? tkt_mkt_clean_text($input['phone'], 32) : '');
+    $phone = $reqPhone !== '' ? $reqPhone : (!empty($account['phones_found'][0]) ? $account['phones_found'][0] : '');
     $loc = !empty($account['locations_found'][0]) ? $account['locations_found'][0] : 'Indonesia';
+    $entLbl = tkt_mkt_normalize_entity_level(isset($account['entity_level']) ? $account['entity_level'] : 'subsidiary') === 'holding' ? 'Induk / Holding' : 'Anak Perusahaan / Site';
 
     $actor = !empty($user['full_name']) ? $user['full_name'] : $user['username'];
     $leadRecord = tkt_mkt_normalize_lead(array(
@@ -2007,7 +2120,7 @@ if ($action === 'research_promote_lead') {
         'status'           => 'New Lead',
         'next_followup_at' => date('Y-m-d'),
         'last_contact_at'  => '',
-        'notes'            => "Sumber: Riset AI ({$account['website_url']})\nICP: {$account['icp_score']} ({$account['icp_tier']})\nRekomendasi: {$account['recommended_entry_offer']}",
+        'notes'            => "Sumber: Riset AI ({$account['website_url']})\nLevel Entitas: {$entLbl}\nICP: {$account['icp_score']} ({$account['icp_tier']})\nRekomendasi: {$account['recommended_entry_offer']}",
         'last_wa_draft'    => '',
         'ai_score'         => ($account['icp_score'] >= 75) ? 'High' : (($account['icp_score'] >= 55) ? 'Medium' : 'Low'),
         'score_numeric'    => (int) $account['icp_score'],

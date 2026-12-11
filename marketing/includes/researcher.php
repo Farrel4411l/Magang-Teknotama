@@ -268,11 +268,44 @@ function tkt_mkt_is_junk_scraped_email($emLow)
     return false;
 }
 
-function tkt_mkt_prioritize_emails_for_host($emails, $baseHost)
+function tkt_mkt_normalize_root_host($urlOrHost)
 {
-    $rootHost = preg_replace('/^www\./i', '', strtolower((string) $baseHost));
-    $matched = array();
-    $others = array();
+    $raw = trim((string) $urlOrHost);
+    if ($raw === '') {
+        return '';
+    }
+    if (strpos($raw, '://') !== false) {
+        $host = (string) parse_url($raw, PHP_URL_HOST);
+    } else {
+        $host = preg_replace('#/.*$#', '', $raw);
+    }
+    $host = preg_replace('/:\d+$/', '', strtolower(trim($host)));
+    $host = preg_replace('/^www\./i', '', $host);
+    return $host;
+}
+
+function tkt_mkt_is_free_webmail_domain($domain)
+{
+    $d = strtolower(trim((string) $domain));
+    $free = array(
+        'gmail.com', 'googlemail.com', 'yahoo.com', 'yahoo.co.id', 'ymail.com',
+        'hotmail.com', 'outlook.com', 'live.com', 'icloud.com', 'me.com',
+        'proton.me', 'protonmail.com', 'aol.com', 'zoho.com', 'mail.com',
+    );
+    return in_array($d, $free, true);
+}
+
+function tkt_mkt_partition_emails_by_host($emails, $baseHost)
+{
+    $rootHost = tkt_mkt_normalize_root_host($baseHost);
+    $primary = array();
+    $affiliated = array();
+    $seenAff = array();
+
+    if (!is_array($emails)) {
+        return array('primary' => array(), 'affiliated' => array());
+    }
+
     foreach ($emails as $em) {
         $emLow = strtolower(trim((string) $em));
         if (tkt_mkt_is_junk_scraped_email($emLow)) {
@@ -281,13 +314,34 @@ function tkt_mkt_prioritize_emails_for_host($emails, $baseHost)
         $atPos = strrpos($emLow, '@');
         $emDom = $atPos !== false ? substr($emLow, $atPos + 1) : '';
         $isHostMatch = ($rootHost !== '' && $emDom !== '' && ($emDom === $rootHost || substr($emDom, -strlen('.' . $rootHost)) === '.' . $rootHost));
-        if ($isHostMatch) {
-            $matched[$emLow] = $emLow;
-        } else {
-            $others[$emLow] = $emLow;
+        if ($isHostMatch || $rootHost === '') {
+            $primary[$emLow] = $emLow;
+        } elseif (!isset($seenAff[$emLow])) {
+            $seenAff[$emLow] = true;
+            $isCorp = ($emDom !== '' && !tkt_mkt_is_free_webmail_domain($emDom) && !tkt_mkt_is_blocked_discovery_domain($emDom));
+            $affiliated[] = array(
+                'email'         => $emLow,
+                'domain'        => $emDom,
+                'is_corporate'  => $isCorp,
+                'suggested_url' => $isCorp ? ('https://' . $emDom . '/') : '',
+            );
         }
     }
-    return array_values(array_merge($matched, $others));
+
+    return array(
+        'primary'    => array_values($primary),
+        'affiliated' => $affiliated,
+    );
+}
+
+function tkt_mkt_prioritize_emails_for_host($emails, $baseHost)
+{
+    $parts = tkt_mkt_partition_emails_by_host($emails, $baseHost);
+    $others = array();
+    foreach ($parts['affiliated'] as $aff) {
+        $others[] = $aff['email'];
+    }
+    return array_values(array_merge($parts['primary'], $others));
 }
 
 function tkt_mkt_normalize_indo_phone_candidate($raw, &$normKey = '', &$isMobile = false, $forceMobile = false)
@@ -519,18 +573,23 @@ function tkt_mkt_fetch_company_public_pages($rawUrl)
         }
     }
 
+    $emailParts = tkt_mkt_partition_emails_by_host($allEmails, $homeRes['host']);
+
     return array(
-        'ok'             => true,
-        'robots_blocked' => false,
-        'url'            => $homeRes['url'],
-        'host'           => $homeRes['host'],
-        'title'          => $homeIntel['title'],
-        'meta_desc'      => $homeIntel['meta_desc'],
-        'text_excerpt'   => tkt_mkt_utf8_substr($combinedText, 4500),
-        'emails'         => array_slice($allEmails, 0, 6),
-        'phones'         => array_slice($allPhones, 0, 6),
-        'locations'      => array_slice($allLocations, 0, 6),
-        'pages_checked'  => $pagesChecked,
+        'ok'                => true,
+        'robots_blocked'    => false,
+        'url'               => $homeRes['url'],
+        'requested_url'     => $check['url'],
+        'host'              => $homeRes['host'],
+        'title'             => $homeIntel['title'],
+        'meta_desc'         => $homeIntel['meta_desc'],
+        'text_excerpt'      => tkt_mkt_utf8_substr($combinedText, 4500),
+        'emails'            => array_slice($allEmails, 0, 6),
+        'emails_primary'    => array_slice($emailParts['primary'], 0, 6),
+        'emails_affiliated' => array_slice($emailParts['affiliated'], 0, 6),
+        'phones'            => array_slice($allPhones, 0, 6),
+        'locations'         => array_slice($allLocations, 0, 6),
+        'pages_checked'     => $pagesChecked,
     );
 }
 
@@ -658,6 +717,175 @@ function tkt_mkt_company_distinctive_tokens($companyName)
     return array_values($distinct);
 }
 
+function tkt_mkt_company_initials_slug($companyName)
+{
+    $clean = strtolower(trim(preg_replace('/\b(?:pt|cv|ud|tbk|persero|perum)\b\.?/i', ' ', (string) $companyName)));
+    $clean = trim(preg_replace('/[^a-z0-9\s]/', ' ', $clean));
+    if ($clean === '') {
+        return array('acronym' => '', 'prefix_last' => '', 'words' => array());
+    }
+    $words = preg_split('/\s+/', $clean);
+    $words = array_values(array_filter($words, function ($w) { return $w !== ''; }));
+    $acronym = '';
+    foreach ($words as $w) {
+        $acronym .= substr($w, 0, 1);
+    }
+    $prefixLast = '';
+    if (count($words) >= 3) {
+        $pref = '';
+        for ($i = 0; $i < count($words) - 1; $i++) {
+            $pref .= substr($words[$i], 0, 1);
+        }
+        $prefixLast = $pref . $words[count($words) - 1];
+    }
+    return array('acronym' => $acronym, 'prefix_last' => $prefixLast, 'words' => $words);
+}
+
+function tkt_mkt_normalize_entity_level($level)
+{
+    $val = strtolower(trim((string) $level));
+    return $val === 'holding' ? 'holding' : 'subsidiary';
+}
+
+function tkt_mkt_verify_website_entity_match($companyName, $url, $title, $textExcerpt = '', $entityLevel = 'subsidiary', $requestedUrl = '', $affiliatedEmails = array())
+{
+    $level = tkt_mkt_normalize_entity_level($entityLevel);
+    $finalHost = tkt_mkt_normalize_root_host($url);
+    $reqHost = tkt_mkt_normalize_root_host($requestedUrl);
+    $redirectedFrom = ($reqHost !== '' && $finalHost !== '' && $reqHost !== $finalHost) ? $reqHost : '';
+
+    $tokens = tkt_mkt_company_distinctive_tokens($companyName);
+    $initialsMeta = tkt_mkt_company_initials_slug($companyName);
+    $hostCompact = preg_replace('/[^a-z0-9]/', '', $finalHost);
+    $titleLow = strtolower((string) $title);
+    $bodyLow = strtolower((string) $title . ' ' . tkt_mkt_utf8_substr((string) $textExcerpt, 1800));
+    $cleanNameLow = strtolower(trim(preg_replace('/\b(?:pt|cv|ud|tbk|persero|perum)\b\.?/i', '', (string) $companyName)));
+    $cleanNameLow = trim(preg_replace('/[^a-z0-9\s]/', ' ', $cleanNameLow));
+    $cleanNameLow = trim(preg_replace('/\s+/', ' ', $cleanNameLow));
+    $joinedSlug = preg_replace('/[^a-z0-9]/', '', $cleanNameLow);
+
+    $matched = array();
+    $missing = array();
+    $hostMatched = 0;
+    $titleMatched = 0;
+
+    foreach ($tokens as $tk) {
+        $inHost = ($hostCompact !== '' && strpos($hostCompact, $tk) !== false);
+        $inTitle = ($titleLow !== '' && strpos($titleLow, $tk) !== false);
+        $inBody = ($bodyLow !== '' && strpos($bodyLow, $tk) !== false);
+        if ($inHost) {
+            $hostMatched++;
+        }
+        if ($inTitle) {
+            $titleMatched++;
+        }
+        if ($inHost || $inTitle || $inBody) {
+            $matched[] = $tk;
+        } else {
+            $missing[] = $tk;
+        }
+    }
+
+    $exactPhraseInTitle = ($cleanNameLow !== '' && strlen($cleanNameLow) >= 5 && strpos(preg_replace('/[^a-z0-9\s]/', ' ', $titleLow), $cleanNameLow) !== false);
+    $exactSlugInHost = ($joinedSlug !== '' && strlen($joinedSlug) >= 4 && strpos($hostCompact, $joinedSlug) !== false);
+    $acronymHostMatch = ($initialsMeta['acronym'] !== '' && strlen($initialsMeta['acronym']) >= 3 && strpos($hostCompact, $initialsMeta['acronym']) === 0)
+        || ($initialsMeta['prefix_last'] !== '' && strlen($initialsMeta['prefix_last']) >= 5 && strpos($hostCompact, $initialsMeta['prefix_last']) !== false);
+
+    $totalTokens = count($tokens);
+    $matchRatio = $totalTokens > 0 ? (count($matched) / $totalTokens) : 0.0;
+
+    // Deteksi apakah situs ini terindikasi situs Induk / Holding multi-anak usaha
+    $affCorpDomains = array();
+    if (is_array($affiliatedEmails)) {
+        foreach ($affiliatedEmails as $af) {
+            if (is_array($af) && !empty($af['is_corporate']) && !empty($af['domain'])) {
+                $affCorpDomains[$af['domain']] = true;
+            }
+        }
+    }
+    $holdingWordsFound = (bool) preg_match('/\b(holding\s+bumn|holding\s+company|perusahaan\s+induk|anak\s+perusahaan|entitas\s+anak|member\s+of\s+holding|klaster\s+kawasan|grup\s+perusahaan)\b/i', $bodyLow);
+    $isHoldingSite = ($holdingWordsFound && count($affCorpDomains) >= 1) || count($affCorpDomains) >= 2;
+
+    // Deteksi khusus: nama anak usaha multi-kata (misal PT Telkom Akses / PT Astra Otoparts),
+    // namun hanya token induk (kata pertama) yang cocok sementara kata pembeda anak usaha hilang total.
+    $parentTrap = false;
+    if ($totalTokens >= 2 && !$exactPhraseInTitle && !$exactSlugInHost) {
+        $firstTk = $tokens[0];
+        $firstMatched = in_array($firstTk, $matched, true);
+        $childMissing = 0;
+        for ($i = 1; $i < $totalTokens; $i++) {
+            if (in_array($tokens[$i], $missing, true)) {
+                $childMissing++;
+            }
+        }
+        if ($firstMatched && $childMissing >= 1) {
+            $parentTrap = true;
+        }
+    }
+
+    $score = 0;
+    if ($exactSlugInHost) {
+        $score += 55;
+    }
+    if ($exactPhraseInTitle) {
+        $score += 45;
+    }
+    if ($acronymHostMatch) {
+        $score += 26;
+    }
+    $score += (int) round($matchRatio * 40);
+    if ($hostMatched > 0) {
+        $score += 18;
+    }
+    if ($titleMatched > 0) {
+        $score += 15;
+    }
+    if ($parentTrap) {
+        $score -= 40;
+    }
+    if ($redirectedFrom !== '' && !$exactPhraseInTitle && !$acronymHostMatch) {
+        $score -= 20;
+    }
+    $score = max(0, min(100, $score));
+
+    $status = 'verified';
+    $confidence = 'high';
+    $reason = 'Nama entitas cocok dengan domain dan judul situs resmi.';
+
+    if ($parentTrap) {
+        $status = 'holding_warning';
+        $confidence = 'low';
+        $reason = 'Terindikasi website Induk / entitas lain: kata pembeda "' . implode(', ', $missing) . '" tidak ditemukan pada domain maupun halaman situs ini.';
+    } elseif ($level === 'subsidiary' && $isHoldingSite) {
+        $status = 'holding_warning';
+        $confidence = 'medium';
+        $reason = 'Website ini terindikasi sebagai situs Induk / Holding (terdeteksi ' . count($affCorpDomains) . ' domain afiliasi/anak usaha lain). Pastikan Anda menyasar Holding atau langsung riset situs Anak Perusahaannya di bawah.';
+    } elseif ($redirectedFrom !== '' && $score < 70) {
+        $status = 'needs_review';
+        $confidence = 'medium';
+        $reason = 'URL dialihkan (redirect) dari ' . $redirectedFrom . ' ke ' . $finalHost . '. Verifikasi dulu apakah domain ini benar milik target Anda.';
+    } elseif ($score < 50 || ($totalTokens > 0 && $matchRatio < 0.5 && !$acronymHostMatch && !$exactPhraseInTitle)) {
+        $status = 'needs_review';
+        $confidence = 'low';
+        $reason = 'Kecocokan nama perusahaan dengan domain/judul situs masih rendah. Verifikasi manual sebelum mengirim email penawaran.';
+    } elseif ($score < 72) {
+        $confidence = 'medium';
+        $reason = 'Domain cocok sebagian dengan nama target; disarankan cek sekilas situs resminya sebelum promosi.';
+    }
+
+    return array(
+        'status'          => $status,
+        'confidence'      => $confidence,
+        'score'           => $score,
+        'is_holding_site' => $isHoldingSite,
+        'parent_trap'     => $parentTrap,
+        'redirected_from' => $redirectedFrom,
+        'matched_tokens'  => $matched,
+        'missing_tokens'  => $missing,
+        'reason'          => $reason,
+    );
+}
+
 function tkt_mkt_score_website_candidate($url, $title, $snippet, $companyName)
 {
     $parts = parse_url((string) $url);
@@ -667,46 +895,79 @@ function tkt_mkt_score_website_candidate($url, $title, $snippet, $companyName)
     }
 
     $tokens = tkt_mkt_company_distinctive_tokens($companyName);
+    $initialsMeta = tkt_mkt_company_initials_slug($companyName);
     $hostCompact = preg_replace('/[^a-z0-9]/', '', $host);
     $titleLow = strtolower((string) $title);
     $snipLow = strtolower((string) $snippet);
-    $cleanNameLow = strtolower(trim(preg_replace('/\b(?:pt|cv|ud|tbk|persero)\b\.?/i', '', (string) $companyName)));
+    $cleanNameLow = strtolower(trim(preg_replace('/\b(?:pt|cv|ud|tbk|persero|perum)\b\.?/i', '', (string) $companyName)));
+    $cleanNameLow = trim(preg_replace('/[^a-z0-9\s]/', ' ', $cleanNameLow));
+    $cleanNameLow = trim(preg_replace('/\s+/', ' ', $cleanNameLow));
     $joinedSlug = preg_replace('/[^a-z0-9]/', '', $cleanNameLow);
 
-    $score = 20;
-    if (preg_match('/\.(co\.id|id)$/i', $host)) {
-        $score += 18;
-    } elseif (preg_match('/\.com$/i', $host)) {
-        $score += 10;
-    }
+    $entityScore = 0;
+    $matchedCount = 0;
+    $missingSpecificChild = 0;
+    $firstMatched = false;
+
     if ($joinedSlug !== '' && strlen($joinedSlug) >= 4 && strpos($hostCompact, $joinedSlug) !== false) {
-        $score += 45;
+        $entityScore += 48;
+    }
+    if ($cleanNameLow !== '' && strlen($cleanNameLow) >= 5 && strpos(preg_replace('/[^a-z0-9\s]/', ' ', $titleLow), $cleanNameLow) !== false) {
+        $entityScore += 38;
+    }
+    if ($initialsMeta['prefix_last'] !== '' && strlen($initialsMeta['prefix_last']) >= 5 && strpos($hostCompact, $initialsMeta['prefix_last']) !== false) {
+        $entityScore += 28;
+    } elseif ($initialsMeta['acronym'] !== '' && strlen($initialsMeta['acronym']) >= 3 && strpos($hostCompact, $initialsMeta['acronym']) === 0) {
+        $entityScore += 22;
     }
 
-    $initials = '';
-    foreach ($tokens as $tk) {
-        $initials .= substr($tk, 0, 1);
-        if (strpos($hostCompact, $tk) !== false) {
-            $score += 24;
+    foreach ($tokens as $idx => $tk) {
+        $inHost = strpos($hostCompact, $tk) !== false;
+        $inTitle = strpos($titleLow, $tk) !== false;
+        $inSnip = strpos($snipLow, $tk) !== false;
+        if ($inHost || $inTitle || $inSnip) {
+            $matchedCount++;
+            if ($idx === 0) {
+                $firstMatched = true;
+            }
+        } elseif ($idx > 0) {
+            $missingSpecificChild++;
         }
-        if (strpos($titleLow, $tk) !== false) {
-            $score += 12;
-        } elseif (strpos($snipLow, $tk) !== false) {
-            $score += 6;
+        if ($inHost) {
+            $entityScore += 24;
+        }
+        if ($inTitle) {
+            $entityScore += 14;
+        } elseif ($inSnip) {
+            $entityScore += 6;
         }
     }
-    if (strlen($initials) >= 2 && strpos($hostCompact, $initials) === 0) {
-        $score += 15;
+
+    // Tolak domain yang tidak punya kecocokan entitas nyata sama sekali (cegah lolos hanya karena .co.id + root!)
+    if ($entityScore <= 0) {
+        return 0;
+    }
+
+    $score = $entityScore;
+    if (count($tokens) >= 2 && $firstMatched && $missingSpecificChild > 0) {
+        // Hukuman berat bila kandidat hanya cocok kata induk (misal telkom.co.id untuk target PT Telkom Akses)
+        $score -= 32;
+    }
+
+    if (preg_match('/\.(co\.id|id)$/i', $host)) {
+        $score += 12;
+    } elseif (preg_match('/\.com$/i', $host)) {
+        $score += 8;
     }
 
     $path = isset($parts['path']) ? trim($parts['path'], '/') : '';
     if ($path === '') {
-        $score += 12;
+        $score += 8;
     } elseif (preg_match('/(news|artikel|berita|blog|press|tag|category)/i', $path)) {
-        $score -= 20;
+        $score -= 22;
     }
 
-    return $score;
+    return max(0, $score);
 }
 
 function tkt_mkt_rank_search_candidates($rawResults, $companyName, $sourceTag)
@@ -728,16 +989,21 @@ function tkt_mkt_rank_search_candidates($rawResults, $companyName, $sourceTag)
         $title = isset($row['title']) ? trim((string) $row['title']) : '';
         $snippet = isset($row['snippet']) ? trim((string) $row['snippet']) : '';
         $sc = tkt_mkt_score_website_candidate($rawUrl, $title, $snippet, $companyName);
-        if ($sc < 25) {
+        if ($sc < 32) {
             continue;
         }
+        $verify = tkt_mkt_verify_website_entity_match($companyName, $rootUrl, $title, $snippet, 'subsidiary', '');
         $hostKey = preg_replace('/^www\./i', '', strtolower($parts['host']));
         if (!isset($byHost[$hostKey]) || $sc > $byHost[$hostKey]['score']) {
             $byHost[$hostKey] = array(
-                'url'    => $rootUrl,
-                'title'  => tkt_mkt_clean_text($title !== '' ? $title : $hostKey, 120),
-                'score'  => $sc,
-                'source' => $sourceTag,
+                'url'          => $rootUrl,
+                'title'        => tkt_mkt_clean_text($title !== '' ? $title : $hostKey, 120),
+                'snippet'      => tkt_mkt_clean_text($snippet, 160),
+                'score'        => $sc,
+                'source'       => $sourceTag,
+                'confidence'   => $verify['confidence'],
+                'verify_status'=> $verify['status'],
+                'verify_note'  => $verify['reason'],
             );
         }
     }
@@ -754,17 +1020,24 @@ function tkt_mkt_probe_official_domains($companyName)
     if (empty($tokens)) {
         return array();
     }
+    $initialsMeta = tkt_mkt_company_initials_slug($companyName);
     $slugJoined = implode('', array_slice($tokens, 0, 3));
-    $firstToken = $tokens[0];
     $guesses = array();
+
     if (strlen($slugJoined) >= 4) {
         $guesses[] = $slugJoined . '.co.id';
         $guesses[] = $slugJoined . '.com';
+        if (count($tokens) === 1) {
+            $guesses[] = $slugJoined . '.id';
+        }
     }
-    if (strlen($firstToken) >= 4 && $firstToken !== $slugJoined) {
-        $guesses[] = $firstToken . '.co.id';
+    // Untuk nama 3+ kata umum (misal PT Kawasan Industri Indonesia), uji pola inisial+kata akhir (kiindonesia.com)
+    // DILARANG menebak $firstToken.co.id bila nama memiliki >= 2 kata khas (cegah salah tangkap ke website induk!)
+    if ($initialsMeta['prefix_last'] !== '' && strlen($initialsMeta['prefix_last']) >= 6 && $initialsMeta['prefix_last'] !== $slugJoined) {
+        $guesses[] = $initialsMeta['prefix_last'] . '.com';
+        $guesses[] = $initialsMeta['prefix_last'] . '.co.id';
     }
-    $guesses = array_values(array_unique(array_slice($guesses, 0, 3)));
+    $guesses = array_values(array_unique(array_slice($guesses, 0, 4)));
 
     $candidates = array();
     foreach ($guesses as $dom) {
@@ -778,24 +1051,34 @@ function tkt_mkt_probe_official_domains($companyName)
             $title = tkt_mkt_clean_text(html_entity_decode($tm[1], ENT_QUOTES, 'UTF-8'), 120);
         }
         $sc = tkt_mkt_score_website_candidate($res['url'], $title, '', $companyName);
-        if ($sc >= 35) {
+        $verify = tkt_mkt_verify_website_entity_match($companyName, $res['url'], $title, '', 'subsidiary', $url);
+        if ($sc >= 48 && empty($verify['parent_trap'])) {
             $candidates[] = array(
-                'url'    => $res['url'],
-                'title'  => $title !== '' ? $title : $dom,
-                'score'  => $sc,
-                'source' => 'domain_probe',
+                'url'           => $res['url'],
+                'title'         => $title !== '' ? $title : $dom,
+                'snippet'       => '',
+                'score'         => $sc,
+                'source'        => 'domain_probe',
+                'confidence'    => $verify['confidence'],
+                'verify_status' => $verify['status'],
+                'verify_note'   => $verify['reason'],
             );
-            break;
+            if ($verify['status'] === 'verified' && $verify['confidence'] === 'high') {
+                break;
+            }
         }
     }
-    return $candidates;
+    usort($candidates, function ($a, $b) {
+        return $b['score'] - $a['score'];
+    });
+    return array_slice($candidates, 0, 3);
 }
 
 function tkt_mkt_find_official_website($companyName, $config, $contextNotes = '', $allowDomainProbe = true)
 {
     $cleanCompany = tkt_mkt_clean_text($companyName, 140);
     if ($cleanCompany === '') {
-        return array('ok' => false, 'best_url' => '', 'candidates' => array(), 'provider' => 'none', 'note' => 'Nama perusahaan kosong.');
+        return array('ok' => false, 'auto_lock' => false, 'best_url' => '', 'candidates' => array(), 'provider' => 'none', 'note' => 'Nama perusahaan kosong.');
     }
 
     // 1. Cek apakah URL resmi non-berita sudah disebut dalam catatan/trigger
@@ -809,12 +1092,14 @@ function tkt_mkt_find_official_website($companyName, $config, $contextNotes = ''
         if (!empty($rankedNotes)) {
             $check = tkt_mkt_validate_public_url($rankedNotes[0]['url']);
             if (!empty($check['ok'])) {
+                $autoLock = ($rankedNotes[0]['verify_status'] === 'verified' && $rankedNotes[0]['score'] >= 58);
                 return array(
                     'ok'         => true,
+                    'auto_lock'  => $autoLock,
                     'best_url'   => $rankedNotes[0]['url'],
                     'candidates' => $rankedNotes,
                     'provider'   => 'notes_url',
-                    'note'       => 'URL terdeteksi otomatis dari catatan referensi.',
+                    'note'       => $autoLock ? 'URL terdeteksi otomatis dari catatan referensi.' : 'URL kandidat ditemukan di catatan — silakan konfirmasi kecocokan entitas.',
                 );
             }
         }
@@ -846,12 +1131,16 @@ function tkt_mkt_find_official_website($companyName, $config, $contextNotes = ''
             }
             $ranked = tkt_mkt_rank_search_candidates($mapped, $cleanCompany, 'tavily');
             if (!empty($ranked)) {
+                $autoLock = ($ranked[0]['verify_status'] === 'verified' && $ranked[0]['score'] >= 62);
                 return array(
                     'ok'         => true,
+                    'auto_lock'  => $autoLock,
                     'best_url'   => $ranked[0]['url'],
                     'candidates' => $ranked,
                     'provider'   => 'tavily',
-                    'note'       => 'Website ditemukan otomatis via Tavily Search API.',
+                    'note'       => $autoLock
+                        ? 'Website resmi terverifikasi otomatis via Tavily Search API.'
+                        : 'Kandidat website ditemukan via Tavily, tetapi belum cocok penuh dengan nama spesifik target — silakan pilih/konfirmasi kandidat di bawah.',
                 );
             }
         }
@@ -876,37 +1165,46 @@ function tkt_mkt_find_official_website($companyName, $config, $contextNotes = ''
         if (!empty($serpRes['ok']) && !empty($serpRes['data']['organic']) && is_array($serpRes['data']['organic'])) {
             $ranked = tkt_mkt_rank_search_candidates($serpRes['data']['organic'], $cleanCompany, 'serper');
             if (!empty($ranked)) {
+                $autoLock = ($ranked[0]['verify_status'] === 'verified' && $ranked[0]['score'] >= 62);
                 return array(
                     'ok'         => true,
+                    'auto_lock'  => $autoLock,
                     'best_url'   => $ranked[0]['url'],
                     'candidates' => $ranked,
                     'provider'   => 'serper',
-                    'note'       => 'Website ditemukan otomatis via Serper Search API.',
+                    'note'       => $autoLock
+                        ? 'Website resmi terverifikasi otomatis via Serper Search API.'
+                        : 'Kandidat website ditemukan via Serper, tetapi perlu konfirmasi kecocokan entitas terlebih dahulu.',
                 );
             }
         }
     }
 
-    // 4. Tier 3: Zero-Key Domain Probing fallback (.co.id / .com)
+    // 4. Tier 3: Zero-Key Domain Probing fallback (.co.id / .com / .id — ketat tanpa fallback kata pertama untuk multi-kata)
     if ($allowDomainProbe) {
         $probed = tkt_mkt_probe_official_domains($cleanCompany);
         if (!empty($probed)) {
+            $autoLock = ($probed[0]['verify_status'] === 'verified' && $probed[0]['confidence'] === 'high' && $probed[0]['score'] >= 62);
             return array(
                 'ok'         => true,
+                'auto_lock'  => $autoLock,
                 'best_url'   => $probed[0]['url'],
                 'candidates' => $probed,
                 'provider'   => 'domain_probe',
-                'note'       => 'Website ditemukan lewat pencocokan domain publik.',
+                'note'       => $autoLock
+                    ? 'Website resmi terverifikasi lewat pencocokan domain publik.'
+                    : 'Ditemukan kandidat domain publik, namun perlu verifikasi manual agar tidak tertukar dengan situs induk/lain.',
             );
         }
     }
 
     $hint = (empty($config['tavily_api_key']) && empty($config['serper_api_key']))
-        ? 'Pasang Tavily Search API Key (gratis 1.000/bln di Pengaturan Integrasi) untuk pencarian website otomatis penuh, atau tempel URL website secara manual.'
-        : 'Website resmi belum terdeteksi otomatis — gunakan tombol Cari di Google untuk verifikasi manual.';
+        ? 'Pasang Tavily Search API Key (gratis 1.000/bln di Pengaturan Integrasi) untuk pencarian website anak perusahaan yang lebih presisi, atau tempel URL website secara manual.'
+        : 'Website resmi spesifik perusahaan ini belum terdeteksi otomatis — gunakan tombol Cari Manual di Google untuk verifikasi.';
 
     return array(
         'ok'         => false,
+        'auto_lock'  => false,
         'best_url'   => '',
         'candidates' => array(),
         'provider'   => 'none',
@@ -914,11 +1212,68 @@ function tkt_mkt_find_official_website($companyName, $config, $contextNotes = ''
     );
 }
 
+function tkt_mkt_enrich_research_account($account, $allAccounts = array())
+{
+    if (!is_array($account)) {
+        return $account;
+    }
+    $url = isset($account['website_url']) ? (string) $account['website_url'] : '';
+    $host = tkt_mkt_normalize_root_host($url);
+    $emails = isset($account['emails_found']) && is_array($account['emails_found']) ? $account['emails_found'] : array();
+    $parts = tkt_mkt_partition_emails_by_host($emails, $host);
+
+    $account['entity_level'] = tkt_mkt_normalize_entity_level(isset($account['entity_level']) ? $account['entity_level'] : 'subsidiary');
+    $account['emails_primary'] = $parts['primary'];
+    $account['emails_affiliated'] = $parts['affiliated'];
+
+    // Hitung verifikasi ringan otomatis untuk data lama (backward compatible) bila belum ada website_verification
+    if ($url !== '' && (empty($account['website_verification']) || !is_array($account['website_verification']))) {
+        $summaryText = (isset($account['company_summary']) ? (string) $account['company_summary'] : '') . ' ' . (isset($account['crawl_note']) ? (string) $account['crawl_note'] : '');
+        $account['website_verification'] = tkt_mkt_verify_website_entity_match(
+            isset($account['company_name']) ? (string) $account['company_name'] : '',
+            $url,
+            isset($account['company_name']) ? (string) $account['company_name'] : '',
+            $summaryText,
+            $account['entity_level'],
+            '',
+            $parts['affiliated']
+        );
+    } elseif ($url === '') {
+        $account['website_verification'] = null;
+    }
+
+    // Deteksi duplikat berbasis domain website yang identik
+    $dups = array();
+    if ($host !== '' && is_array($allAccounts)) {
+        $myId = isset($account['research_id']) ? (string) $account['research_id'] : '';
+        foreach ($allAccounts as $other) {
+            if (!is_array($other)) {
+                continue;
+            }
+            $oId = isset($other['research_id']) ? (string) $other['research_id'] : '';
+            if ($oId === '' || $oId === $myId) {
+                continue;
+            }
+            $oHost = tkt_mkt_normalize_root_host(isset($other['website_url']) ? (string) $other['website_url'] : '');
+            if ($oHost !== '' && $oHost === $host) {
+                $dups[] = array(
+                    'research_id'  => $oId,
+                    'company_name' => isset($other['company_name']) ? (string) $other['company_name'] : $oId,
+                );
+            }
+        }
+    }
+    $account['duplicate_domain_matches'] = $dups;
+    return $account;
+}
+
 function tkt_mkt_analyze_company_account($config, $business, $input, $crawlResult)
 {
     $companyName = isset($input['company_name']) ? $input['company_name'] : '';
     $industry = isset($input['industry']) ? $input['industry'] : '';
     $notes = isset($input['notes']) ? $input['notes'] : '';
+    $entityLevel = tkt_mkt_normalize_entity_level(isset($input['entity_level']) ? $input['entity_level'] : 'subsidiary');
+    $verification = isset($input['website_verification']) && is_array($input['website_verification']) ? $input['website_verification'] : null;
     $websiteText = !empty($crawlResult['text_excerpt']) ? $crawlResult['text_excerpt'] : '';
 
     $heuristic = tkt_mkt_heuristic_company_icp($companyName, $industry, $websiteText . ' ' . $notes, !empty($crawlResult['ok']));
@@ -926,18 +1281,25 @@ function tkt_mkt_analyze_company_account($config, $business, $input, $crawlResul
     // Bersihkan pola email/telepon dari teks sebelum dikirim ke LLM free-tier
     $scrubbedText = tkt_mkt_scrub_pii_patterns(tkt_mkt_utf8_substr($websiteText, 3200));
     $scrubbedNotes = tkt_mkt_scrub_pii_patterns($notes);
+    $entityLabel = $entityLevel === 'holding' ? 'Induk / Holding / Kantor Pusat' : 'Anak Perusahaan / Entitas Operasional / Site';
+    $verifyLine = ($verification !== null && isset($verification['status']) && $verification['status'] !== 'verified')
+        ? ('PERINGATAN VERIFIKASI SITUS: ' . $verification['reason'])
+        : 'Terverifikasi / Sesuai';
 
     $systemPrompt = "Anda adalah B2B Account Researcher & Solutions Strategist untuk {$business['company_name']} ({$business['industry_focus']}).\n"
         . "Layanan kami: {$business['services_summary']}.\n"
-        . "Tugas: Analisa profil perusahaan calon klien B2B berdasarkan teks publik situsnya, identifikasi potensi kebutuhan infrastruktur IT yang relevan dengan Teknotama, dan susun strategi pendekatan yang singkat dan utuh.\n"
+        . "Tugas: Analisa profil perusahaan calon klien B2B berdasarkan teks publik situsnya, perhatikan tingkat entitas (Anak Perusahaan/Site vs Induk/Holding) agar strategi tidak salah alamat, identifikasi potensi kebutuhan infrastruktur IT yang relevan dengan Teknotama, dan susun strategi pendekatan yang singkat dan utuh.\n"
+        . "Jika ada peringatan bahwa situs terindikasi Holding padahal target adalah Anak Perusahaan, ingatkan staf di approach_strategy untuk memastikan kontak PIC anak usaha/site spesifik.\n"
         . "Dilarang menyebut nominal harga Rupiah. Pastikan setiap kalimat selesai utuh (ringkasan 2-3 kalimat, penawaran pembuka 1 kalimat, strategi pendekatan 2-3 kalimat). Balas HANYA JSON valid dengan struktur:\n"
         . '{"icp_score":80,"company_summary":"...","it_infrastructure_signals":["..."],"pain_points":["..."],"decision_maker_roles":["..."],"recommended_entry_offer":"...","approach_strategy":"..."}';
 
     $userPrompt = "Analisa Akun B2B:\n"
-        . "- Nama Perusahaan: {$companyName}\n"
+        . "- Nama Perusahaan Target: {$companyName}\n"
+        . "- Tingkat Entitas Target: {$entityLabel}\n"
         . "- Industri / Sektor: " . ($industry !== '' ? $industry : 'Umum / Terdeteksi dari website') . "\n"
         . "- Catatan Tambahan / Trigger: " . ($scrubbedNotes !== '' ? $scrubbedNotes : '-') . "\n"
         . "- Status Crawl Situs Publik: " . (!empty($crawlResult['ok']) ? 'Berhasil (' . $crawlResult['pages_checked'] . ' halaman)' : 'Tidak terbaca / hanya analisa profil') . "\n"
+        . "- Status Verifikasi Domain vs Entitas: {$verifyLine}\n"
         . "- Konten Publik (PII scrubbed):\n{$scrubbedText}";
 
     $cloud = tkt_mkt_run_cloud_llm($config, $systemPrompt, $userPrompt);

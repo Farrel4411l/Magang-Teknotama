@@ -933,9 +933,18 @@ $esc = function ($val) {
                                     <input id="res-industry" type="text" placeholder="Logistik / Manufaktur / Fit-Out" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d]">
                                 </div>
                             </div>
-                            <div>
-                                <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Website Resmi Perusahaan <span class="font-normal text-slate-400">(opsional — otomatis dicari jika kosong)</span></label>
-                                <input id="res-url" type="text" placeholder="Kosongkan untuk auto-cari, atau tempel https://..." class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d]">
+                            <div class="grid sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label for="res-entity-level" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Tingkat Entitas Target</label>
+                                    <select id="res-entity-level" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#d9141d]">
+                                        <option value="subsidiary">Anak Perusahaan / Entitas Operasional / Site</option>
+                                        <option value="holding">Induk / Holding / Kantor Pusat</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="res-url" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Website Resmi <span class="font-normal text-slate-400">(opsional)</span></label>
+                                    <input id="res-url" type="text" placeholder="Kosongkan untuk auto-cari / https://..." class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d]">
+                                </div>
                             </div>
                             <div>
                                 <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Catatan / Info Tambahan (Opsional)</label>
@@ -1737,6 +1746,6 @@ $esc = function ($val) {
     <!-- Toast Notification -->
     <div id="toast-container" class="hidden fixed bottom-5 right-5 z-[60] bg-[#090d16] text-white border border-red-500/60 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold no-print"></div>
 
-    <script src="./assets/app.js?v=20261211b" defer></script>
+    <script src="./assets/app.js?v=20261211c" defer></script>
 </body>
 </html>
