@@ -283,7 +283,22 @@ function tkt_mkt_heuristic_lead_score($lead)
     );
 }
 
-function tkt_mkt_ai_score_and_draft($config, $business, $lead)
+function tkt_mkt_lead_context_hash($lead, $user = array())
+{
+    $u = is_array($user) ? $user : array();
+    $payload = array(
+        'company_name'     => isset($lead['company_name']) ? trim((string) $lead['company_name']) : '',
+        'pic_name'         => isset($lead['pic_name']) ? trim((string) $lead['pic_name']) : '',
+        'service_category' => isset($lead['service_category']) ? trim((string) $lead['service_category']) : '',
+        'location'         => isset($lead['location']) ? trim((string) $lead['location']) : '',
+        'boq_summary'      => isset($lead['boq_summary']) ? trim((string) $lead['boq_summary']) : '',
+        'notes'            => isset($lead['notes']) ? trim((string) $lead['notes']) : '',
+        'staff_user'       => isset($u['username']) ? trim((string) $u['username']) : '',
+    );
+    return sha1(json_encode($payload));
+}
+
+function tkt_mkt_ai_score_and_draft($config, $business, $lead, $user = array())
 {
     $scoring = tkt_mkt_heuristic_lead_score($lead);
     $piiMap = array(
@@ -335,6 +350,14 @@ function tkt_mkt_ai_score_and_draft($config, $business, $lead)
     }
 
     if ($parsed === null) {
+        $staffName = is_array($user) && !empty($user['full_name']) ? trim((string) $user['full_name']) : 'Tim Engineering & Marketing';
+        $staffTitle = is_array($user) && !empty($user['job_title']) ? trim((string) $user['job_title']) : '';
+        $staffPhoneRaw = is_array($user) && !empty($user['phone_wa']) ? preg_replace('/\D+/', '', (string) $user['phone_wa']) : $business['official_whatsapp'];
+        if (substr($staffPhoneRaw, 0, 1) === '0') {
+            $staffPhoneRaw = '62' . substr($staffPhoneRaw, 1);
+        }
+        $staffEmail = (is_array($user) && !empty($user['email']) && filter_var($user['email'], FILTER_VALIDATE_EMAIL)) ? trim((string) $user['email']) : $business['official_email'];
+        $sigLine = $staffName . ($staffTitle !== '' ? ' (' . $staffTitle . ')' : '');
         $parsed = array(
             'email_subject' => 'Tindak Lanjut Kebutuhan ' . $service . ' — [CLIENT_COMPANY] | ' . $business['brand_short'],
             'email_body'    => "Yth. Bapak/Ibu [CLIENT_PIC],\n[CLIENT_COMPANY]\n\n"
@@ -344,8 +367,8 @@ function tkt_mkt_ai_score_and_draft($config, $business, $lead)
                 . "- Standar pelaksanaan: Pekerjaan mengikuti standar ANSI/TIA dengan dokumentasi label, manajemen rack rapi, serta opsi uji sertifikasi Fluke/OTDR dan jadwal kerja di luar jam operasional (Zero-Downtime).\n\n"
                 . "Sebagai langkah lanjut tanpa komitmen biaya, tim Field Engineer kami siap melakukan Free Site Survey ke {$location} untuk memverifikasi jalur kabel, kebutuhan material presisi, dan menyusun BOQ serta penawaran resmi.\n\n"
                 . "Kapan waktu yang paling nyaman minggu ini untuk survei singkat (30–45 menit)?\n\n"
-                . "Hormat kami,\nTim Engineering & Marketing\n{$business['company_name']}\nTelp: {$business['official_phone']} | WA NOC: +{$business['official_whatsapp']}\n{$business['domain']}",
-            'wa_draft'      => "Halo Bapak/Ibu [CLIENT_PIC] ([CLIENT_COMPANY]), saya dari tim {$business['company_name']}. Terkait kebutuhan {$service} di {$location} ({$boqSummary}), kami siap jadwalkan Free Site Survey agar tim engineer kami bisa ukur jalur & siapkan BOQ teknis yang akurat. Apakah ada slot waktu yang cocok minggu ini?",
+                . "Hormat kami,\n{$sigLine}\n{$business['company_name']}\nEmail: {$staffEmail} | WA: +{$staffPhoneRaw}\n{$business['domain']}",
+            'wa_draft'      => "Halo Bapak/Ibu [CLIENT_PIC] ([CLIENT_COMPANY]), saya " . ($staffName !== 'Tim Engineering & Marketing' ? $staffName : 'tim') . " dari {$business['company_name']}. Terkait kebutuhan {$service} di {$location} ({$boqSummary}), kami siap jadwalkan Free Site Survey agar tim engineer kami bisa ukur jalur & siapkan BOQ teknis yang akurat. Apakah ada slot waktu yang cocok minggu ini?",
             'next_step_tip' => 'Konfirmasi ketersediaan denah gedung & jadwal akses Site Survey; hindari memberi estimasi harga final sebelum pengecekan jalur fisik.',
         );
     }
@@ -361,10 +384,13 @@ function tkt_mkt_ai_score_and_draft($config, $business, $lead)
         'masked_prompt_preview' => $maskedPreview,
         'engine'                => $usedEngine,
         'model'                 => $usedModel,
+        'generated_at'          => date('Y-m-d H:i:s'),
+        'edited_at'             => '',
+        'context_hash'          => tkt_mkt_lead_context_hash($lead, $user),
     );
 }
 
-function tkt_mkt_ai_outbound_draft($config, $business, $prospect)
+function tkt_mkt_ai_outbound_draft($config, $business, $prospect, $user = array())
 {
     $piiMap = array(
         '[PROSPECT_COMPANY]' => isset($prospect['company_name']) ? $prospect['company_name'] : '',
@@ -405,6 +431,12 @@ function tkt_mkt_ai_outbound_draft($config, $business, $prospect)
     }
 
     if ($parsed === null) {
+        $staffName = is_array($user) && !empty($user['full_name']) ? trim((string) $user['full_name']) : $business['company_name'];
+        $staffEmail = (is_array($user) && !empty($user['email']) && filter_var($user['email'], FILTER_VALIDATE_EMAIL)) ? trim((string) $user['email']) : $business['official_email'];
+        $staffWa = is_array($user) && !empty($user['phone_wa']) ? preg_replace('/\D+/', '', (string) $user['phone_wa']) : $business['official_whatsapp'];
+        if (substr($staffWa, 0, 1) === '0') {
+            $staffWa = '62' . substr($staffWa, 1);
+        }
         $angle = 'dukungan subkontraktor infrastruktur jaringan, kabel Cat6/Cat6A, Fiber Optic & CCTV yang rapi sesuai timeline proyek Anda';
         if (stripos($segment, 'building') !== false) {
             $angle = 'perapihan backbone Fiber Optic gedung, pemetaan Wi-Fi tenant, dan sistem IP CCTV/Access Control terintegrasi';
@@ -417,7 +449,7 @@ function tkt_mkt_ai_outbound_draft($config, $business, $prospect)
                 . "Melihat aktivitas {$trigger}, kami dari {$business['company_name']} ingin memperkenalkan diri sebagai mitra kontraktor infrastruktur IT B2B ({$angle}).\n\n"
                 . "Seluruh pekerjaan kami dilengkapi label port terstruktur, opsi uji sertifikasi Fluke/OTDR, dokumentasi as-built drawing, serta eksekusi malam/akhir pekan (Zero-Downtime).\n\n"
                 . "Bila saat ini ada rencana pekerjaan atau membutuhkan vendor pembanding untuk survei lokasi gratis di area Jabodetabek, kami siap berdiskusi singkat 15 menit atau mengirimkan company profile.\n\n"
-                . "Hormat kami,\n{$business['company_name']}\n{$business['official_email']} | WA: +{$business['official_whatsapp']}",
+                . "Hormat kami,\n{$staffName}\n{$business['company_name']}\n{$staffEmail} | WA: +{$staffWa}",
         );
     }
 

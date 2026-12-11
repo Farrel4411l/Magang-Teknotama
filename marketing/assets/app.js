@@ -26,6 +26,7 @@
         rssFeeds: [],
         marketSignals: [],
         funnelStats: null,
+        funnelCoach: null,
         logs: [],
         users: [],
         quota: { sent_count: 0, daily_limit: 25, remaining: 25 },
@@ -35,7 +36,9 @@
         selectedResearchId: '',
         leadsViewMode: 'kanban',
         selectedSiteLeadId: '',
-        siteDetailTab: 'docs'
+        siteDetailTab: 'docs',
+        reminderFilter: 'mine',
+        initialReminderNotified: false
     };
 
     const VIEW_TITLES = {
@@ -44,7 +47,7 @@
         funnel: 'Analisa Funnel Konversi',
         leads: 'Pipeline Proyek & Site Tracker',
         reports: 'Laporan Manajemen (Excel & PDF)',
-        outbound: 'Kirim Email Prospek B2B',
+        outbound: 'Outbox & Antrean Email Prospek B2B',
         pricing: 'Master Harga Internal & Estimasi',
         casestudy: 'Draf Studi Kasus & Proposal AI',
         settings: 'Pengaturan Akun & Tim'
@@ -438,6 +441,7 @@
         renderCaseStudies();
         renderSettings();
         renderTrash();
+        renderReminders();
         renderTeamDatalist();
         renderQuotaIndicators();
         if (state.selectedSiteLeadId) {
@@ -546,6 +550,95 @@
             syncBtn.classList.toggle('hidden', !showSync);
             syncBtn.classList.toggle('md:inline-flex', showSync);
         }
+    }
+
+    function getDueReminderItems() {
+        const today = new Date().toISOString().slice(0, 10);
+        const meFull = state.user && state.user.full_name ? String(state.user.full_name).trim().toLowerCase() : '';
+        const meUser = state.user && state.user.username ? String(state.user.username).trim().toLowerCase() : '';
+        const items = [];
+        (state.leads || []).forEach(function (l) {
+            if (isClosedStatus(l.status)) { return; }
+            const isDue = (!l.next_followup_at || l.next_followup_at <= today);
+            const missingBast = isWonStatus(l.status) && !(l.checklist && l.checklist.docs_complete);
+            if (!isDue && !missingBast) { return; }
+            const pic = String(l.assigned_to || '').trim().toLowerCase();
+            const isMine = pic === '' || pic === meFull || pic === meUser;
+            const od = l.next_followup_at ? daysOverdue(l.next_followup_at) : 0;
+            items.push({ lead: l, isDue: isDue, missingBast: missingBast, isMine: isMine, overdueDays: od });
+        });
+        items.sort(function (a, b) {
+            if (a.overdueDays !== b.overdueDays) { return b.overdueDays - a.overdueDays; }
+            return (a.missingBast ? 0 : 1) - (b.missingBast ? 0 : 1);
+        });
+        return items;
+    }
+
+    function renderReminders() {
+        const allItems = getDueReminderItems();
+        const badge = document.getElementById('badge-reminder-count');
+        if (badge) {
+            badge.textContent = String(allItems.length);
+            badge.className = allItems.length > 0
+                ? 'px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#d9141d] text-white'
+                : 'px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-200 text-slate-700';
+        }
+
+        const btnMine = document.getElementById('btn-rem-filter-mine');
+        const btnAll = document.getElementById('btn-rem-filter-all');
+        if (btnMine && btnAll) {
+            btnMine.className = state.reminderFilter === 'mine'
+                ? 'px-3 py-1 rounded-lg bg-[#090d16] text-white text-[11px] font-bold'
+                : 'px-3 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold';
+            btnAll.className = state.reminderFilter === 'all'
+                ? 'px-3 py-1 rounded-lg bg-[#090d16] text-white text-[11px] font-bold'
+                : 'px-3 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold';
+        }
+
+        const box = document.getElementById('reminders-list-box');
+        if (!box) { return; }
+
+        const visible = state.reminderFilter === 'mine'
+            ? allItems.filter(function (it) { return it.isMine; })
+            : allItems;
+
+        if (allItems.length === 0) {
+            box.innerHTML = '<div class="p-6 rounded-2xl border border-dashed border-emerald-300 bg-emerald-50/40 text-center text-slate-600">Semua tugas Follow-Up &amp; BAST hari ini sudah bersih.</div>';
+            return;
+        }
+        if (visible.length === 0) {
+            box.innerHTML = '<div class="p-5 rounded-2xl border border-slate-200 bg-slate-50 text-center text-slate-600">Tidak ada tugas khusus atas nama Anda saat ini, namun ada <strong>' + allItems.length + ' tugas tim</strong> lain. Klik tab <strong>Semua Tim</strong> di atas untuk melihatnya.</div>';
+            return;
+        }
+
+        box.innerHTML = visible.map(function (it) {
+            const l = it.lead;
+            const kindBadge = it.missingBast
+                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">BAST Belum Lengkap</span>'
+                : (it.overdueDays > 0
+                    ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-[#d9141d] border border-red-200">Terlewat ' + it.overdueDays + ' hari</span>'
+                    : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">Jadwal Hari Ini</span>');
+            const waBtnHtml = l.wa_url
+                ? '<a href="' + escapeHtml(l.wa_url) + '" target="_blank" rel="noopener noreferrer" data-action="rem-wa" data-id="' + escapeHtml(l.lead_id) + '" class="px-2.5 py-1.5 rounded-lg bg-[#25D366] hover:bg-[#1ebe5d] text-white text-[11px] font-bold">Buka WA</a>'
+                : '';
+            return '<div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 min-w-0">'
+                + '<div class="flex flex-wrap items-start justify-between gap-2 min-w-0">'
+                + '<div class="min-w-0 flex-1">'
+                + '<div class="flex flex-wrap items-center gap-1.5 mb-0.5">' + kindBadge
+                + '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ' + stageMeta(l.status).pill + '">' + escapeHtml(l.status) + '</span></div>'
+                + '<span class="block font-extrabold text-slate-950 text-xs break-words">' + escapeHtml(l.company_name) + (l.site_name ? ' — ' + escapeHtml(l.site_name) : '') + '</span>'
+                + '<span class="block text-[11px] text-slate-600 break-words">PIC Klien: ' + escapeHtml(l.pic_name) + (l.whatsapp ? ' &bull; ' + escapeHtml(l.whatsapp) : '') + (l.email ? ' &bull; ' + escapeHtml(l.email) : '') + '</span>'
+                + '<span class="block text-[10px] text-slate-400">PIC Mkt: ' + escapeHtml(l.assigned_to || 'Tim') + ' &bull; Target: ' + escapeHtml(l.next_followup_at || 'Hari Ini') + '</span>'
+                + '</div>'
+                + '</div>'
+                + '<div class="flex flex-wrap gap-1.5">'
+                + waBtnHtml
+                + '<button type="button" data-action="lead-ai" data-id="' + escapeHtml(l.lead_id) + '" class="px-2.5 py-1.5 rounded-lg bg-[#090d16] hover:bg-[#d9141d] text-white text-[11px] font-bold">AI &amp; Email</button>'
+                + '<button type="button" data-action="rem-snooze" data-id="' + escapeHtml(l.lead_id) + '" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-[11px] font-bold">Tunda +2 Hr</button>'
+                + '<button type="button" data-action="lead-detail" data-id="' + escapeHtml(l.lead_id) + '" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold">Detail</button>'
+                + '</div>'
+                + '</div>';
+        }).join('');
     }
 
     function renderOverview() {
@@ -1301,16 +1394,31 @@
             return;
         }
         tbody.innerHTML = state.outbound.map(function (o) {
-            const stClass = o.approval_status === 'Sent'
+            const st = o.approval_status || 'Draft';
+            const stClass = st === 'Sent'
                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                : (o.approval_status === 'Ready Review' ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-slate-100 text-slate-700 border-slate-200');
+                : (st === 'Scheduled'
+                    ? 'bg-sky-50 text-sky-700 border-sky-200'
+                    : (st === 'Failed'
+                        ? 'bg-red-50 text-[#d9141d] border-red-200'
+                        : (st === 'Ready Review' ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-slate-100 text-slate-700 border-slate-200')));
+            const metaSub = st === 'Scheduled' && o.scheduled_at
+                ? '<span class="block text-[10px] text-sky-700 mt-0.5">Jadwal: ' + escapeHtml(o.scheduled_at) + '</span>'
+                : (st === 'Failed' && o.last_error
+                    ? '<span class="block text-[10px] text-red-700 mt-0.5 break-words">' + escapeHtml(o.last_error) + '</span>'
+                    : (st === 'Sent' && o.sent_at
+                        ? '<span class="block text-[10px] text-emerald-700 mt-0.5">Terkirim: ' + escapeHtml(o.sent_at) + (o.transport_used === 'custom_smtp' ? ' (SMTP Akun)' : '') + '</span>'
+                        : ''));
+            const pipePill = o.source_lead_id
+                ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[9px] font-bold">Pipeline</span>'
+                : '';
             return '<tr class="hover:bg-slate-50/70">'
-                + '<td class="py-3 px-4 align-top"><span class="block font-extrabold text-slate-950">' + escapeHtml(o.company_name) + '</span><span class="block text-[11px] text-slate-500">' + escapeHtml(o.pic_name) + ' (' + escapeHtml(o.pic_role) + ') &bull; ' + escapeHtml(o.email) + '</span></td>'
+                + '<td class="py-3 px-4 align-top"><span class="block font-extrabold text-slate-950">' + escapeHtml(o.company_name) + pipePill + '</span><span class="block text-[11px] text-slate-500">' + escapeHtml(o.pic_name) + ' (' + escapeHtml(o.pic_role) + ') &bull; ' + escapeHtml(o.email) + '</span></td>'
                 + '<td class="py-3 px-4 align-top font-semibold text-slate-700">' + escapeHtml(o.segment) + '</td>'
                 + '<td class="py-3 px-4 align-top text-slate-600">' + escapeHtml(o.trigger_signal) + '</td>'
-                + '<td class="py-3 px-4 align-top"><span class="inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold border ' + stClass + '">' + escapeHtml(o.approval_status || 'Draft') + '</span></td>'
+                + '<td class="py-3 px-4 align-top"><span class="inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold border ' + stClass + '">' + escapeHtml(st) + '</span>' + metaSub + '</td>'
                 + '<td class="py-3 px-4 align-top text-right whitespace-nowrap space-x-1">'
-                + '<button type="button" data-action="out-ai" data-id="' + escapeHtml(o.prospect_id) + '" class="px-2.5 py-1.5 rounded-lg bg-[#090d16] hover:bg-[#d9141d] text-white text-[11px] font-bold transition-colors">Draf AI</button>'
+                + '<button type="button" data-action="out-ai" data-id="' + escapeHtml(o.prospect_id) + '" class="px-2.5 py-1.5 rounded-lg bg-[#090d16] hover:bg-[#d9141d] text-white text-[11px] font-bold transition-colors">' + (o.ai_draft_body ? 'Buka Draf' : 'Draf AI') + '</button>'
                 + (o.ai_draft_body ? '<button type="button" data-action="out-review" data-id="' + escapeHtml(o.prospect_id) + '" class="px-2.5 py-1.5 rounded-lg bg-[#d9141d] hover:bg-[#b50e16] text-white text-[11px] font-bold">Review &amp; Kirim</button>' : '')
                 + '<button type="button" data-action="out-delete" data-id="' + escapeHtml(o.prospect_id) + '" class="px-2 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-bold">Hapus</button>'
                 + '</td>'
@@ -1447,10 +1555,67 @@
         if (tgTokEl) {
             tgTokEl.placeholder = intInfo.telegram_configured ? 'Sudah tersimpan (kosongkan jika tetap)' : 'Contoh: 123456:ABC...';
         }
+        const tavEl = document.getElementById('int-tavily-key');
+        if (tavEl) {
+            tavEl.value = '';
+            tavEl.placeholder = intInfo.search_tavily_ready ? 'Sudah tersimpan (kosongkan jika tetap)' : 'tvly-... (1.000 gratis/bln tanpa CC)';
+        }
+        const serpEl = document.getElementById('int-serper-key');
+        if (serpEl) {
+            serpEl.value = '';
+            serpEl.placeholder = intInfo.search_serper_ready ? 'Sudah tersimpan (kosongkan jika tetap)' : 'Opsional (cadangan)';
+        }
+        const cronEl = document.getElementById('int-cron-secret');
+        if (cronEl) {
+            cronEl.value = '';
+            cronEl.placeholder = intInfo.cron_configured ? 'Sudah tersimpan (kosongkan jika tetap)' : 'Kosongkan jika pakai cPanel PHP CLI cron.php';
+        }
 
+        const uProf = state.user || {};
         const secEmailEl = document.getElementById('sec-email');
         if (secEmailEl && document.activeElement !== secEmailEl) {
-            secEmailEl.value = (state.user && state.user.email) || '';
+            secEmailEl.value = uProf.email || '';
+        }
+        const secWaEl = document.getElementById('sec-phone-wa');
+        if (secWaEl && document.activeElement !== secWaEl) {
+            secWaEl.value = uProf.phone_wa || '';
+        }
+        const secJobEl = document.getElementById('sec-job-title');
+        if (secJobEl && document.activeElement !== secJobEl) {
+            secJobEl.value = uProf.job_title || '';
+        }
+        const secSigEl = document.getElementById('sec-signature');
+        if (secSigEl && document.activeElement !== secSigEl) {
+            secSigEl.value = uProf.email_signature || '';
+        }
+        const smtpModeEl = document.getElementById('sec-smtp-mode');
+        if (smtpModeEl && document.activeElement !== smtpModeEl) {
+            smtpModeEl.value = uProf.smtp_mode === 'custom' ? 'custom' : 'system';
+        }
+        const smtpHostEl = document.getElementById('sec-smtp-host');
+        if (smtpHostEl && document.activeElement !== smtpHostEl) {
+            smtpHostEl.value = uProf.smtp_host || '';
+        }
+        const smtpPortEl = document.getElementById('sec-smtp-port');
+        if (smtpPortEl && document.activeElement !== smtpPortEl) {
+            smtpPortEl.value = uProf.smtp_port || 587;
+        }
+        const smtpEncEl = document.getElementById('sec-smtp-enc');
+        if (smtpEncEl && document.activeElement !== smtpEncEl) {
+            smtpEncEl.value = uProf.smtp_encryption || 'tls';
+        }
+        const smtpUserEl = document.getElementById('sec-smtp-user');
+        if (smtpUserEl && document.activeElement !== smtpUserEl) {
+            smtpUserEl.value = uProf.smtp_user || '';
+        }
+        const smtpPassEl = document.getElementById('sec-smtp-pass');
+        if (smtpPassEl && document.activeElement !== smtpPassEl) {
+            smtpPassEl.value = '';
+            smtpPassEl.placeholder = uProf.smtp_pass_set ? 'Tersimpan terenkripsi (kosongkan jika tetap)' : 'Masukkan password / App Password';
+        }
+        const smtpBox = document.getElementById('sec-smtp-custom-box');
+        if (smtpBox && smtpModeEl) {
+            smtpBox.classList.toggle('hidden', smtpModeEl.value !== 'custom');
         }
         ['sec-cur-pass', 'sec-new-pass', 'sec-conf-pass'].forEach(function (fid) {
             const el = document.getElementById(fid);
@@ -1605,17 +1770,28 @@
             const locHtml = (selected.locations_found || []).length ? selected.locations_found.join(', ') : '-';
             const googleSearchUrl = 'https://www.google.com/search?q=' + encodeURIComponent((selected.company_name || '') + ' official website kontak');
             const needsWebsite = !selected.website_url;
+            const cands = Array.isArray(selected.website_candidates) ? selected.website_candidates : [];
+            const otherCandsHtml = cands.filter(function (c) { return c && c.url && c.url !== selected.website_url; }).slice(0, 3).map(function (c) {
+                return '<button type="button" data-action="res-pick-candidate" data-id="' + escapeHtml(selected.research_id) + '" data-url="' + escapeHtml(c.url) + '" class="px-2 py-0.5 rounded bg-white hover:bg-red-50 border border-slate-300 text-[10px] font-bold text-slate-700 hover:text-[#d9141d] break-all">' + escapeHtml(c.url) + '</button>';
+            }).join(' ');
+            const resSrcTag = selected.website_resolution_source && selected.website_resolution_source !== 'manual' && selected.website_resolution_source !== 'none'
+                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">Auto-Web (' + escapeHtml(selected.website_resolution_source) + ')</span>'
+                : '';
             const urlInlineBar = '<form id="res-detail-url-form" data-id="' + escapeHtml(selected.research_id) + '" class="p-3 rounded-xl border min-w-0 ' + (needsWebsite ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-200') + ' space-y-2">'
                 + '<div class="flex flex-wrap items-center justify-between gap-2 min-w-0">'
                 + '<span class="text-[11px] font-bold break-words min-w-0 ' + (needsWebsite ? 'text-amber-900' : 'text-slate-700') + '">'
-                + (needsWebsite ? 'Website perusahaan ini belum ada (berasal dari berita). Cari di Google lalu tempel untuk tarik email &amp; telepon:' : 'Perbarui / cek ulang website perusahaan:')
+                + (needsWebsite ? 'Website perusahaan ini belum ada. Klik Auto-Cari Web atau cari di Google lalu tempel URL:' : 'Perbarui / cek ulang website perusahaan:')
                 + '</span>'
-                + '<a href="' + escapeHtml(googleSearchUrl) + '" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-[#d9141d] hover:underline flex-shrink-0">Cari Website di Google &rarr;</a>'
+                + '<div class="flex flex-wrap items-center gap-2 flex-shrink-0">'
+                + '<button type="button" data-action="res-auto-resolve" data-id="' + escapeHtml(selected.research_id) + '" class="px-2.5 py-1 rounded-lg bg-[#d9141d] hover:bg-[#b50e16] text-white text-[10px] font-bold">Auto-Cari Web</button>'
+                + '<a href="' + escapeHtml(googleSearchUrl) + '" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-[#d9141d] hover:underline">Cari Manual &rarr;</a>'
+                + '</div>'
                 + '</div>'
                 + '<div class="flex flex-col sm:flex-row gap-2 min-w-0">'
                 + '<input id="res-detail-url-input" type="text" value="' + escapeHtml(selected.website_url || '') + '" placeholder="https://websiteperusahaan.co.id" class="w-full min-w-0 sm:flex-1 px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs focus:outline-none focus:border-[#d9141d]">'
                 + '<button type="submit" class="w-full sm:w-auto px-3 py-1.5 rounded-lg bg-[#090d16] hover:bg-[#d9141d] text-white text-[11px] font-bold flex-shrink-0">' + (needsWebsite ? 'Cek Website &amp; Analisa' : 'Analisa Ulang Website') + '</button>'
                 + '</div>'
+                + (otherCandsHtml ? '<div class="flex flex-wrap items-center gap-1.5 pt-0.5 text-[10px] text-slate-600"><span>Kandidat lain:</span>' + otherCandsHtml + '</div>' : '')
                 + '</form>';
 
             detailBox.innerHTML = '<div class="space-y-3.5 min-w-0">'
@@ -1624,6 +1800,7 @@
                 + '<div class="flex flex-wrap items-center gap-1.5 mb-1">'
                 + '<span class="text-[10px] font-bold uppercase text-slate-500">' + escapeHtml(selected.industry) + '</span>'
                 + '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ' + stBadge.cls + '">' + escapeHtml(stBadge.text) + '</span>'
+                + resSrcTag
                 + '</div>'
                 + '<h3 class="text-base font-extrabold text-slate-950 break-words">' + escapeHtml(selected.company_name) + '</h3>'
                 + (selected.website_url ? '<a href="' + escapeHtml(safeHttpUrl(selected.website_url)) + '" target="_blank" rel="noopener noreferrer" class="text-[11px] text-[#d9141d] hover:underline break-all">' + escapeHtml(selected.website_url) + '</a>' : '')
@@ -1757,6 +1934,14 @@
             : svcEntries.map(function (pair) {
                 return '<div class="flex justify-between p-2 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-700 truncate pr-2">' + escapeHtml(pair[0]) + '</span><strong class="text-slate-950">' + escapeHtml(pair[1]) + '</strong></div>';
             }).join('');
+
+        const coachOut = document.getElementById('funnel-coach-output');
+        const coachBtn = document.getElementById('btn-run-funnel-coach');
+        if (coachOut && state.funnelCoach && state.funnelCoach.advice) {
+            coachOut.innerHTML = '<div class="mb-2 flex items-center justify-between text-[10px] text-emerald-300 font-bold"><span>Tersimpan di DB (0 Token) &bull; ' + escapeHtml(state.funnelCoach.generated_at || '') + '</span></div>'
+                + renderSafeMarkdown(state.funnelCoach.advice);
+            if (coachBtn) { coachBtn.textContent = 'Analisa Ulang AI'; }
+        }
     }
 
     async function loadBootstrap() {
@@ -1781,11 +1966,29 @@
         state.rssFeeds = data.rss_feeds || [];
         state.marketSignals = data.market_signals || [];
         state.funnelStats = data.funnel_stats || null;
+        state.funnelCoach = data.funnel_coach || null;
         state.logs = data.logs || [];
         state.users = data.users || [];
         state.quota = data.quota || state.quota;
         state.integrations = data.integrations || {};
         renderAll();
+
+        if (!state.initialReminderNotified) {
+            state.initialReminderNotified = true;
+            const dueItems = getDueReminderItems();
+            if (dueItems.length > 0) {
+                showToast('Ada ' + dueItems.length + ' tugas Follow-Up / BAST hari ini — klik Pengingat di atas.');
+                const today = new Date().toISOString().slice(0, 10);
+                try {
+                    if (window.Notification && Notification.permission === 'granted' && !sessionStorage.getItem('tkt_rem_notif_' + today)) {
+                        sessionStorage.setItem('tkt_rem_notif_' + today, '1');
+                        new Notification('Tekno AI Marketing: ' + dueItems.length + ' Tugas Hari Ini', {
+                            body: dueItems.slice(0, 3).map(function (it) { return it.lead.company_name; }).join(', ')
+                        });
+                    }
+                } catch (_ignore) {}
+            }
+        }
     }
 
     /* ========================================================================
@@ -1805,7 +2008,7 @@
         });
 
         setTimeout(function () {
-            ['int-tg-token', 'int-gas-secret', 'new-user-name', 'new-user-username', 'new-user-email', 'new-user-password', 'sec-cur-pass', 'sec-new-pass', 'sec-conf-pass', 'ur-new-pass', 'ue-email'].forEach(function (fid) {
+            ['int-tg-token', 'int-gas-secret', 'int-tavily-key', 'int-serper-key', 'int-cron-secret', 'new-user-name', 'new-user-username', 'new-user-email', 'new-user-password', 'sec-cur-pass', 'sec-new-pass', 'sec-conf-pass', 'sec-smtp-pass', 'ur-new-pass', 'ue-email'].forEach(function (fid) {
                 const el = document.getElementById(fid);
                 if (el && el.hasAttribute('readonly')) {
                     el.value = '';
@@ -1818,6 +2021,14 @@
             const secEmailEl = document.getElementById('sec-email');
             if (secEmailEl && secEmailEl.hasAttribute('readonly')) {
                 secEmailEl.value = (state.user && state.user.email) || '';
+            }
+            const secWaEl = document.getElementById('sec-phone-wa');
+            if (secWaEl && secWaEl.hasAttribute('readonly')) {
+                secWaEl.value = (state.user && state.user.phone_wa) || '';
+            }
+            const smtpUserEl = document.getElementById('sec-smtp-user');
+            if (smtpUserEl && smtpUserEl.hasAttribute('readonly')) {
+                smtpUserEl.value = (state.user && state.user.smtp_user) || '';
             }
         }, 120);
 
@@ -2152,17 +2363,17 @@
                 waBtn.setAttribute('target', '_blank');
                 waBtn.dataset.waReady = '1';
                 if (isLandline) {
-                    waBtn.className = 'flex-1 py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors';
+                    waBtn.className = 'py-2.5 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors';
                     if (waLbl) { waLbl.textContent = 'Coba Buka wa.me (Telepon Kantor)'; }
                 } else {
-                    waBtn.className = 'flex-1 py-2.5 px-4 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors';
+                    waBtn.className = 'py-2.5 px-3 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors';
                     if (waLbl) { waLbl.textContent = 'Buka WhatsApp (wa.me) dengan Draf'; }
                 }
             } else {
                 waBtn.setAttribute('href', '#');
                 waBtn.removeAttribute('target');
                 waBtn.dataset.waReady = '0';
-                waBtn.className = 'flex-1 py-2.5 px-4 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors';
+                waBtn.className = 'py-2.5 px-3 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors';
                 if (waLbl) { waLbl.textContent = 'Isi No. WA untuk Buka wa.me'; }
             }
 
@@ -2238,6 +2449,115 @@
             });
         }
 
+        async function openLeadAiModal(leadId, forceRegenerate) {
+            showToast(forceRegenerate ? 'Menyusun ulang draf AI (PII Masked)...' : 'Memuat draf & skor AI...');
+            const res = await apiPost('lead_score_draft', { lead_id: leadId, force_regenerate: Boolean(forceRegenerate) });
+            const d = res.draft;
+            const lead = state.leads.find(function (x) { return x.lead_id === leadId; });
+            document.getElementById('ai-lead-id').value = leadId;
+            document.getElementById('ai-lead-score-banner').innerHTML = '<strong>Skor AI: ' + escapeHtml(d.ai_score) + ' (' + escapeHtml(d.score_numeric) + '/100)</strong> &bull; Engine: <code>' + escapeHtml(d.engine) + '</code><br>'
+                + '<span class="text-slate-600">' + escapeHtml((d.score_reasons || []).join(' • ')) + '</span><br>'
+                + '<span class="text-[#d9141d] font-semibold">Tip Sales: ' + escapeHtml(d.next_step_tip) + '</span>';
+            const cacheBadge = document.getElementById('ai-lead-cache-badge');
+            if (cacheBadge) {
+                cacheBadge.classList.remove('hidden');
+                if (d.cached) {
+                    cacheBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold border bg-emerald-50 text-emerald-700 border-emerald-200';
+                    cacheBadge.textContent = d.context_stale
+                        ? 'Tersimpan DB (0 Token • Data berubah)'
+                        : ('Tersimpan DB (0 Token' + (d.generated_at ? ' • ' + d.generated_at : '') + ')');
+                } else {
+                    cacheBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold border bg-sky-50 text-sky-700 border-sky-200';
+                    cacheBadge.textContent = 'Baru Dibuat AI';
+                }
+            }
+            document.getElementById('ai-lead-masked-preview').textContent = d.masked_prompt_preview || '';
+            const toEmailEl = document.getElementById('ai-lead-to-email');
+            const toWaEl = document.getElementById('ai-lead-to-wa');
+            if (toEmailEl) { toEmailEl.value = (d.lead_email !== undefined ? d.lead_email : (lead ? lead.email : '')) || ''; }
+            if (toWaEl) { toWaEl.value = (d.lead_whatsapp !== undefined ? d.lead_whatsapp : (lead ? lead.whatsapp : '')) || ''; }
+            document.getElementById('ai-lead-email-subject').value = d.email_subject || '';
+            document.getElementById('ai-lead-email-body').value = d.email_body || '';
+            document.getElementById('ai-lead-wa-draft').value = d.wa_draft || '';
+            syncAiModalContactState();
+            trackEvent('tkt_mkt_ai_draft', 'leads');
+            openModal('modal-lead-ai');
+            await loadBootstrap();
+        }
+
+        let leadDraftSaveTimer = null;
+        function scheduleLeadDraftAutosave() {
+            const leadId = document.getElementById('ai-lead-id').value;
+            if (!leadId) { return; }
+            if (leadDraftSaveTimer) { clearTimeout(leadDraftSaveTimer); }
+            leadDraftSaveTimer = setTimeout(function () {
+                const subEl = document.getElementById('ai-lead-email-subject');
+                const bodyEl = document.getElementById('ai-lead-email-body');
+                const waDraftEl = document.getElementById('ai-lead-wa-draft');
+                apiPost('lead_draft_save', {
+                    lead_id: leadId,
+                    email_subject: subEl ? subEl.value : '',
+                    email_body: bodyEl ? bodyEl.value : '',
+                    wa_draft: waDraftEl ? waDraftEl.value : ''
+                }).catch(function () {});
+            }, 900);
+        }
+        ['ai-lead-email-subject', 'ai-lead-email-body', 'ai-lead-wa-draft'].forEach(function (fid) {
+            const el = document.getElementById(fid);
+            if (el) { el.addEventListener('input', scheduleLeadDraftAutosave); }
+        });
+
+        const btnRegenLeadAi = document.getElementById('btn-lead-ai-regenerate');
+        if (btnRegenLeadAi) {
+            btnRegenLeadAi.addEventListener('click', async function () {
+                const leadId = document.getElementById('ai-lead-id').value;
+                if (!leadId) { return; }
+                btnRegenLeadAi.disabled = true;
+                try {
+                    await openLeadAiModal(leadId, true);
+                } catch (err) {
+                    showToast(err.message, true);
+                } finally {
+                    btnRegenLeadAi.disabled = false;
+                }
+            });
+        }
+
+        const btnLeadQueueOutbound = document.getElementById('btn-lead-queue-outbound');
+        if (btnLeadQueueOutbound) {
+            btnLeadQueueOutbound.addEventListener('click', async function () {
+                const leadId = document.getElementById('ai-lead-id').value;
+                const toEmailEl = document.getElementById('ai-lead-to-email');
+                const toWaEl = document.getElementById('ai-lead-to-wa');
+                const toEmail = toEmailEl ? toEmailEl.value.trim() : '';
+                const toWa = toWaEl ? toWaEl.value.trim() : '';
+                const subject = document.getElementById('ai-lead-email-subject').value;
+                const body = document.getElementById('ai-lead-email-body').value;
+                if (!toEmail) {
+                    showToast('Isi Email Tujuan Klien terlebih dahulu sebelum menjadwalkan Outbox.', true);
+                    if (toEmailEl) { toEmailEl.focus(); }
+                    return;
+                }
+                btnLeadQueueOutbound.disabled = true;
+                try {
+                    await apiPost('lead_queue_outbound', {
+                        lead_id: leadId,
+                        email: toEmail,
+                        whatsapp: toWa,
+                        subject: subject,
+                        body: body
+                    });
+                    closeModal('modal-lead-ai');
+                    await loadBootstrap();
+                    showToast('Masuk ke Outbox & Antrean Terjadwal!');
+                } catch (err) {
+                    showToast(err.message, true);
+                } finally {
+                    btnLeadQueueOutbound.disabled = false;
+                }
+            });
+        }
+
         const aiLeadOpenWaBtn = document.getElementById('btn-lead-open-wa');
         if (aiLeadOpenWaBtn) {
             aiLeadOpenWaBtn.addEventListener('click', function (e) {
@@ -2250,13 +2570,15 @@
                 }
                 const leadId = document.getElementById('ai-lead-id').value;
                 const waEl = document.getElementById('ai-lead-to-wa');
+                const waDraftEl = document.getElementById('ai-lead-wa-draft');
                 const toWa = waEl ? waEl.value.trim() : '';
-                const lead = state.leads.find(function (x) { return x.lead_id === leadId; });
-                if (lead && toWa && toWa !== (lead.whatsapp || '')) {
-                    apiPost('lead_quick_contact_save', { lead_id: leadId, whatsapp: toWa }).then(function () {
-                        return loadBootstrap();
-                    }).catch(function () {});
-                }
+                apiPost('lead_log_wa_outreach', {
+                    lead_id: leadId,
+                    whatsapp: toWa,
+                    wa_draft: waDraftEl ? waDraftEl.value : ''
+                }).then(function () {
+                    return loadBootstrap();
+                }).catch(function () {});
             });
         }
 
@@ -2304,11 +2626,75 @@
                 closeModal('modal-outbound-review');
                 trackEvent('tkt_mkt_outbound_sent', 'outbound');
                 await loadBootstrap();
-                showToast('Email outbound human-approved terkirim.');
+                showToast('Email Outbox berhasil dikirim.');
             } catch (err) {
                 showToast(err.message, true);
             }
         });
+
+        const btnOutSchedule = document.getElementById('btn-outbound-schedule');
+        if (btnOutSchedule) {
+            btnOutSchedule.addEventListener('click', async function () {
+                try {
+                    await apiPost('outbound_send_approved', {
+                        prospect_id: document.getElementById('rev-out-id').value,
+                        subject: document.getElementById('rev-out-subject').value,
+                        body: document.getElementById('rev-out-body').value,
+                        schedule_only: true
+                    });
+                    closeModal('modal-outbound-review');
+                    await loadBootstrap();
+                    showToast('Email dijadwalkan ke Antrean Outbox.');
+                } catch (err) {
+                    showToast(err.message, true);
+                }
+            });
+        }
+
+        const btnOutRegen = document.getElementById('btn-outbound-regen-draft');
+        if (btnOutRegen) {
+            btnOutRegen.addEventListener('click', async function () {
+                const pid = document.getElementById('rev-out-id').value;
+                if (!pid) { return; }
+                btnOutRegen.disabled = true;
+                try {
+                    const res = await apiPost('outbound_generate_draft', { prospect_id: pid, force_regenerate: true });
+                    document.getElementById('rev-out-subject').value = res.draft.subject || '';
+                    document.getElementById('rev-out-body').value = res.draft.body || '';
+                    const b = document.getElementById('rev-out-cache-badge');
+                    if (b) {
+                        b.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold border bg-sky-50 text-sky-700 border-sky-200';
+                        b.textContent = 'Baru Dibuat AI';
+                    }
+                    await loadBootstrap();
+                    showToast('Draf outbound baru berhasil dibuat.');
+                } catch (err) {
+                    showToast(err.message, true);
+                } finally {
+                    btnOutRegen.disabled = false;
+                }
+            });
+        }
+
+        const btnOutProcessQueue = document.getElementById('btn-outbound-process-queue');
+        if (btnOutProcessQueue) {
+            btnOutProcessQueue.addEventListener('click', async function () {
+                btnOutProcessQueue.disabled = true;
+                try {
+                    const res = await apiPost('outbound_process_queue', {});
+                    await loadBootstrap();
+                    if ((res.processed || 0) === 0) {
+                        showToast('Tidak ada antrean email berstatus Scheduled saat ini.');
+                    } else {
+                        showToast('Antrean diproses: ' + (res.sent || 0) + ' terkirim, ' + (res.failed || 0) + ' gagal.');
+                    }
+                } catch (err) {
+                    showToast(err.message, true);
+                } finally {
+                    btnOutProcessQueue.disabled = false;
+                }
+            });
+        }
 
         document.getElementById('btn-load-pricing-starter').addEventListener('click', async function () {
             try {
@@ -2426,16 +2812,37 @@
                     gsheet_url: document.getElementById('int-gsheet-url') ? document.getElementById('int-gsheet-url').value : '',
                     gas_webhook_url: document.getElementById('int-gas-url').value,
                     gas_shared_secret: document.getElementById('int-gas-secret').value,
+                    tavily_api_key: document.getElementById('int-tavily-key') ? document.getElementById('int-tavily-key').value : '',
+                    serper_api_key: document.getElementById('int-serper-key') ? document.getElementById('int-serper-key').value : '',
+                    cron_secret: document.getElementById('int-cron-secret') ? document.getElementById('int-cron-secret').value : '',
                     outbound_daily_limit: Number(document.getElementById('int-daily-limit').value || 25)
                 });
                 document.getElementById('int-tg-token').value = '';
                 document.getElementById('int-gas-secret').value = '';
+                if (document.getElementById('int-tavily-key')) { document.getElementById('int-tavily-key').value = ''; }
+                if (document.getElementById('int-serper-key')) { document.getElementById('int-serper-key').value = ''; }
+                if (document.getElementById('int-cron-secret')) { document.getElementById('int-cron-secret').value = ''; }
                 await loadBootstrap();
                 showToast('Pengaturan integrasi disimpan.');
             } catch (err) {
                 showToast(err.message, true);
             }
         });
+
+        const btnTestReminders = document.getElementById('btn-test-reminders');
+        if (btnTestReminders) {
+            btnTestReminders.addEventListener('click', async function () {
+                btnTestReminders.disabled = true;
+                try {
+                    const res = await apiPost('reminders_test_dispatch', {});
+                    showToast('Pengingat diproses: ' + (res.due_count || 0) + ' item, ' + (res.emails_sent || 0) + ' email terkirim.');
+                } catch (err) {
+                    showToast(err.message, true);
+                } finally {
+                    btnTestReminders.disabled = false;
+                }
+            });
+        }
 
         document.getElementById('btn-test-telegram').addEventListener('click', async function () {
             try {
@@ -2475,6 +2882,81 @@
             }
         });
 
+        const smtpModeSel = document.getElementById('sec-smtp-mode');
+        if (smtpModeSel) {
+            smtpModeSel.addEventListener('change', function () {
+                const box = document.getElementById('sec-smtp-custom-box');
+                if (box) { box.classList.toggle('hidden', this.value !== 'custom'); }
+            });
+        }
+        const btnPresetGmail = document.getElementById('btn-smtp-preset-gmail');
+        if (btnPresetGmail) {
+            btnPresetGmail.addEventListener('click', function () {
+                document.getElementById('sec-smtp-host').value = 'smtp.gmail.com';
+                document.getElementById('sec-smtp-port').value = '587';
+                document.getElementById('sec-smtp-enc').value = 'tls';
+                const u = document.getElementById('sec-smtp-user');
+                const em = document.getElementById('sec-email');
+                if (u) {
+                    u.removeAttribute('readonly');
+                    if (!u.value && em && em.value) { u.value = em.value; }
+                }
+            });
+        }
+        const btnPresetCpanel = document.getElementById('btn-smtp-preset-cpanel');
+        if (btnPresetCpanel) {
+            btnPresetCpanel.addEventListener('click', function () {
+                document.getElementById('sec-smtp-host').value = 'mail.teknotama.com';
+                document.getElementById('sec-smtp-port').value = '465';
+                document.getElementById('sec-smtp-enc').value = 'ssl';
+                const u = document.getElementById('sec-smtp-user');
+                if (u) { u.removeAttribute('readonly'); }
+            });
+        }
+        const btnSmtpTest = document.getElementById('btn-account-smtp-test');
+        if (btnSmtpTest) {
+            btnSmtpTest.addEventListener('click', async function () {
+                btnSmtpTest.disabled = true;
+                try {
+                    const res = await apiPost('account_smtp_test', {
+                        to_email: (document.getElementById('sec-email').value || '').trim()
+                    });
+                    showToast('Email tes berhasil dikirim via ' + (res.transport === 'custom_smtp' ? 'SMTP Akun Anda!' : '@teknotama.com'));
+                } catch (err) {
+                    showToast(err.message, true);
+                } finally {
+                    btnSmtpTest.disabled = false;
+                }
+            });
+        }
+
+        const headerRemBtn = document.getElementById('header-reminder-btn');
+        if (headerRemBtn) {
+            headerRemBtn.addEventListener('click', function () {
+                renderReminders();
+                openModal('modal-reminders');
+            });
+        }
+        const btnRemMine = document.getElementById('btn-rem-filter-mine');
+        const btnRemAll = document.getElementById('btn-rem-filter-all');
+        if (btnRemMine) {
+            btnRemMine.addEventListener('click', function () { state.reminderFilter = 'mine'; renderReminders(); });
+        }
+        if (btnRemAll) {
+            btnRemAll.addEventListener('click', function () { state.reminderFilter = 'all'; renderReminders(); });
+        }
+        const btnBrowserNotif = document.getElementById('btn-enable-browser-notif');
+        if (btnBrowserNotif) {
+            btnBrowserNotif.addEventListener('click', async function () {
+                if (!window.Notification) {
+                    showToast('Browser ini tidak mendukung Web Notification.', true);
+                    return;
+                }
+                const perm = await Notification.requestPermission();
+                showToast(perm === 'granted' ? 'Notifikasi browser diaktifkan untuk pengingat harian.' : 'Izin notifikasi belum diberikan di browser.', perm !== 'granted');
+            });
+        }
+
         const secForm = document.getElementById('account-security-form');
         if (secForm) {
             secForm.addEventListener('submit', async function (e) {
@@ -2498,16 +2980,27 @@
                     }
                 }
                 try {
-                    const res = await apiPost('account_security_save', {
+                    const payload = {
                         email: emailVal,
+                        phone_wa: document.getElementById('sec-phone-wa') ? document.getElementById('sec-phone-wa').value.trim() : '',
+                        job_title: document.getElementById('sec-job-title') ? document.getElementById('sec-job-title').value.trim() : '',
+                        email_signature: document.getElementById('sec-signature') ? document.getElementById('sec-signature').value : '',
+                        smtp_mode: document.getElementById('sec-smtp-mode') ? document.getElementById('sec-smtp-mode').value : 'system',
+                        smtp_host: document.getElementById('sec-smtp-host') ? document.getElementById('sec-smtp-host').value.trim() : '',
+                        smtp_port: document.getElementById('sec-smtp-port') ? Number(document.getElementById('sec-smtp-port').value || 587) : 587,
+                        smtp_encryption: document.getElementById('sec-smtp-enc') ? document.getElementById('sec-smtp-enc').value : 'tls',
+                        smtp_user: document.getElementById('sec-smtp-user') ? document.getElementById('sec-smtp-user').value.trim() : '',
+                        smtp_password: document.getElementById('sec-smtp-pass') ? document.getElementById('sec-smtp-pass').value : '',
                         current_password: curPass,
                         new_password: newPass
-                    });
+                    };
+                    const res = await apiPost('account_security_save', payload);
                     document.getElementById('sec-cur-pass').value = '';
                     document.getElementById('sec-new-pass').value = '';
                     document.getElementById('sec-conf-pass').value = '';
+                    if (document.getElementById('sec-smtp-pass')) { document.getElementById('sec-smtp-pass').value = ''; }
                     await loadBootstrap();
-                    showToast(res && res.password_changed ? 'Email pemulihan & password berhasil diperbarui.' : 'Email pemulihan akun berhasil disimpan.');
+                    showToast(res && res.password_changed ? 'Profil pengirim & password berhasil diperbarui.' : 'Profil pengirim, SMTP & keamanan akun disimpan.');
                 } catch (err) {
                     showToast(err.message, true);
                 }
@@ -2683,11 +3176,13 @@
 
         document.getElementById('btn-run-funnel-coach').addEventListener('click', async function () {
             const outBox = document.getElementById('funnel-coach-output');
+            const alreadyHad = Boolean(state.funnelCoach && state.funnelCoach.advice);
             if (outBox) { outBox.innerHTML = '<p class="text-slate-400">Menganalisa metrik funnel...</p>'; }
             try {
-                const res = await apiPost('funnel_ai_coach', {});
-                if (outBox) { outBox.innerHTML = renderSafeMarkdown(res.coach.advice || ''); }
-                showToast('Analisa AI Funnel selesai.');
+                const res = await apiPost('funnel_ai_coach', { force_regenerate: alreadyHad });
+                state.funnelCoach = res.coach;
+                renderFunnel();
+                showToast(res.coach && res.coach.cached ? 'Dimuat dari database tersimpan (0 token).' : 'Analisa AI Funnel selesai & disimpan.');
             } catch (err) {
                 showToast(err.message, true);
             }
@@ -2766,33 +3261,29 @@
                     await loadBootstrap();
                     showToast('Item dihapus permanen dari Kotak Sampah.');
                 } else if (action === 'lead-ai') {
-                    showToast('Menilai prioritas & menyusun draf (PII Masked)...');
-                    const res = await apiPost('lead_score_draft', { lead_id: id });
-                    const d = res.draft;
-                    const lead = state.leads.find(function (x) { return x.lead_id === id; });
-                    document.getElementById('ai-lead-id').value = id;
-                    document.getElementById('ai-lead-score-banner').innerHTML = '<strong>Skor AI: ' + escapeHtml(d.ai_score) + ' (' + escapeHtml(d.score_numeric) + '/100)</strong> &bull; Engine: <code>' + escapeHtml(d.engine) + '</code><br>'
-                        + '<span class="text-slate-600">' + escapeHtml((d.score_reasons || []).join(' • ')) + '</span><br>'
-                        + '<span class="text-[#d9141d] font-semibold">Tip Sales: ' + escapeHtml(d.next_step_tip) + '</span>';
-                    document.getElementById('ai-lead-masked-preview').textContent = d.masked_prompt_preview || '';
-                    const toEmailEl = document.getElementById('ai-lead-to-email');
-                    const toWaEl = document.getElementById('ai-lead-to-wa');
-                    if (toEmailEl) { toEmailEl.value = (d.lead_email !== undefined ? d.lead_email : (lead ? lead.email : '')) || ''; }
-                    if (toWaEl) { toWaEl.value = (d.lead_whatsapp !== undefined ? d.lead_whatsapp : (lead ? lead.whatsapp : '')) || ''; }
-                    document.getElementById('ai-lead-email-subject').value = d.email_subject || '';
-                    document.getElementById('ai-lead-email-body').value = d.email_body || '';
-                    document.getElementById('ai-lead-wa-draft').value = d.wa_draft || '';
-                    syncAiModalContactState();
-                    trackEvent('tkt_mkt_ai_draft', 'leads');
-                    openModal('modal-lead-ai');
+                    closeModal('modal-reminders');
+                    await openLeadAiModal(id, false);
+                } else if (action === 'rem-wa') {
+                    apiPost('lead_log_wa_outreach', { lead_id: id }).then(function () {
+                        return loadBootstrap();
+                    }).catch(function () {});
+                    showToast('Membuka WhatsApp & mencatat status follow-up.');
+                } else if (action === 'rem-snooze') {
+                    await apiPost('lead_snooze_followup', { lead_id: id, days: 2 });
                     await loadBootstrap();
+                    showToast('Jadwal follow-up ditunda +2 hari.');
                 } else if (action === 'out-ai') {
-                    showToast('Menyusun draf outbound personalisasi (PII Masked)...');
+                    showToast('Memuat draf Outbox...');
                     const res = await apiPost('outbound_generate_draft', { prospect_id: id });
                     await loadBootstrap();
                     document.getElementById('rev-out-id').value = id;
                     document.getElementById('rev-out-subject').value = res.draft.subject || '';
                     document.getElementById('rev-out-body').value = res.draft.body || '';
+                    const b = document.getElementById('rev-out-cache-badge');
+                    if (b) {
+                        b.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold border ' + (res.draft.cached ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-sky-50 text-sky-700 border-sky-200');
+                        b.textContent = res.draft.cached ? 'Tersimpan DB (0 Token)' : 'Baru Dibuat AI';
+                    }
                     openModal('modal-outbound-review');
                 } else if (action === 'out-review') {
                     const o = state.outbound.find(function (x) { return x.prospect_id === id; });
@@ -2800,6 +3291,11 @@
                     document.getElementById('rev-out-id').value = o.prospect_id;
                     document.getElementById('rev-out-subject').value = o.ai_draft_subject || '';
                     document.getElementById('rev-out-body').value = o.ai_draft_body || '';
+                    const b = document.getElementById('rev-out-cache-badge');
+                    if (b) {
+                        b.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold border bg-emerald-50 text-emerald-700 border-emerald-200';
+                        b.textContent = 'Tersimpan DB (0 Token)';
+                    }
                     openModal('modal-outbound-review');
                 } else if (action === 'out-delete') {
                     await apiPost('outbound_delete', { prospect_id: id });
@@ -2911,9 +3407,21 @@
                     showToast('Data riset dihapus.');
                 } else if (action === 'res-reanalyze') {
                     showToast('Menganalisa ulang website & ICP AI...');
-                    await apiPost('research_analyze', { research_id: id });
+                    await apiPost('research_analyze', { research_id: id, force_regenerate: true });
                     await loadBootstrap();
                     showToast('Analisa ulang selesai.');
+                } else if (action === 'res-auto-resolve') {
+                    showToast('Mencari website resmi & kontak perusahaan secara otomatis...');
+                    const res = await apiPost('research_auto_resolve_site', { research_id: id });
+                    await loadBootstrap();
+                    showToast('Website resmi ditemukan: ' + (res.item && res.item.website_url ? res.item.website_url : 'Selesai'));
+                } else if (action === 'res-pick-candidate') {
+                    const pickedUrl = btn.getAttribute('data-url') || '';
+                    if (!pickedUrl) { return; }
+                    showToast('Memindai website kandidat: ' + pickedUrl);
+                    await apiPost('research_analyze', { research_id: id, website_url: pickedUrl, force_regenerate: true });
+                    await loadBootstrap();
+                    showToast('Website kandidat selesai dipindai & dianalisa.');
                 } else if (action === 'res-promote-out') {
                     const r = state.researchAccounts.find(function (x) { return x.research_id === id; });
                     if (r && !(r.emails_found && r.emails_found.length)) {

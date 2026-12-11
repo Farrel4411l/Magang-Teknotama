@@ -196,6 +196,52 @@ function tkt_mkt_find_user_index($users, $identifier)
     return -1;
 }
 
+function tkt_mkt_find_user_record($identifier)
+{
+    $needle = strtolower(trim((string) $identifier));
+    if ($needle === '') {
+        return null;
+    }
+    $users = tkt_mkt_load_users();
+    foreach ($users as $u) {
+        if ((isset($u['user_id']) && strtolower((string) $u['user_id']) === $needle)
+            || (isset($u['username']) && strtolower((string) $u['username']) === $needle)) {
+            return $u;
+        }
+    }
+    return null;
+}
+
+function tkt_mkt_extract_safe_user_profile($record, $loginAt = '')
+{
+    $port = isset($record['smtp_port']) ? (int) $record['smtp_port'] : 587;
+    if ($port <= 0 || $port > 65535) {
+        $port = 587;
+    }
+    $enc = isset($record['smtp_encryption']) ? strtolower(trim((string) $record['smtp_encryption'])) : 'tls';
+    if (!in_array($enc, array('tls', 'ssl', 'none'), true)) {
+        $enc = 'tls';
+    }
+    $mode = isset($record['smtp_mode']) && $record['smtp_mode'] === 'custom' ? 'custom' : 'system';
+    return array(
+        'user_id'         => isset($record['user_id']) ? (string) $record['user_id'] : 'USR',
+        'username'        => isset($record['username']) ? (string) $record['username'] : '',
+        'full_name'       => (isset($record['full_name']) && $record['full_name'] !== '') ? (string) $record['full_name'] : (isset($record['username']) ? (string) $record['username'] : ''),
+        'email'           => isset($record['email']) ? (string) $record['email'] : '',
+        'phone_wa'        => isset($record['phone_wa']) ? (string) $record['phone_wa'] : '',
+        'job_title'       => isset($record['job_title']) ? (string) $record['job_title'] : '',
+        'email_signature' => isset($record['email_signature']) ? (string) $record['email_signature'] : '',
+        'smtp_mode'       => $mode,
+        'smtp_host'       => isset($record['smtp_host']) ? (string) $record['smtp_host'] : '',
+        'smtp_port'       => $port,
+        'smtp_encryption' => $enc,
+        'smtp_user'       => isset($record['smtp_user']) ? (string) $record['smtp_user'] : '',
+        'smtp_pass_set'   => !empty($record['smtp_pass_enc']),
+        'role'            => tkt_mkt_normalize_role(isset($record['role']) ? $record['role'] : 'staff'),
+        'login_at'        => $loginAt !== '' ? $loginAt : date('Y-m-d H:i:s'),
+    );
+}
+
 function tkt_mkt_has_any_user($config)
 {
     $users = tkt_mkt_load_users();
@@ -315,14 +361,7 @@ function tkt_mkt_attempt_login($config, $username, $password)
         tkt_mkt_send_session_cookie_header(tkt_mkt_is_https());
     }
 
-    $_SESSION['tkt_mkt_user'] = array(
-        'user_id'   => isset($matchedUser['user_id']) ? $matchedUser['user_id'] : 'USR',
-        'username'  => $matchedUser['username'],
-        'full_name' => isset($matchedUser['full_name']) ? $matchedUser['full_name'] : $matchedUser['username'],
-        'email'     => isset($matchedUser['email']) ? (string) $matchedUser['email'] : '',
-        'role'      => isset($matchedUser['role']) ? $matchedUser['role'] : 'staff',
-        'login_at'  => date('Y-m-d H:i:s'),
-    );
+    $_SESSION['tkt_mkt_user'] = tkt_mkt_extract_safe_user_profile($matchedUser, date('Y-m-d H:i:s'));
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
     $_SESSION['_last_activity'] = time();
 
@@ -355,9 +394,8 @@ function tkt_mkt_current_user()
                     $_SESSION['tkt_mkt_user'] = null;
                     return null;
                 }
-                $sessUser['role'] = tkt_mkt_normalize_role(isset($found['role']) ? $found['role'] : 'staff');
-                $sessUser['full_name'] = isset($found['full_name']) && $found['full_name'] !== '' ? $found['full_name'] : $found['username'];
-                $sessUser['email'] = isset($found['email']) ? (string) $found['email'] : '';
+                $loginAt = isset($sessUser['login_at']) ? (string) $sessUser['login_at'] : date('Y-m-d H:i:s');
+                $sessUser = tkt_mkt_extract_safe_user_profile($found, $loginAt);
                 $_SESSION['tkt_mkt_user'] = $sessUser;
             }
         }

@@ -8,6 +8,8 @@ if (!defined('TEKNOTAMA_MARKETING_INTERNAL')) {
     exit('Forbidden');
 }
 
+require_once __DIR__ . '/smtp_mailer.php';
+
 function tkt_mkt_normalize_phone_wa($rawPhone)
 {
     $digits = preg_replace('/\D+/', '', (string) $rawPhone);
@@ -65,24 +67,13 @@ function tkt_mkt_consume_outbound_quota($config)
     return array('ok' => true, 'quota' => $quota);
 }
 
-function tkt_mkt_send_email($config, $business, $toEmail, $toName, $subject, $bodyText)
+function tkt_mkt_render_email_html($business, $bodyText)
 {
-    $safeTo = str_replace(array("\r", "\n"), '', trim((string) $toEmail));
-    if (!filter_var($safeTo, FILTER_VALIDATE_EMAIL)) {
-        return array('ok' => false, 'error' => 'Alamat email tujuan tidak valid.');
-    }
-
-    $safeSubject = str_replace(array("\r", "\n"), ' ', trim((string) $subject));
-    $safeFrom = str_replace(array("\r", "\n"), '', (string) $config['email_from']);
-    $safeReplyTo = str_replace(array("\r", "\n"), '', (string) $config['email_reply_to']);
     $companyName = preg_replace('/["<>]/', '', str_replace(array("\r", "\n"), ' ', (string) $business['company_name']));
-    $safeToName = preg_replace('/["<>]/', '', str_replace(array("\r", "\n"), ' ', trim((string) $toName)));
-
     $esc = function ($val) {
         return htmlspecialchars((string) $val, ENT_QUOTES, 'UTF-8');
     };
-
-    $htmlBody = "<!DOCTYPE html><html><body style='margin:0;padding:24px;background:#f8fafc;font-family:Arial,Helvetica,sans-serif;color:#0f172a;'>"
+    return "<!DOCTYPE html><html><body style='margin:0;padding:24px;background:#f8fafc;font-family:Arial,Helvetica,sans-serif;color:#0f172a;'>"
         . "<div style='max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;'>"
         . "<div style='background:#090d16;padding:18px 24px;border-bottom:3px solid #d9141d;'>"
         . "<strong style='color:#ffffff;font-size:15px;'>" . $esc($companyName) . "</strong>"
@@ -92,15 +83,37 @@ function tkt_mkt_send_email($config, $business, $toEmail, $toName, $subject, $bo
         . $esc($bodyText)
         . "</div>"
         . "<div style='background:#f1f5f9;padding:14px 24px;font-size:11px;color:#64748b;border-top:1px solid #e2e8f0;'>"
-        . $esc($companyName) . " • " . $esc($business['office_address']) . "<br>"
+        . $esc($companyName) . " &bull; " . $esc($business['office_address']) . "<br>"
         . "Email: " . $esc($business['official_email']) . " | Telp: " . $esc($business['official_phone']) . " | " . $esc($business['domain'])
         . "</div></div></body></html>";
+}
+
+function tkt_mkt_send_email($config, $business, $toEmail, $toName, $subject, $bodyText, $overrideFromName = '', $overrideReplyTo = '')
+{
+    $safeTo = str_replace(array("\r", "\n"), '', trim((string) $toEmail));
+    if (!filter_var($safeTo, FILTER_VALIDATE_EMAIL)) {
+        return array('ok' => false, 'error' => 'Alamat email tujuan tidak valid.');
+    }
+
+    $safeSubject = str_replace(array("\r", "\n"), ' ', trim((string) $subject));
+    $safeFrom = str_replace(array("\r", "\n"), '', (string) $config['email_from']);
+    $rawReplyTo = ($overrideReplyTo !== '' && filter_var(trim($overrideReplyTo), FILTER_VALIDATE_EMAIL))
+        ? trim($overrideReplyTo)
+        : (string) $config['email_reply_to'];
+    $safeReplyTo = str_replace(array("\r", "\n"), '', $rawReplyTo);
+    $companyName = preg_replace('/["<>]/', '', str_replace(array("\r", "\n"), ' ', (string) $business['company_name']));
+    $fromLabel = $overrideFromName !== ''
+        ? preg_replace('/["<>]/', '', str_replace(array("\r", "\n"), ' ', (string) $overrideFromName))
+        : $companyName;
+    $safeToName = preg_replace('/["<>]/', '', str_replace(array("\r", "\n"), ' ', trim((string) $toName)));
+
+    $htmlBody = tkt_mkt_render_email_html($business, $bodyText);
 
     $headers = array(
         'MIME-Version: 1.0',
         'Content-Type: text/html; charset=UTF-8',
-        'From: ' . $companyName . ' <' . $safeFrom . '>',
-        'Reply-To: ' . $companyName . ' <' . $safeReplyTo . '>',
+        'From: ' . $fromLabel . ' <' . $safeFrom . '>',
+        'Reply-To: ' . $fromLabel . ' <' . $safeReplyTo . '>',
         'X-Mailer: PHP/' . PHP_VERSION,
     );
 
@@ -114,7 +127,295 @@ function tkt_mkt_send_email($config, $business, $toEmail, $toName, $subject, $bo
         );
     }
 
-    return array('ok' => true, 'mail_sent' => true);
+    return array('ok' => true, 'mail_sent' => true, 'transport' => 'system_mail');
+}
+
+function tkt_mkt_build_user_signature($business, $user)
+{
+    if (!is_array($user) || empty($user)) {
+        return '';
+    }
+    $customSig = isset($user['email_signature']) ? trim((string) $user['email_signature']) : '';
+    if ($customSig !== '') {
+        return $customSig;
+    }
+    $name = isset($user['full_name']) && $user['full_name'] !== '' ? trim((string) $user['full_name']) : (isset($user['username']) ? (string) $user['username'] : '');
+    if ($name === '') {
+        return '';
+    }
+    $roleTitle = isset($user['job_title']) && $user['job_title'] !== '' ? trim((string) $user['job_title']) : 'Tim Marketing & Solutions';
+    $lines = array(
+        'Hormat kami,',
+        $name . ' — ' . $roleTitle,
+        isset($business['company_name']) ? (string) $business['company_name'] : 'PT Teknotama Prakarsa Mulia',
+    );
+    $contacts = array();
+    if (!empty($user['phone_wa'])) {
+        $contacts[] = 'WA: +' . tkt_mkt_normalize_phone_wa($user['phone_wa']);
+    }
+    if (!empty($user['email']) && filter_var($user['email'], FILTER_VALIDATE_EMAIL)) {
+        $contacts[] = 'Email: ' . trim((string) $user['email']);
+    }
+    if (!empty($contacts)) {
+        $lines[] = implode(' | ', $contacts);
+    }
+    return implode("\n", $lines);
+}
+
+function tkt_mkt_append_user_signature($bodyText, $business, $user)
+{
+    $cleanBody = trim((string) $bodyText);
+    $sig = tkt_mkt_build_user_signature($business, $user);
+    if ($sig === '') {
+        return $cleanBody;
+    }
+    $name = isset($user['full_name']) ? trim((string) $user['full_name']) : '';
+    if ($name !== '' && stripos($cleanBody, $name) !== false) {
+        return $cleanBody;
+    }
+    if (stripos($cleanBody, 'Hormat kami,') !== false) {
+        return $cleanBody . "\n\n--\n" . $sig;
+    }
+    return $cleanBody . "\n\n" . $sig;
+}
+
+function tkt_mkt_send_email_as_user($config, $business, $userOrRef, $toEmail, $toName, $subject, $bodyText)
+{
+    $userRec = array();
+    if (is_array($userOrRef) && !empty($userOrRef['username']) && function_exists('tkt_mkt_find_user_record')) {
+        $fresh = tkt_mkt_find_user_record($userOrRef['username']);
+        $userRec = is_array($fresh) ? $fresh : $userOrRef;
+    } elseif (is_string($userOrRef) && $userOrRef !== '' && function_exists('tkt_mkt_find_user_record')) {
+        $fresh = tkt_mkt_find_user_record($userOrRef);
+        $userRec = is_array($fresh) ? $fresh : array();
+    } elseif (is_array($userOrRef)) {
+        $userRec = $userOrRef;
+    }
+
+    $finalBody = tkt_mkt_append_user_signature($bodyText, $business, $userRec);
+    $fullName = isset($userRec['full_name']) && $userRec['full_name'] !== '' ? trim((string) $userRec['full_name']) : '';
+    $brandShort = !empty($business['brand_short']) ? (string) $business['brand_short'] : (string) $business['company_name'];
+    $fromName = $fullName !== '' ? ($fullName . ' — ' . $brandShort) : (string) $business['company_name'];
+    $userEmail = (isset($userRec['email']) && filter_var($userRec['email'], FILTER_VALIDATE_EMAIL)) ? trim((string) $userRec['email']) : '';
+
+    $smtpMode = isset($userRec['smtp_mode']) ? (string) $userRec['smtp_mode'] : 'system';
+    if ($smtpMode === 'custom' && !empty($userRec['smtp_host']) && !empty($userRec['smtp_user']) && !empty($userRec['smtp_pass_enc'])) {
+        $smtpPass = tkt_mkt_decrypt_secret($userRec['smtp_pass_enc'], $config);
+        if ($smtpPass !== '') {
+            $smtpRes = tkt_mkt_smtp_send(array(
+                'host'       => $userRec['smtp_host'],
+                'port'       => isset($userRec['smtp_port']) ? (int) $userRec['smtp_port'] : 587,
+                'encryption' => isset($userRec['smtp_encryption']) ? (string) $userRec['smtp_encryption'] : 'tls',
+                'user'       => $userRec['smtp_user'],
+                'pass'       => $smtpPass,
+            ), array(
+                'from_email' => filter_var($userRec['smtp_user'], FILTER_VALIDATE_EMAIL) ? $userRec['smtp_user'] : ($userEmail !== '' ? $userEmail : $config['email_from']),
+                'from_name'  => $fromName,
+                'reply_to'   => $userEmail !== '' ? $userEmail : $userRec['smtp_user'],
+                'to_email'   => $toEmail,
+                'to_name'    => $toName,
+                'subject'    => $subject,
+                'html_body'  => tkt_mkt_render_email_html($business, $finalBody),
+            ));
+            return $smtpRes;
+        }
+    }
+
+    $mailRes = tkt_mkt_send_email($config, $business, $toEmail, $toName, $subject, $finalBody, $fromName, $userEmail);
+    if (!empty($mailRes['ok'])) {
+        $mailRes['transport'] = 'system_mail';
+    }
+    return $mailRes;
+}
+
+function tkt_mkt_process_outbound_queue($config, $business, $triggeredBy = 'cron', $maxBatch = 5)
+{
+    $outbound = tkt_mkt_read_json('outbound', array());
+    if (!is_array($outbound) || empty($outbound)) {
+        return array('ok' => true, 'processed' => 0, 'sent' => 0, 'failed' => 0, 'quota_reached' => false, 'errors' => array());
+    }
+
+    $nowTs = time();
+    $processed = 0;
+    $sent = 0;
+    $failed = 0;
+    $quotaReached = false;
+    $errors = array();
+    $leadsUpdated = false;
+    $leads = tkt_mkt_read_json('leads', array());
+    if (!is_array($leads)) {
+        $leads = array();
+    }
+
+    foreach ($outbound as $idx => $item) {
+        if ($processed >= $maxBatch) {
+            break;
+        }
+        if (!is_array($item) || !isset($item['approval_status']) || $item['approval_status'] !== 'Scheduled') {
+            continue;
+        }
+        $schedAt = isset($item['scheduled_at']) ? trim((string) $item['scheduled_at']) : '';
+        if ($schedAt !== '' && strtotime($schedAt) !== false && strtotime($schedAt) > $nowTs) {
+            continue;
+        }
+        if (empty($item['ai_draft_subject']) || empty($item['ai_draft_body']) || empty($item['email'])) {
+            $outbound[$idx]['approval_status'] = 'Failed';
+            $outbound[$idx]['last_error'] = 'Email, subject, atau isi draf kosong.';
+            $failed++;
+            $processed++;
+            continue;
+        }
+
+        $quotaBefore = tkt_mkt_get_outbound_quota($config);
+        if ($quotaBefore['remaining'] <= 0) {
+            $quotaReached = true;
+            break;
+        }
+
+        $queuedBy = isset($item['queued_by']) ? (string) $item['queued_by'] : '';
+        $res = tkt_mkt_send_email_as_user($config, $business, $queuedBy, $item['email'], isset($item['pic_name']) ? $item['pic_name'] : '', $item['ai_draft_subject'], $item['ai_draft_body']);
+        $processed++;
+        if (empty($res['ok'])) {
+            $outbound[$idx]['approval_status'] = 'Failed';
+            $outbound[$idx]['last_error'] = isset($res['error']) ? (string) $res['error'] : 'Gagal mengirim email.';
+            $failed++;
+            $errors[] = (isset($item['company_name']) ? $item['company_name'] : $item['prospect_id']) . ': ' . $outbound[$idx]['last_error'];
+            tkt_mkt_log('outbound', 'ERROR', 'Antrean gagal kirim ' . $item['prospect_id'] . ': ' . $outbound[$idx]['last_error'], $triggeredBy, $config);
+            continue;
+        }
+
+        tkt_mkt_consume_outbound_quota($config);
+        $outbound[$idx]['approval_status'] = 'Sent';
+        $outbound[$idx]['sent_at'] = date('Y-m-d H:i:s');
+        $outbound[$idx]['last_error'] = '';
+        $outbound[$idx]['transport_used'] = isset($res['transport']) ? $res['transport'] : 'system_mail';
+        $sent++;
+        tkt_mkt_log('outbound', 'INFO', 'Email antrean terkirim ke ' . $item['prospect_id'] . ' via ' . $outbound[$idx]['transport_used'], $queuedBy !== '' ? $queuedBy : $triggeredBy, $config);
+
+        if (!empty($item['source_lead_id']) && function_exists('tkt_mkt_normalize_lead')) {
+            foreach ($leads as $lIdx => $ld) {
+                if (isset($ld['lead_id']) && $ld['lead_id'] === $item['source_lead_id']) {
+                    $norm = tkt_mkt_normalize_lead($ld);
+                    $norm['last_contact_at'] = date('Y-m-d H:i:s');
+                    $norm['checklist']['followed_up'] = true;
+                    if ($norm['status'] === 'New Lead') {
+                        $norm['status'] = 'Contacted';
+                    }
+                    $norm['next_followup_at'] = date('Y-m-d', strtotime('+3 days'));
+                    $actorName = $queuedBy !== '' ? $queuedBy : $triggeredBy;
+                    tkt_mkt_append_timeline($norm, tkt_mkt_make_timeline_entry($actorName, 'followup', $norm['status'], 'Email antrean Outbox terkirim: ' . $item['ai_draft_subject'], 'Follow-up berikutnya: ' . $norm['next_followup_at']));
+                    $leads[$lIdx] = $norm;
+                    $leadsUpdated = true;
+                    break;
+                }
+            }
+        }
+    }
+
+    if ($processed > 0) {
+        tkt_mkt_write_json('outbound', $outbound);
+    }
+    if ($leadsUpdated) {
+        tkt_mkt_write_json('leads', $leads);
+    }
+
+    return array(
+        'ok'            => true,
+        'processed'     => $processed,
+        'sent'          => $sent,
+        'failed'        => $failed,
+        'quota_reached' => $quotaReached,
+        'errors'        => $errors,
+    );
+}
+
+function tkt_mkt_dispatch_daily_reminders($config, $business, $triggeredBy = 'cron', $force = false)
+{
+    $today = date('Y-m-d');
+    $markerFile = dirname(__DIR__) . '/data/last_reminder_date.txt';
+    if (!$force && is_file($markerFile) && trim((string) @file_get_contents($markerFile)) === $today) {
+        return array('ok' => true, 'skipped' => true, 'reason' => 'Pengingat hari ini sudah dikirim sebelumnya.');
+    }
+
+    $leads = tkt_mkt_read_json('leads', array());
+    $users = function_exists('tkt_mkt_load_users') ? tkt_mkt_load_users() : array();
+    if (!is_array($leads) || empty($leads)) {
+        return array('ok' => true, 'due_count' => 0, 'emails_sent' => 0, 'telegram_sent' => false);
+    }
+
+    $dueLinesAll = array();
+    $byAssignee = array();
+    foreach ($leads as $raw) {
+        $l = function_exists('tkt_mkt_normalize_lead') ? tkt_mkt_normalize_lead($raw) : $raw;
+        if (function_exists('tkt_mkt_is_closed_status') && tkt_mkt_is_closed_status($l['status'])) {
+            continue;
+        }
+        $isDue = ($l['next_followup_at'] === '' || $l['next_followup_at'] <= $today);
+        $missingBast = (function_exists('tkt_mkt_is_won_status') && tkt_mkt_is_won_status($l['status']) && empty($l['checklist']['docs_complete']));
+        if (!$isDue && !$missingBast) {
+            continue;
+        }
+        $tag = $missingBast ? '[BAST Belum Lengkap]' : '[Follow-Up Jatuh Tempo]';
+        $waUrl = !empty($l['whatsapp']) ? tkt_mkt_build_wa_url($l['whatsapp'], !empty($l['last_wa_draft']) ? $l['last_wa_draft'] : ('Halo Bapak/Ibu ' . $l['pic_name'] . ', menindaklanjuti ' . $l['company_name'])) : '';
+        $line = "- {$tag} {$l['company_name']}" . (!empty($l['site_name']) ? " ({$l['site_name']})" : '') . " | PIC Klien: {$l['pic_name']} | Status: {$l['status']} | PIC Mkt: " . ($l['assigned_to'] !== '' ? $l['assigned_to'] : 'Tim') . ($waUrl !== '' ? "\n  WA: {$waUrl}" : '');
+        $dueLinesAll[] = $line;
+
+        $picKey = strtolower(trim((string) $l['assigned_to']));
+        if (!isset($byAssignee[$picKey])) {
+            $byAssignee[$picKey] = array();
+        }
+        $byAssignee[$picKey][] = $line;
+    }
+
+    if (empty($dueLinesAll)) {
+        return array('ok' => true, 'due_count' => 0, 'emails_sent' => 0, 'telegram_sent' => false);
+    }
+
+    $portalUrl = 'https://teknotama.com/marketing/';
+    $emailsSent = 0;
+    foreach ($users as $u) {
+        if (empty($u['active']) || empty($u['email']) || !filter_var($u['email'], FILTER_VALIDATE_EMAIL)) {
+            continue;
+        }
+        $fullLow = strtolower(trim((string) (isset($u['full_name']) ? $u['full_name'] : '')));
+        $userLow = strtolower(trim((string) (isset($u['username']) ? $u['username'] : '')));
+        $isSupervisor = function_exists('tkt_mkt_is_supervisor_role') && tkt_mkt_is_supervisor_role(isset($u['role']) ? $u['role'] : 'staff');
+        $personalLines = array();
+        if (isset($byAssignee[$fullLow])) {
+            $personalLines = array_merge($personalLines, $byAssignee[$fullLow]);
+        }
+        if (isset($byAssignee[$userLow])) {
+            $personalLines = array_merge($personalLines, $byAssignee[$userLow]);
+        }
+        if (empty($personalLines) && $isSupervisor) {
+            $personalLines = array_slice($dueLinesAll, 0, 12);
+        }
+        if (empty($personalLines)) {
+            continue;
+        }
+        $body = "Halo {$u['full_name']},\n\n"
+            . "Berikut ringkasan tugas Follow-Up & BAST hari ini ({$today}):\n\n"
+            . implode("\n\n", array_slice($personalLines, 0, 12)) . "\n\n"
+            . "Klik langsung ke portal untuk membuka Daftar Tugas tanpa perlu scroll:\n{$portalUrl}\n";
+        $res = tkt_mkt_send_email($config, $business, $u['email'], $u['full_name'], '[Reminder Follow-Up] ' . count($personalLines) . ' Prospek Perlu Tindak Lanjut (' . $today . ')', $body);
+        if (!empty($res['ok'])) {
+            $emailsSent++;
+        }
+    }
+
+    $tgSent = false;
+    if (!empty($config['telegram_bot_token']) && !empty($config['telegram_chat_id'])) {
+        $tgText = "[Pengingat Harian Tekno AI Marketing — {$today}]\nTotal " . count($dueLinesAll) . " prospek/site perlu tindak lanjut:\n\n"
+            . implode("\n", array_slice($dueLinesAll, 0, 10))
+            . "\n\nBuka Portal: {$portalUrl}";
+        $tgRes = tkt_mkt_send_telegram($config, $tgText);
+        $tgSent = !empty($tgRes['ok']);
+    }
+
+    @file_put_contents($markerFile, $today, LOCK_EX);
+    tkt_mkt_log('reminders', 'INFO', 'Pengingat harian dikirim: ' . count($dueLinesAll) . ' item, ' . $emailsSent . ' email, Telegram=' . ($tgSent ? 'OK' : 'skip'), $triggeredBy, $config);
+
+    return array('ok' => true, 'due_count' => count($dueLinesAll), 'emails_sent' => $emailsSent, 'telegram_sent' => $tgSent);
 }
 
 function tkt_mkt_send_telegram($config, $messageText)

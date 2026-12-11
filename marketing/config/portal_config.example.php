@@ -11,10 +11,13 @@ if (!defined('TEKNOTAMA_MARKETING_INTERNAL')) {
 }
 
 return array(
-    // Opsional: Override AI keys jika tidak memakai teknotama_secrets.php di root
+    // Opsional: Override AI & Website Search keys
     'groq_api_key'         => '',
     'gemini_api_key'       => '',
     'openrouter_api_key'   => '',
+    'tavily_api_key'       => '',
+    'serper_api_key'       => '',
+    'cron_secret'          => '',
 
     // Email & WhatsApp defaults
     'email_from'           => 'noreply@teknotama.com',

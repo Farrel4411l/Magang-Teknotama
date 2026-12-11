@@ -4,25 +4,27 @@ Portal internal manajemen prospek B2B, pelacakan site lapangan, dokumentasi BAST
 
 > **Dokumentasi Lengkap & Pertanggungjawaban Pengembangan:**
 > - **[IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md)** — Rencana pengembangan, arsitektur sistem, kapasitas server/AI, matriks RBAC 4 peran, dan *Architecture Decision Records (ADR)* yang menjelaskan *thought process* setiap keputusan desain.
-> - **[LOGS.md](./LOGS.md)** — Log kronologis seluruh rilis (`v1.0`–`v6.2`), catatan QA lokal & live, serta *troubleshooting & lessons learned*.
+> - **[LOGS.md](./LOGS.md)** — Log kronologis seluruh rilis (`v1.0`–`v7.0`), catatan QA lokal & live, serta *troubleshooting & lessons learned*.
 > - **[../AGENTS.md](../AGENTS.md)** — Aturan kerja tim, pembagian zona arsitektur, dan daftar file live yang dilarang ditimpa saat deploy.
 
 ---
 
-## Ringkasan Fitur & Arsitektur (Rilis `v6.2` — 10 Des 2026)
+## Ringkasan Fitur & Arsitektur (Rilis `v7.0` — 11 Des 2026)
 
-- **Stack:** HTML5, Tailwind CSS CDN, Vanilla JS ES6+, **PHP 8.3 (`ea-php83`)**, JSON Atomic Storage + Protected File Storage (`.htaccess` `403`), serta Google Apps Script opsional (`gas/Code.gs`).
+- **Stack:** HTML5, Tailwind CSS CDN, Vanilla JS ES6+, **PHP 8.3 (`ea-php83`)**, JSON Atomic Storage + Enkripsi `AES-256-GCM` + Protected File Storage (`.htaccess` `403`), pure-PHP SMTP client (`includes/smtp_mailer.php`), cPanel Cron Worker (`cron.php`), serta Google Apps Script opsional (`gas/Code.gs`).
+- **Lonceng Pengingat & Tugas Hari Ini (Header Atas di Semua Halaman):**
+  - Badge aktif jumlah prospek jatuh tempo follow-up / BAST belum lengkap + **Panel Fokus Tugas Hari Ini** (`Tugas Saya` / `Semua Tim`), notifikasi browser opsional, serta **1-klik `Buka WA`** (auto-log timeline & status), **`AI & Email`**, dan **`Tunda +2 Hr`** tanpa perlu scroll papan Kanban.
 - **5 Menu Utama (Fokus Harian Tim Marketing & CEO):**
   1. **Ringkasan:** Panduan *Alur Harian Tim*, KPI prospek & closing, antrean follow-up H+3/H+7, kartu **Pantauan BAST & Update Terbaru Tim**, ekspor cepat CSV, dan status layanan.
-  2. **Pipeline & Site (Kanban + Tabel):** Kelola *New Candidate* & *Existing Partner*, skema *Turnkey A–Z* vs *Jasa Pasang Saja*, multi-cabang, **PIC Marketing (`assigned_to`)**, 7 tahap pipeline, checklist 4 tahap (Follow-Up, Meeting, Site Visit, BAST Lengkap), wajib catat *Reason* saat *Stuck/Lost*, **Riwayat Kunjungan Kronologis**, **Internal Mini-GDrive** (upload foto terkompresi, PDF BAST, video ≤ 10 MB via `doc_view` HTTP 206, plus *in-page preview* Google Drive/YouTube), modal **AI Score & Balas** dengan input/simpan **Email & No. WA Tujuan inline** + **Salin Draf** + deteksi telepon kantor `(021)` & guard tombol `wa.me`, serta tombol **Kotak Sampah**.
-  3. **Cari Target Klien:** Panduan 3 langkah (`Cari & Analisa Website` → `Lengkapi Website Bila Dari Berita` → `Pilih Langkah Lanjut`), pemindai website resmi target (proteksi SSRF + `robots.txt` + baca hingga `750 KB` & 3 subpage prioritas halaman `/hubungi`/`/contact`), ekstraksi email (`mailto:` / `data-cfemail`) & nomor Indonesia (`wa.me/`, `+62 (21)`, `08xx`, kode wilayah daerah), skor kecocokan layanan (`Sangat Cocok` / `Cukup Cocok`), tautan cepat **Cari Website di Google + bar Cek Website inline**, & **Radar Berita Ekspansi** (scan opsional dengan deduplikasi nama PT bersih).
-  4. **Laporan Manajemen:** Filter periode Bulanan/Tahunan/Semua, KPI Deal vs Stuck/Lost + Win Rate, alert kelengkapan BAST penagihan, rekap alasan kendala, unduh **Excel (CSV UTF-8 BOM)**, dan **Cetak / Simpan PDF Manajemen** A4 bersih.
+  2. **Pipeline & Site (Kanban + Tabel):** Kelola *New Candidate* & *Existing Partner*, skema *Turnkey A–Z* vs *Jasa Pasang Saja*, multi-cabang, **PIC Marketing (`assigned_to`)**, 7 tahap pipeline, checklist 4 tahap, wajib *Reason* saat *Stuck/Lost*, **Riwayat Kunjungan Kronologis**, **Internal Mini-GDrive** (foto/PDF BAST/video via `doc_view` HTTP 206 + *in-page preview* Drive/YouTube), modal **AI Score & Balas** dengan **Zero-Waste AI Cache DB (`0` token lintas sesi)** + auto-save suntingan + tombol **`Buat Ulang Draf AI`** + tombol **`Jadwalkan Outbox`** + input/simpan **Email & No. WA inline** + guard `wa.me` + auto-log WA, serta tombol **Kotak Sampah**.
+  3. **Cari Target Klien:** Pemindai website resmi target (`750 KB` beranda, prioritas `/hubungi`/`/contact`, normalisasi nomor Indonesia/`wa.me`/`mailto:`/`cfemail`), **Auto-Cari Website Resmi** (`Tavily Search API` + cadangan `Serper.dev` + fallback Domain Probe + pilihan top 3 kandidat), skor kecocokan layanan, & **Radar Berita Ekspansi**.
+  4. **Laporan Manajemen:** Filter periode Bulanan/Tahunan/Semua, KPI Deal vs Stuck/Lost + Win Rate, alert kelengkapan BAST penagihan, unduh **Excel (CSV UTF-8 BOM)**, dan **Cetak / Simpan PDF Manajemen**.
   5. **Pengaturan (Menyesuaikan Peran):**
-     - **Semua Peran:** Keamanan Akun & Email Pemulihan OTP, ganti password mandiri, pintasan Kotak Sampah, & Panduan Singkat.
+     - **Semua Peran:** **Profil Pengirim & SMTP Pribadi/Kantor (Opsi E3 Hibrida)** (`phone_wa`, `job_title`, `email_signature`, default `@teknotama.com` + `Reply-To`, atau SMTP akun sendiri dengan password terenkripsi `AES-256-GCM` + `Tes Kirim Email`), Keamanan Akun & Email Pemulihan OTP, ganti password mandiri, Kotak Sampah, & Panduan.
      - **CEO / Direksi & Admin IT:** Manajemen Anggota Tim (`Marketing`, `Ketua Marketing`, `CEO / Direksi`, reset password acak, atur email pemulihan, aktif/nonaktif, hapus). CEO tidak dapat mengubah/menghapus akun `Admin IT`.
-     - **Admin IT Saja:** Profil Bisnis & Konteks AI, Integrasi Telegram/Google Drive/Google Sheets, & System Logs (+ Ekspor Logs CSV).
+     - **Admin IT Saja:** Profil Bisnis & Konteks AI, Integrasi Telegram/Google Drive/Google Sheets/Tavily/Serper/Cron Secret, Tes Pengingat Harian, & System Logs (+ Ekspor Logs CSV).
 - **Grup Lipat `Alat Bantu (Opsional)`** *(tertutup secara default agar antarmuka tetap ringkas)*:
-  - **Kirim Email Prospek:** Penyusunan draf AI (*PII Masked*), review manual oleh staf Marketing sebelum kirim langsung, dengan batas kuota harian.
+  - **Outbox & Antrean Email:** Antrean email terpadu dari *Pipeline & Site* maupun *Cari Target Klien* lengkap dengan **Zero-Waste AI Cache**, penjadwalan bertahap via `cron.php`, serta tombol **`Proses Antrean`** dalam batas kuota harian.
   - **Master Harga & Estimasi:** Tabel harga internal (edit khusus `Ketua Marketing`, `CEO / Direksi`, & `Admin IT`; `Marketing` mode baca) + Kalkulator Rentang Estimasi Cepat untuk semua peran.
   - **Draf Studi Kasus AI:** Generator artikel studi kasus SEO & outline proposal dari catatan proyek selesai.
   - **Analisa Funnel:** Rasio konversi prospek antar tahap & **AI Funnel Coach**.

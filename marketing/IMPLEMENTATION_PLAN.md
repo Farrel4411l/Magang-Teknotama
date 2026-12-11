@@ -3,7 +3,7 @@
 **Proyek:** Tekno AI Marketing (`https://teknotama.com/marketing/`)  
 **Perusahaan:** PT Teknotama Prakarsa Mulia  
 **Repository:** `Magang-Teknotama` (branch `main`)  
-**Terakhir Diperbarui:** 2026-12-10 (Baseline rilis `v6.2` — perbaikan ekstraksi kontak scraper & UX modal balas cepat AI)  
+**Terakhir Diperbarui:** 2026-12-11 (Rilis `v7.0` — Otomasi Website Resolver, Zero-Waste AI Caching, Email SMTP Hibrida E3, Outbox Terpadu, Cron Worker, & Lonceng Pengingat Follow-Up)  
 **Dokumen Terkait:** [README.md](./README.md) &bull; [LOGS.md](./LOGS.md) &bull; [../AGENTS.md](../AGENTS.md)
 
 > Dokumen ini berfungsi sebagai acuan resmi pengembangan, dokumentasi *thought process*, serta bahan pertanggungjawaban teknis dan bisnis selama program magang. Setiap perubahan arsitektur, hak akses, atau struktur menu wajib dicatat di sini dan dilogkan di `LOGS.md`.
@@ -182,9 +182,111 @@ Bagian ini mendokumentasikan **thought process** di balik setiap keputusan besar
 - [x] **v6 (5 Des 2026):** Penyederhanaan Sidebar 5 Menu + Lipatan Alat Bantu, Soft-Delete Kotak Sampah, 4-Tier RBAC Penuh + Guardrail CEO vs Admin IT, PIC Marketing (`assigned_to`), & Panel Pantauan BAST/Update Tim di Ringkasan.
 - [x] **v6.1 (10 Des 2026):** Perbaikan UX hasil *dogfooding* peran Marketing: alur panduan `1 → 2 → 3`, Bahasa Indonesia polos di `Cari Target Klien`, penghentian auto-seed berita saat login bersih, inline bar *Cari di Google & Cek Website*, perbaikan bug `sig-analyze` URL berita, pemotong kalimat utuh `tkt_mkt_clean_sentence()`, serta deduplikasi PT berita `tkt_mkt_canonical_company_key()`.
 - [x] **v6.2 (10 Des 2026):** Perbaikan ekstraksi kontak website korporat (`researcher.php` 750 KB / prioritas `/hubungi-kami` / normalisasi telepon Indonesia + `wa.me` + `mailto:` + `cfemail`), edit & simpan kontak inline langsung di `#modal-lead-ai`, deteksi telepon kantor `(021)` vs HP/WA `08xx`, tombol salin draf, serta perbaikan bug `#btn-lead-open-wa` agar tidak membuka tab baru `index.php#`.
+- [x] **v7.0 (11 Des 2026):** Implementasi penuh **Fase 7A + 7B + 7C**: Zero-Waste AI Caching (`leads.json` `ai_draft`, `funnel_traffic.json` `last_coach`, `research_accounts.json` cache + tombol `Buat Ulang`), Profil Pengirim + klien SMTP murni PHP terenkripsi `AES-256-GCM` (**Opsi E3 Hibrida**), Multi-Tier Website Resolver (`Tavily` + `Serper` + Zero-Key Domain Probe + **`Auto-Cari Web`**), penyatuan **`Outbox & Antrean Email`** + `cron.php`, serta **Lonceng Pengingat Follow-Up Tanpa Scroll** + auto-log WA (**Opsi W3**).
 
 ### Backlog Terencana (Hanya Dikerjakan Bila Dibutuhkan Bisnis)
 - [ ] **Filter Pipeline per PIC Marketing:** Menambahkan dropdown filter PIC di toolbar `Pipeline & Site` apabila jumlah proyek aktif sudah >30 kartu agar tiap staf cepat memfilter site miliknya.
 - [ ] **Pengingat Otomatis H+3/H+7 via Telegram / Email:** Aktivasi trigger harian di `gas/Code.gs` setelah tim marketing rutin mengisi data live di produksi.
 - [ ] **Auto-Purge Kotak Sampah (Retensi 30/90 Hari):** Opsi pembersihan berkala agar kapasitas disk hosting tetap lega bila lampiran terhapus menumpuk.
 - [ ] **Migrasi Penyimpanan ke SQLite / MySQL:** Hanya dievaluasi jika jumlah tim melampaui >10–15 user aktif bersamaan atau jumlah lead/site melampaui >1.500 entri.
+
+---
+
+## 6. Arsitektur Rilis `v7.0` — Otomasi Riset, Persistensi AI, Pengiriman Hibrida & Pengingat Follow-Up (`IMPLEMENTED` — 11 Des 2026)
+
+> **Status:** `SELESAI DIIMPLEMENTASIKAN & TERVERIFIKASI LOKAL (FASE 7A + 7B + 7C) — SIAP DEPLOY`  
+> **Pemicu:** Evaluasi menyeluruh dari pengalaman penggunaan nyata (*dogfooding*) yang menyoroti 3 friksi utama: (1) masih perlunya pencarian & salin-tempel manual URL website resmi perusahaan target, (2) pemborosan token AI akibat hasil analisa/draf di-generate ulang setiap kali tombol AI ditekan lintas sesi login/logout, dan (3) kebutuhan pengiriman memakai identitas/email/WA staf lengkap dengan pengingat aktif agar prospek tidak terlewat tanpa harus scroll panjang.
+
+### 6.1 Audit Kondisi Kode Aktual (`v6.2`) — Temuan Nyata
+1. **Pencarian Website Resmi & Kontak (`researcher.php`, `api.php`):**
+   - `tkt_mkt_run_rss_scan()` (`api.php:479–502`) menyimpan kandidat dari berita dengan `website_url: ''` dan menyuruh pengguna mengklik link `Cari Website di Google →` lalu menyalin URL secara manual.
+   - `research_analyze` (`api.php:1467`) melewatkan crawling sepenuhnya apabila pengguna hanya memasukkan *Nama Perusahaan* tanpa URL website.
+2. **Kebocoran / Pemborosan Token AI (`api.php`, `projects.php`, `ai_proxy.php`):**
+   - **`lead_score_draft` (`api.php:1027–1046`) — Sumber Pemborosan Terbesar:** Setiap kali tombol `AI Score & Balas` diklik (termasuk setelah logout/login ulang), backend **selalu memanggil Cloud LLM baru** karena `leads.json` (`projects.php:107–109`) hanya menyimpan `ai_score`, `score_numeric`, dan `last_wa_draft` — sementara `email_subject`, `email_body`, `score_reasons`, `next_step_tip`, `masked_prompt_preview`, `engine`, dan `model` **dibuang** saat modal ditutup.
+   - **`funnel_ai_coach` (`api.php:1754–1768`):** Hasil diagnosa tidak disimpan sama sekali ke disk (`funnel_traffic.json`), sehingga hilang setiap kali halaman dimuat ulang.
+   - **`research_analyze` & `outbound_generate_draft`:** Hasil sebenarnya sudah tersimpan di JSON, tetapi belum ada pencegahan generate ulang berbasis kesamaan domain/nama kanonik (untuk riset) maupun pemisahan tombol tegas *"Buka Draf Tersimpan (0 Token)"* vs *"Buat Ulang AI (Regenerate)"*.
+3. **Identitas Pengirim Email & WhatsApp (`mailer_notifier.php`, `users.json`):**
+   - `tkt_mkt_send_email()` (`mailer_notifier.php:76–108`) mengirim seluruh email menggunakan `From: noreply@teknotama.com` dan `Reply-To: admin@teknotama.com` lewat PHP `mail()`. Balasan klien tidak langsung masuk ke staf PIC, dan tampilan `noreply@` terasa kaku untuk pendekatan B2B.
+   - Profil anggota di `users.json` baru menyimpan `username`, `full_name`, `email`, dan `role` — belum menyimpan `phone_wa`, `job_title`, maupun tanda tangan email (*signature*) / konfigurasi SMTP pribadi.
+   - WhatsApp saat ini murni mengandalkan link `https://wa.me/...` (Click-to-Chat) tanpa auto-logging status kontak ketika tombol diklik.
+4. **Temuan Tambahan Hasil Audit Menyeluruh:**
+   - **Tumpang Tindih Kanal Email:** Fitur kirim email prospek tersebar di dua tempat berbeda (`#modal-lead-ai` di `Pipeline & Site` vs menu `Kirim Email Prospek` di `Alat Bantu`), yang berpotensi membingungkan alur kerja staf.
+   - **Belum Memanfaatkan Penjadwalan Server:** Server cPanel mendukung **Cron Jobs** (Rp 0) untuk tugas latar belakang ringan (mis. scan radar pagi atau memproses antrean email terjadwal secara bertahap), namun saat ini semua aksi masih sinkron menunggu HTTP request browser (terbatas timeout PHP/LiteSpeed).
+
+### 6.2 Analisis Opsi Teknis & Batasan Realistis (Shared Hosting cPanel + Anti-Spam/Anti-Ban)
+
+#### Pilar 1 — Otomasi Pencarian Website Resmi Perusahaan (Hasil Riset API 2026)
+- **Batasan Keras:** Server shared hosting cPanel (`baciro.idweb.host`) hanya menjalankan PHP (tanpa daemon browser Chrome), dan **tidak boleh & tidak dapat** men-scrape halaman HTML `google.com/search` langsung karena diblokir CAPTCHA/HTTP 429 (sistem dilarang melewati CAPTCHA).
+- **Hasil Verifikasi Status Provider Search API (Desember 2026):**
+  - ❌ **Google Custom Search JSON API:** **Resmi dihentikan (*deprecated*)** — ditutup bagi pendaftar baru dan berhenti total 1 Januari 2027 (`410 Gone`). **Dicoret dari rencana.**
+  - ❌ **Groq `groq/compound` Web Search:** Sudah **retired / deprecated** dari free tier Groq.
+  - ⚠️ **Brave Search API:** Kini **mewajibkan kartu kredit** untuk aktivasi kredit gratis `$5/bulan`.
+  - ⚠️ **Gemini Grounding with Google Search:** Pada free tier tanpa billing card, model Gemini 3+ membatasi/menutup Search Grounding (hanya model lama tertentu seperti `gemini-2.5-flash-lite` yang sempat memiliki batas ketat ~20 RPD).
+  - ✅ **Pilihan Utama #1 — Tavily AI Search API (`tavily.com`):** **1.000 kredit pencarian GRATIS setiap bulan (reset bulanan otomatis), TANPA kartu kredit**, dirancang khusus untuk AI Agent dengan output JSON bersih. Untuk tim 2–3 marketing (`10–30` pencarian/hari), jatah `1.000`/bulan = **Rp 0 permanen**.
+  - ✅ **Cadangan Opsional — Serper.dev (`serper.dev`):** **2.500 query Google SERP gratis** sekali pakai saat daftar (**tanpa kartu kredit**).
+- **Arsitektur Solusi (`Multi-Tier Official Website Resolver`):**
+  1. **Tier 1 (Utama):** Tavily Search API (`POST https://api.tavily.com/search`, key disimpan aman di Pengaturan Integrasi Admin IT / `teknotama_secrets.php`, tidak pernah di-commit ke Git).
+  2. **Tier 2 (Cadangan Opsional):** Serper.dev (bila key diisi) + fallback **Zero-Key Domain Probing** (`.co.id`, `.com`, `.id`) berverifikasi `<title>`.
+  3. **Penyaringan & Guardrail Akurasi:** Memfilter domain portal berita/sosmed/direktori (`kompas`, `detik`, `kontan`, `news.google`, `linkedin`, `facebook`, `instagram`, `wikipedia`, dll.), mencocokkan nama PT dengan domain/`<title>`, menyimpan `website_candidates[]` (maks 3 kandidat), lalu otomatis meng-crawl kandidat terbaik (`auto_resolved`) dan menandai badge *"Ditemukan Otomatis — Cek Kecocokan"* agar staf tetap bisa mengganti dalam 1 klik bila ada nama PT kembar.
+
+#### Pilar 2 — Persistensi & Caching Hasil AI di Database (`Zero-Waste Token`)
+- **Desain Penyimpanan:**
+  - Di `leads.json`: menambahkan objek persisten `ai_draft` (`email_subject`, `email_body`, `wa_draft`, `score_reasons`, `next_step_tip`, `masked_prompt_preview`, `engine`, `model`, `generated_at`, `edited_at`, `context_hash`).
+  - Di `funnel_traffic.json`: menambahkan `last_coach` (`advice`, `engine`, `model`, `generated_at`, `stats_hash`).
+  - Di `research_accounts.json`: menambah cek kesamaan domain/nama kanonik sebelum memanggil LLM baru.
+- **Perilaku Baru:**
+  - Membuka `AI Score & Balas` pada lead yang sudah memiliki `ai_draft` **langsung memuat dari database dalam <50ms dengan 0 token AI** (termasuk lintas logout/login dan lintas perangkat).
+  - Suntingan manual staf pada subject/body/WA ikut tersimpan otomatis agar tidak hilang.
+  - Apabila data prospek diubah (`context_hash` berubah), muncul peringatan halus *"Data prospek diperbarui — klik Buat Ulang bila perlu"*. Pemanggilan ulang LLM hanya terjadi jika tombol eksplisit **`Buat Ulang Draf AI`** (`force_regenerate: true`) diklik.
+- **Evaluasi Storage (`JSON` vs `SQLite`):** Penambahan `ai_draft` (~2 KB/lead) untuk 500 lead hanya ~1 MB, sehingga JSON atomik tetap ringan di cPanel; migrasi ke `SQLite3 PDO` (yang sudah terbukti tersedia di server via `/teknotools/`) tetap disiapkan sebagai jalur upgrade opsional bila nanti menyentuh >1.000–1.500 lead atau antrean cron yang padat.
+
+#### Pilar 3 — Otomasi Pengiriman Email & WhatsApp Memakai Akun Staf
+
+**A. Email — Aturan SPF/DKIM/DMARC & 3 Pilihan Arsitektur:**
+- **Batasan Keras Internet:** Server `teknotama.com` **tidak boleh** memalsukan header `From: nama@gmail.com` lewat PHP `mail()` karena akan gagal **SPF/DMARC**, ditolak server korporat, masuk folder Spam, dan merusak reputasi IP/domain `teknotama.com`.
+
+| Opsi Email | Mekanisme Pengiriman | Tampilan di Inbox Klien | Biaya | Catatan Risiko & Profesionalisme |
+| :--- | :--- | :--- | :---: | :--- |
+| **Opsi E1 (Resmi Domain + Identitas Staf)** | Kirim lewat domain `teknotama.com` (atau akun SMTP cPanel `nama@teknotama.com`), `From Name` = *"Nama Staf — PT Teknotama"*, **`Reply-To`** = email staf, + *signature* Nama/Jabatan/WA staf. | `Farrel — Teknotama <marketing@teknotama.com>` (balasan langsung masuk ke email staf). | **Rp 0** | Paling profesional untuk klien korporat/BUMN, 100% lolos SPF/DKIM/DMARC, zero setup untuk staf. Jika memakai akun SMTP cPanel `nama@teknotama.com`, juga tercatat di Sent webmail kantor. |
+| **Opsi E2 (SMTP Gmail / Workspace Pribadi Staf)** | Staf menghubungkan email + **16-digit Google App Password** (disimpan terenkripsi `AES-256-GCM` memakai kunci dari `teknotama_secrets.php`), lalu PHP mengirim langsung lewat `smtp.gmail.com:587` (STARTTLS). | Benar-benar terkirim dari email Gmail/Workspace staf sendiri dan **muncul otomatis di folder `Sent` Gmail HP/laptop staf**. | **Rp 0** | 100% lolos DMARC Gmail & sangat personal. Catatan: butuh aktivasi 2FA + App Password 1x (~2 menit), dan alamat `@gmail.com` kurang formal dibanding `@teknotama.com` saat mengirim ke perusahaan besar/BUMN. |
+| **Opsi E3 (Hibrida — Direkomendasikan)** | Default memakai **Opsi E1** (`@teknotama.com` + `Reply-To` & signature staf), sekaligus menyediakan opsi konfigurasi **SMTP Per-Akun** (bisa diisi SMTP cPanel `nama@teknotama.com` maupun SMTP Gmail App Password bagi staf yang menginginkan). | Fleksibel sesuai preferensi perusahaan & segmen klien. | **Rp 0** | Menggabungkan keamanan reputasi domain resmi + kemampuan kirim dari inbox pribadi bila diinginkan. |
+
+**B. WhatsApp — Perbandingan Jujur Risiko Banned & Infrastruktur cPanel:**
+
+| Opsi WhatsApp | Mekanisme | Kompatibel cPanel? | Biaya | Risiko Banned & Reputasi |
+| :--- | :--- | :---: | :---: | :--- |
+| **Opsi W1: Official WhatsApp Cloud API (Meta)** | REST API resmi `graph.facebook.com` lewat akun Meta Business Manager; pesan pembuka prospek baru wajib memakai *Template* yang disetujui Meta. | **Ya** (PHP `curl`) | **Berbayar per pesan marketing** (~Rp 600–1.000/pesan; balasan klien dalam 24 jam gratis) | **0 risiko pelanggaran ToS**, profil bisnis resmi, namun memerlukan nomor bisnis khusus (tidak bebas memakai nomor WA pribadi harian untuk pesan bebas tanpa template). |
+| **Opsi W2: Unofficial WA Gateway (Fonnte / Wablas / WAHA / Baileys)** | Scan QR WA Web ke layanan pihak ketiga atau VPS Node.js terpisah; PHP cPanel mengirim HTTP POST ke gateway agar terkirim otomatis dari nomor WA tersebut. | **Tidak bisa host daemon di cPanel** (wajib pihak ketiga / VPS terpisah) | **Berbayar** (~Rp 50.000–150.000/bln per nomor) | **Risiko Banned Tinggi:** melanggar ToS Meta; sangat berbahaya memakai nomor WA pribadi utama atau nomor resmi perusahaan untuk *cold outreach* otomatis. Hanya layak bila memakai nomor sales khusus terpisah dengan volume rendah & jeda acak. |
+| **Opsi W3: `wa.me` 1-Klik Resmi + Profil WA Staf + Auto-Log (Direkomendasikan Rp 0)** | Portal menyiapkan draf siap kirim + membuka WA Web/Desktop/HP staf (`wa.me/62...`), staf tekan **Send (1 klik)** langsung dari nomor WA sendiri, sementara portal otomatis mencatat status `Contacted` + timeline + jadwal follow-up H+3. | **Ya** (100% native) | **Rp 0** | **0 risiko banned**, percakapan langsung hidup di WA HP staf saat klien membalas, dan realistis untuk B2B (karena website perusahaan besar umumnya hanya mencantumkan email & telepon kantor `(021)`). |
+
+**C. Tingkat Otomasi Pengiriman (*Full-Auto Blast* vs *Automated Prep + Approve*):**
+- **Rekomendasi Utama:** **`Automated Prep + 1-Click Send / Approved Queue`** (sistem mengotomatisasi 95% pekerjaan berat: cari website → ekstrak kontak → analisa AI → simpan draf di database; staf tinggal verifikasi singkat lalu klik **Kirim** atau **Masukkan Antrean Terjadwal** via Cron dengan jeda aman 3–5 menit antar email).
+- **Alasan:** *Full-auto blast* tanpa review manusia berisiko fatal bagi reputasi **PT Teknotama Prakarsa Mulia** apabila hasil pencarian otomatis salah memilih perusahaan bernama mirip atau AI salah membaca konteks berita BUMN/korporat.
+
+### 6.3 Keputusan Arsitektur `v7.0` yang Sudah Disepakati (11 Des 2026)
+1. **Identitas Email Pengirim — `Opsi E3 (Hibrida)` [DISETUJUI]:**
+   - Default memakai domain resmi `@teknotama.com` dengan `From Name` = *"Nama Staf — PT Teknotama"*, **`Reply-To`** = email staf yang login, dan *signature* Nama/Jabatan/WA staf (100% lolos SPF/DKIM/DMARC).
+   - Ditambah fitur opsional di **Pengaturan Akun** bagi staf untuk menghubungkan **SMTP Pribadi/Kantor** (bisa SMTP cPanel `nama@teknotama.com` maupun **Gmail 16-digit App Password** yang disimpan terenkripsi `AES-256-GCM` memakai kunci dari `teknotama_secrets.php`), sehingga email keluar dapat dikirim langsung dari inbox staf dan tercatat otomatis di folder `Sent`.
+2. **Kanal WhatsApp & Sistem Pengingat Follow-Up Aktif — `Opsi W3 + Active Reminder` [DISETUJUI]:**
+   - Tetap memakai **`wa.me` 1-Klik Resmi + Profil WA Staf + Auto-Log** (Rp 0, 0 risiko banned ToS Meta).
+   - **Peningkatan Anti-Lupa & Tanpa Scroll (Permintaan Khusus User):**
+     1. **Lonceng Notifikasi & Panel Fokus *"Tugas Follow-Up Hari Ini"* di Header Atas:** Selalu terlihat di setiap halaman portal dengan badge merah jumlah prospek yang jatuh tempo hari ini / lewat tempo (`overdue`). 1 klik langsung membuka daftar terfokus khusus prospek yang butuh ditindaklanjuti (tanpa scroll Kanban/Tabel), lengkap dengan tombol aksi langsung **`Kirim WA`**, **`Kirim Email`**, **`Tunda +2 Hari`**, dan **`Sudah Dihubungi`**.
+     2. **Pengingat Browser Opsional (`Web Notification API` / Banner Atas saat Login):** Muncul otomatis saat staf membuka portal bila ada follow-up jatuh tempo hari ini/lewat tempo.
+     3. **Pengingat Proaktif Harian Pukul `08:30 WIB` ke Email Staf & Telegram (Rp 0 via cPanel Cron Job / GAS):** Tiap pagi hari kerja, server mengirim ringkasan khusus per PIC (`assigned_to`) berisi daftar prospek jatuh tempo lengkap dengan tautan portal & link `wa.me` siap klik — sehingga staf tidak perlu ingat membuka portal lebih dulu.
+3. **Tingkat Otomasi Pengiriman — `Automated Prep + 1-Klik Approve / Antrean Terjadwal` [DISETUJUI]:**
+   - Sistem mengotomatisasi persiapan (cari website, ekstrak kontak, analisa AI, simpan draf di DB), sementara pengiriman tetap disetujui 1 klik oleh manusia (atau masuk antrean terjadwal bertahap) demi menjaga reputasi **PT Teknotama Prakarsa Mulia**.
+4. **Pencarian Website Otomatis — `Tavily API (1.000/bln gratis tanpa kartu kredit)` + Fallback Domain Probing [MENUNGGU AKTIVASI KEY DI FASE 7B]:**
+   - Akun Tavily dibuat saat mulai Fase 7B (pengguna melakukan login/CAPTCHA langsung di browser untuk keamanan akun, lalu memasukkan key di Pengaturan Integrasi Admin IT).
+
+### 6.4 Implementasi Terselesaikan (`v7.0` — Fase 7A + 7B + 7C)
+1. **Zero-Waste AI Caching (`includes/ai_proxy.php`, `includes/projects.php`, `api.php`):**
+   - `lead_score_draft` menyimpan seluruh objek `ai_draft` (`email_subject`, `email_body`, `wa_draft`, `score_reasons`, `next_step_tip`, `masked_prompt_preview`, `engine`, `model`, `generated_at`, `edited_at`, `context_hash`) di `leads.json`. Kunjungan ulang lintas login/logout langsung memuat hasil tersimpan (**0 token**) dengan badge **`Tersimpan DB (0 Token)`**; regenerate hanya berjalan jika **`Buat Ulang Draf AI`** (`force_regenerate: true`) ditekan. Suntingan draf tersimpan otomatis via `lead_draft_save`.
+   - `funnel_ai_coach` menyimpan `last_coach` di `funnel_traffic.json` dan ikut dikirim pada `bootstrap`; `outbound_generate_draft` & `research_analyze` turut menggunakan cache DB ketika tidak `force_regenerate`.
+2. **Identitas Staf & SMTP Hibrida E3 (`includes/bootstrap.php`, `includes/auth.php`, `includes/smtp_mailer.php`, `includes/mailer_notifier.php`):**
+   - Profil akun (`users.json`) mendukung `phone_wa`, `job_title`, `email_signature`, serta opsi pengiriman `smtp_mode` (`system` vs `custom`).
+   - Password SMTP dienkripsi **AES-256-GCM** (`tkt_mkt_encrypt_secret`) dan **tidak pernah dikirim kembali ke browser** (hanya flag `smtp_pass_set`). Klien SMTP murni PHP mendukung STARTTLS (`587`) & SSL (`465`) serta `AUTH LOGIN`, plus tombol **`Tes Kirim Email Sekarang`** (`account_smtp_test`).
+3. **Auto-Discovery Website Resmi (`includes/researcher.php`, `api.php`):**
+   - Multi-Tier Resolver (`tkt_mkt_find_official_website`) menggabungkan URL catatan referensi, **Tavily Search API**, **Serper.dev**, dan **Zero-Key Domain Probe** (`.co.id`/`.com`), menyaring domain berita/sosmed (`tkt_mkt_is_blocked_discovery_domain`), menyimpan top 3 `website_candidates[]`, dan menyediakan endpoint `research_auto_resolve_site` + tombol **`Auto-Cari Web`** & pilihan kandidat 1-klik di UI.
+4. **Outbox Terpadu, Cron Worker & Lonceng Pengingat Anti-Lupa (`cron.php`, `index.php`, `assets/app.js`):**
+   - `#modal-lead-ai` terhubung langsung ke **`Outbox & Antrean Email`** via tombol **`Jadwalkan Outbox`** (`lead_queue_outbound`), ditambah `outbound_process_queue` & skrip `cron.php` (dibatasi CLI atau `cron_secret` HTTP `403` bila tidak sah) untuk pengiriman terjadwal bertahap dan pengingat harian pagi (`tkt_mkt_dispatch_daily_reminders`).
+   - Header portal dilengkapi **Lonceng Notifikasi (`#header-reminder-btn`) + Modal Tugas Follow-Up & BAST (`#modal-reminders`)** dengan filter `Tugas Saya` / `Semua Tim`, notif browser opsional, serta aksi 1-klik **`Buka WA`** (auto-log timeline & status via `lead_log_wa_outreach`), **`AI & Email`**, **`Tunda +2 Hr`** (`lead_snooze_followup`), dan **`Detail`** tanpa perlu scroll Kanban.

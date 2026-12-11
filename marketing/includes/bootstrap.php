@@ -194,11 +194,14 @@ function tkt_mkt_load_config()
         'groq_api_key'         => getenv('TEKNOTAMA_GROQ_KEY') ?: '',
         'gemini_api_key'       => getenv('TEKNOTAMA_GEMINI_KEY') ?: '',
         'openrouter_api_key'   => getenv('TEKNOTAMA_OPENROUTER_KEY') ?: '',
+        'tavily_api_key'       => getenv('TEKNOTAMA_TAVILY_KEY') ?: '',
+        'serper_api_key'       => getenv('TEKNOTAMA_SERPER_KEY') ?: '',
         'email_from'           => 'noreply@teknotama.com',
         'email_reply_to'       => 'admin@teknotama.com',
         'alert_email_to'       => 'admin@teknotama.com',
         'whatsapp_number'      => '6285167694457',
         'cms_admin_key'        => getenv('TEKNOTAMA_CMS_KEY') ?: '',
+        'cron_secret'          => getenv('TEKNOTAMA_CRON_SECRET') ?: '',
         'setup_secret_key'     => '',
         'bootstrap_admin_user' => 'admin',
         'bootstrap_admin_hash' => '',
@@ -229,10 +232,13 @@ function tkt_mkt_load_config()
                     'groq_api_key'       => 'groq_api_key',
                     'gemini_api_key'     => 'gemini_api_key',
                     'openrouter_api_key' => 'openrouter_api_key',
+                    'tavily_api_key'     => 'tavily_api_key',
+                    'serper_api_key'     => 'serper_api_key',
                     'booking_email_to'   => 'alert_email_to',
                     'booking_email_from' => 'email_from',
                     'whatsapp_number'    => 'whatsapp_number',
                     'cms_admin_key'      => 'cms_admin_key',
+                    'cron_secret'        => 'cron_secret',
                 );
                 foreach ($mapKeys as $srcKey => $dstKey) {
                     if (!empty($loaded[$srcKey])) {
@@ -273,6 +279,9 @@ function tkt_mkt_load_config()
             'outbound_daily_limit',
             'email_reply_to',
             'alert_email_to',
+            'tavily_api_key',
+            'serper_api_key',
+            'cron_secret',
         );
         foreach ($allowedUiKeys as $k) {
             if (isset($savedIntegrations[$k]) && $savedIntegrations[$k] !== '') {
@@ -363,4 +372,63 @@ function tkt_mkt_csv_safe_cell($value)
         return "'" . $str;
     }
     return $str;
+}
+
+function tkt_mkt_app_cipher_key($config)
+{
+    $seed = '';
+    if (!empty($config['cms_admin_key'])) {
+        $seed = (string) $config['cms_admin_key'];
+    } elseif (!empty($config['setup_secret_key'])) {
+        $seed = (string) $config['setup_secret_key'];
+    } else {
+        $keyFile = dirname(__DIR__) . '/data/.app_key';
+        if (is_file($keyFile) && is_readable($keyFile)) {
+            $seed = trim((string) @file_get_contents($keyFile));
+        }
+        if ($seed === '') {
+            $dataDir = dirname($keyFile);
+            if (!is_dir($dataDir)) {
+                @mkdir($dataDir, 0755, true);
+            }
+            $seed = bin2hex(random_bytes(32));
+            @file_put_contents($keyFile, $seed, LOCK_EX);
+            @chmod($keyFile, 0600);
+        }
+    }
+    return hash('sha256', 'tkt_mkt_v7_cipher|' . $seed, true);
+}
+
+function tkt_mkt_encrypt_secret($plaintext, $config)
+{
+    $plain = (string) $plaintext;
+    if ($plain === '' || !function_exists('openssl_encrypt')) {
+        return '';
+    }
+    $key = tkt_mkt_app_cipher_key($config);
+    $iv = random_bytes(12);
+    $tag = '';
+    $cipher = @openssl_encrypt($plain, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag, '', 16);
+    if ($cipher === false || $tag === '') {
+        return '';
+    }
+    return 'v1:' . base64_encode($iv . $tag . $cipher);
+}
+
+function tkt_mkt_decrypt_secret($encoded, $config)
+{
+    $raw = trim((string) $encoded);
+    if ($raw === '' || strpos($raw, 'v1:') !== 0 || !function_exists('openssl_decrypt')) {
+        return '';
+    }
+    $bin = base64_decode(substr($raw, 3), true);
+    if (!is_string($bin) || strlen($bin) <= 28) {
+        return '';
+    }
+    $iv = substr($bin, 0, 12);
+    $tag = substr($bin, 12, 16);
+    $cipher = substr($bin, 28);
+    $key = tkt_mkt_app_cipher_key($config);
+    $plain = @openssl_decrypt($cipher, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);
+    return is_string($plain) ? $plain : '';
 }

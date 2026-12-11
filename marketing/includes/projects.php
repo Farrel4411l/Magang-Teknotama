@@ -107,6 +107,7 @@ function tkt_mkt_normalize_lead($lead)
     $lead['last_wa_draft'] = isset($lead['last_wa_draft']) ? (string) $lead['last_wa_draft'] : '';
     $lead['ai_score'] = isset($lead['ai_score']) ? (string) $lead['ai_score'] : 'Medium';
     $lead['score_numeric'] = isset($lead['score_numeric']) ? (int) $lead['score_numeric'] : 50;
+    $lead['ai_draft'] = (isset($lead['ai_draft']) && is_array($lead['ai_draft'])) ? $lead['ai_draft'] : null;
     $lead['checklist'] = $checklist;
     $lead['timeline'] = $timeline;
     $lead['attachments'] = $attachments;

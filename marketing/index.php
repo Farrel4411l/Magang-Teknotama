@@ -101,7 +101,7 @@ $esc = function ($val) {
                     <button type="button" data-view="outbound" class="nav-pill w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left">
                         <span class="flex items-center gap-3">
                             <i data-lucide="send" class="w-4 h-4 flex-shrink-0"></i>
-                            <span>Kirim Email Prospek</span>
+                            <span>Outbox &amp; Antrean Email</span>
                         </span>
                         <span id="badge-outbound-count" class="px-2 py-0.5 rounded-full text-[10px] bg-white/10 text-slate-200">0</span>
                     </button>
@@ -163,6 +163,11 @@ $esc = function ($val) {
             </div>
 
             <div class="flex items-center gap-2 flex-shrink-0">
+                <button id="header-reminder-btn" type="button" class="relative inline-flex items-center gap-1.5 text-xs font-bold px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition-colors" title="Tugas Follow-Up &amp; BAST Hari Ini">
+                    <i data-lucide="bell" class="w-3.5 h-3.5 text-[#d9141d]"></i>
+                    <span class="hidden sm:inline">Pengingat</span>
+                    <span id="badge-reminder-count" class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-200 text-slate-700">0</span>
+                </button>
                 <span id="ai-engine-pill" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                     <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
                     <span>Asisten AI Siap</span>
@@ -458,19 +463,23 @@ $esc = function ($val) {
                 </div>
             </section>
 
-            <!-- VIEW 3: KIRIM EMAIL PROSPEK -->
+            <!-- VIEW 3: OUTBOX TERPADU & ANTREAN EMAIL PROSPEK -->
             <section id="view-outbound" class="portal-view hidden space-y-5">
                 <div class="bg-[#090d16] text-white rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 border border-slate-800">
-                    <div>
-                        <span class="text-[10px] font-bold uppercase tracking-widest text-red-400">Pengiriman Email Terkontrol</span>
-                        <h2 class="text-base font-extrabold mt-0.5">Kirim Email Prospek B2B (Review Manual Sebelum Kirim)</h2>
-                        <p class="text-xs text-slate-300 mt-1">AI membantu menyusun draf email perkenalan (data kontak klien disamarkan saat diproses AI). Tim Marketing bebas meninjau lalu mengirim langsung dalam batas kuota harian.</p>
+                    <div class="min-w-0">
+                        <span class="text-[10px] font-bold uppercase tracking-widest text-red-400">Outbox Terpadu &amp; Antrean Terjadwal</span>
+                        <h2 class="text-base font-extrabold mt-0.5">Outbox &amp; Antrean Email Prospek B2B</h2>
+                        <p class="text-xs text-slate-300 mt-1">Menghimpun seluruh draf email perkenalan &amp; follow-up dari <strong>Pipeline &amp; Site</strong> maupun <strong>Cari Target Klien</strong>. Email dikirim memakai identitas / SMTP akun Anda dalam batas kuota harian.</p>
                     </div>
-                    <div class="flex items-center gap-3 flex-shrink-0">
-                        <div class="bg-slate-900 border border-slate-700 rounded-xl px-4 py-2 text-center">
+                    <div class="flex flex-wrap items-center gap-2.5 flex-shrink-0">
+                        <div class="bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-center">
                             <span id="outbound-quota-pill" class="block text-sm font-extrabold text-emerald-400">0 / 25</span>
                             <span class="block text-[10px] text-slate-400">Limit Harian</span>
                         </div>
+                        <button id="btn-outbound-process-queue" type="button" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold flex items-center gap-1.5">
+                            <i data-lucide="send-horizontal" class="w-4 h-4"></i>
+                            <span>Proses Antrean</span>
+                        </button>
                         <button id="btn-open-add-outbound" type="button" class="px-4 py-2.5 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold flex items-center gap-1.5">
                             <i data-lucide="user-plus" class="w-4 h-4"></i>
                             <span>Tambah Prospek</span>
@@ -684,23 +693,116 @@ $esc = function ($val) {
                                     <input id="int-daily-limit" type="number" min="1" max="200" value="25" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                                 </div>
                             </div>
-                            <button type="submit" class="px-4 py-2 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold">Simpan Pengaturan Integrasi</button>
+                            <div class="pt-2 border-t border-slate-100 space-y-2.5">
+                                <span class="block text-[11px] font-extrabold uppercase text-slate-800">Auto-Pencari Website Resmi (Search API) &amp; Cron Pengingat</span>
+                                <div class="grid sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label for="int-tavily-key" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Tavily API Key (1.000/bln Gratis Tanpa CC)</label>
+                                        <input id="int-tavily-key" type="password" readonly data-no-autofill="1" autocomplete="new-password" placeholder="tvly-... (kosongkan jika tetap)" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                    </div>
+                                    <div>
+                                        <label for="int-serper-key" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Serper.dev Key (Cadangan Opsional)</label>
+                                        <input id="int-serper-key" type="password" readonly data-no-autofill="1" autocomplete="new-password" placeholder="Kosongkan jika tetap / tidak pakai" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                    </div>
+                                </div>
+                                <div>
+                                    <label for="int-cron-secret" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Cron HTTP Secret (Opsional)</label>
+                                    <input id="int-cron-secret" type="password" readonly data-no-autofill="1" autocomplete="new-password" placeholder="Kosongkan jika pakai cPanel PHP CLI cron.php" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                    <p class="text-[10px] text-slate-500 mt-1">Command cPanel Cron (tiap 15 menit / 08:30 WIB): <code>php -q ~/public_html/marketing/cron.php --task=all</code></p>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="submit" class="px-4 py-2 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold">Simpan Pengaturan Integrasi</button>
+                                <button id="btn-test-reminders" type="button" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">Tes Kirim Pengingat Harian</button>
+                            </div>
                         </form>
                     </div>
 
                     <!-- Main Settings Column: Account Security, Team Management, Trash Bin, SOP & Admin Logs -->
                     <div id="settings-main-col" class="lg:col-span-6 min-w-0 space-y-6">
-                        <!-- Account Security & Recovery Email (All Logged-In Users) -->
+                        <!-- Account Profile, Optional Personal SMTP & Security (All Logged-In Users) -->
                         <div id="account-security-card" class="tkt-card rounded-2xl p-5 space-y-3">
                             <div>
-                                <h2 class="text-sm font-extrabold text-slate-950">Keamanan Akun &amp; Email Pemulihan</h2>
-                                <p class="text-xs text-slate-500">Simpan email pemulihan untuk menerima kode OTP jika lupa password, atau ubah password akun Anda sendiri.</p>
+                                <h2 class="text-sm font-extrabold text-slate-950">Profil Pengirim, SMTP Pribadi &amp; Keamanan Akun</h2>
+                                <p class="text-xs text-slate-500">Email &amp; No. WA dipakai sebagai identitas balasan penawaran (<code>Reply-To</code> &amp; draf WA), email pemulihan OTP, serta koneksi SMTP pribadi/kantor opsional.</p>
                             </div>
                             <form id="account-security-form" autocomplete="off" class="space-y-3">
-                                <div>
-                                    <label for="sec-email" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Email Pemulihan OTP (Opsional)</label>
-                                    <input id="sec-email" type="email" readonly data-no-autofill="1" autocomplete="off" placeholder="nama@teknotama.com" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                <div class="grid sm:grid-cols-2 gap-2.5">
+                                    <div>
+                                        <label for="sec-email" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Email Akun / Balasan &amp; OTP</label>
+                                        <input id="sec-email" type="email" readonly data-no-autofill="1" autocomplete="off" placeholder="nama@teknotama.com / gmail.com" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                    </div>
+                                    <div>
+                                        <label for="sec-phone-wa" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">No. WhatsApp Anda (Untuk Signature &amp; Draf)</label>
+                                        <input id="sec-phone-wa" type="text" readonly data-no-autofill="1" autocomplete="off" placeholder="0812xxxxxxxx" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                    </div>
                                 </div>
+                                <div class="grid sm:grid-cols-2 gap-2.5">
+                                    <div>
+                                        <label for="sec-job-title" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Jabatan di Tanda Tangan Email</label>
+                                        <input id="sec-job-title" type="text" placeholder="Marketing &amp; Business Development" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                    </div>
+                                    <div>
+                                        <label for="sec-signature" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Tanda Tangan Email Kustom (Opsional)</label>
+                                        <textarea id="sec-signature" rows="2" placeholder="Kosongkan untuk format otomatis Nama, Jabatan, WA &amp; PT Teknotama" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"></textarea>
+                                    </div>
+                                </div>
+
+                                <details id="smtp-settings-group" class="rounded-xl border border-slate-200 bg-slate-50/80 p-3 space-y-2.5 group">
+                                    <summary class="list-none cursor-pointer flex items-center justify-between gap-2 text-xs font-extrabold text-slate-800 select-none">
+                                        <span>Pengiriman Email Akun Sendiri (Opsi Hibrida E3 &bull; Opsional)</span>
+                                        <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 transition-transform group-open:rotate-180"></i>
+                                    </summary>
+                                    <div class="pt-2 space-y-2.5 text-xs">
+                                        <div>
+                                            <label for="sec-smtp-mode" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Mode Pengiriman Email Keluar</label>
+                                            <select id="sec-smtp-mode" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold">
+                                                <option value="system">Default Domain @teknotama.com (From: Nama Anda, Reply-To: Email Anda)</option>
+                                                <option value="custom">Kirim Langsung via SMTP Akun Saya (Gmail App Password / Email cPanel @teknotama.com)</option>
+                                            </select>
+                                        </div>
+                                        <div id="sec-smtp-custom-box" class="hidden space-y-2.5 pt-1">
+                                            <div class="flex flex-wrap gap-1.5">
+                                                <button type="button" id="btn-smtp-preset-gmail" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-[10px] font-bold text-slate-700">Preset Gmail (587 TLS)</button>
+                                                <button type="button" id="btn-smtp-preset-cpanel" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-[10px] font-bold text-slate-700">Preset Email Kantor cPanel (465 SSL)</button>
+                                            </div>
+                                            <div class="grid sm:grid-cols-3 gap-2">
+                                                <div class="sm:col-span-2">
+                                                    <label for="sec-smtp-host" class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Host SMTP</label>
+                                                    <input id="sec-smtp-host" type="text" placeholder="smtp.gmail.com / mail.teknotama.com" class="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs">
+                                                </div>
+                                                <div class="grid grid-cols-2 gap-1.5">
+                                                    <div>
+                                                        <label for="sec-smtp-port" class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Port</label>
+                                                        <input id="sec-smtp-port" type="number" value="587" class="w-full px-2 py-1.5 rounded-lg bg-white border border-slate-200 text-xs">
+                                                    </div>
+                                                    <div>
+                                                        <label for="sec-smtp-enc" class="block text-[10px] font-bold uppercase text-slate-600 mb-1">TLS/SSL</label>
+                                                        <select id="sec-smtp-enc" class="w-full px-2 py-1.5 rounded-lg bg-white border border-slate-200 text-xs">
+                                                            <option value="tls">TLS</option>
+                                                            <option value="ssl">SSL</option>
+                                                        </select>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="grid sm:grid-cols-2 gap-2">
+                                                <div>
+                                                    <label for="sec-smtp-user" class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Email / Username SMTP</label>
+                                                    <input id="sec-smtp-user" type="email" readonly data-no-autofill="1" autocomplete="off" placeholder="emailanda@gmail.com" class="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs">
+                                                </div>
+                                                <div>
+                                                    <label for="sec-smtp-pass" class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Password / Google App Password</label>
+                                                    <input id="sec-smtp-pass" type="password" readonly data-no-autofill="1" autocomplete="new-password" placeholder="Kosongkan jika tetap" class="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs">
+                                                </div>
+                                            </div>
+                                            <p id="sec-smtp-status" class="text-[10px] text-slate-500">Password SMTP dienkripsi AES-256-GCM di server. Untuk Gmail, aktifkan 2FA dan buat 16-digit App Password.</p>
+                                        </div>
+                                        <div class="flex flex-wrap items-center gap-2 pt-1">
+                                            <button type="button" id="btn-account-smtp-test" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 text-[11px] font-bold">Tes Kirim Email Sekarang</button>
+                                        </div>
+                                    </div>
+                                </details>
+
                                 <div class="grid sm:grid-cols-3 gap-2">
                                     <div>
                                         <label for="sec-cur-pass" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Password Saat Ini</label>
@@ -831,8 +933,8 @@ $esc = function ($val) {
                                 </div>
                             </div>
                             <div>
-                                <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Website Resmi Perusahaan</label>
-                                <input id="res-url" type="text" placeholder="https://perusahaantarget.co.id" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d]">
+                                <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Website Resmi Perusahaan <span class="font-normal text-slate-400">(opsional — otomatis dicari jika kosong)</span></label>
+                                <input id="res-url" type="text" placeholder="Kosongkan untuk auto-cari, atau tempel https://..." class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d]">
                             </div>
                             <div>
                                 <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Catatan / Info Tambahan (Opsional)</label>
@@ -1383,8 +1485,14 @@ $esc = function ($val) {
                         </div>
                     </div>
                 </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                    <span class="text-[11px] font-bold uppercase text-slate-700">Subject Email (Dapat Diedit)</span>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span id="ai-lead-cache-badge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold border"></span>
+                        <button id="btn-lead-ai-regenerate" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[10px] font-bold border border-slate-200">Buat Ulang Draf AI</button>
+                    </div>
+                </div>
                 <div>
-                    <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Subject Email (Dapat Diedit)</label>
                     <input id="ai-lead-email-subject" type="text" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                 </div>
                 <div>
@@ -1396,13 +1504,17 @@ $esc = function ($val) {
                     <textarea id="ai-lead-wa-draft" rows="3" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"></textarea>
                 </div>
             </div>
-            <div class="flex flex-col sm:flex-row gap-2.5 pt-2">
-                <button id="btn-lead-send-approved-email" type="button" class="flex-1 py-2.5 px-4 rounded-xl bg-[#090d16] hover:bg-[#d9141d] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
-                    <i data-lucide="mail" class="w-4 h-4"></i>
-                    <span>Kirim Email (Human-Approved)</span>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
+                <button id="btn-lead-send-approved-email" type="button" class="py-2.5 px-3 rounded-xl bg-[#090d16] hover:bg-[#d9141d] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
+                    <i data-lucide="mail" class="w-4 h-4 flex-shrink-0"></i>
+                    <span>Kirim Email Sekarang</span>
                 </button>
-                <a id="btn-lead-open-wa" href="#" rel="noopener noreferrer" data-wa-ready="0" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-200 text-slate-600 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
-                    <i data-lucide="message-circle" class="w-4 h-4"></i>
+                <button id="btn-lead-queue-outbound" type="button" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-200 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
+                    <i data-lucide="clock-3" class="w-4 h-4 flex-shrink-0"></i>
+                    <span>Jadwalkan Outbox</span>
+                </button>
+                <a id="btn-lead-open-wa" href="#" rel="noopener noreferrer" data-wa-ready="0" class="py-2.5 px-3 rounded-xl bg-slate-200 text-slate-600 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
+                    <i data-lucide="message-circle" class="w-4 h-4 flex-shrink-0"></i>
                     <span id="btn-lead-open-wa-label">Isi No. WA untuk Buka wa.me</span>
                 </a>
             </div>
@@ -1460,9 +1572,15 @@ $esc = function ($val) {
     <!-- MODAL: OUTBOUND HUMAN-IN-THE-LOOP REVIEW & SEND -->
     <div id="modal-outbound-review" class="hidden fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl w-full max-w-xl max-h-[90vh] overflow-y-auto tkt-scroll p-6 space-y-4 shadow-2xl">
-            <div class="flex items-center justify-between">
-                <h3 class="text-base font-extrabold text-slate-950">Review Draf Outbound (Human-in-the-Loop)</h3>
-                <button type="button" data-close-modal="modal-outbound-review" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <h3 class="text-base font-extrabold text-slate-950">Review Draf Outbox</h3>
+                    <span id="rev-out-cache-badge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold border"></span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button id="btn-outbound-regen-draft" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[10px] font-bold">Buat Ulang Draf AI</button>
+                    <button type="button" data-close-modal="modal-outbound-review" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
             </div>
             <input type="hidden" id="rev-out-id" value="">
             <div>
@@ -1473,9 +1591,14 @@ $esc = function ($val) {
                 <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Isi Email Personalisasi (Wajib Review Staf)</label>
                 <textarea id="rev-out-body" rows="8" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"></textarea>
             </div>
-            <button id="btn-outbound-send-approved" type="button" class="w-full py-2.5 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold">
-                Setujui &amp; Kirim Email (Kurangi Kuota Harian)
-            </button>
+            <div class="grid sm:grid-cols-2 gap-2.5">
+                <button id="btn-outbound-send-approved" type="button" class="w-full py-2.5 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold">
+                    Setujui &amp; Kirim Email Sekarang
+                </button>
+                <button id="btn-outbound-schedule" type="button" class="w-full py-2.5 rounded-xl bg-[#090d16] hover:bg-slate-800 text-white text-xs font-bold">
+                    Masukkan Antrean Terjadwal
+                </button>
+            </div>
         </div>
     </div>
 
@@ -1571,6 +1694,29 @@ $esc = function ($val) {
         </div>
     </div>
 
+    <!-- MODAL: FOCUS TUGAS FOLLOW-UP & BAST HARI INI (TANPA SCROLL) -->
+    <div id="modal-reminders" class="hidden fixed inset-0 z-50 bg-slate-950/65 flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-white rounded-2xl sm:rounded-3xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl min-w-0">
+            <div class="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/90 flex items-start justify-between gap-3 flex-shrink-0">
+                <div class="min-w-0">
+                    <h3 class="text-base font-extrabold text-slate-950">Daftar Tugas Follow-Up &amp; BAST Hari Ini</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Langsung tindak lanjuti lewat WA, Email, atau Tunda +2 Hari tanpa perlu scroll papan Kanban.</p>
+                </div>
+                <button type="button" data-close-modal="modal-reminders" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 flex-shrink-0" aria-label="Tutup">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="px-4 sm:px-5 py-2.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-white flex-shrink-0">
+                <div class="flex items-center gap-1.5">
+                    <button type="button" id="btn-rem-filter-mine" class="px-3 py-1 rounded-lg bg-[#090d16] text-white text-[11px] font-bold">Tugas Saya</button>
+                    <button type="button" id="btn-rem-filter-all" class="px-3 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold">Semua Tim</button>
+                </div>
+                <button type="button" id="btn-enable-browser-notif" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-[11px] font-bold">Aktifkan Notif Browser</button>
+            </div>
+            <div id="reminders-list-box" class="flex-1 overflow-y-auto tkt-scroll p-4 sm:p-5 space-y-2.5 text-xs"></div>
+        </div>
+    </div>
+
     <!-- MODAL: KOTAK SAMPAH & PEMULIHAN DATA (SOFT-DELETE TRASH BIN) -->
     <div id="modal-trash" class="hidden fixed inset-0 z-50 bg-slate-950/65 flex items-center justify-center p-3 sm:p-4">
         <div class="bg-white rounded-2xl sm:rounded-3xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
@@ -1590,6 +1736,6 @@ $esc = function ($val) {
     <!-- Toast Notification -->
     <div id="toast-container" class="hidden fixed bottom-5 right-5 z-[60] bg-[#090d16] text-white border border-red-500/60 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold no-print"></div>
 
-    <script src="./assets/app.js?v=20261210c" defer></script>
+    <script src="./assets/app.js?v=20261211" defer></script>
 </body>
 </html>

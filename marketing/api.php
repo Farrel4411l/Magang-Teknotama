@@ -168,6 +168,7 @@ if ($action === 'bootstrap' && $_SERVER['REQUEST_METHOD'] === 'GET') {
         'rss_feeds'         => $rssFeeds,
         'market_signals'    => $marketSignals,
         'funnel_stats'      => $funnelStats,
+        'funnel_coach'      => isset($funnelTraffic['last_coach']) && is_array($funnelTraffic['last_coach']) ? $funnelTraffic['last_coach'] : null,
         'logs'              => $isAdminOnly ? array_slice(tkt_mkt_read_json('logs', array()), 0, 60) : array(),
         'quota'             => tkt_mkt_get_outbound_quota($config),
         'team_members'      => $teamMembers,
@@ -177,6 +178,9 @@ if ($action === 'bootstrap' && $_SERVER['REQUEST_METHOD'] === 'GET') {
             'ai_groq_ready'         => !empty($config['groq_api_key']),
             'ai_gemini_ready'       => !empty($config['gemini_api_key']),
             'ai_openrouter_ready'   => !empty($config['openrouter_api_key']),
+            'search_tavily_ready'   => !empty($config['tavily_api_key']),
+            'search_serper_ready'   => !empty($config['serper_api_key']),
+            'cron_configured'       => !empty($config['cron_secret']),
             'telegram_configured'   => !empty($config['telegram_bot_token']) && !empty($config['telegram_chat_id']),
             'telegram_chat_id'      => $isAdminOnly && isset($config['telegram_chat_id']) ? (string) $config['telegram_chat_id'] : '',
             'gas_configured'        => !empty($config['gas_webhook_url']),
@@ -612,6 +616,7 @@ if ($action === 'lead_save') {
         'closed_at'        => $closedAt,
         'notes'            => tkt_mkt_clean_multiline(isset($input['notes']) ? $input['notes'] : '', 800),
         'last_wa_draft'    => $existing !== null ? $existing['last_wa_draft'] : '',
+        'ai_draft'         => $existing !== null && isset($existing['ai_draft']) ? $existing['ai_draft'] : null,
         'checklist'        => $checklist,
         'timeline'         => $existing !== null ? $existing['timeline'] : array(),
         'attachments'      => $existing !== null ? $existing['attachments'] : array(),
@@ -1025,27 +1030,186 @@ if ($action === 'doc_delete') {
 }
 
 if ($action === 'lead_score_draft') {
+    $leadId = tkt_mkt_clean_text(isset($input['lead_id']) ? $input['lead_id'] : '', 40);
+    $forceRegenerate = !empty($input['force_regenerate']);
+    $lead = tkt_mkt_find_item('leads', 'lead_id', $leadId);
+    if ($lead === null) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Lead tidak ditemukan.'), 404);
+    }
+    $lead = tkt_mkt_normalize_lead($lead);
+    $currentHash = tkt_mkt_lead_context_hash($lead, $user);
+
+    if (!$forceRegenerate && is_array($lead['ai_draft']) && !empty($lead['ai_draft']['email_body'])) {
+        $result = $lead['ai_draft'];
+        $result['cached'] = true;
+        $result['context_stale'] = !empty($result['context_hash']) && $result['context_hash'] !== $currentHash;
+        $result['wa_url'] = tkt_mkt_build_wa_url(isset($lead['whatsapp']) ? $lead['whatsapp'] : '', isset($result['wa_draft']) ? $result['wa_draft'] : '');
+        $result['lead_email'] = (string) $lead['email'];
+        $result['lead_whatsapp'] = (string) $lead['whatsapp'];
+        $result['company_name'] = (string) $lead['company_name'];
+        tkt_mkt_send_json(array('ok' => true, 'draft' => $result), 200);
+    }
+
     if (!tkt_mkt_check_rate_limit('ai_draft_' . $user['username'], 20, 600)) {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Batas permintaan AI sementara tercapai. Tunggu beberapa menit.'), 429);
     }
+    $result = tkt_mkt_ai_score_and_draft($config, $business, $lead, $user);
+
+    $lead['ai_score'] = $result['ai_score'];
+    $lead['score_numeric'] = $result['score_numeric'];
+    $lead['last_wa_draft'] = $result['wa_draft'];
+    $lead['ai_draft'] = $result;
+    tkt_mkt_upsert_item('leads', 'lead_id', $lead, false);
+
+    $result['cached'] = false;
+    $result['context_stale'] = false;
+    $result['wa_url'] = tkt_mkt_build_wa_url(isset($lead['whatsapp']) ? $lead['whatsapp'] : '', $result['wa_draft']);
+    $result['lead_email'] = (string) $lead['email'];
+    $result['lead_whatsapp'] = (string) $lead['whatsapp'];
+    $result['company_name'] = (string) $lead['company_name'];
+    tkt_mkt_log('ai_proxy', 'INFO', 'AI draft dibuat & disimpan ke DB untuk ' . $leadId . ' via ' . $result['engine'] . ' (' . $result['model'] . ')', $user['username'], $config);
+    tkt_mkt_send_json(array('ok' => true, 'draft' => $result), 200);
+}
+
+if ($action === 'lead_draft_save') {
     $leadId = tkt_mkt_clean_text(isset($input['lead_id']) ? $input['lead_id'] : '', 40);
     $lead = tkt_mkt_find_item('leads', 'lead_id', $leadId);
     if ($lead === null) {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Lead tidak ditemukan.'), 404);
     }
-    $result = tkt_mkt_ai_score_and_draft($config, $business, $lead);
-
-    $lead['ai_score'] = $result['ai_score'];
-    $lead['score_numeric'] = $result['score_numeric'];
-    $lead['last_wa_draft'] = $result['wa_draft'];
+    $lead = tkt_mkt_normalize_lead($lead);
+    if (array_key_exists('email', $input)) {
+        $newEmail = tkt_mkt_clean_text($input['email'], 120);
+        if ($newEmail !== '' && !filter_var($newEmail, FILTER_VALIDATE_EMAIL)) {
+            tkt_mkt_send_json(array('ok' => false, 'error' => 'Format alamat email tujuan tidak valid.'), 422);
+        }
+        $lead['email'] = $newEmail;
+    }
+    if (array_key_exists('whatsapp', $input)) {
+        $lead['whatsapp'] = tkt_mkt_clean_text($input['whatsapp'], 40);
+    }
+    $existingDraft = is_array($lead['ai_draft']) ? $lead['ai_draft'] : array();
+    if (isset($input['email_subject'])) {
+        $existingDraft['email_subject'] = tkt_mkt_clean_text($input['email_subject'], 180);
+    }
+    if (isset($input['email_body'])) {
+        $existingDraft['email_body'] = tkt_mkt_clean_multiline($input['email_body'], 4500);
+    }
+    if (isset($input['wa_draft'])) {
+        $waText = tkt_mkt_clean_multiline($input['wa_draft'], 1500);
+        $existingDraft['wa_draft'] = $waText;
+        $lead['last_wa_draft'] = $waText;
+    }
+    $existingDraft['edited_at'] = date('Y-m-d H:i:s');
+    $lead['ai_draft'] = $existingDraft;
     tkt_mkt_upsert_item('leads', 'lead_id', $lead, false);
+    tkt_mkt_send_json(array('ok' => true, 'item' => $lead), 200);
+}
 
-    $result['wa_url'] = tkt_mkt_build_wa_url(isset($lead['whatsapp']) ? $lead['whatsapp'] : '', $result['wa_draft']);
-    $result['lead_email'] = isset($lead['email']) ? (string) $lead['email'] : '';
-    $result['lead_whatsapp'] = isset($lead['whatsapp']) ? (string) $lead['whatsapp'] : '';
-    $result['company_name'] = isset($lead['company_name']) ? (string) $lead['company_name'] : '';
-    tkt_mkt_log('ai_proxy', 'INFO', 'AI draft dibuat untuk ' . $leadId . ' via ' . $result['engine'] . ' (' . $result['model'] . ')', $user['username'], $config);
-    tkt_mkt_send_json(array('ok' => true, 'draft' => $result), 200);
+if ($action === 'lead_log_wa_outreach') {
+    $leadId = tkt_mkt_clean_text(isset($input['lead_id']) ? $input['lead_id'] : '', 40);
+    $waUsed = tkt_mkt_clean_text(isset($input['whatsapp']) ? $input['whatsapp'] : '', 40);
+    $lead = tkt_mkt_find_item('leads', 'lead_id', $leadId);
+    if ($lead === null) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Lead tidak ditemukan.'), 404);
+    }
+    $lead = tkt_mkt_normalize_lead($lead);
+    if ($waUsed !== '') {
+        $lead['whatsapp'] = $waUsed;
+    }
+    if (isset($input['wa_draft']) && trim((string) $input['wa_draft']) !== '') {
+        $lead['last_wa_draft'] = tkt_mkt_clean_multiline($input['wa_draft'], 1500);
+    }
+    $lead['last_contact_at'] = date('Y-m-d H:i:s');
+    $lead['checklist']['followed_up'] = true;
+    if ($lead['status'] === 'New Lead') {
+        $lead['status'] = 'Contacted';
+    }
+    $lead['next_followup_at'] = date('Y-m-d', strtotime('+3 days'));
+    $actor = !empty($user['full_name']) ? $user['full_name'] : $user['username'];
+    tkt_mkt_append_timeline($lead, tkt_mkt_make_timeline_entry($actor, 'followup', $lead['status'], 'Membuka WhatsApp (wa.me) untuk tindak lanjut prospek.', 'Jadwal follow-up berikutnya: ' . $lead['next_followup_at']));
+    tkt_mkt_upsert_item('leads', 'lead_id', $lead, false);
+    tkt_mkt_log('leads', 'INFO', 'Log WA outreach dicatat untuk ' . $leadId, $user['username'], $config);
+    tkt_mkt_send_json(array('ok' => true, 'item' => $lead), 200);
+}
+
+if ($action === 'lead_snooze_followup') {
+    $leadId = tkt_mkt_clean_text(isset($input['lead_id']) ? $input['lead_id'] : '', 40);
+    $days = isset($input['days']) ? max(1, min(14, (int) $input['days'])) : 2;
+    $lead = tkt_mkt_find_item('leads', 'lead_id', $leadId);
+    if ($lead === null) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Lead tidak ditemukan.'), 404);
+    }
+    $lead = tkt_mkt_normalize_lead($lead);
+    $lead['next_followup_at'] = date('Y-m-d', strtotime('+' . $days . ' days'));
+    $actor = !empty($user['full_name']) ? $user['full_name'] : $user['username'];
+    tkt_mkt_append_timeline($lead, tkt_mkt_make_timeline_entry($actor, 'followup', $lead['status'], 'Jadwal follow-up ditunda +' . $days . ' hari ke ' . $lead['next_followup_at'] . '.', 'Follow-up dijadwalkan ulang'));
+    tkt_mkt_upsert_item('leads', 'lead_id', $lead, false);
+    tkt_mkt_send_json(array('ok' => true, 'item' => $lead), 200);
+}
+
+if ($action === 'lead_queue_outbound') {
+    $leadId = tkt_mkt_clean_text(isset($input['lead_id']) ? $input['lead_id'] : '', 40);
+    $subject = tkt_mkt_clean_text(isset($input['subject']) ? $input['subject'] : '', 180);
+    $body = tkt_mkt_clean_multiline(isset($input['body']) ? $input['body'] : '', 4000);
+    $overrideEmail = tkt_mkt_clean_text(isset($input['email']) ? $input['email'] : '', 120);
+    $overrideWa = tkt_mkt_clean_text(isset($input['whatsapp']) ? $input['whatsapp'] : '', 40);
+    $schedInput = tkt_mkt_clean_text(isset($input['scheduled_at']) ? $input['scheduled_at'] : '', 30);
+
+    $lead = tkt_mkt_find_item('leads', 'lead_id', $leadId);
+    if ($lead === null) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Lead tidak ditemukan.'), 404);
+    }
+    $lead = tkt_mkt_normalize_lead($lead);
+    if ($overrideEmail !== '') {
+        $lead['email'] = $overrideEmail;
+    }
+    if ($overrideWa !== '') {
+        $lead['whatsapp'] = $overrideWa;
+    }
+    if (empty($lead['email']) || !filter_var($lead['email'], FILTER_VALIDATE_EMAIL)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Email tujuan valid wajib diisi sebelum masuk Outbox / Antrean Terjadwal.'), 422);
+    }
+    if ($subject === '' || $body === '') {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Subject dan isi email wajib diisi sebelum dijadwalkan.'), 422);
+    }
+
+    $schedAt = ($schedInput !== '' && strtotime($schedInput) !== false) ? date('Y-m-d H:i', strtotime($schedInput)) : date('Y-m-d H:i');
+    $outboundList = tkt_mkt_read_json('outbound', array());
+    $existingOut = null;
+    foreach ($outboundList as $ob) {
+        if (isset($ob['source_lead_id']) && $ob['source_lead_id'] === $leadId && isset($ob['approval_status']) && $ob['approval_status'] !== 'Sent') {
+            $existingOut = $ob;
+            break;
+        }
+    }
+
+    $prospect = array(
+        'prospect_id'      => $existingOut !== null ? $existingOut['prospect_id'] : tkt_mkt_new_id('OUT'),
+        'source_lead_id'   => $leadId,
+        'segment'          => $lead['service_category'],
+        'company_name'     => $lead['company_name'],
+        'pic_name'         => $lead['pic_name'],
+        'pic_role'         => 'IT / Management',
+        'email'            => $lead['email'],
+        'whatsapp'         => $lead['whatsapp'],
+        'trigger_signal'   => 'Pipeline Lead (' . $lead['status'] . ')',
+        'ai_draft_subject' => $subject,
+        'ai_draft_body'    => $body,
+        'approval_status'  => 'Scheduled',
+        'scheduled_at'     => $schedAt,
+        'queued_by'        => $user['username'],
+        'sent_at'          => '',
+        'last_error'       => '',
+    );
+    tkt_mkt_upsert_item('outbound', 'prospect_id', $prospect, true);
+    $lead['ai_draft'] = is_array($lead['ai_draft']) ? $lead['ai_draft'] : array();
+    $lead['ai_draft']['email_subject'] = $subject;
+    $lead['ai_draft']['email_body'] = $body;
+    $lead['ai_draft']['edited_at'] = date('Y-m-d H:i:s');
+    tkt_mkt_upsert_item('leads', 'lead_id', $lead, false);
+    tkt_mkt_log('outbound', 'INFO', 'Draf lead ' . $leadId . ' dijadwalkan ke Outbox (' . $schedAt . ')', $user['username'], $config);
+    tkt_mkt_send_json(array('ok' => true, 'prospect' => $prospect, 'lead' => $lead), 200);
 }
 
 if ($action === 'lead_quick_contact_save') {
@@ -1097,11 +1261,12 @@ if ($action === 'lead_send_email') {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Subject dan isi email wajib diisi sebelum mengirim.'), 422);
     }
 
-    $mailRes = tkt_mkt_send_email($config, $business, $lead['email'], $lead['pic_name'], $subject, $body);
+    $mailRes = tkt_mkt_send_email_as_user($config, $business, $user, $lead['email'], $lead['pic_name'], $subject, $body);
     if (empty($mailRes['ok'])) {
         tkt_mkt_log('mailer', 'ERROR', 'Gagal mengirim email ke lead ' . $leadId . ': ' . $mailRes['error'], $user['username'], $config);
         tkt_mkt_send_json(array('ok' => false, 'error' => $mailRes['error']), 500);
     }
+    $transportUsed = isset($mailRes['transport']) ? $mailRes['transport'] : 'system_mail';
 
     $lead = tkt_mkt_normalize_lead($lead);
     $lead['last_contact_at'] = date('Y-m-d H:i:s');
@@ -1110,11 +1275,16 @@ if ($action === 'lead_send_email') {
         $lead['status'] = 'Contacted';
     }
     $lead['next_followup_at'] = date('Y-m-d', strtotime('+3 days'));
+    if (is_array($lead['ai_draft'])) {
+        $lead['ai_draft']['email_subject'] = $subject;
+        $lead['ai_draft']['email_body'] = $body;
+        $lead['ai_draft']['edited_at'] = date('Y-m-d H:i:s');
+    }
     $actor = !empty($user['full_name']) ? $user['full_name'] : $user['username'];
-    tkt_mkt_append_timeline($lead, tkt_mkt_make_timeline_entry($actor, 'followup', $lead['status'], 'Email penawaran/follow-up terkirim: ' . $subject, 'Jadwal follow-up berikutnya: ' . $lead['next_followup_at']));
+    tkt_mkt_append_timeline($lead, tkt_mkt_make_timeline_entry($actor, 'followup', $lead['status'], 'Email penawaran/follow-up terkirim (' . $transportUsed . '): ' . $subject, 'Jadwal follow-up berikutnya: ' . $lead['next_followup_at']));
     tkt_mkt_upsert_item('leads', 'lead_id', $lead, false);
-    tkt_mkt_log('mailer', 'INFO', 'Email human-approved terkirim ke lead ' . $leadId, $user['username'], $config);
-    tkt_mkt_send_json(array('ok' => true, 'item' => $lead), 200);
+    tkt_mkt_log('mailer', 'INFO', 'Email human-approved terkirim ke lead ' . $leadId . ' via ' . $transportUsed, $user['username'], $config);
+    tkt_mkt_send_json(array('ok' => true, 'item' => $lead, 'transport' => $transportUsed), 200);
 }
 
 if ($action === 'pricing_save') {
@@ -1235,6 +1405,7 @@ if ($action === 'outbound_save') {
 
     $record = array(
         'prospect_id'      => $existing !== null ? $existing['prospect_id'] : tkt_mkt_new_id('OUT'),
+        'source_lead_id'   => $existing !== null && isset($existing['source_lead_id']) ? $existing['source_lead_id'] : tkt_mkt_clean_text(isset($input['source_lead_id']) ? $input['source_lead_id'] : '', 40),
         'segment'          => tkt_mkt_clean_text(isset($input['segment']) ? $input['segment'] : 'IT Manager', 50),
         'company_name'     => $company,
         'pic_name'         => tkt_mkt_clean_text(isset($input['pic_name']) ? $input['pic_name'] : 'Bapak/Ibu', 80),
@@ -1245,7 +1416,10 @@ if ($action === 'outbound_save') {
         'ai_draft_subject' => $existing !== null && isset($existing['ai_draft_subject']) ? $existing['ai_draft_subject'] : '',
         'ai_draft_body'    => $existing !== null && isset($existing['ai_draft_body']) ? $existing['ai_draft_body'] : '',
         'approval_status'  => ($existing !== null && !empty($existing['approval_status'])) ? $existing['approval_status'] : 'Draft',
+        'scheduled_at'     => $existing !== null && isset($existing['scheduled_at']) ? $existing['scheduled_at'] : '',
+        'queued_by'        => $existing !== null && !empty($existing['queued_by']) ? $existing['queued_by'] : $user['username'],
         'sent_at'          => ($existing !== null && isset($existing['sent_at'])) ? $existing['sent_at'] : '',
+        'last_error'       => '',
     );
 
     $saved = tkt_mkt_upsert_item('outbound', 'prospect_id', $record, true);
@@ -1260,19 +1434,36 @@ if ($action === 'outbound_delete') {
 }
 
 if ($action === 'outbound_generate_draft') {
-    if (!tkt_mkt_check_rate_limit('ai_outbound_' . $user['username'], 20, 600)) {
-        tkt_mkt_send_json(array('ok' => false, 'error' => 'Batas permintaan AI tercapai. Tunggu beberapa menit.'), 429);
-    }
     $pid = tkt_mkt_clean_text(isset($input['prospect_id']) ? $input['prospect_id'] : '', 40);
+    $forceRegenerate = !empty($input['force_regenerate']);
     $prospect = tkt_mkt_find_item('outbound', 'prospect_id', $pid);
     if ($prospect === null) {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Target prospek tidak ditemukan.'), 404);
     }
-    $draft = tkt_mkt_ai_outbound_draft($config, $business, $prospect);
+    if (!$forceRegenerate && !empty($prospect['ai_draft_body'])) {
+        $cachedDraft = array(
+            'subject' => isset($prospect['ai_draft_subject']) ? $prospect['ai_draft_subject'] : '',
+            'body'    => (string) $prospect['ai_draft_body'],
+            'engine'  => isset($prospect['ai_engine']) ? $prospect['ai_engine'] : 'cached_db',
+            'model'   => isset($prospect['ai_model']) ? $prospect['ai_model'] : 'saved',
+            'cached'  => true,
+        );
+        tkt_mkt_send_json(array('ok' => true, 'draft' => $cachedDraft, 'item' => $prospect), 200);
+    }
+    if (!tkt_mkt_check_rate_limit('ai_outbound_' . $user['username'], 20, 600)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Batas permintaan AI tercapai. Tunggu beberapa menit.'), 429);
+    }
+    $draft = tkt_mkt_ai_outbound_draft($config, $business, $prospect, $user);
     $prospect['ai_draft_subject'] = $draft['subject'];
     $prospect['ai_draft_body'] = $draft['body'];
-    $prospect['approval_status'] = 'Ready Review';
+    $prospect['ai_engine'] = $draft['engine'];
+    $prospect['ai_model'] = $draft['model'];
+    $prospect['queued_by'] = $user['username'];
+    if (empty($prospect['approval_status']) || $prospect['approval_status'] === 'Draft') {
+        $prospect['approval_status'] = 'Ready Review';
+    }
     tkt_mkt_upsert_item('outbound', 'prospect_id', $prospect, false);
+    $draft['cached'] = false;
     tkt_mkt_log('ai_proxy', 'INFO', 'Draf outbound dibuat untuk ' . $pid . ' via ' . $draft['engine'], $user['username'], $config);
     tkt_mkt_send_json(array('ok' => true, 'draft' => $draft, 'item' => $prospect), 200);
 }
@@ -1281,12 +1472,27 @@ if ($action === 'outbound_send_approved') {
     $pid = tkt_mkt_clean_text(isset($input['prospect_id']) ? $input['prospect_id'] : '', 40);
     $subject = tkt_mkt_clean_text(isset($input['subject']) ? $input['subject'] : '', 180);
     $body = tkt_mkt_clean_multiline(isset($input['body']) ? $input['body'] : '', 4000);
+    $scheduleMode = !empty($input['schedule_only']);
+    $schedInput = tkt_mkt_clean_text(isset($input['scheduled_at']) ? $input['scheduled_at'] : '', 30);
     $prospect = tkt_mkt_find_item('outbound', 'prospect_id', $pid);
     if ($prospect === null) {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Target prospek tidak ditemukan.'), 404);
     }
     if ($subject === '' || $body === '') {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Subject dan isi email hasil review manusia tidak boleh kosong.'), 422);
+    }
+
+    if ($scheduleMode) {
+        $schedAt = ($schedInput !== '' && strtotime($schedInput) !== false) ? date('Y-m-d H:i', strtotime($schedInput)) : date('Y-m-d H:i');
+        $prospect['ai_draft_subject'] = $subject;
+        $prospect['ai_draft_body'] = $body;
+        $prospect['approval_status'] = 'Scheduled';
+        $prospect['scheduled_at'] = $schedAt;
+        $prospect['queued_by'] = $user['username'];
+        $prospect['last_error'] = '';
+        tkt_mkt_upsert_item('outbound', 'prospect_id', $prospect, false);
+        tkt_mkt_log('outbound', 'INFO', 'Prospek ' . $pid . ' masuk antrean terjadwal Outbox (' . $schedAt . ')', $user['username'], $config);
+        tkt_mkt_send_json(array('ok' => true, 'scheduled' => true, 'item' => $prospect), 200);
     }
 
     $quotaBefore = tkt_mkt_get_outbound_quota($config);
@@ -1298,21 +1504,46 @@ if ($action === 'outbound_send_approved') {
         ), 429);
     }
 
-    $mailRes = tkt_mkt_send_email($config, $business, $prospect['email'], $prospect['pic_name'], $subject, $body);
+    $mailRes = tkt_mkt_send_email_as_user($config, $business, $user, $prospect['email'], $prospect['pic_name'], $subject, $body);
     if (empty($mailRes['ok'])) {
         tkt_mkt_log('outbound', 'ERROR', 'Gagal kirim outbound ' . $pid . ': ' . $mailRes['error'], $user['username'], $config);
         tkt_mkt_send_json(array('ok' => false, 'error' => $mailRes['error'], 'quota' => $quotaBefore), 500);
     }
     $quotaCheck = tkt_mkt_consume_outbound_quota($config);
+    $transportUsed = isset($mailRes['transport']) ? $mailRes['transport'] : 'system_mail';
 
     $prospect['ai_draft_subject'] = $subject;
     $prospect['ai_draft_body'] = $body;
     $prospect['approval_status'] = 'Sent';
     $prospect['sent_at'] = date('Y-m-d H:i:s');
+    $prospect['transport_used'] = $transportUsed;
+    $prospect['last_error'] = '';
     tkt_mkt_upsert_item('outbound', 'prospect_id', $prospect, false);
-    tkt_mkt_log('outbound', 'INFO', 'Email outbound human-approved terkirim ke ' . $pid, $user['username'], $config);
+
+    if (!empty($prospect['source_lead_id'])) {
+        $srcLead = tkt_mkt_find_item('leads', 'lead_id', $prospect['source_lead_id']);
+        if ($srcLead !== null) {
+            $srcLead = tkt_mkt_normalize_lead($srcLead);
+            $srcLead['last_contact_at'] = date('Y-m-d H:i:s');
+            $srcLead['checklist']['followed_up'] = true;
+            if ($srcLead['status'] === 'New Lead') {
+                $srcLead['status'] = 'Contacted';
+            }
+            $srcLead['next_followup_at'] = date('Y-m-d', strtotime('+3 days'));
+            $actorName = !empty($user['full_name']) ? $user['full_name'] : $user['username'];
+            tkt_mkt_append_timeline($srcLead, tkt_mkt_make_timeline_entry($actorName, 'followup', $srcLead['status'], 'Email Outbox terkirim (' . $transportUsed . '): ' . $subject, 'Follow-up berikutnya: ' . $srcLead['next_followup_at']));
+            tkt_mkt_upsert_item('leads', 'lead_id', $srcLead, false);
+        }
+    }
+
+    tkt_mkt_log('outbound', 'INFO', 'Email outbound human-approved terkirim ke ' . $pid . ' via ' . $transportUsed, $user['username'], $config);
     tkt_mkt_push_gas_webhook($config, 'outbound_sent', $prospect);
-    tkt_mkt_send_json(array('ok' => true, 'item' => $prospect, 'quota' => $quotaCheck['quota']), 200);
+    tkt_mkt_send_json(array('ok' => true, 'item' => $prospect, 'quota' => $quotaCheck['quota'], 'transport' => $transportUsed), 200);
+}
+
+if ($action === 'outbound_process_queue') {
+    $res = tkt_mkt_process_outbound_queue($config, $business, $user['username'], 5);
+    tkt_mkt_send_json(array_merge(array('ok' => true), $res, array('quota' => tkt_mkt_get_outbound_quota($config))), 200);
 }
 
 if ($action === 'casestudy_generate') {
@@ -1405,6 +1636,10 @@ if ($action === 'integrations_save') {
         $gsheetUrl = tkt_mkt_clean_text($gsheetUrlRaw, 320);
     }
 
+    $newTavily = trim((string) (isset($input['tavily_api_key']) ? $input['tavily_api_key'] : ''));
+    $newSerper = trim((string) (isset($input['serper_api_key']) ? $input['serper_api_key'] : ''));
+    $newCronSecret = trim((string) (isset($input['cron_secret']) ? $input['cron_secret'] : ''));
+
     $updated = array(
         'telegram_bot_token'   => $newToken !== '' ? $newToken : (isset($current['telegram_bot_token']) ? $current['telegram_bot_token'] : ''),
         'telegram_chat_id'     => tkt_mkt_clean_text(isset($input['telegram_chat_id']) ? $input['telegram_chat_id'] : '', 60),
@@ -1415,10 +1650,19 @@ if ($action === 'integrations_save') {
         'outbound_daily_limit' => max(1, min(200, (int) (isset($input['outbound_daily_limit']) ? $input['outbound_daily_limit'] : 25))),
         'email_reply_to'       => tkt_mkt_clean_text(isset($input['email_reply_to']) ? $input['email_reply_to'] : $config['email_reply_to'], 120),
         'alert_email_to'       => tkt_mkt_clean_text(isset($input['alert_email_to']) ? $input['alert_email_to'] : $config['alert_email_to'], 120),
+        'tavily_api_key'       => $newTavily !== '' ? $newTavily : (isset($current['tavily_api_key']) ? $current['tavily_api_key'] : ''),
+        'serper_api_key'       => $newSerper !== '' ? $newSerper : (isset($current['serper_api_key']) ? $current['serper_api_key'] : ''),
+        'cron_secret'          => $newCronSecret !== '' ? $newCronSecret : (isset($current['cron_secret']) ? $current['cron_secret'] : ''),
     );
     tkt_mkt_write_json('integrations', $updated);
-    tkt_mkt_log('settings', 'INFO', 'Pengaturan integrasi Telegram/GAS/Kuota diperbarui', $user['username'], $config);
+    tkt_mkt_log('settings', 'INFO', 'Pengaturan integrasi Telegram/GAS/Search/Kuota diperbarui', $user['username'], $config);
     tkt_mkt_send_json(array('ok' => true), 200);
+}
+
+if ($action === 'reminders_test_dispatch') {
+    tkt_mkt_require_supervisor_role($user);
+    $res = tkt_mkt_dispatch_daily_reminders($config, $business, $user['username'], true);
+    tkt_mkt_send_json($res, 200);
 }
 
 if ($action === 'test_telegram') {
@@ -1447,12 +1691,64 @@ if ($action === 'sync_gas') {
     tkt_mkt_send_json(array('ok' => true), 200);
 }
 
-if ($action === 'research_analyze') {
+if ($action === 'research_auto_resolve_site') {
     if (!tkt_mkt_check_rate_limit('ai_research_' . $user['username'], 25, 600)) {
-        tkt_mkt_send_json(array('ok' => false, 'error' => 'Batas riset AI sementara tercapai. Tunggu beberapa menit.'), 429);
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Batas pencarian & riset sementara tercapai. Tunggu beberapa menit.'), 429);
+    }
+    $rid = tkt_mkt_clean_text(isset($input['research_id']) ? $input['research_id'] : '', 40);
+    $account = $rid !== '' ? tkt_mkt_find_item('research_accounts', 'research_id', $rid) : null;
+    if ($account === null) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Data calon klien tidak ditemukan.'), 404);
+    }
+    $companyName = isset($account['company_name']) ? (string) $account['company_name'] : '';
+    $notes = isset($account['notes']) ? (string) $account['notes'] : '';
+    $resolveRes = tkt_mkt_find_official_website($companyName, $config, $notes, empty($input['skip_domain_probe']));
+    if (empty($resolveRes['ok']) || empty($resolveRes['best_url'])) {
+        $account['website_candidates'] = isset($resolveRes['candidates']) ? $resolveRes['candidates'] : array();
+        $account['website_resolution_source'] = 'none';
+        $account['crawl_note'] = $resolveRes['note'];
+        tkt_mkt_upsert_item('research_accounts', 'research_id', $account, false);
+        tkt_mkt_send_json(array('ok' => false, 'error' => $resolveRes['note'], 'item' => $account), 404);
     }
 
+    $foundUrl = $resolveRes['best_url'];
+    $crawl = tkt_mkt_fetch_company_public_pages($foundUrl);
+    $analysis = tkt_mkt_analyze_company_account($config, $business, array(
+        'company_name' => $companyName,
+        'industry'     => isset($account['industry']) ? $account['industry'] : '',
+        'notes'        => $notes,
+    ), $crawl);
+
+    $account['website_url'] = !empty($crawl['url']) ? $crawl['url'] : $foundUrl;
+    $account['website_candidates'] = $resolveRes['candidates'];
+    $account['website_resolution_source'] = $resolveRes['provider'];
+    $account['crawl_ok'] = !empty($crawl['ok']);
+    $account['crawl_note'] = !empty($crawl['ok'])
+        ? ($resolveRes['note'] . ' Membaca ' . $crawl['pages_checked'] . ' halaman publik.')
+        : ($resolveRes['note'] . ' Namun crawl gagal: ' . (isset($crawl['error']) ? $crawl['error'] : 'timeout'));
+    $account['emails_found'] = isset($crawl['emails']) ? $crawl['emails'] : array();
+    $account['phones_found'] = isset($crawl['phones']) ? $crawl['phones'] : array();
+    $account['locations_found'] = isset($crawl['locations']) ? $crawl['locations'] : array();
+    $account['icp_score'] = $analysis['icp_score'];
+    $account['icp_tier'] = $analysis['icp_tier'];
+    $account['company_summary'] = $analysis['company_summary'];
+    $account['it_infrastructure_signals'] = $analysis['it_infrastructure_signals'];
+    $account['pain_points'] = $analysis['pain_points'];
+    $account['decision_maker_roles'] = $analysis['decision_maker_roles'];
+    $account['recommended_entry_offer'] = $analysis['recommended_entry_offer'];
+    $account['approach_strategy'] = $analysis['approach_strategy'];
+    $account['engine'] = $analysis['engine'];
+    if (empty($account['status']) || $account['status'] === 'Auto Discovered' || $account['status'] === 'Queued') {
+        $account['status'] = 'Analyzed';
+    }
+    tkt_mkt_upsert_item('research_accounts', 'research_id', $account, false);
+    tkt_mkt_log('research', 'INFO', 'Website resmi ditemukan otomatis (' . $resolveRes['provider'] . '): ' . $account['website_url'], $user['username'], $config);
+    tkt_mkt_send_json(array('ok' => true, 'item' => $account, 'resolution' => $resolveRes), 200);
+}
+
+if ($action === 'research_analyze') {
     $researchId = tkt_mkt_clean_text(isset($input['research_id']) ? $input['research_id'] : '', 40);
+    $forceRegenerate = !empty($input['force_regenerate']);
     $existing = $researchId !== '' ? tkt_mkt_find_item('research_accounts', 'research_id', $researchId) : null;
     $companyName = tkt_mkt_clean_text(isset($input['company_name']) ? $input['company_name'] : ($existing !== null ? $existing['company_name'] : ''), 140);
     $websiteUrl = tkt_mkt_clean_text(isset($input['website_url']) ? $input['website_url'] : ($existing !== null ? $existing['website_url'] : ''), 260);
@@ -1461,6 +1757,30 @@ if ($action === 'research_analyze') {
 
     if ($companyName === '' && $websiteUrl === '') {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Nama perusahaan atau URL website wajib diisi.'), 422);
+    }
+
+    // Zero-waste AI cache check: jika data kanonik sama & tidak force_regenerate, kembalikan data tersimpan
+    if (!$forceRegenerate && $existing === null && $websiteUrl !== '') {
+        $normReqUrl = rtrim(strtolower(tkt_mkt_normalize_target_url($websiteUrl)), '/');
+        foreach (tkt_mkt_read_json('research_accounts', array()) as $candAcc) {
+            if (!empty($candAcc['website_url']) && rtrim(strtolower((string) $candAcc['website_url']), '/') === $normReqUrl && !empty($candAcc['company_summary'])) {
+                tkt_mkt_send_json(array('ok' => true, 'cached' => true, 'item' => $candAcc), 200);
+            }
+        }
+    }
+
+    if (!tkt_mkt_check_rate_limit('ai_research_' . $user['username'], 25, 600)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Batas riset AI sementara tercapai. Tunggu beberapa menit.'), 429);
+    }
+
+    $resolveMeta = array('ok' => false, 'provider' => ($websiteUrl !== '' ? 'manual' : 'none'), 'candidates' => ($existing !== null && isset($existing['website_candidates']) ? $existing['website_candidates'] : array()), 'note' => '');
+    if ($websiteUrl === '' && $companyName !== '' && empty($input['skip_auto_resolve'])) {
+        $allowProbe = !empty($input['auto_resolve']) || (!empty($config['tavily_api_key']) || !empty($config['serper_api_key']));
+        $resAuto = tkt_mkt_find_official_website($companyName, $config, $notes, $allowProbe);
+        if (!empty($resAuto['ok']) && !empty($resAuto['best_url'])) {
+            $websiteUrl = $resAuto['best_url'];
+            $resolveMeta = $resAuto;
+        }
     }
 
     $crawl = array('ok' => false, 'pages_checked' => 0, 'emails' => array(), 'phones' => array(), 'locations' => array(), 'error' => '');
@@ -1489,15 +1809,21 @@ if ($action === 'research_analyze') {
         }
     }
 
+    $crawlNoteText = !empty($crawl['ok'])
+        ? ((!empty($resolveMeta['note']) ? $resolveMeta['note'] . ' ' : '') . 'Berhasil membaca ' . $crawl['pages_checked'] . ' halaman publik')
+        : (isset($crawl['error']) && $crawl['error'] !== '' ? $crawl['error'] : 'Analisa dari profil input');
+
     $record = array(
         'research_id'               => $existing !== null ? $existing['research_id'] : tkt_mkt_new_id('RES'),
         'created_at'                => $existing !== null ? $existing['created_at'] : date('Y-m-d H:i:s'),
         'company_name'              => $companyName,
         'website_url'               => !empty($crawl['url']) ? $crawl['url'] : ($websiteUrl !== '' ? tkt_mkt_normalize_target_url($websiteUrl) : ''),
+        'website_candidates'        => isset($resolveMeta['candidates']) ? $resolveMeta['candidates'] : array(),
+        'website_resolution_source' => isset($resolveMeta['provider']) ? $resolveMeta['provider'] : 'manual',
         'industry'                  => $industry !== '' ? $industry : 'Korporat B2B',
         'notes'                     => $notes,
         'crawl_ok'                  => !empty($crawl['ok']),
-        'crawl_note'                => !empty($crawl['ok']) ? ('Berhasil membaca ' . $crawl['pages_checked'] . ' halaman publik') : (isset($crawl['error']) && $crawl['error'] !== '' ? $crawl['error'] : 'Analisa dari profil input'),
+        'crawl_note'                => $crawlNoteText,
         'emails_found'              => isset($crawl['emails']) ? $crawl['emails'] : array(),
         'phones_found'              => isset($crawl['phones']) ? $crawl['phones'] : array(),
         'locations_found'           => isset($crawl['locations']) ? $crawl['locations'] : array(),
@@ -1516,7 +1842,7 @@ if ($action === 'research_analyze') {
     tkt_mkt_upsert_item('research_accounts', 'research_id', $record, true);
     tkt_mkt_log('research', 'INFO', 'Riset akun selesai: ' . $record['company_name'] . ' (ICP ' . $record['icp_score'] . ')', $user['username'], $config);
     tkt_mkt_push_gas_webhook($config, 'research_upsert', $record);
-    tkt_mkt_send_json(array('ok' => true, 'item' => $record), 200);
+    tkt_mkt_send_json(array('ok' => true, 'cached' => false, 'item' => $record), 200);
 }
 
 if ($action === 'research_batch_import') {
@@ -1604,6 +1930,7 @@ if ($action === 'research_promote_outbound') {
 
     $prospect = array(
         'prospect_id'      => tkt_mkt_new_id('OUT'),
+        'source_lead_id'   => '',
         'segment'          => $segment,
         'company_name'     => $account['company_name'],
         'pic_name'         => $picName,
@@ -1614,10 +1941,13 @@ if ($action === 'research_promote_outbound') {
         'ai_draft_subject' => '',
         'ai_draft_body'    => '',
         'approval_status'  => 'Draft',
+        'scheduled_at'     => '',
+        'queued_by'        => $user['username'],
         'sent_at'          => '',
+        'last_error'       => '',
     );
 
-    $draft = tkt_mkt_ai_outbound_draft($config, $business, $prospect);
+    $draft = tkt_mkt_ai_outbound_draft($config, $business, $prospect, $user);
     $prospect['ai_draft_subject'] = $draft['subject'];
     $prospect['ai_draft_body'] = $draft['body'];
     $prospect['approval_status'] = 'Ready Review';
@@ -1740,11 +2070,13 @@ if ($action === 'signal_delete') {
 }
 
 if ($action === 'funnel_traffic_save') {
+    $existingTraffic = tkt_mkt_read_json('funnel_traffic', array());
     $traffic = array(
         'web_visits'          => max(0, (int) (isset($input['web_visits']) ? $input['web_visits'] : 0)),
         'boq_calculator_uses' => max(0, (int) (isset($input['boq_calculator_uses']) ? $input['boq_calculator_uses'] : 0)),
         'period_label'        => tkt_mkt_clean_text(isset($input['period_label']) ? $input['period_label'] : 'Bulan Berjalan', 50),
         'updated_at'          => date('Y-m-d H:i:s'),
+        'last_coach'          => (is_array($existingTraffic) && isset($existingTraffic['last_coach'])) ? $existingTraffic['last_coach'] : null,
     );
     tkt_mkt_write_json('funnel_traffic', $traffic);
     tkt_mkt_log('funnel', 'INFO', 'Metrik traffic TOFU diperbarui (' . $traffic['period_label'] . ')', $user['username'], $config);
@@ -1752,18 +2084,34 @@ if ($action === 'funnel_traffic_save') {
 }
 
 if ($action === 'funnel_ai_coach') {
-    if (!tkt_mkt_check_rate_limit('ai_funnel_' . $user['username'], 15, 600)) {
-        tkt_mkt_send_json(array('ok' => false, 'error' => 'Batas permintaan AI Funnel Coach tercapai. Tunggu beberapa menit.'), 429);
-    }
+    $forceRegenerate = !empty($input['force_regenerate']);
+    $trafficRaw = tkt_mkt_read_json('funnel_traffic', array('web_visits' => 0, 'boq_calculator_uses' => 0, 'period_label' => 'Bulan Berjalan'));
     $stats = tkt_mkt_compute_funnel_stats(
         tkt_mkt_read_json('leads', array()),
         tkt_mkt_read_json('outbound', array()),
         tkt_mkt_read_json('research_accounts', array()),
         tkt_mkt_read_json('market_signals', array()),
-        tkt_mkt_read_json('funnel_traffic', array())
+        $trafficRaw
     );
+    $statsHash = sha1(json_encode($stats));
+    if (!$forceRegenerate && !empty($trafficRaw['last_coach']) && is_array($trafficRaw['last_coach']) && !empty($trafficRaw['last_coach']['advice'])) {
+        $cachedCoach = $trafficRaw['last_coach'];
+        $cachedCoach['cached'] = true;
+        $cachedCoach['context_stale'] = !empty($cachedCoach['stats_hash']) && $cachedCoach['stats_hash'] !== $statsHash;
+        tkt_mkt_send_json(array('ok' => true, 'coach' => $cachedCoach), 200);
+    }
+
+    if (!tkt_mkt_check_rate_limit('ai_funnel_' . $user['username'], 15, 600)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Batas permintaan AI Funnel Coach tercapai. Tunggu beberapa menit.'), 429);
+    }
     $coach = tkt_mkt_ai_funnel_coach($config, $business, $stats);
-    tkt_mkt_log('funnel', 'INFO', 'Diagnosa Funnel AI dijalankan (' . $coach['engine'] . ')', $user['username'], $config);
+    $coach['generated_at'] = date('Y-m-d H:i:s');
+    $coach['stats_hash'] = $statsHash;
+    $coach['cached'] = false;
+    $coach['context_stale'] = false;
+    $trafficRaw['last_coach'] = $coach;
+    tkt_mkt_write_json('funnel_traffic', $trafficRaw);
+    tkt_mkt_log('funnel', 'INFO', 'Diagnosa Funnel AI dijalankan & disimpan (' . $coach['engine'] . ')', $user['username'], $config);
     tkt_mkt_send_json(array('ok' => true, 'coach' => $coach), 200);
 }
 
@@ -1905,10 +2253,64 @@ if ($action === 'account_security_save') {
     }
 
     $users[$targetIdx]['email'] = $email;
+    if (array_key_exists('phone_wa', $input)) {
+        $users[$targetIdx]['phone_wa'] = tkt_mkt_clean_text($input['phone_wa'], 32);
+    }
+    if (array_key_exists('job_title', $input)) {
+        $users[$targetIdx]['job_title'] = tkt_mkt_clean_text($input['job_title'], 80);
+    }
+    if (array_key_exists('email_signature', $input)) {
+        $users[$targetIdx]['email_signature'] = tkt_mkt_clean_multiline($input['email_signature'], 600);
+    }
+    if (array_key_exists('smtp_mode', $input)) {
+        $users[$targetIdx]['smtp_mode'] = ($input['smtp_mode'] === 'custom') ? 'custom' : 'system';
+    }
+    if (array_key_exists('smtp_host', $input)) {
+        $users[$targetIdx]['smtp_host'] = preg_replace('/[^a-zA-Z0-9.\-]/', '', trim((string) $input['smtp_host']));
+    }
+    if (array_key_exists('smtp_port', $input)) {
+        $sp = (int) $input['smtp_port'];
+        $users[$targetIdx]['smtp_port'] = ($sp > 0 && $sp <= 65535) ? $sp : 587;
+    }
+    if (array_key_exists('smtp_encryption', $input)) {
+        $senc = strtolower(trim((string) $input['smtp_encryption']));
+        $users[$targetIdx]['smtp_encryption'] = in_array($senc, array('tls', 'ssl', 'none'), true) ? $senc : 'tls';
+    }
+    if (array_key_exists('smtp_user', $input)) {
+        $users[$targetIdx]['smtp_user'] = tkt_mkt_clean_text($input['smtp_user'], 120);
+    }
+    if (!empty($input['clear_smtp_password'])) {
+        $users[$targetIdx]['smtp_pass_enc'] = '';
+    } elseif (isset($input['smtp_password']) && trim((string) $input['smtp_password']) !== '') {
+        $users[$targetIdx]['smtp_pass_enc'] = tkt_mkt_encrypt_secret((string) $input['smtp_password'], $config);
+    }
+
+    if (isset($users[$targetIdx]['smtp_mode']) && $users[$targetIdx]['smtp_mode'] === 'custom') {
+        if (empty($users[$targetIdx]['smtp_host']) || empty($users[$targetIdx]['smtp_user']) || empty($users[$targetIdx]['smtp_pass_enc'])) {
+            tkt_mkt_send_json(array('ok' => false, 'error' => 'Untuk mode SMTP Pribadi/Kantor, isi Host SMTP, Email/Username SMTP, dan Password / App Password.'), 422);
+        }
+    }
+
     tkt_mkt_write_json('users', $users);
-    $_SESSION['tkt_mkt_user']['email'] = $email;
-    tkt_mkt_log('auth', 'INFO', 'Pengaturan keamanan akun diperbarui oleh @' . $user['username'] . ($newPass !== '' ? ' (password diganti)' : ''), $user['username'], $config);
-    tkt_mkt_send_json(array('ok' => true, 'email' => $email, 'password_changed' => ($newPass !== '')), 200);
+    $loginAt = isset($_SESSION['tkt_mkt_user']['login_at']) ? (string) $_SESSION['tkt_mkt_user']['login_at'] : date('Y-m-d H:i:s');
+    $_SESSION['tkt_mkt_user'] = tkt_mkt_extract_safe_user_profile($users[$targetIdx], $loginAt);
+    tkt_mkt_log('auth', 'INFO', 'Pengaturan akun & profil pengiriman diperbarui oleh @' . $user['username'] . ($newPass !== '' ? ' (password diganti)' : ''), $user['username'], $config);
+    tkt_mkt_send_json(array('ok' => true, 'email' => $email, 'password_changed' => ($newPass !== ''), 'user' => $_SESSION['tkt_mkt_user']), 200);
+}
+
+if ($action === 'account_smtp_test') {
+    $toEmail = tkt_mkt_clean_text(isset($input['to_email']) ? $input['to_email'] : (isset($user['email']) ? $user['email'] : ''), 120);
+    if ($toEmail === '' || !filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Isi alamat email pemulihan/tujuan tes yang valid terlebih dahulu.'), 422);
+    }
+    $body = "Halo {$user['full_name']},\n\nIni adalah email pengujian koneksi pengiriman dari Tekno AI Marketing.\nMode pengiriman aktif saat ini: " . (isset($user['smtp_mode']) && $user['smtp_mode'] === 'custom' ? ('SMTP Kustom (' . $user['smtp_host'] . ':' . $user['smtp_port'] . ')') : 'Server Resmi @teknotama.com (Reply-To ke email Anda)') . ".\nWaktu server: " . date('d M Y H:i') . " WIB.";
+    $res = tkt_mkt_send_email_as_user($config, $business, $user, $toEmail, $user['full_name'], '[Tes Pengiriman] Tekno AI Marketing (@' . $user['username'] . ')', $body);
+    if (empty($res['ok'])) {
+        tkt_mkt_log('mailer', 'WARN', 'Tes email akun gagal untuk @' . $user['username'] . ': ' . $res['error'], $user['username'], $config);
+        tkt_mkt_send_json(array('ok' => false, 'error' => $res['error']), 400);
+    }
+    tkt_mkt_log('mailer', 'INFO', 'Tes pengiriman email berhasil (' . $res['transport'] . ') oleh @' . $user['username'], $user['username'], $config);
+    tkt_mkt_send_json(array('ok' => true, 'transport' => $res['transport']), 200);
 }
 
 if ($action === 'user_update_role') {

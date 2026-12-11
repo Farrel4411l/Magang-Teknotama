@@ -612,6 +612,308 @@ function tkt_mkt_canonical_company_key($name)
     return $raw;
 }
 
+function tkt_mkt_is_blocked_discovery_domain($host)
+{
+    $h = preg_replace('/^www\./i', '', strtolower(trim((string) $host)));
+    if ($h === '') {
+        return true;
+    }
+    $blocked = array(
+        'google.com', 'news.google.com', 'google.co.id', 'youtube.com', 'youtu.be',
+        'facebook.com', 'fb.com', 'instagram.com', 'linkedin.com', 'tiktok.com',
+        'twitter.com', 'x.com', 'wikipedia.org', 'kompas.com', 'detik.com',
+        'kontan.co.id', 'bisnis.com', 'cnbcindonesia.com', 'antaranews.com',
+        'tempo.co', 'liputan6.com', 'tribunnews.com', 'okezone.com', 'sindonews.com',
+        'suara.com', 'kumparan.com', 'republika.co.id', 'cnnindonesia.com',
+        'idx.co.id', 'jobstreet.co.id', 'jobstreet.com', 'glints.com', 'kalibrr.com',
+        'karir.com', 'indonetwork.co.id', 'yellowpages.co.id', 'scribd.com',
+        'slideshare.net', 'kemenkumham.go.id', 'oss.go.id',
+    );
+    foreach ($blocked as $bad) {
+        if ($h === $bad || substr($h, -strlen('.' . $bad)) === '.' . $bad) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function tkt_mkt_company_distinctive_tokens($companyName)
+{
+    $clean = strtolower(preg_replace('/[^a-zA-Z0-9\s]/', ' ', (string) $companyName));
+    $parts = preg_split('/\s+/', trim($clean));
+    $stop = array('pt', 'cv', 'ud', 'tbk', 'persero', 'perum', 'indonesia', 'nusantara', 'abadi', 'jaya', 'mandiri', 'group', 'grup', 'kawasan', 'industri', 'dan', 'the');
+    $distinct = array();
+    foreach ($parts as $p) {
+        if (strlen($p) >= 3 && !in_array($p, $stop, true)) {
+            $distinct[$p] = $p;
+        }
+    }
+    if (empty($distinct)) {
+        foreach ($parts as $p) {
+            if (strlen($p) >= 3 && !in_array($p, array('pt', 'cv', 'ud', 'tbk', 'persero'), true)) {
+                $distinct[$p] = $p;
+            }
+        }
+    }
+    return array_values($distinct);
+}
+
+function tkt_mkt_score_website_candidate($url, $title, $snippet, $companyName)
+{
+    $parts = parse_url((string) $url);
+    $host = isset($parts['host']) ? preg_replace('/^www\./i', '', strtolower($parts['host'])) : '';
+    if ($host === '' || tkt_mkt_is_blocked_discovery_domain($host)) {
+        return -1;
+    }
+
+    $tokens = tkt_mkt_company_distinctive_tokens($companyName);
+    $hostCompact = preg_replace('/[^a-z0-9]/', '', $host);
+    $titleLow = strtolower((string) $title);
+    $snipLow = strtolower((string) $snippet);
+    $cleanNameLow = strtolower(trim(preg_replace('/\b(?:pt|cv|ud|tbk|persero)\b\.?/i', '', (string) $companyName)));
+    $joinedSlug = preg_replace('/[^a-z0-9]/', '', $cleanNameLow);
+
+    $score = 20;
+    if (preg_match('/\.(co\.id|id)$/i', $host)) {
+        $score += 18;
+    } elseif (preg_match('/\.com$/i', $host)) {
+        $score += 10;
+    }
+    if ($joinedSlug !== '' && strlen($joinedSlug) >= 4 && strpos($hostCompact, $joinedSlug) !== false) {
+        $score += 45;
+    }
+
+    $initials = '';
+    foreach ($tokens as $tk) {
+        $initials .= substr($tk, 0, 1);
+        if (strpos($hostCompact, $tk) !== false) {
+            $score += 24;
+        }
+        if (strpos($titleLow, $tk) !== false) {
+            $score += 12;
+        } elseif (strpos($snipLow, $tk) !== false) {
+            $score += 6;
+        }
+    }
+    if (strlen($initials) >= 2 && strpos($hostCompact, $initials) === 0) {
+        $score += 15;
+    }
+
+    $path = isset($parts['path']) ? trim($parts['path'], '/') : '';
+    if ($path === '') {
+        $score += 12;
+    } elseif (preg_match('/(news|artikel|berita|blog|press|tag|category)/i', $path)) {
+        $score -= 20;
+    }
+
+    return $score;
+}
+
+function tkt_mkt_rank_search_candidates($rawResults, $companyName, $sourceTag)
+{
+    if (!is_array($rawResults) || empty($rawResults)) {
+        return array();
+    }
+    $byHost = array();
+    foreach ($rawResults as $row) {
+        $rawUrl = isset($row['url']) ? trim((string) $row['url']) : '';
+        if ($rawUrl === '' || !preg_match('#^https?://#i', $rawUrl)) {
+            continue;
+        }
+        $parts = parse_url($rawUrl);
+        if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) {
+            continue;
+        }
+        $rootUrl = strtolower($parts['scheme']) . '://' . strtolower($parts['host']) . '/';
+        $title = isset($row['title']) ? trim((string) $row['title']) : '';
+        $snippet = isset($row['snippet']) ? trim((string) $row['snippet']) : '';
+        $sc = tkt_mkt_score_website_candidate($rawUrl, $title, $snippet, $companyName);
+        if ($sc < 25) {
+            continue;
+        }
+        $hostKey = preg_replace('/^www\./i', '', strtolower($parts['host']));
+        if (!isset($byHost[$hostKey]) || $sc > $byHost[$hostKey]['score']) {
+            $byHost[$hostKey] = array(
+                'url'    => $rootUrl,
+                'title'  => tkt_mkt_clean_text($title !== '' ? $title : $hostKey, 120),
+                'score'  => $sc,
+                'source' => $sourceTag,
+            );
+        }
+    }
+    $list = array_values($byHost);
+    usort($list, function ($a, $b) {
+        return $b['score'] - $a['score'];
+    });
+    return array_slice($list, 0, 3);
+}
+
+function tkt_mkt_probe_official_domains($companyName)
+{
+    $tokens = tkt_mkt_company_distinctive_tokens($companyName);
+    if (empty($tokens)) {
+        return array();
+    }
+    $slugJoined = implode('', array_slice($tokens, 0, 3));
+    $firstToken = $tokens[0];
+    $guesses = array();
+    if (strlen($slugJoined) >= 4) {
+        $guesses[] = $slugJoined . '.co.id';
+        $guesses[] = $slugJoined . '.com';
+    }
+    if (strlen($firstToken) >= 4 && $firstToken !== $slugJoined) {
+        $guesses[] = $firstToken . '.co.id';
+    }
+    $guesses = array_values(array_unique(array_slice($guesses, 0, 3)));
+
+    $candidates = array();
+    foreach ($guesses as $dom) {
+        $url = 'https://' . $dom . '/';
+        $res = tkt_mkt_fetch_public_http($url, 45000, 3);
+        if (empty($res['ok']) || empty($res['body'])) {
+            continue;
+        }
+        $title = '';
+        if (preg_match('#<title[^>]*>([\s\S]*?)</title>#i', $res['body'], $tm)) {
+            $title = tkt_mkt_clean_text(html_entity_decode($tm[1], ENT_QUOTES, 'UTF-8'), 120);
+        }
+        $sc = tkt_mkt_score_website_candidate($res['url'], $title, '', $companyName);
+        if ($sc >= 35) {
+            $candidates[] = array(
+                'url'    => $res['url'],
+                'title'  => $title !== '' ? $title : $dom,
+                'score'  => $sc,
+                'source' => 'domain_probe',
+            );
+            break;
+        }
+    }
+    return $candidates;
+}
+
+function tkt_mkt_find_official_website($companyName, $config, $contextNotes = '', $allowDomainProbe = true)
+{
+    $cleanCompany = tkt_mkt_clean_text($companyName, 140);
+    if ($cleanCompany === '') {
+        return array('ok' => false, 'best_url' => '', 'candidates' => array(), 'provider' => 'none', 'note' => 'Nama perusahaan kosong.');
+    }
+
+    // 1. Cek apakah URL resmi non-berita sudah disebut dalam catatan/trigger
+    if ($contextNotes !== '' && preg_match_all('#https?://[^\s\)\]]+#i', (string) $contextNotes, $noteUrls)) {
+        $noteRows = array();
+        foreach ($noteUrls[0] as $u) {
+            $cleanU = rtrim($u, ".,;:\"')]}");
+            $noteRows[] = array('url' => $cleanU, 'title' => $cleanCompany, 'snippet' => '');
+        }
+        $rankedNotes = tkt_mkt_rank_search_candidates($noteRows, $cleanCompany, 'notes_url');
+        if (!empty($rankedNotes)) {
+            $check = tkt_mkt_validate_public_url($rankedNotes[0]['url']);
+            if (!empty($check['ok'])) {
+                return array(
+                    'ok'         => true,
+                    'best_url'   => $rankedNotes[0]['url'],
+                    'candidates' => $rankedNotes,
+                    'provider'   => 'notes_url',
+                    'note'       => 'URL terdeteksi otomatis dari catatan referensi.',
+                );
+            }
+        }
+    }
+
+    $query = '"' . preg_replace('/["<>]/', '', $cleanCompany) . '" official website OR kontak';
+
+    // 2. Tier 1: Tavily AI Search API (1.000 gratis/bln tanpa kartu kredit)
+    if (!empty($config['tavily_api_key']) && function_exists('tkt_mkt_http_post_json')) {
+        $tavRes = tkt_mkt_http_post_json(
+            'https://api.tavily.com/search',
+            array('Content-Type: application/json'),
+            array(
+                'api_key'      => trim((string) $config['tavily_api_key']),
+                'query'        => $query,
+                'search_depth' => 'basic',
+                'max_results'  => 6,
+            ),
+            7
+        );
+        if (!empty($tavRes['ok']) && !empty($tavRes['data']['results']) && is_array($tavRes['data']['results'])) {
+            $mapped = array();
+            foreach ($tavRes['data']['results'] as $r) {
+                $mapped[] = array(
+                    'url'     => isset($r['url']) ? $r['url'] : '',
+                    'title'   => isset($r['title']) ? $r['title'] : '',
+                    'snippet' => isset($r['content']) ? $r['content'] : '',
+                );
+            }
+            $ranked = tkt_mkt_rank_search_candidates($mapped, $cleanCompany, 'tavily');
+            if (!empty($ranked)) {
+                return array(
+                    'ok'         => true,
+                    'best_url'   => $ranked[0]['url'],
+                    'candidates' => $ranked,
+                    'provider'   => 'tavily',
+                    'note'       => 'Website ditemukan otomatis via Tavily Search API.',
+                );
+            }
+        }
+    }
+
+    // 3. Tier 2: Serper.dev Google SERP API (cadangan gratis tanpa kartu kredit)
+    if (!empty($config['serper_api_key']) && function_exists('tkt_mkt_http_post_json')) {
+        $serpRes = tkt_mkt_http_post_json(
+            'https://google.serper.dev/search',
+            array(
+                'Content-Type: application/json',
+                'X-API-KEY: ' . trim((string) $config['serper_api_key']),
+            ),
+            array(
+                'q'   => $query,
+                'gl'  => 'id',
+                'hl'  => 'id',
+                'num' => 6,
+            ),
+            7
+        );
+        if (!empty($serpRes['ok']) && !empty($serpRes['data']['organic']) && is_array($serpRes['data']['organic'])) {
+            $ranked = tkt_mkt_rank_search_candidates($serpRes['data']['organic'], $cleanCompany, 'serper');
+            if (!empty($ranked)) {
+                return array(
+                    'ok'         => true,
+                    'best_url'   => $ranked[0]['url'],
+                    'candidates' => $ranked,
+                    'provider'   => 'serper',
+                    'note'       => 'Website ditemukan otomatis via Serper Search API.',
+                );
+            }
+        }
+    }
+
+    // 4. Tier 3: Zero-Key Domain Probing fallback (.co.id / .com)
+    if ($allowDomainProbe) {
+        $probed = tkt_mkt_probe_official_domains($cleanCompany);
+        if (!empty($probed)) {
+            return array(
+                'ok'         => true,
+                'best_url'   => $probed[0]['url'],
+                'candidates' => $probed,
+                'provider'   => 'domain_probe',
+                'note'       => 'Website ditemukan lewat pencocokan domain publik.',
+            );
+        }
+    }
+
+    $hint = (empty($config['tavily_api_key']) && empty($config['serper_api_key']))
+        ? 'Pasang Tavily Search API Key (gratis 1.000/bln di Pengaturan Integrasi) untuk pencarian website otomatis penuh, atau tempel URL website secara manual.'
+        : 'Website resmi belum terdeteksi otomatis — gunakan tombol Cari di Google untuk verifikasi manual.';
+
+    return array(
+        'ok'         => false,
+        'best_url'   => '',
+        'candidates' => array(),
+        'provider'   => 'none',
+        'note'       => $hint,
+    );
+}
+
 function tkt_mkt_analyze_company_account($config, $business, $input, $crawlResult)
 {
     $companyName = isset($input['company_name']) ? $input['company_name'] : '';
