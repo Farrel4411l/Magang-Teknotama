@@ -1487,6 +1487,7 @@ $esc = function ($val) {
                         </div>
                     </div>
                     <p id="ai-lead-contact-hint" class="hidden text-[11px] leading-relaxed rounded-lg px-2.5 py-1.5 border"></p>
+                    <div id="ai-lead-contact-helpers" class="hidden flex flex-wrap items-center gap-1.5 pt-0.5"></div>
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                         <button id="btn-lead-save-contact" type="button" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition-colors">Simpan Kontak ke Lead</button>
                         <div class="flex flex-wrap items-center gap-2">
@@ -1746,6 +1747,6 @@ $esc = function ($val) {
     <!-- Toast Notification -->
     <div id="toast-container" class="hidden fixed bottom-5 right-5 z-[60] bg-[#090d16] text-white border border-red-500/60 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold no-print"></div>
 
-    <script src="./assets/app.js?v=20261211c" defer></script>
+    <script src="./assets/app.js?v=20261211d" defer></script>
 </body>
 </html>

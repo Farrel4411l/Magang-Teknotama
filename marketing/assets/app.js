@@ -1723,6 +1723,28 @@
         }
     }
 
+    function buildContactSearchLinks(companyName, websiteUrl) {
+        const cleanComp = String(companyName || '').replace(/"/g, '').trim();
+        let host = '';
+        if (websiteUrl) {
+            try {
+                const u = new URL(websiteUrl.indexOf('://') === -1 ? ('https://' + websiteUrl) : websiteUrl);
+                host = String(u.hostname || '').toLowerCase().replace(/^www\./, '');
+            } catch (_ignore) {}
+        }
+        const emailQuery = host
+            ? ('"@' + host + '" email OR procurement OR kontak')
+            : ('"' + cleanComp + '" email kontak OR procurement');
+        const linkedinQuery = 'site:linkedin.com/in "' + (cleanComp || host) + '" ("IT" OR "Infrastructure" OR "General Affairs" OR "Procurement")';
+        return {
+            host: host,
+            emailLabel: host ? ('Cari Email ("@' + host + '")') : 'Cari Email di Google',
+            emailUrl: 'https://www.google.com/search?q=' + encodeURIComponent(emailQuery),
+            linkedinLabel: 'Cari PIC IT/GA (LinkedIn)',
+            linkedinUrl: 'https://www.google.com/search?q=' + encodeURIComponent(linkedinQuery)
+        };
+    }
+
     function renderResearch() {
         const detailBox = document.getElementById('research-detail-body');
         const listBox = document.getElementById('research-accounts-list');
@@ -1787,6 +1809,14 @@
                     return '<button type="button" data-action="res-pick-email" data-id="' + escapeHtml(selected.research_id) + '" data-email="' + escapeHtml(em) + '" class="px-2 py-0.5 rounded border font-mono text-[10px] break-all transition-colors ' + (isPicked ? 'bg-[#d9141d] text-white border-[#d9141d] font-bold' : 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100') + '">' + (isPicked ? '&#10003; ' : '') + escapeHtml(em) + '</button>';
                 }).join(' ')
                 : '<span class="text-slate-400">' + (selected.website_url ? 'Tidak ada email dengan domain utama situs ini' : 'Belum ditemukan (isi website resmi perusahaan di bawah)') + '</span>';
+            const contactHelpers = buildContactSearchLinks(selected.company_name, selected.website_url);
+            const emailHelperCls = primaryEmails.length === 0
+                ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300'
+                : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200';
+            const contactHelpersHtml = '<div id="res-contact-helpers" class="flex flex-wrap items-center gap-1.5 mt-2 pt-1.5 border-t border-slate-200/70">'
+                + '<a href="' + escapeHtml(contactHelpers.emailUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-bold transition-colors ' + emailHelperCls + '">' + escapeHtml(contactHelpers.emailLabel) + ' &rarr;</a>'
+                + '<a href="' + escapeHtml(contactHelpers.linkedinUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border bg-sky-50 hover:bg-sky-100 text-sky-900 border-sky-200 text-[10px] font-bold transition-colors">' + escapeHtml(contactHelpers.linkedinLabel) + ' &rarr;</a>'
+                + '</div>';
 
             const affEmailsHtml = affiliatedEmails.length
                 ? '<div id="res-affiliated-emails" class="p-2.5 rounded-xl bg-amber-50/80 border border-amber-200 space-y-1.5 min-w-0">'
@@ -1906,7 +1936,7 @@
                 + urlInlineBar
                 + '<p class="text-slate-700 leading-relaxed break-words">' + escapeHtml(selected.company_summary) + '</p>'
                 + '<div class="grid sm:grid-cols-2 gap-2.5 bg-slate-50 border border-slate-200 rounded-xl p-3">'
-                + '<div class="min-w-0"><span class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Email Domain Utama (Klik untuk Pilih)</span><div id="res-primary-emails" class="flex flex-wrap gap-1">' + emailsHtml + '</div></div>'
+                + '<div class="min-w-0"><span class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Email Domain Utama (Klik untuk Pilih)</span><div id="res-primary-emails" class="flex flex-wrap gap-1">' + emailsHtml + '</div>' + contactHelpersHtml + '</div>'
                 + '<div class="min-w-0"><span class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Telepon / Lokasi (Klik untuk Pilih)</span><div class="flex flex-wrap gap-1 mb-1">' + phonesHtml + '</div><span class="text-[11px] text-slate-600 break-words">' + escapeHtml(locHtml) + '</span></div>'
                 + '</div>'
                 + affEmailsHtml
@@ -2582,6 +2612,16 @@
             document.getElementById('ai-lead-email-subject').value = d.email_subject || '';
             document.getElementById('ai-lead-email-body').value = d.email_body || '';
             document.getElementById('ai-lead-wa-draft').value = d.wa_draft || '';
+            const helperBox = document.getElementById('ai-lead-contact-helpers');
+            if (helperBox && lead) {
+                const noteUrlMatch = String(lead.notes || '').match(/https?:\/\/[^\s\)\]]+/i);
+                const leadWeb = noteUrlMatch ? noteUrlMatch[0].replace(/[.,;:\)\]]+$/, '') : '';
+                const lh = buildContactSearchLinks(lead.company_name || '', leadWeb);
+                helperBox.innerHTML = '<span class="text-[10px] font-bold text-slate-500">Bantu cari kontak:</span>'
+                    + '<a href="' + escapeHtml(lh.emailUrl) + '" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg border bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300 text-[10px] font-bold">' + escapeHtml(lh.emailLabel) + ' &rarr;</a>'
+                    + '<a href="' + escapeHtml(lh.linkedinUrl) + '" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg border bg-sky-50 hover:bg-sky-100 text-sky-900 border-sky-200 text-[10px] font-bold">' + escapeHtml(lh.linkedinLabel) + ' &rarr;</a>';
+                helperBox.classList.remove('hidden');
+            }
             syncAiModalContactState();
             trackEvent('tkt_mkt_ai_draft', 'leads');
             openModal('modal-lead-ai');
