@@ -694,7 +694,8 @@ $esc = function ($val) {
                                 </div>
                             </div>
                             <div class="pt-2 border-t border-slate-100 space-y-2.5">
-                                <span class="block text-[11px] font-extrabold uppercase text-slate-800">Auto-Pencari Website Resmi (Search API) &amp; Cron Pengingat</span>
+                                <span class="block text-[11px] font-extrabold uppercase text-slate-800">Auto-Pencari Website Resmi (Search API) &amp; Auto-Scheduler Pengingat</span>
+                                <div id="auto-scheduler-status" class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900">Auto-Scheduler Bawaan Portal Aktif (Tanpa cPanel): memproses antrean Outbox &amp; pengingat 08:30 WIB di latar belakang saat portal dibuka atau standby.</div>
                                 <div class="grid sm:grid-cols-2 gap-3">
                                     <div>
                                         <label for="int-tavily-key" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Tavily API Key (1.000/bln Gratis Tanpa CC)</label>
@@ -706,9 +707,9 @@ $esc = function ($val) {
                                     </div>
                                 </div>
                                 <div>
-                                    <label for="int-cron-secret" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Cron HTTP Secret (Opsional)</label>
-                                    <input id="int-cron-secret" type="password" readonly data-no-autofill="1" autocomplete="new-password" placeholder="Kosongkan jika pakai cPanel PHP CLI cron.php" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                                    <p class="text-[10px] text-slate-500 mt-1">Command cPanel Cron (tiap 15 menit / 08:30 WIB): <code>php -q ~/public_html/marketing/cron.php --task=all</code></p>
+                                    <label for="int-cron-secret" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Cron HTTP Secret (Opsional &mdash; Khusus Server/cPanel)</label>
+                                    <input id="int-cron-secret" type="password" readonly data-no-autofill="1" autocomplete="new-password" placeholder="Opsional (Portal sudah punya Auto-Scheduler Bawaan)" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                    <p class="text-[10px] text-slate-500 mt-1">Tanpa akses cPanel pun antrean Outbox &amp; pengingat &ge; 08:30 WIB berjalan otomatis di latar belakang portal. Untuk eksekusi 24/7 walau seluruh browser tutup, aktifkan trigger harian di Google Apps Script (<code>dailyFollowUpReminder0830</code> di <code>Code.gs</code>) atau minta pemegang cPanel memasang <code>php -q ~/public_html/marketing/cron.php --task=all</code>.</p>
                                 </div>
                             </div>
                             <div class="flex flex-wrap gap-2">
@@ -1736,6 +1737,6 @@ $esc = function ($val) {
     <!-- Toast Notification -->
     <div id="toast-container" class="hidden fixed bottom-5 right-5 z-[60] bg-[#090d16] text-white border border-red-500/60 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold no-print"></div>
 
-    <script src="./assets/app.js?v=20261211" defer></script>
+    <script src="./assets/app.js?v=20261211b" defer></script>
 </body>
 </html>

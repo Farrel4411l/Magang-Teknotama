@@ -9,9 +9,9 @@ Portal internal manajemen prospek B2B, pelacakan site lapangan, dokumentasi BAST
 
 ---
 
-## Ringkasan Fitur & Arsitektur (Rilis `v7.0` — 11 Des 2026)
+## Ringkasan Fitur & Arsitektur (Rilis `v7.0.1` — 11 Des 2026)
 
-- **Stack:** HTML5, Tailwind CSS CDN, Vanilla JS ES6+, **PHP 8.3 (`ea-php83`)**, JSON Atomic Storage + Enkripsi `AES-256-GCM` + Protected File Storage (`.htaccess` `403`), pure-PHP SMTP client (`includes/smtp_mailer.php`), cPanel Cron Worker (`cron.php`), serta Google Apps Script opsional (`gas/Code.gs`).
+- **Stack:** HTML5, Tailwind CSS CDN, Vanilla JS ES6+, **PHP 8.3 (`ea-php83`)**, JSON Atomic Storage + Enkripsi `AES-256-GCM` + Protected File Storage (`.htaccess` `403`), pure-PHP SMTP client (`includes/smtp_mailer.php`), **Auto-Scheduler Bawaan LiteSpeed Non-Blocking (Zero-cPanel)** + heartbeat `auto_tick`, opsional CLI Cron Worker (`cron.php`), serta Google Apps Script (`gas/Code.gs` untuk pengingat harian `08:30 WIB` via Sheet tanpa menyentuh WebShield).
 - **Lonceng Pengingat & Tugas Hari Ini (Header Atas di Semua Halaman):**
   - Badge aktif jumlah prospek jatuh tempo follow-up / BAST belum lengkap + **Panel Fokus Tugas Hari Ini** (`Tugas Saya` / `Semua Tim`), notifikasi browser opsional, serta **1-klik `Buka WA`** (auto-log timeline & status), **`AI & Email`**, dan **`Tunda +2 Hr`** tanpa perlu scroll papan Kanban.
 - **5 Menu Utama (Fokus Harian Tim Marketing & CEO):**
@@ -24,7 +24,7 @@ Portal internal manajemen prospek B2B, pelacakan site lapangan, dokumentasi BAST
      - **CEO / Direksi & Admin IT:** Manajemen Anggota Tim (`Marketing`, `Ketua Marketing`, `CEO / Direksi`, reset password acak, atur email pemulihan, aktif/nonaktif, hapus). CEO tidak dapat mengubah/menghapus akun `Admin IT`.
      - **Admin IT Saja:** Profil Bisnis & Konteks AI, Integrasi Telegram/Google Drive/Google Sheets/Tavily/Serper/Cron Secret, Tes Pengingat Harian, & System Logs (+ Ekspor Logs CSV).
 - **Grup Lipat `Alat Bantu (Opsional)`** *(tertutup secara default agar antarmuka tetap ringkas)*:
-  - **Outbox & Antrean Email:** Antrean email terpadu dari *Pipeline & Site* maupun *Cari Target Klien* lengkap dengan **Zero-Waste AI Cache**, penjadwalan bertahap via `cron.php`, serta tombol **`Proses Antrean`** dalam batas kuota harian.
+  - **Outbox & Antrean Email:** Antrean email terpadu dari *Pipeline & Site* maupun *Cari Target Klien* lengkap dengan **Zero-Waste AI Cache**, pemrosesan otomatis via Auto-Scheduler bawaan (atau `cron.php` opsional), serta tombol **`Proses Antrean`** dalam batas kuota harian.
   - **Master Harga & Estimasi:** Tabel harga internal (edit khusus `Ketua Marketing`, `CEO / Direksi`, & `Admin IT`; `Marketing` mode baca) + Kalkulator Rentang Estimasi Cepat untuk semua peran.
   - **Draf Studi Kasus AI:** Generator artikel studi kasus SEO & outline proposal dari catatan proyek selesai.
   - **Analisa Funnel:** Rasio konversi prospek antar tahap & **AI Funnel Coach**.

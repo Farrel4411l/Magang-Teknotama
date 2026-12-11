@@ -150,7 +150,7 @@ function dailyFollowUpReminder0830() {
     for (var i = 1; i < data.length; i++) {
       var status = String(data[i][idxStatus] || '');
       var follow = String(data[i][idxFollow] || '');
-      var isClosed = (status === 'Won' || status === 'Lost' || status === 'Dokumentasi & Selesai' || status === 'Stuck / Lost');
+      var isClosed = (status === 'Won' || status === 'Won / Instalasi' || status === 'Lost' || status === 'Dokumentasi & Selesai' || status === 'Stuck / Lost');
       if (!isClosed && (!follow || follow <= todayStr)) {
         dueList.push('- ' + data[i][idxCompany] + ' [' + status + '] (Target: ' + (follow || 'Hari ini') + ')');
       }

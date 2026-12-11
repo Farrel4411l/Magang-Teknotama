@@ -31,6 +31,8 @@
         users: [],
         quota: { sent_count: 0, daily_limit: 25, remaining: 25 },
         integrations: {},
+        autoScheduler: null,
+        autoTickStarted: false,
         activeView: 'overview',
         selectedCaseId: '',
         selectedResearchId: '',
@@ -1568,8 +1570,9 @@
         const cronEl = document.getElementById('int-cron-secret');
         if (cronEl) {
             cronEl.value = '';
-            cronEl.placeholder = intInfo.cron_configured ? 'Sudah tersimpan (kosongkan jika tetap)' : 'Kosongkan jika pakai cPanel PHP CLI cron.php';
+            cronEl.placeholder = intInfo.cron_configured ? 'Sudah tersimpan (kosongkan jika tetap)' : 'Opsional (Portal sudah punya Auto-Scheduler Bawaan)';
         }
+        renderAutoSchedulerStatus();
 
         const uProf = state.user || {};
         const secEmailEl = document.getElementById('sec-email');
@@ -1971,7 +1974,9 @@
         state.users = data.users || [];
         state.quota = data.quota || state.quota;
         state.integrations = data.integrations || {};
+        state.autoScheduler = data.auto_scheduler || null;
         renderAll();
+        startAutoSchedulerHeartbeat();
 
         if (!state.initialReminderNotified) {
             state.initialReminderNotified = true;
@@ -3471,6 +3476,43 @@
                 showToast(err.message, true);
             }
         });
+    }
+
+    function renderAutoSchedulerStatus() {
+        const autoEl = document.getElementById('auto-scheduler-status');
+        if (!autoEl) { return; }
+        const sched = state.autoScheduler || {};
+        const lastRun = sched.last_run_at ? ('Terakhir jalan: ' + escapeHtml(sched.last_run_at) + (sched.last_summary ? ' (' + escapeHtml(sched.last_summary) + ')' : '')) : 'Menunggu antrean / jadwal 08:30 WIB pertama';
+        const queued = Number(sched.pending_scheduled_count || 0);
+        autoEl.innerHTML = '<strong>Auto-Scheduler Bawaan Aktif (Tanpa cPanel):</strong> berjalan otomatis di latar belakang saat portal dibuka atau standby.'
+            + '<span class="block text-[10px] text-emerald-800 mt-0.5">' + lastRun + ' &bull; Antrean Outbox terjadwal: <strong>' + queued + '</strong></span>';
+    }
+
+    async function runBackgroundAutoTick() {
+        if (!state.csrfToken) { return; }
+        try {
+            const res = await apiPost('auto_tick', {});
+            if (res && res.auto_scheduler) {
+                state.autoScheduler = res.auto_scheduler;
+                renderAutoSchedulerStatus();
+            }
+            if (res && res.result && res.result.queue && Number(res.result.queue.processed || 0) > 0) {
+                await loadBootstrap();
+            }
+        } catch (_ignore) {}
+    }
+
+    function startAutoSchedulerHeartbeat() {
+        if (state.autoTickStarted) { return; }
+        state.autoTickStarted = true;
+        if (state.autoScheduler && (state.autoScheduler.queue_due_now || state.autoScheduler.reminder_due_now)) {
+            setTimeout(function () {
+                runBackgroundAutoTick();
+            }, 3500);
+        }
+        setInterval(function () {
+            runBackgroundAutoTick();
+        }, 300000);
     }
 
     document.addEventListener('DOMContentLoaded', async function () {

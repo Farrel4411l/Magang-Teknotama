@@ -513,3 +513,182 @@ function tkt_mkt_dispatch_error_alert($config, $logEntry)
         tkt_mkt_send_telegram($config, $text);
     }
 }
+
+function tkt_mkt_auto_cron_state_path()
+{
+    $dir = dirname(__DIR__) . '/data';
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0755, true);
+    }
+    return $dir . '/auto_cron_state.json';
+}
+
+function tkt_mkt_read_auto_cron_state()
+{
+    $path = tkt_mkt_auto_cron_state_path();
+    if (is_file($path) && is_readable($path)) {
+        $raw = @file_get_contents($path);
+        $decoded = json_decode((string) $raw, true);
+        if (is_array($decoded)) {
+            return $decoded;
+        }
+    }
+    return array(
+        'last_run_at'       => '',
+        'last_run_ts'       => 0,
+        'last_queue_ts'     => 0,
+        'last_rem_check_ts' => 0,
+        'last_trigger'      => '',
+        'last_summary'      => '',
+    );
+}
+
+function tkt_mkt_write_auto_cron_state($state)
+{
+    $path = tkt_mkt_auto_cron_state_path();
+    $json = json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+    if ($json !== false) {
+        @file_put_contents($path, $json, LOCK_EX);
+    }
+}
+
+function tkt_mkt_count_scheduled_outbound()
+{
+    $outbound = tkt_mkt_read_json('outbound', array());
+    $totalScheduled = 0;
+    $dueNow = 0;
+    if (!is_array($outbound) || empty($outbound)) {
+        return array('scheduled_total' => 0, 'due_now' => 0);
+    }
+    $nowTs = time();
+    foreach ($outbound as $item) {
+        if (!is_array($item) || !isset($item['approval_status']) || $item['approval_status'] !== 'Scheduled') {
+            continue;
+        }
+        $totalScheduled++;
+        $schedAt = isset($item['scheduled_at']) ? trim((string) $item['scheduled_at']) : '';
+        if ($schedAt === '' || strtotime($schedAt) === false || strtotime($schedAt) <= $nowTs) {
+            $dueNow++;
+        }
+    }
+    return array('scheduled_total' => $totalScheduled, 'due_now' => $dueNow);
+}
+
+function tkt_mkt_read_auto_scheduler_status($config)
+{
+    $state = tkt_mkt_read_auto_cron_state();
+    $counts = tkt_mkt_count_scheduled_outbound();
+    $quota = tkt_mkt_get_outbound_quota($config);
+    $markerFile = dirname(__DIR__) . '/data/last_reminder_date.txt';
+    $lastRemDate = (is_file($markerFile) && is_readable($markerFile)) ? trim((string) @file_get_contents($markerFile)) : '';
+    $today = date('Y-m-d');
+    $hourMin = (int) date('Hi');
+
+    return array(
+        'enabled'                 => true,
+        'mode'                    => 'Auto-Scheduler Bawaan Portal (Zero-cPanel)',
+        'litespeed_async'         => function_exists('litespeed_finish_request') || function_exists('fastcgi_finish_request'),
+        'last_run_at'             => isset($state['last_run_at']) ? (string) $state['last_run_at'] : '',
+        'last_trigger'            => isset($state['last_trigger']) ? (string) $state['last_trigger'] : '',
+        'last_summary'            => isset($state['last_summary']) ? (string) $state['last_summary'] : '',
+        'last_reminder_date'      => $lastRemDate,
+        'pending_scheduled_count' => (int) $counts['scheduled_total'],
+        'queue_due_now'           => ($counts['due_now'] > 0 && $quota['remaining'] > 0),
+        'reminder_due_now'        => ($hourMin >= 830 && $lastRemDate !== $today),
+    );
+}
+
+function tkt_mkt_maybe_run_auto_tasks($config, $business, $triggeredBy = 'auto_portal', $cooldownSeconds = 180)
+{
+    $now = time();
+    $today = date('Y-m-d');
+    $hourMin = (int) date('Hi');
+    $state = tkt_mkt_read_auto_cron_state();
+    $markerFile = dirname(__DIR__) . '/data/last_reminder_date.txt';
+    $lastRemDate = (is_file($markerFile) && is_readable($markerFile)) ? trim((string) @file_get_contents($markerFile)) : '';
+
+    $counts = tkt_mkt_count_scheduled_outbound();
+    $lastQueueTs = isset($state['last_queue_ts']) ? (int) $state['last_queue_ts'] : 0;
+    $lastRemCheckTs = isset($state['last_rem_check_ts']) ? (int) $state['last_rem_check_ts'] : 0;
+
+    $needQueue = ($counts['due_now'] > 0 && ($now - $lastQueueTs >= (int) $cooldownSeconds));
+    if ($needQueue) {
+        $quota = tkt_mkt_get_outbound_quota($config);
+        if ($quota['remaining'] <= 0) {
+            $needQueue = false;
+        }
+    }
+    $needReminders = ($hourMin >= 830 && $lastRemDate !== $today && ($now - $lastRemCheckTs >= 900));
+
+    if (!$needQueue && !$needReminders) {
+        return array('ok' => true, 'ran' => false, 'reason' => 'up_to_date');
+    }
+
+    $lockFile = dirname(__DIR__) . '/data/auto_cron.lock';
+    $fp = @fopen($lockFile, 'c+');
+    if (!$fp || !@flock($fp, LOCK_EX | LOCK_NB)) {
+        if ($fp) {
+            @fclose($fp);
+        }
+        return array('ok' => true, 'ran' => false, 'reason' => 'locked');
+    }
+
+    $queueRes = null;
+    $remRes = null;
+    $summaryParts = array();
+
+    try {
+        // Re-check inside lock to avoid double execution on concurrent visits
+        $state = tkt_mkt_read_auto_cron_state();
+        $lastRemDate = (is_file($markerFile) && is_readable($markerFile)) ? trim((string) @file_get_contents($markerFile)) : '';
+        $lastQueueTs = isset($state['last_queue_ts']) ? (int) $state['last_queue_ts'] : 0;
+        $lastRemCheckTs = isset($state['last_rem_check_ts']) ? (int) $state['last_rem_check_ts'] : 0;
+        $now = time();
+
+        $counts = tkt_mkt_count_scheduled_outbound();
+        $doQueue = ($counts['due_now'] > 0 && ($now - $lastQueueTs >= (int) $cooldownSeconds));
+        if ($doQueue) {
+            $quotaCheck = tkt_mkt_get_outbound_quota($config);
+            if ($quotaCheck['remaining'] <= 0) {
+                $doQueue = false;
+            }
+        }
+        $doRem = ($hourMin >= 830 && $lastRemDate !== $today && ($now - $lastRemCheckTs >= 900));
+
+        if (!$doQueue && !$doRem) {
+            return array('ok' => true, 'ran' => false, 'reason' => 'up_to_date');
+        }
+
+        if ($doQueue) {
+            $queueRes = tkt_mkt_process_outbound_queue($config, $business, $triggeredBy, 5);
+            $state['last_queue_ts'] = time();
+            $summaryParts[] = 'Outbox: ' . (int) $queueRes['sent'] . '/' . (int) $queueRes['processed'] . ' terkirim';
+        }
+        if ($doRem) {
+            $remRes = tkt_mkt_dispatch_daily_reminders($config, $business, $triggeredBy, false);
+            $state['last_rem_check_ts'] = time();
+            if (!empty($remRes['skipped'])) {
+                $summaryParts[] = 'Reminder: sudah terkirim hari ini';
+            } else {
+                $summaryParts[] = 'Reminder: ' . (int) (isset($remRes['due_count']) ? $remRes['due_count'] : 0) . ' item, ' . (int) (isset($remRes['emails_sent']) ? $remRes['emails_sent'] : 0) . ' email';
+            }
+        }
+
+        $state['last_run_ts'] = time();
+        $state['last_run_at'] = date('Y-m-d H:i:s');
+        $state['last_trigger'] = tkt_mkt_clean_text($triggeredBy, 40);
+        $state['last_summary'] = implode(' | ', $summaryParts);
+        tkt_mkt_write_auto_cron_state($state);
+
+        return array(
+            'ok'        => true,
+            'ran'       => true,
+            'queue'     => $queueRes,
+            'reminders' => $remRes,
+            'summary'   => $state['last_summary'],
+        );
+    } finally {
+        @flock($fp, LOCK_UN);
+        @fclose($fp);
+    }
+}

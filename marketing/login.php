@@ -404,3 +404,12 @@ $esc = function ($val) {
     </script>
 </body>
 </html>
+<?php
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && $setupStatus === 'ready' && function_exists('tkt_mkt_maybe_run_auto_tasks')) {
+    if (tkt_mkt_finish_http_request()) {
+        @ignore_user_abort(true);
+        @set_time_limit(20);
+        $bizAuto = isset($business) ? $business : tkt_mkt_get_business_profile();
+        tkt_mkt_maybe_run_auto_tasks($config, $bizAuto, 'auto_login_visit', 180);
+    }
+}

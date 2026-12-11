@@ -146,7 +146,7 @@ if ($action === 'bootstrap' && $_SERVER['REQUEST_METHOD'] === 'GET') {
     $funnelTraffic = tkt_mkt_read_json('funnel_traffic', array('web_visits' => 0, 'boq_calculator_uses' => 0, 'period_label' => 'Bulan Berjalan'));
     $funnelStats = tkt_mkt_compute_funnel_stats($leads, $outbound, $researchAccounts, $marketSignals, $funnelTraffic);
 
-    tkt_mkt_send_json(array(
+    $bootstrapPayload = array(
         'ok'                => true,
         'user'              => $userOut,
         'permissions'       => array(
@@ -191,7 +191,17 @@ if ($action === 'bootstrap' && $_SERVER['REQUEST_METHOD'] === 'GET') {
             'email_reply_to'        => $isAdminOnly ? (string) $config['email_reply_to'] : '',
             'alert_email_to'        => $isAdminOnly ? (string) $config['alert_email_to'] : '',
         ),
-    ), 200);
+        'auto_scheduler'    => tkt_mkt_read_auto_scheduler_status($config),
+    );
+    $bootstrapJson = json_encode($bootstrapPayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    http_response_code(200);
+    echo $bootstrapJson !== false ? $bootstrapJson : '{"ok":true}';
+    if (tkt_mkt_finish_http_request()) {
+        @ignore_user_abort(true);
+        @set_time_limit(20);
+        tkt_mkt_maybe_run_auto_tasks($config, $business, 'auto_bootstrap', 180);
+    }
+    exit;
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -1663,6 +1673,15 @@ if ($action === 'reminders_test_dispatch') {
     tkt_mkt_require_supervisor_role($user);
     $res = tkt_mkt_dispatch_daily_reminders($config, $business, $user['username'], true);
     tkt_mkt_send_json($res, 200);
+}
+
+if ($action === 'auto_tick') {
+    $res = tkt_mkt_maybe_run_auto_tasks($config, $business, 'auto_heartbeat_' . $user['username'], 180);
+    tkt_mkt_send_json(array(
+        'ok'             => true,
+        'result'         => $res,
+        'auto_scheduler' => tkt_mkt_read_auto_scheduler_status($config),
+    ), 200);
 }
 
 if ($action === 'test_telegram') {

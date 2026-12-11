@@ -290,3 +290,15 @@ Bagian ini mendokumentasikan **thought process** di balik setiap keputusan besar
 4. **Outbox Terpadu, Cron Worker & Lonceng Pengingat Anti-Lupa (`cron.php`, `index.php`, `assets/app.js`):**
    - `#modal-lead-ai` terhubung langsung ke **`Outbox & Antrean Email`** via tombol **`Jadwalkan Outbox`** (`lead_queue_outbound`), ditambah `outbound_process_queue` & skrip `cron.php` (dibatasi CLI atau `cron_secret` HTTP `403` bila tidak sah) untuk pengiriman terjadwal bertahap dan pengingat harian pagi (`tkt_mkt_dispatch_daily_reminders`).
    - Header portal dilengkapi **Lonceng Notifikasi (`#header-reminder-btn`) + Modal Tugas Follow-Up & BAST (`#modal-reminders`)** dengan filter `Tugas Saya` / `Semua Tim`, notif browser opsional, serta aksi 1-klik **`Buka WA`** (auto-log timeline & status via `lead_log_wa_outreach`), **`AI & Email`**, **`Tunda +2 Hr`** (`lead_snooze_followup`), dan **`Detail`** tanpa perlu scroll Kanban.
+
+### 6.5 Pembaruan `v7.0.1` — Auto-Scheduler Bawaan Portal (Zero-cPanel & Kebal WebShield, 11 Des 2026)
+- **Temuan Infrastruktur & Kendala User:**
+  1. Developer/PIC tidak memiliki akses panel cPanel (hanya akses **FTP** ke `/public_html/`), sehingga tidak dapat memasang cron job CLI (`cron.php --task=all`).
+  2. Uji HTTP langsung ke `https://teknotama.com/marketing/cron.php` dari bot eksternal (`User-Agent: Google-Apps-Script` dan `curl/8.5.0`) terbukti ditahan firewall hosting **WebShield (`wsidchk`, `HTTP 200 text/html` challenge)** — sehingga layanan cron gratis eksternal (`cron-job.org`, GitHub Actions, maupun `UrlFetchApp` GAS ke `cron.php`) tidak dapat menembus WebShield tanpa menyalahi kebijakan anti-spoofing.
+- **Solusi Arsitektur (100% Via FTP & Kebal WebShield):**
+  1. **Built-In Non-Blocking LiteSpeed Auto-Scheduler (`includes/bootstrap.php`, `includes/mailer_notifier.php`, `api.php`, `login.php`, `assets/app.js?v=20261211b`):**
+     - Mengunci zona waktu `Asia/Jakarta` di `bootstrap.php` agar jendela pengingat pagi (`>= 08:30 WIB`) akurat di semua server hosting.
+     - Memakai `tkt_mkt_finish_http_request()` (`session_write_close()` + `litespeed_finish_request()` / `fastcgi_finish_request()`) pada `api.php?action=bootstrap` dan `login.php` GET untuk mengakhiri koneksi browser lebih dulu (`0 ms` lag UI) lalu menjalankan `tkt_mkt_maybe_run_auto_tasks()` di latar belakang.
+     - Dijaga lock non-blocking (`data/auto_cron.lock` via `flock LOCK_EX|LOCK_NB`) + state cooldown (`data/auto_cron_state.json`, jeda Outbox 180s & cek reminder 900s), ditambah heartbeat diam-diam `POST ?action=auto_tick` tiap 5 menit ketika tab dashboard terbuka.
+  2. **Cadangan Pagi `08:30 WIB` 24/7 via Google Apps Script (`gas/Code.gs`):**
+     - Fungsi `dailyFollowUpReminder0830()` berjalan langsung di server Google membaca tab `Leads_Pipeline` hasil **Sync Sheets** (tanpa memanggil URL `teknotama.com` yang ber-WebShield) untuk mengirim ringkasan Email + Telegram. Status tertutup diperluas agar `Won / Instalasi` ikut terkecuali dari pengingat prospek aktif.

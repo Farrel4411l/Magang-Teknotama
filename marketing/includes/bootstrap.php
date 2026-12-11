@@ -10,6 +10,9 @@ if (!defined('TEKNOTAMA_MARKETING_INTERNAL')) {
 
 error_reporting(0);
 @ini_set('display_errors', '0');
+if (function_exists('date_default_timezone_set')) {
+    @date_default_timezone_set('Asia/Jakarta');
+}
 
 function tkt_mkt_is_https()
 {
@@ -54,6 +57,26 @@ function tkt_mkt_send_json($data, $statusCode)
     http_response_code((int) $statusCode);
     echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
+}
+
+function tkt_mkt_finish_http_request()
+{
+    if (function_exists('session_status') && session_status() === PHP_SESSION_ACTIVE) {
+        @session_write_close();
+    }
+    while (@ob_get_level() > 0) {
+        @ob_end_flush();
+    }
+    @flush();
+    if (function_exists('litespeed_finish_request')) {
+        @litespeed_finish_request();
+        return true;
+    }
+    if (function_exists('fastcgi_finish_request')) {
+        @fastcgi_finish_request();
+        return true;
+    }
+    return false;
 }
 
 function tkt_mkt_get_client_ip()
