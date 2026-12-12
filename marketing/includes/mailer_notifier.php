@@ -574,6 +574,24 @@ function tkt_mkt_count_scheduled_outbound()
     return array('scheduled_total' => $totalScheduled, 'due_now' => $dueNow);
 }
 
+function tkt_mkt_has_active_rss_feeds()
+{
+    $rssFile = tkt_mkt_data_path('rss_feeds');
+    if (!is_file($rssFile)) {
+        return false;
+    }
+    $feeds = tkt_mkt_read_json('rss_feeds', array());
+    if (!is_array($feeds)) {
+        return false;
+    }
+    foreach ($feeds as $f) {
+        if (is_array($f) && !empty($f['active']) && !empty($f['feed_url'])) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function tkt_mkt_read_auto_scheduler_status($config)
 {
     $state = tkt_mkt_read_auto_cron_state();
@@ -581,6 +599,9 @@ function tkt_mkt_read_auto_scheduler_status($config)
     $quota = tkt_mkt_get_outbound_quota($config);
     $markerFile = dirname(__DIR__) . '/data/last_reminder_date.txt';
     $lastRemDate = (is_file($markerFile) && is_readable($markerFile)) ? trim((string) @file_get_contents($markerFile)) : '';
+    $rssMarkerFile = dirname(__DIR__) . '/data/last_rss_refresh_date.txt';
+    $lastRssDate = (is_file($rssMarkerFile) && is_readable($rssMarkerFile)) ? trim((string) @file_get_contents($rssMarkerFile)) : '';
+    $hasActiveRss = tkt_mkt_has_active_rss_feeds();
     $today = date('Y-m-d');
     $hourMin = (int) date('Hi');
 
@@ -592,9 +613,11 @@ function tkt_mkt_read_auto_scheduler_status($config)
         'last_trigger'            => isset($state['last_trigger']) ? (string) $state['last_trigger'] : '',
         'last_summary'            => isset($state['last_summary']) ? (string) $state['last_summary'] : '',
         'last_reminder_date'      => $lastRemDate,
+        'last_rss_refresh_date'   => $lastRssDate,
         'pending_scheduled_count' => (int) $counts['scheduled_total'],
         'queue_due_now'           => ($counts['due_now'] > 0 && $quota['remaining'] > 0),
         'reminder_due_now'        => ($hourMin >= 830 && $lastRemDate !== $today),
+        'rss_refresh_due_now'     => ($hourMin >= 700 && $lastRssDate !== $today && $hasActiveRss),
     );
 }
 
@@ -606,10 +629,13 @@ function tkt_mkt_maybe_run_auto_tasks($config, $business, $triggeredBy = 'auto_p
     $state = tkt_mkt_read_auto_cron_state();
     $markerFile = dirname(__DIR__) . '/data/last_reminder_date.txt';
     $lastRemDate = (is_file($markerFile) && is_readable($markerFile)) ? trim((string) @file_get_contents($markerFile)) : '';
+    $rssMarkerFile = dirname(__DIR__) . '/data/last_rss_refresh_date.txt';
+    $lastRssDate = (is_file($rssMarkerFile) && is_readable($rssMarkerFile)) ? trim((string) @file_get_contents($rssMarkerFile)) : '';
 
     $counts = tkt_mkt_count_scheduled_outbound();
     $lastQueueTs = isset($state['last_queue_ts']) ? (int) $state['last_queue_ts'] : 0;
     $lastRemCheckTs = isset($state['last_rem_check_ts']) ? (int) $state['last_rem_check_ts'] : 0;
+    $lastRssCheckTs = isset($state['last_rss_check_ts']) ? (int) $state['last_rss_check_ts'] : 0;
 
     $needQueue = ($counts['due_now'] > 0 && ($now - $lastQueueTs >= (int) $cooldownSeconds));
     if ($needQueue) {
@@ -619,8 +645,9 @@ function tkt_mkt_maybe_run_auto_tasks($config, $business, $triggeredBy = 'auto_p
         }
     }
     $needReminders = ($hourMin >= 830 && $lastRemDate !== $today && ($now - $lastRemCheckTs >= 900));
+    $needRss = ($hourMin >= 700 && $lastRssDate !== $today && ($now - $lastRssCheckTs >= 1800) && function_exists('tkt_mkt_execute_rss_scan') && tkt_mkt_has_active_rss_feeds());
 
-    if (!$needQueue && !$needReminders) {
+    if (!$needQueue && !$needReminders && !$needRss) {
         return array('ok' => true, 'ran' => false, 'reason' => 'up_to_date');
     }
 
@@ -635,14 +662,17 @@ function tkt_mkt_maybe_run_auto_tasks($config, $business, $triggeredBy = 'auto_p
 
     $queueRes = null;
     $remRes = null;
+    $rssRes = null;
     $summaryParts = array();
 
     try {
         // Re-check inside lock to avoid double execution on concurrent visits
         $state = tkt_mkt_read_auto_cron_state();
         $lastRemDate = (is_file($markerFile) && is_readable($markerFile)) ? trim((string) @file_get_contents($markerFile)) : '';
+        $lastRssDate = (is_file($rssMarkerFile) && is_readable($rssMarkerFile)) ? trim((string) @file_get_contents($rssMarkerFile)) : '';
         $lastQueueTs = isset($state['last_queue_ts']) ? (int) $state['last_queue_ts'] : 0;
         $lastRemCheckTs = isset($state['last_rem_check_ts']) ? (int) $state['last_rem_check_ts'] : 0;
+        $lastRssCheckTs = isset($state['last_rss_check_ts']) ? (int) $state['last_rss_check_ts'] : 0;
         $now = time();
 
         $counts = tkt_mkt_count_scheduled_outbound();
@@ -654,8 +684,9 @@ function tkt_mkt_maybe_run_auto_tasks($config, $business, $triggeredBy = 'auto_p
             }
         }
         $doRem = ($hourMin >= 830 && $lastRemDate !== $today && ($now - $lastRemCheckTs >= 900));
+        $doRss = ($hourMin >= 700 && $lastRssDate !== $today && ($now - $lastRssCheckTs >= 1800) && function_exists('tkt_mkt_execute_rss_scan') && tkt_mkt_has_active_rss_feeds());
 
-        if (!$doQueue && !$doRem) {
+        if (!$doQueue && !$doRem && !$doRss) {
             return array('ok' => true, 'ran' => false, 'reason' => 'up_to_date');
         }
 
@@ -673,6 +704,13 @@ function tkt_mkt_maybe_run_auto_tasks($config, $business, $triggeredBy = 'auto_p
                 $summaryParts[] = 'Reminder: ' . (int) (isset($remRes['due_count']) ? $remRes['due_count'] : 0) . ' item, ' . (int) (isset($remRes['emails_sent']) ? $remRes['emails_sent'] : 0) . ' email';
             }
         }
+        if ($doRss) {
+            // Opsi A (Non-Intrusive): HANYA segarkan daftar berita sinyal pasar, JANGAN pernah menambah otomatis ke Meja Kerja Calon Klien
+            $rssRes = tkt_mkt_execute_rss_scan($config, $business, $triggeredBy, false);
+            $state['last_rss_check_ts'] = time();
+            $summaryParts[] = 'Radar Berita: ' . (int) $rssRes['new_count'] . ' sinyal baru (' . (int) $rssRes['feeds_scanned'] . ' sumber)';
+            tkt_mkt_log('rss', 'INFO', 'Auto-refresh Radar Berita harian (Opsi A): ' . (int) $rssRes['new_count'] . ' sinyal baru, Meja Kerja tidak diubah', $triggeredBy, $config);
+        }
 
         $state['last_run_ts'] = time();
         $state['last_run_at'] = date('Y-m-d H:i:s');
@@ -685,6 +723,7 @@ function tkt_mkt_maybe_run_auto_tasks($config, $business, $triggeredBy = 'auto_p
             'ran'       => true,
             'queue'     => $queueRes,
             'reminders' => $remRes,
+            'rss'       => $rssRes,
             'summary'   => $state['last_summary'],
         );
     } finally {

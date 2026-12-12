@@ -685,8 +685,13 @@ function tkt_mkt_is_blocked_discovery_domain($host)
         'tempo.co', 'liputan6.com', 'tribunnews.com', 'okezone.com', 'sindonews.com',
         'suara.com', 'kumparan.com', 'republika.co.id', 'cnnindonesia.com',
         'idx.co.id', 'jobstreet.co.id', 'jobstreet.com', 'glints.com', 'kalibrr.com',
-        'karir.com', 'indonetwork.co.id', 'yellowpages.co.id', 'scribd.com',
+        'karir.com', 'indeed.com', 'indonetwork.co.id', 'yellowpages.co.id', 'scribd.com',
         'slideshare.net', 'kemenkumham.go.id', 'oss.go.id',
+        'tokopedia.com', 'shopee.co.id', 'blibli.com', 'bukalapak.com', 'lazada.co.id',
+        'alibaba.com', 'idnfinancials.com', 'crunchbase.com', 'dnb.com', 'zoominfo.com',
+        'kompasiana.com', 'kaskus.co.id', 'quora.com', 'reddit.com', 'medium.com',
+        'katadata.co.id', 'bloombergtechnoz.com', 'merdeka.com', 'viva.co.id',
+        'inews.id', 'jpnn.com', 'idntimes.com', 'realestat.id',
     );
     foreach ($blocked as $bad) {
         if ($h === $bad || substr($h, -strlen('.' . $bad)) === '.' . $bad) {
@@ -1120,6 +1125,7 @@ function tkt_mkt_find_official_website($companyName, $config, $contextNotes = ''
             ),
             7
         );
+        tkt_mkt_consume_search_quota('tavily');
         if (!empty($tavRes['ok']) && !empty($tavRes['data']['results']) && is_array($tavRes['data']['results'])) {
             $mapped = array();
             foreach ($tavRes['data']['results'] as $r) {
@@ -1162,6 +1168,7 @@ function tkt_mkt_find_official_website($companyName, $config, $contextNotes = ''
             ),
             7
         );
+        tkt_mkt_consume_search_quota('serper');
         if (!empty($serpRes['ok']) && !empty($serpRes['data']['organic']) && is_array($serpRes['data']['organic'])) {
             $ranked = tkt_mkt_rank_search_candidates($serpRes['data']['organic'], $cleanCompany, 'serper');
             if (!empty($ranked)) {
@@ -1352,7 +1359,7 @@ function tkt_mkt_analyze_company_account($config, $business, $input, $crawlResul
 
 function tkt_mkt_default_signal_keywords()
 {
-    return 'kantor baru,pindah kantor,gudang baru,pabrik baru,resmikan pabrik,kawasan industri,data center,fit-out,renovasi kantor,ekspansi cabang,tender jaringan,server,cctv,cikarang,karawang,bekasi,tangerang,jakarta';
+    return 'kantor baru,pindah kantor,gudang baru,pabrik baru,resmikan pabrik,kawasan industri,data center,fit-out,renovasi kantor,ekspansi cabang,tender jaringan,pengadaan it,rumah sakit baru,klinik baru,hotel baru,kampus baru,server,cctv,cikarang,karawang,bekasi,tangerang,jakarta,pulogadung,surabaya';
 }
 
 function tkt_mkt_preset_b2b_feeds()
@@ -1360,25 +1367,82 @@ function tkt_mkt_preset_b2b_feeds()
     $kw = tkt_mkt_default_signal_keywords();
     return array(
         array(
+            'feed_id'      => 'RSS-PRESET-CIKARANG',
+            'label'        => 'Kawasan Industri Bekasi–Cikarang–Karawang',
+            'category'     => 'kawasan_industri',
+            'feed_url'     => 'https://news.google.com/rss/search?q=' . urlencode('("Jababeka" OR "MM2100" OR "Deltamas" OR "GIIC" OR "Suryacipta" OR "KIIC" OR "Cikarang" OR "Karawang") ("pabrik" OR "fasilitas" OR "gudang" OR "operasional") Indonesia') . '&hl=id&gl=ID&ceid=ID:id',
+            'keywords'     => $kw,
+            'last_scan_at' => '',
+            'active'       => true,
+        ),
+        array(
+            'feed_id'      => 'RSS-PRESET-JKT-TNG',
+            'label'        => 'Kawasan Industri Jakarta–Tangerang–Banten',
+            'category'     => 'kawasan_industri',
+            'feed_url'     => 'https://news.google.com/rss/search?q=' . urlencode('("JIEP" OR "Pulogadung" OR "KBN" OR "Marunda" OR "Jatake" OR "ModernCikande" OR "Tangerang") ("pabrik" OR "gudang" OR "kawasan industri")') . '&hl=id&gl=ID&ceid=ID:id',
+            'keywords'     => $kw,
+            'last_scan_at' => '',
+            'active'       => true,
+        ),
+        array(
             'feed_id'      => 'RSS-PRESET-PABRIK',
-            'label'        => 'Google News: Pabrik & Gudang Baru RI',
-            'feed_url'     => 'https://news.google.com/rss/search?q=' . urlencode('("pabrik baru" OR "gudang baru" OR "resmikan pabrik" OR "kawasan industri") PT OR Tbk Indonesia') . '&hl=id&gl=ID&ceid=ID:id',
+            'label'        => 'Ekspansi Pabrik & Fasilitas Manufaktur Baru RI',
+            'category'     => 'manufaktur_gudang',
+            'feed_url'     => 'https://news.google.com/rss/search?q=' . urlencode('("pabrik baru" OR "resmikan pabrik" OR "groundbreaking pabrik" OR "ekspansi pabrik") Indonesia') . '&hl=id&gl=ID&ceid=ID:id',
+            'keywords'     => $kw,
+            'last_scan_at' => '',
+            'active'       => true,
+        ),
+        array(
+            'feed_id'      => 'RSS-PRESET-LOGISTIK',
+            'label'        => 'Gudang Baru, Distribution Center & Cold Storage',
+            'category'     => 'manufaktur_gudang',
+            'feed_url'     => 'https://news.google.com/rss/search?q=' . urlencode('("gudang baru" OR "distribution center" OR "cold storage" OR "hub logistik") ("buka" OR "resmikan" OR "bangun" OR "operasikan") Indonesia') . '&hl=id&gl=ID&ceid=ID:id',
+            'keywords'     => $kw,
+            'last_scan_at' => '',
+            'active'       => true,
+        ),
+        array(
+            'feed_id'      => 'RSS-PRESET-DATACENTER',
+            'label'        => 'Data Center, Gedung Server & Cloud Indonesia',
+            'category'     => 'data_center',
+            'feed_url'     => 'https://news.google.com/rss/search?q=' . urlencode('("data center" OR "pusat data" OR "server") ("bangun" OR "resmikan" OR "ekspansi" OR "Cikarang" OR "Jakarta" OR "Batam")') . '&hl=id&gl=ID&ceid=ID:id',
+            'keywords'     => $kw,
+            'last_scan_at' => '',
+            'active'       => true,
+        ),
+        array(
+            'feed_id'      => 'RSS-PRESET-HEALTHCARE',
+            'label'        => 'Pembangunan & Cabang Baru Rumah Sakit / Klinik',
+            'category'     => 'rs_gedung',
+            'feed_url'     => 'https://news.google.com/rss/search?q=' . urlencode('("rumah sakit baru" OR "RS baru" OR "klinik baru" OR "groundbreaking rumah sakit") ("resmikan" OR "bangun" OR "buka") Indonesia') . '&hl=id&gl=ID&ceid=ID:id',
+            'keywords'     => $kw,
+            'last_scan_at' => '',
+            'active'       => true,
+        ),
+        array(
+            'feed_id'      => 'RSS-PRESET-HOTEL-EDU',
+            'label'        => 'Hotel, Kampus, Sekolah & Gedung Komersial Baru',
+            'category'     => 'rs_gedung',
+            'feed_url'     => 'https://news.google.com/rss/search?q=' . urlencode('("hotel baru" OR "kampus baru" OR "gedung perkantoran baru" OR "topping off") ("Jakarta" OR "Tangerang" OR "Bekasi" OR "Surabaya")') . '&hl=id&gl=ID&ceid=ID:id',
             'keywords'     => $kw,
             'last_scan_at' => '',
             'active'       => true,
         ),
         array(
             'feed_id'      => 'RSS-PRESET-KANTOR',
-            'label'        => 'Google News: Kantor Baru & Data Center Jabodetabek',
-            'feed_url'     => 'https://news.google.com/rss/search?q=' . urlencode('("pindah kantor" OR "kantor baru" OR "data center" OR "gedung baru") Jakarta OR Cikarang OR Karawang OR Tangerang') . '&hl=id&gl=ID&ceid=ID:id',
+            'label'        => 'Relokasi Kantor Pusat, Renovasi & Fit-Out Gedung',
+            'category'     => 'kantor_fitout',
+            'feed_url'     => 'https://news.google.com/rss/search?q=' . urlencode('("pindah kantor" OR "kantor baru" OR "kantor pusat baru" OR "relokasi kantor") ("Jakarta" OR "BSD" OR "Tangerang" OR "Bekasi")') . '&hl=id&gl=ID&ceid=ID:id',
             'keywords'     => $kw,
             'last_scan_at' => '',
             'active'       => true,
         ),
         array(
-            'feed_id'      => 'RSS-PRESET-ANTARA',
-            'label'        => 'ANTARA News: Ekonomi & Bisnis',
-            'feed_url'     => 'https://www.antaranews.com/rss/ekonomi-bisnis.xml',
+            'feed_id'      => 'RSS-PRESET-TENDER-IT',
+            'label'        => 'Tender, Pengadaan & Vendor Infrastruktur IT / CCTV',
+            'category'     => 'tender_it',
+            'feed_url'     => 'https://news.google.com/rss/search?q=' . urlencode('("pengadaan jaringan" OR "tender cctv" OR "infrastruktur it" OR "fiber optic") ("kantor" OR "kawasan" OR "gedung" OR "rumah sakit") Indonesia') . '&hl=id&gl=ID&ceid=ID:id',
             'keywords'     => $kw,
             'last_scan_at' => '',
             'active'       => true,
@@ -1386,6 +1450,7 @@ function tkt_mkt_preset_b2b_feeds()
         array(
             'feed_id'      => 'RSS-PRESET-KONTAN',
             'label'        => 'KONTAN: Berita Industri & Pabrik',
+            'category'     => 'manufaktur_gudang',
             'feed_url'     => 'https://industri.kontan.co.id/rss',
             'keywords'     => $kw,
             'last_scan_at' => '',
@@ -1394,28 +1459,685 @@ function tkt_mkt_preset_b2b_feeds()
     );
 }
 
+function tkt_mkt_is_non_company_subject($phrase)
+{
+    $low = strtolower(trim(preg_replace('/\s+/', ' ', (string) $phrase)));
+    if ($low === '' || strlen($low) < 4) {
+        return true;
+    }
+    $exactBlocked = array(
+        'pemerintah', 'kementerian', 'kemenperin', 'kemenkes', 'kominfo', 'komdigi',
+        'kemenkeu', 'kemenhub', 'kemenpupr', 'bappenas', 'bkpm', 'pemprov', 'pemkab',
+        'pemkot', 'presiden', 'wapres', 'menteri', 'menko', 'dpr', 'bpk', 'ojk', 'bps',
+        'bank indonesia', 'bi', 'bumn', 'danantara', 'bp bumn', 'polri', 'tni',
+        'ihsg', 'rupiah', 'ekonomi', 'ekonomi indonesia', 'indonesia', 'jakarta',
+        'cikarang', 'karawang', 'bekasi', 'tangerang', 'surabaya', 'bandung', 'batam',
+        'jawa barat', 'jawa tengah', 'jawa timur', 'banten', 'bali', 'data center',
+        'pusat data', 'kawasan industri', 'pabrik baru', 'gudang baru', 'kantor baru',
+        'proyek', 'investasi', 'industri', 'pasar', 'bisnis', 'ekspansi', 'transformasi',
+        'pembangunan', 'peresmian', 'rencana', 'daftar', 'ini', 'simak', 'begini',
+        'cara', 'tips', 'tren', 'ai factory', 'cloud', 'jaringan', 'infrastruktur',
+        'perusahaan', 'emiten', 'korporasi', 'pengusaha', 'asosiasi', 'apindo', 'kadin',
+    );
+    if (in_array($low, $exactBlocked, true)) {
+        return true;
+    }
+    if (preg_match('/^(?:pemerintah|kementerian|kemen[a-z]+|pemprov|pemkab|pemkot|menteri|menko|presiden|gubernur|bupati|wali\s+kota|dinas|badan|direktorat|otoritas|data\s+center|kawasan\s+industri|pabrik|gudang|kantor|proyek|pasar|daftar|simak|begini|mengintip|mengenal|cek|ini)\b/i', $low)) {
+        return true;
+    }
+    return false;
+}
+
 function tkt_mkt_extract_company_from_signal($title, $summary)
 {
     // Buang nama media di belakang tanda " - Kompas.com / Bisnis.com" agar tidak salah deteksi
-    $cleanTitle = preg_replace('/\s+-\s+[^\-]{2,45}$/', '', (string) $title);
+    $cleanTitle = trim(preg_replace('/\s+[\-\|]\s+[^\-|]{2,45}$/', '', (string) $title));
     $text = trim($cleanTitle . ' ' . (string) $summary);
-    $stopWordsRegex = '\s+(?:sah|resmi|resmikan|jadi|siap|buka|bangun|pindah|ekspansi|investasi|target|targetkan|teken|gandeng|dorong|gelar|mulai|operasikan|kembangkan|luncurkan|perluas|perkuat|catat|raih|cetak|senilai|untuk|pada|yang|di|ke|dari|akan|telah|kini|berhasil|segera|gelontorkan|umumkan|siapkan|relokasi|terpilih|merger|berubah|suntik|raup)\b.*$';
+    $stopWordsRegex = '\s+(?:sah|resmi|resmikan|jadi|siap|buka|bangun|pindah|ekspansi|investasi|target|targetkan|teken|gandeng|dorong|dukung|gelar|mulai|operasikan|kembangkan|luncurkan|perluas|perkuat|catat|raih|cetak|senilai|untuk|pada|yang|di|ke|dari|akan|telah|kini|berhasil|segera|gelontorkan|umumkan|siapkan|relokasi|terpilih|merger|berubah|suntik|raup|hadirkan|bidik|garap|rencanakan)\b.*$';
 
-    if (preg_match('/\b((?:PT|CV|UD)\s+[A-Z0-9][A-Za-z0-9&.\']*(?:\s+(?:[A-Z0-9][A-Za-z0-9&.\']*|Indonesia|Tbk|Persero)){0,4}(?:\s*\((?:Persero|Tbk)\)\.?)?)/', $text, $m)) {
+    // Stage 1A: Pola badan hukum eksplisit (PT / CV / UD / Perum & ... Tbk)
+    if (preg_match('/\b((?:PT|CV|UD|Perum)\s+[A-Z0-9][A-Za-z0-9&.\']*(?:\s+(?:[A-Z0-9][A-Za-z0-9&.\']*|Indonesia|Tbk|Persero)){0,4}(?:\s*\((?:Persero|Tbk)\)\.?)?)/', $text, $m)) {
         $cand = trim(preg_replace('/' . $stopWordsRegex . '/i', '', $m[1]));
         $cand = rtrim($cand, ".,;:- ");
-        if (strlen($cand) >= 5) {
+        if (strlen($cand) >= 5 && !tkt_mkt_is_non_company_subject($cand)) {
             return tkt_mkt_clean_text($cand, 90);
         }
     }
     if (preg_match('/\b([A-Z][A-Za-z0-9&]{2,25}(?:\s+[A-Z][A-Za-z0-9&]{2,20}){0,2}\s+Tbk)\b/', $text, $m)) {
         $cand = trim(preg_replace('/' . $stopWordsRegex . '/i', '', $m[1]));
-        return tkt_mkt_clean_text(rtrim($cand, ".,;:- "), 90);
+        $cand = rtrim($cand, ".,;:- ");
+        if (strlen($cand) >= 5 && !tkt_mkt_is_non_company_subject($cand)) {
+            return tkt_mkt_clean_text($cand, 90);
+        }
     }
+
+    // Stage 1B: Pola subjek brand korporat di awal judul berita Indonesia tanpa awalan "PT"
+    // Contoh: "Kabelmetal Indonesia Dukung Pembangunan Infrastruktur Listrik Data Center di Cikarang"
+    $actionVerbs = '(?:Dukung|Bangun|Resmikan|Buka|Operasikan|Perluas|Relokasi|Investasi|Gandeng|Siapkan|Teken|Kembangkan|Luncurkan|Gelontorkan|Ekspansi|Hadirkan|Perkuat|Bidik|Garap|Rencanakan|Targetkan|Mulai\s+Bangun|Siap\s+Bangun|Akan\s+Bangun|Resmi\s+Buka|Resmi\s+Operasikan)';
+    if (preg_match('/^([A-Z][A-Za-z0-9&.\']+(?:\s+[A-Z][A-Za-z0-9&.\']+){0,3})\s+' . $actionVerbs . '\b/', $cleanTitle, $bm)) {
+        $brandCand = trim(rtrim($bm[1], ".,;:- "));
+        if (strlen($brandCand) >= 4 && !tkt_mkt_is_non_company_subject($brandCand)) {
+            return tkt_mkt_clean_text($brandCand, 90);
+        }
+    }
+
     return '';
 }
 
-function tkt_mkt_parse_rss_xml($xmlString, $keywordsCsv, $sourceLabel)
+function tkt_mkt_enrich_signals_with_ai_extractor($config, $signals)
+{
+    if (!is_array($signals) || empty($signals) || !function_exists('tkt_mkt_run_cloud_llm')) {
+        return $signals;
+    }
+    if (empty($config['groq_api_key']) && empty($config['gemini_api_key']) && empty($config['openrouter_api_key'])) {
+        return $signals;
+    }
+
+    $batchIdx = array();
+    $lines = array();
+    foreach ($signals as $i => $sig) {
+        if (count($batchIdx) >= 8) {
+            break;
+        }
+        if (!is_array($sig) || !empty($sig['detected_company']) || !empty($sig['ai_checked'])) {
+            continue;
+        }
+        $rel = isset($sig['relevance_score']) ? (int) $sig['relevance_score'] : 0;
+        if ($rel < 68) {
+            continue;
+        }
+        $batchIdx[] = $i;
+        $lines[] = count($batchIdx) . '. ' . tkt_mkt_clean_text(isset($sig['title']) ? $sig['title'] : '', 160);
+    }
+
+    if (empty($batchIdx)) {
+        return $signals;
+    }
+
+    $sys = "Anda ekstraktor nama perusahaan B2B dari judul berita bisnis Indonesia. Balas HANYA JSON valid berbentuk objek dengan kunci nomor string (\"1\"..\"8\"): {\"1\":{\"company\":\"Nama Perusahaan atau kosong jika tidak ada\",\"kind\":\"company_opportunity atau market_trend\"}}. Isi company KOSONG bila judul hanya berisi regulasi pemerintah, tren industri umum, atau nama daerah tanpa perusahaan spesifik.";
+    $usr = "Ekstrak nama perusahaan spesifik dari daftar judul berita berikut:\n" . implode("\n", $lines);
+    $cloud = tkt_mkt_run_cloud_llm($config, $sys, $usr);
+
+    $parsed = null;
+    if ($cloud !== null && preg_match('/\{[\s\S]*\}/', $cloud['text'], $m)) {
+        $dec = json_decode($m[0], true);
+        if (is_array($dec)) {
+            $parsed = $dec;
+        }
+    }
+
+    foreach ($batchIdx as $pos => $sigIndex) {
+        $signals[$sigIndex]['ai_checked'] = true;
+        $key = (string) ($pos + 1);
+        if (is_array($parsed) && isset($parsed[$key]) && is_array($parsed[$key])) {
+            $comp = isset($parsed[$key]['company']) ? tkt_mkt_clean_text($parsed[$key]['company'], 90) : '';
+            if ($comp !== '' && !tkt_mkt_is_non_company_subject($comp)) {
+                $signals[$sigIndex]['detected_company'] = $comp;
+                $signals[$sigIndex]['signal_kind'] = 'company_opportunity';
+                $signals[$sigIndex]['relevance_score'] = min(99, (int) $signals[$sigIndex]['relevance_score'] + 10);
+            } else {
+                $signals[$sigIndex]['signal_kind'] = 'market_trend';
+            }
+        }
+    }
+
+    return $signals;
+}
+
+function tkt_mkt_fetch_rss_batch_parallel($feeds, $batchSize = 5, $maxBytes = 250000, $timeoutSec = 5)
+{
+    $results = array();
+    if (!is_array($feeds) || empty($feeds)) {
+        return $results;
+    }
+    if (!function_exists('curl_multi_init')) {
+        foreach ($feeds as $idx => $feed) {
+            if (empty($feed['active']) || empty($feed['feed_url'])) {
+                continue;
+            }
+            $results[$idx] = tkt_mkt_fetch_public_http($feed['feed_url'], $maxBytes, $timeoutSec);
+        }
+        return $results;
+    }
+
+    $activeIndices = array();
+    foreach ($feeds as $idx => $feed) {
+        if (!empty($feed['active']) && !empty($feed['feed_url'])) {
+            $activeIndices[] = $idx;
+        }
+    }
+
+    $chunks = array_chunk($activeIndices, max(1, (int) $batchSize));
+    foreach ($chunks as $chunk) {
+        $mh = curl_multi_init();
+        $handles = array();
+        $buffers = array();
+        $checks = array();
+
+        foreach ($chunk as $idx) {
+            $url = (string) $feeds[$idx]['feed_url'];
+            $check = tkt_mkt_validate_public_url($url);
+            if (empty($check['ok'])) {
+                $results[$idx] = $check;
+                continue;
+            }
+            $checks[$idx] = $check;
+            $buffers[$idx] = '';
+            $ch = curl_init($check['url']);
+            $limit = (int) $maxBytes;
+            $opts = array(
+                CURLOPT_RETURNTRANSFER => false,
+                CURLOPT_HEADER         => true,
+                CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_CONNECTTIMEOUT => 3,
+                CURLOPT_TIMEOUT        => (int) $timeoutSec,
+                CURLOPT_ENCODING       => '',
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
+                CURLOPT_USERAGENT      => 'TeknotamaResearchBot/1.0 (+https://teknotama.com/)',
+                CURLOPT_HTTPHEADER     => array('Accept: application/rss+xml,application/atom+xml,application/xml,text/xml;q=0.9'),
+                CURLOPT_WRITEFUNCTION  => function ($curl, $data) use (&$buffers, $idx, $limit) {
+                    $remain = $limit - strlen($buffers[$idx]);
+                    if ($remain <= 0) {
+                        return 0;
+                    }
+                    if (strlen($data) > $remain) {
+                        $buffers[$idx] .= substr($data, 0, $remain);
+                        return strlen($data);
+                    }
+                    $buffers[$idx] .= $data;
+                    return strlen($data);
+                },
+            );
+            if (!empty($check['ip']) && $check['ip'] !== $check['host'] && defined('CURLOPT_RESOLVE')) {
+                $opts[CURLOPT_RESOLVE] = array($check['host'] . ':' . $check['port'] . ':' . $check['ip']);
+            }
+            if (defined('CURLOPT_PROTOCOLS') && defined('CURLPROTO_HTTP') && defined('CURLPROTO_HTTPS')) {
+                $opts[CURLOPT_PROTOCOLS] = CURLPROTO_HTTP | CURLPROTO_HTTPS;
+            }
+            if (defined('PHP_OS_FAMILY') && PHP_OS_FAMILY === 'Windows' && defined('CURLSSLOPT_NATIVE_CA')) {
+                $opts[CURLOPT_SSL_OPTIONS] = CURLSSLOPT_NATIVE_CA;
+            }
+            curl_setopt_array($ch, $opts);
+            curl_multi_add_handle($mh, $ch);
+            $handles[$idx] = $ch;
+        }
+
+        if (!empty($handles)) {
+            $running = null;
+            do {
+                $mrc = curl_multi_exec($mh, $running);
+                if ($running > 0) {
+                    curl_multi_select($mh, 0.25);
+                }
+            } while ($running > 0 && $mrc === CURLM_OK);
+
+            foreach ($handles as $idx => $ch) {
+                $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                $headerSize = (int) curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+                $err = curl_error($ch);
+                $raw = isset($buffers[$idx]) ? $buffers[$idx] : '';
+                $rawHeaders = substr($raw, 0, $headerSize);
+                $payload = substr($raw, $headerSize);
+                curl_multi_remove_handle($mh, $ch);
+                curl_close($ch);
+
+                if ($httpCode >= 300 && $httpCode < 400 && preg_match('/^Location:\s*(.+)$/im', $rawHeaders, $locM)) {
+                    $nextUrl = tkt_mkt_resolve_relative_url($checks[$idx]['url'], trim($locM[1]));
+                    if ($nextUrl !== '') {
+                        $results[$idx] = tkt_mkt_fetch_public_http($nextUrl, $maxBytes, $timeoutSec);
+                    } else {
+                        $results[$idx] = array('ok' => false, 'error' => 'Redirect feed tidak valid.');
+                    }
+                } elseif ($httpCode >= 200 && $httpCode < 300 && $payload !== '') {
+                    $results[$idx] = array('ok' => true, 'status' => $httpCode, 'url' => $checks[$idx]['url'], 'host' => $checks[$idx]['host'], 'body' => $payload);
+                } else {
+                    $results[$idx] = array('ok' => false, 'status' => $httpCode, 'error' => $err !== '' ? $err : ('HTTP ' . $httpCode));
+                }
+            }
+        }
+        curl_multi_close($mh);
+    }
+
+    return $results;
+}
+
+function tkt_mkt_load_ignored_companies()
+{
+    $list = tkt_mkt_read_json('ignored_companies', array());
+    return is_array($list) ? $list : array();
+}
+
+function tkt_mkt_add_ignored_company($companyName, $websiteUrl = '', $actor = 'system', $reason = 'deleted_by_user')
+{
+    $name = tkt_mkt_clean_text($companyName, 140);
+    $key = tkt_mkt_canonical_company_key($name);
+    $host = tkt_mkt_normalize_root_host($websiteUrl);
+    if ($key === '' && $host === '') {
+        return null;
+    }
+    $list = tkt_mkt_load_ignored_companies();
+    foreach ($list as $it) {
+        if (($key !== '' && isset($it['canonical_key']) && $it['canonical_key'] === $key)
+            || ($host !== '' && isset($it['root_host']) && $it['root_host'] === $host)) {
+            return $it;
+        }
+    }
+    $entry = array(
+        'ignore_id'     => tkt_mkt_new_id('IGN'),
+        'company_name'  => $name !== '' ? $name : $host,
+        'canonical_key' => $key,
+        'root_host'     => $host,
+        'reason'        => tkt_mkt_clean_text($reason, 60),
+        'actor'         => tkt_mkt_clean_text($actor, 60),
+        'created_at'    => date('Y-m-d H:i:s'),
+    );
+    array_unshift($list, $entry);
+    if (count($list) > 500) {
+        $list = array_slice($list, 0, 500);
+    }
+    tkt_mkt_write_json('ignored_companies', $list);
+    return $entry;
+}
+
+function tkt_mkt_remove_ignored_company($ignoreId)
+{
+    $id = tkt_mkt_clean_text($ignoreId, 40);
+    $list = tkt_mkt_load_ignored_companies();
+    $next = array();
+    $removed = null;
+    foreach ($list as $it) {
+        if (isset($it['ignore_id']) && $it['ignore_id'] === $id) {
+            $removed = $it;
+            continue;
+        }
+        $next[] = $it;
+    }
+    if ($removed !== null) {
+        tkt_mkt_write_json('ignored_companies', $next);
+    }
+    return array('removed' => $removed !== null, 'item' => $removed);
+}
+
+function tkt_mkt_remove_ignored_by_match($companyName, $websiteUrl = '')
+{
+    $list = tkt_mkt_load_ignored_companies();
+    if (empty($list)) {
+        return false;
+    }
+    $key = tkt_mkt_canonical_company_key($companyName);
+    $host = tkt_mkt_normalize_root_host($websiteUrl);
+    if ($key === '' && $host === '') {
+        return false;
+    }
+    $next = array();
+    $changed = false;
+    foreach ($list as $it) {
+        $ik = isset($it['canonical_key']) ? (string) $it['canonical_key'] : '';
+        $ih = isset($it['root_host']) ? (string) $it['root_host'] : '';
+        if (($key !== '' && $ik !== '' && $key === $ik) || ($host !== '' && $ih !== '' && $host === $ih)) {
+            $changed = true;
+            continue;
+        }
+        $next[] = $it;
+    }
+    if ($changed) {
+        tkt_mkt_write_json('ignored_companies', $next);
+    }
+    return $changed;
+}
+
+function tkt_mkt_is_ignored_company($companyName, $websiteUrl = '', $ignoredList = null)
+{
+    $list = is_array($ignoredList) ? $ignoredList : tkt_mkt_load_ignored_companies();
+    if (empty($list)) {
+        return false;
+    }
+    $key = tkt_mkt_canonical_company_key($companyName);
+    $host = tkt_mkt_normalize_root_host($websiteUrl);
+    foreach ($list as $it) {
+        $ik = isset($it['canonical_key']) ? (string) $it['canonical_key'] : '';
+        $ih = isset($it['root_host']) ? (string) $it['root_host'] : '';
+        if ($host !== '' && $ih !== '' && $host === $ih) {
+            return true;
+        }
+        if ($key !== '' && $ik !== '') {
+            if ($key === $ik) {
+                return true;
+            }
+            if (strlen($key) >= 8 && strlen($ik) >= 8 && (strpos($key, $ik . ' ') === 0 || strpos($ik, $key . ' ') === 0)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+function tkt_mkt_check_prospect_collision($companyName, $websiteUrl, $leads, $outbound, $researchAccounts, $ignoredList)
+{
+    $key = tkt_mkt_canonical_company_key($companyName);
+    $host = tkt_mkt_normalize_root_host($websiteUrl);
+
+    if (is_array($leads)) {
+        foreach ($leads as $ld) {
+            $lk = tkt_mkt_canonical_company_key(isset($ld['company_name']) ? $ld['company_name'] : '');
+            $lEmail = isset($ld['email']) ? (string) $ld['email'] : '';
+            $lHost = ($lEmail !== '' && strpos($lEmail, '@') !== false) ? tkt_mkt_normalize_root_host(substr($lEmail, strrpos($lEmail, '@') + 1)) : '';
+            if (($key !== '' && $lk !== '' && $key === $lk) || ($host !== '' && $lHost !== '' && !tkt_mkt_is_free_webmail_domain($lHost) && $host === $lHost)) {
+                return array(
+                    'status' => 'in_pipeline',
+                    'label'  => 'Sudah di Pipeline',
+                    'detail' => isset($ld['status']) ? ('Tahap: ' . $ld['status']) : 'Sudah masuk CRM',
+                );
+            }
+        }
+    }
+    if (is_array($outbound)) {
+        foreach ($outbound as $ob) {
+            $ok = tkt_mkt_canonical_company_key(isset($ob['company_name']) ? $ob['company_name'] : '');
+            $oEmail = isset($ob['email']) ? (string) $ob['email'] : '';
+            $oHost = ($oEmail !== '' && strpos($oEmail, '@') !== false) ? tkt_mkt_normalize_root_host(substr($oEmail, strrpos($oEmail, '@') + 1)) : '';
+            if (($key !== '' && $ok !== '' && $key === $ok) || ($host !== '' && $oHost !== '' && !tkt_mkt_is_free_webmail_domain($oHost) && $host === $oHost)) {
+                return array(
+                    'status' => 'in_outbound',
+                    'label'  => 'Sudah di Outbox',
+                    'detail' => isset($ob['approval_status']) ? $ob['approval_status'] : 'Outbox',
+                );
+            }
+        }
+    }
+    if (is_array($researchAccounts)) {
+        foreach ($researchAccounts as $ra) {
+            $rk = tkt_mkt_canonical_company_key(isset($ra['company_name']) ? $ra['company_name'] : '');
+            $rHost = tkt_mkt_normalize_root_host(isset($ra['website_url']) ? $ra['website_url'] : '');
+            if (($key !== '' && $rk !== '' && $key === $rk) || ($host !== '' && $rHost !== '' && $host === $rHost)) {
+                return array(
+                    'status' => 'in_research',
+                    'label'  => 'Sudah di Meja Kerja',
+                    'detail' => isset($ra['research_id']) ? $ra['research_id'] : '',
+                );
+            }
+        }
+    }
+    if (tkt_mkt_is_ignored_company($companyName, $websiteUrl, $ignoredList)) {
+        return array(
+            'status' => 'ignored',
+            'label'  => 'Pernah Diabaikan',
+            'detail' => 'Ada di Daftar Diabaikan',
+        );
+    }
+    return array('status' => 'new', 'label' => 'Baru', 'detail' => '');
+}
+
+function tkt_mkt_prospector_catalog()
+{
+    return array(
+        'sectors' => array(
+            array('id' => 'manufacturing', 'label' => 'Pabrik & Manufaktur', 'industry' => 'Manufaktur & Pabrik', 'terms' => 'pabrik manufaktur kawasan industri PT'),
+            array('id' => 'logistics', 'label' => 'Gudang, Logistik & 3PL', 'industry' => 'Logistik & Gudang', 'terms' => 'perusahaan logistik gudang cold storage 3PL PT'),
+            array('id' => 'healthcare', 'label' => 'Rumah Sakit & Klinik', 'industry' => 'Rumah Sakit & Kesehatan', 'terms' => 'rumah sakit swasta klinik utama laboratorium'),
+            array('id' => 'office_fitout', 'label' => 'Kantor Korporat & Gedung', 'industry' => 'Korporat & Perkantoran', 'terms' => 'perusahaan korporat gedung kantor head office PT'),
+            array('id' => 'hospitality_edu', 'label' => 'Hotel, Kampus & Sekolah', 'industry' => 'Hospitality & Pendidikan', 'terms' => 'hotel berbintang universitas sekolah internasional'),
+            array('id' => 'interior_partner', 'label' => 'Mitra Kontraktor Interior / MEP', 'industry' => 'Kontraktor Fit-Out & MEP', 'terms' => 'kontraktor interior kantor fit-out arsitek MEP PT'),
+        ),
+        'regions' => array(
+            'Cikarang', 'Karawang', 'Bekasi', 'Tangerang / BSD',
+            'Jakarta Timur / Pulogadung', 'Jakarta Selatan / CBD',
+            'Surabaya / Sidoarjo', 'Indonesia (Nasional)',
+        ),
+        'intents' => array(
+            array('id' => 'active_companies', 'label' => 'Perusahaan & Fasilitas Aktif', 'suffix' => 'official website kontak'),
+            array('id' => 'hiring_it', 'label' => 'Sedang Rekrut Tim IT / Infrastruktur', 'suffix' => 'karir "IT Infrastructure" OR "Network Engineer" OR "IT Support"'),
+            array('id' => 'expansion_vendor', 'label' => 'Ekspansi, Cabang Baru & e-Procurement', 'suffix' => '"pabrik baru" OR "cabang baru" OR "e-procurement" OR "registrasi vendor"'),
+        ),
+    );
+}
+
+function tkt_mkt_get_search_quota()
+{
+    $month = date('Y-m');
+    $q = tkt_mkt_read_json('search_quota', array());
+    if (!is_array($q) || !isset($q['month']) || $q['month'] !== $month) {
+        $q = array('month' => $month, 'tavily_used' => 0, 'serper_used' => 0, 'monthly_limit' => 1000);
+    }
+    $used = (int) (isset($q['tavily_used']) ? $q['tavily_used'] : 0) + (int) (isset($q['serper_used']) ? $q['serper_used'] : 0);
+    $limit = (int) (isset($q['monthly_limit']) && (int) $q['monthly_limit'] > 0 ? $q['monthly_limit'] : 1000);
+    return array(
+        'month'         => $month,
+        'tavily_used'   => (int) (isset($q['tavily_used']) ? $q['tavily_used'] : 0),
+        'serper_used'   => (int) (isset($q['serper_used']) ? $q['serper_used'] : 0),
+        'total_used'    => $used,
+        'monthly_limit' => $limit,
+        'remaining'     => max(0, $limit - $used),
+    );
+}
+
+function tkt_mkt_consume_search_quota($provider)
+{
+    $q = tkt_mkt_get_search_quota();
+    if ($provider === 'serper') {
+        $q['serper_used']++;
+    } else {
+        $q['tavily_used']++;
+    }
+    $q['total_used'] = $q['tavily_used'] + $q['serper_used'];
+    $q['remaining'] = max(0, $q['monthly_limit'] - $q['total_used']);
+    tkt_mkt_write_json('search_quota', $q);
+    return $q;
+}
+
+function tkt_mkt_build_prospector_query($sectorId, $region, $intentId, $customKeyword = '')
+{
+    $cat = tkt_mkt_prospector_catalog();
+    $sector = $cat['sectors'][0];
+    foreach ($cat['sectors'] as $s) {
+        if ($s['id'] === $sectorId) {
+            $sector = $s;
+            break;
+        }
+    }
+    $intent = $cat['intents'][0];
+    foreach ($cat['intents'] as $it) {
+        if ($it['id'] === $intentId) {
+            $intent = $it;
+            break;
+        }
+    }
+    $cleanRegion = tkt_mkt_clean_text($region !== '' ? $region : 'Cikarang', 60);
+    $cleanCustom = tkt_mkt_clean_text($customKeyword, 80);
+    $regionTerm = stripos($cleanRegion, 'Nasional') !== false ? 'Indonesia' : $cleanRegion;
+    $query = trim($sector['terms'] . ' ' . $regionTerm . ' ' . $cleanCustom . ' ' . $intent['suffix']);
+    $googleQuery = $query . ' -site:linkedin.com -site:jobstreet.co.id -site:glints.com -site:kompas.com -site:detik.com';
+
+    return array(
+        'sector'              => $sector,
+        'region'              => $cleanRegion,
+        'intent'              => $intent,
+        'query'               => $query,
+        'cache_key'           => md5(strtolower($sector['id'] . '|' . $cleanRegion . '|' . $intent['id'] . '|' . $cleanCustom)),
+        'google_fallback_url' => 'https://www.google.com/search?q=' . rawurlencode($googleQuery),
+    );
+}
+
+function tkt_mkt_parse_prospector_results($rawRows, $sector, $region, $providerTag)
+{
+    $byHost = array();
+    if (!is_array($rawRows)) {
+        return array();
+    }
+    foreach ($rawRows as $row) {
+        $rawUrl = isset($row['url']) ? trim((string) $row['url']) : '';
+        if ($rawUrl === '' || !preg_match('#^https?://#i', $rawUrl)) {
+            continue;
+        }
+        $parts = parse_url($rawUrl);
+        if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) {
+            continue;
+        }
+        $host = tkt_mkt_normalize_root_host($parts['host']);
+        if ($host === '' || tkt_mkt_is_blocked_discovery_domain($host) || preg_match('/\.(go\.id|ac\.id|sch\.id)$/i', $host)) {
+            if ($sector['id'] !== 'hospitality_edu' || !preg_match('/\.(ac\.id|sch\.id)$/i', $host)) {
+                continue;
+            }
+        }
+        if (isset($byHost[$host])) {
+            continue;
+        }
+        $rootUrl = strtolower($parts['scheme']) . '://' . strtolower($parts['host']) . '/';
+        $rawTitle = tkt_mkt_clean_text(isset($row['title']) ? $row['title'] : '', 140);
+        $snippet = tkt_mkt_clean_text(isset($row['snippet']) ? $row['snippet'] : (isset($row['content']) ? $row['content'] : ''), 220);
+
+        $cleanName = trim(preg_replace('/\s*[\|\-\x{2013}\x{2014}]\s*(?:Home|Beranda|Official\s+Website|Website\s+Resmi|About\s+Us|Tentang\s+Kami|Contact|Hubungi\s+Kami|Career|Karir).*$/iu', '', $rawTitle));
+        if (strlen($cleanName) < 4 || strlen($cleanName) > 85) {
+            $baseDom = preg_replace('/\.(co\.id|com|id|net|org)$/i', '', $host);
+            $cleanName = ucwords(str_replace(array('-', '_'), ' ', $baseDom));
+        }
+
+        $heur = tkt_mkt_heuristic_company_icp($cleanName, $sector['industry'], $rawTitle . ' ' . $snippet . ' ' . $region, true);
+        $byHost[$host] = array(
+            'company_name'  => $cleanName,
+            'website_url'   => $rootUrl,
+            'root_host'     => $host,
+            'industry'      => $sector['industry'],
+            'region'        => $region,
+            'title'         => $rawTitle !== '' ? $rawTitle : $host,
+            'snippet'       => $snippet,
+            'initial_score' => $heur['score'],
+            'provider'      => $providerTag,
+        );
+    }
+
+    $list = array_values($byHost);
+    usort($list, function ($a, $b) {
+        return $b['initial_score'] - $a['initial_score'];
+    });
+    return array_slice($list, 0, 10);
+}
+
+function tkt_mkt_run_sector_prospector($config, $sectorId, $region, $intentId, $customKeyword = '', $forceRefresh = false)
+{
+    $spec = tkt_mkt_build_prospector_query($sectorId, $region, $intentId, $customKeyword);
+    $cacheKey = $spec['cache_key'];
+    $now = time();
+
+    // 1. Cek cache 24 jam agar pencarian sektor+wilayah yang sama tidak menghabiskan kredit API
+    $cache = tkt_mkt_read_json('prospector_cache', array());
+    if (!is_array($cache)) {
+        $cache = array();
+    }
+    if (!$forceRefresh && isset($cache[$cacheKey]) && is_array($cache[$cacheKey])) {
+        $savedAt = isset($cache[$cacheKey]['saved_ts']) ? (int) $cache[$cacheKey]['saved_ts'] : 0;
+        if (($now - $savedAt) < 86400 && isset($cache[$cacheKey]['items'])) {
+            return array(
+                'ok'                  => true,
+                'from_cache'          => true,
+                'api_ready'           => (!empty($config['tavily_api_key']) || !empty($config['serper_api_key'])),
+                'provider'            => isset($cache[$cacheKey]['provider']) ? $cache[$cacheKey]['provider'] : 'cache',
+                'query'               => $spec['query'],
+                'google_fallback_url' => $spec['google_fallback_url'],
+                'items'               => $cache[$cacheKey]['items'],
+                'quota'               => tkt_mkt_get_search_quota(),
+                'cached_at'           => isset($cache[$cacheKey]['cached_at']) ? $cache[$cacheKey]['cached_at'] : '',
+            );
+        }
+    }
+
+    $hasTavily = !empty($config['tavily_api_key']);
+    $hasSerper = !empty($config['serper_api_key']);
+    if (!$hasTavily && !$hasSerper) {
+        return array(
+            'ok'                  => true,
+            'from_cache'          => false,
+            'api_ready'           => false,
+            'provider'            => 'google_fallback',
+            'query'               => $spec['query'],
+            'google_fallback_url' => $spec['google_fallback_url'],
+            'items'               => array(),
+            'quota'               => tkt_mkt_get_search_quota(),
+            'note'                => 'Tavily / Serper API Key belum dipasang di Pengaturan Integrasi. Gunakan tombol Buka Pencarian Google Terkurasi di bawah, atau pasang Tavily API Key gratis (1.000/bln tanpa kartu kredit).',
+        );
+    }
+
+    $items = array();
+    $usedProvider = 'none';
+    $lastErr = '';
+
+    if ($hasTavily && function_exists('tkt_mkt_http_post_json')) {
+        $tavRes = tkt_mkt_http_post_json(
+            'https://api.tavily.com/search',
+            array('Content-Type: application/json'),
+            array(
+                'api_key'      => trim((string) $config['tavily_api_key']),
+                'query'        => $spec['query'],
+                'search_depth' => 'basic',
+                'max_results'  => 10,
+            ),
+            9
+        );
+        tkt_mkt_consume_search_quota('tavily');
+        if (!empty($tavRes['ok']) && !empty($tavRes['data']['results']) && is_array($tavRes['data']['results'])) {
+            $items = tkt_mkt_parse_prospector_results($tavRes['data']['results'], $spec['sector'], $spec['region'], 'tavily');
+            $usedProvider = 'tavily';
+        } else {
+            $lastErr = isset($tavRes['error']) ? (string) $tavRes['error'] : 'Tavily gagal merespons';
+        }
+    }
+
+    if (empty($items) && $hasSerper && function_exists('tkt_mkt_http_post_json')) {
+        $serpRes = tkt_mkt_http_post_json(
+            'https://google.serper.dev/search',
+            array(
+                'Content-Type: application/json',
+                'X-API-KEY: ' . trim((string) $config['serper_api_key']),
+            ),
+            array(
+                'q'   => $spec['query'],
+                'gl'  => 'id',
+                'hl'  => 'id',
+                'num' => 10,
+            ),
+            9
+        );
+        tkt_mkt_consume_search_quota('serper');
+        if (!empty($serpRes['ok']) && !empty($serpRes['data']['organic']) && is_array($serpRes['data']['organic'])) {
+            $items = tkt_mkt_parse_prospector_results($serpRes['data']['organic'], $spec['sector'], $spec['region'], 'serper');
+            $usedProvider = 'serper';
+        } else {
+            $lastErr = isset($serpRes['error']) ? (string) $serpRes['error'] : $lastErr;
+        }
+    }
+
+    if (!empty($items)) {
+        $cache[$cacheKey] = array(
+            'saved_ts'  => $now,
+            'cached_at' => date('Y-m-d H:i:s'),
+            'provider'  => $usedProvider,
+            'query'     => $spec['query'],
+            'items'     => $items,
+        );
+        if (count($cache) > 30) {
+            uasort($cache, function ($a, $b) {
+                return (int) (isset($b['saved_ts']) ? $b['saved_ts'] : 0) - (int) (isset($a['saved_ts']) ? $a['saved_ts'] : 0);
+            });
+            $cache = array_slice($cache, 0, 30, true);
+        }
+        tkt_mkt_write_json('prospector_cache', $cache);
+    }
+
+    return array(
+        'ok'                  => true,
+        'from_cache'          => false,
+        'api_ready'           => true,
+        'provider'            => $usedProvider,
+        'query'               => $spec['query'],
+        'google_fallback_url' => $spec['google_fallback_url'],
+        'items'               => $items,
+        'quota'               => tkt_mkt_get_search_quota(),
+        'note'                => empty($items) ? ($lastErr !== '' ? ('Pencarian tidak mengembalikan domain korporat baru: ' . $lastErr) : 'Belum ditemukan domain perusahaan baru untuk kombinasi ini — coba ubah wilayah atau kata kunci.') : '',
+    );
+}
+
+function tkt_mkt_parse_rss_xml($xmlString, $keywordsCsv, $sourceLabel, $category = 'umum')
 {
     $xmlStr = trim((string) $xmlString);
     if ($xmlStr === '') {
@@ -1514,8 +2236,10 @@ function tkt_mkt_parse_rss_xml($xmlString, $keywordsCsv, $sourceLabel)
             'published_at'     => $item['pub'] !== '' ? date('Y-m-d', strtotime($item['pub']) ?: time()) : date('Y-m-d'),
             'summary'          => $cleanSummary,
             'source_label'     => tkt_mkt_clean_text($sourceLabel, 60),
+            'category'         => tkt_mkt_clean_text($category, 40),
             'matched_keywords' => array_slice($matched, 0, 5),
             'detected_company' => $detectedCompany,
+            'signal_kind'      => $detectedCompany !== '' ? 'company_opportunity' : 'market_trend',
             'relevance_score'  => $relevance,
             'status'           => 'New Signal',
         );
@@ -1526,6 +2250,265 @@ function tkt_mkt_parse_rss_xml($xmlString, $keywordsCsv, $sourceLabel)
     });
 
     return $signals;
+}
+
+function tkt_mkt_get_rss_meta($rssFeeds, $marketSignals)
+{
+    $feeds = is_array($rssFeeds) ? $rssFeeds : array();
+    $signals = is_array($marketSignals) ? $marketSignals : array();
+    $activeCount = 0;
+    $lastScanAt = '';
+    foreach ($feeds as $f) {
+        if (!empty($f['active'])) {
+            $activeCount++;
+        }
+        $ls = isset($f['last_scan_at']) ? trim((string) $f['last_scan_at']) : '';
+        if ($ls !== '' && ($lastScanAt === '' || strcmp($ls, $lastScanAt) > 0)) {
+            $lastScanAt = $ls;
+        }
+    }
+    $today = date('Y-m-d');
+    $companyCount = 0;
+    $trendCount = 0;
+    $newTodayCount = 0;
+    foreach ($signals as $s) {
+        $comp = isset($s['detected_company']) ? trim((string) $s['detected_company']) : '';
+        if ($comp !== '') {
+            $companyCount++;
+        } else {
+            $trendCount++;
+        }
+        $disc = isset($s['discovered_at']) ? (string) $s['discovered_at'] : '';
+        $pub = isset($s['published_at']) ? (string) $s['published_at'] : '';
+        if (($disc !== '' && strpos($disc, $today) === 0) || ($disc === '' && $pub === $today)) {
+            $newTodayCount++;
+        }
+    }
+    $isStale = true;
+    if ($lastScanAt !== '') {
+        $ts = strtotime($lastScanAt);
+        if ($ts !== false && (time() - $ts) < 86400) {
+            $isStale = false;
+        }
+    }
+
+    return array(
+        'total_feeds_count'     => count($feeds),
+        'active_feeds_count'    => $activeCount,
+        'preset_total'          => count(tkt_mkt_preset_b2b_feeds()),
+        'last_scan_at'          => $lastScanAt,
+        'is_stale'              => $isStale,
+        'total_signals_count'   => count($signals),
+        'company_signals_count' => $companyCount,
+        'trend_signals_count'   => $trendCount,
+        'new_today_count'       => $newTodayCount,
+    );
+}
+
+function tkt_mkt_execute_rss_scan($config, $business, $actorName = 'system', $autoQueueProspects = false)
+{
+    $feeds = tkt_mkt_read_json('rss_feeds', array());
+    $presetsLoaded = 0;
+    if (!is_array($feeds) || empty($feeds)) {
+        $feeds = tkt_mkt_preset_b2b_feeds();
+        $presetsLoaded = count($feeds);
+    }
+
+    $existingSignals = tkt_mkt_read_json('market_signals', array());
+    $byId = array();
+    if (is_array($existingSignals)) {
+        foreach ($existingSignals as $sig) {
+            if (!empty($sig['signal_id'])) {
+                $byId[$sig['signal_id']] = $sig;
+            }
+        }
+    }
+
+    $batchResp = tkt_mkt_fetch_rss_batch_parallel($feeds, 5, 250000, 5);
+    $nowStr = date('Y-m-d H:i:s');
+    $newCount = 0;
+    $feedsScanned = 0;
+    $scanErrors = array();
+
+    foreach ($feeds as $idx => $feed) {
+        if (empty($feed['active']) || empty($feed['feed_url'])) {
+            continue;
+        }
+        $feedsScanned++;
+        $resp = isset($batchResp[$idx]) ? $batchResp[$idx] : array('ok' => false, 'error' => 'Feed tidak merespons');
+        if (empty($resp['ok'])) {
+            $scanErrors[] = (isset($feed['label']) ? $feed['label'] : 'Feed') . ': ' . (isset($resp['error']) ? $resp['error'] : 'gagal');
+            continue;
+        }
+        $cat = isset($feed['category']) ? (string) $feed['category'] : 'umum';
+        $parsed = tkt_mkt_parse_rss_xml($resp['body'], isset($feed['keywords']) ? $feed['keywords'] : '', isset($feed['label']) ? $feed['label'] : '', $cat);
+        foreach ($parsed as $sig) {
+            $sid = $sig['signal_id'];
+            if (!isset($byId[$sid])) {
+                $sig['discovered_at'] = $nowStr;
+                $newCount++;
+                $byId[$sid] = $sig;
+            } else {
+                $prev = $byId[$sid];
+                $sig['discovered_at'] = !empty($prev['discovered_at']) ? $prev['discovered_at'] : $nowStr;
+                if ($sig['detected_company'] === '' && !empty($prev['detected_company'])) {
+                    $sig['detected_company'] = $prev['detected_company'];
+                    $sig['signal_kind'] = 'company_opportunity';
+                    $sig['relevance_score'] = max((int) $sig['relevance_score'], (int) (isset($prev['relevance_score']) ? $prev['relevance_score'] : 0));
+                }
+                if (!empty($prev['ai_checked'])) {
+                    $sig['ai_checked'] = true;
+                }
+                $byId[$sid] = $sig;
+            }
+        }
+        $feeds[$idx]['last_scan_at'] = $nowStr;
+    }
+
+    // Pruning sinyal kadaluarsa > 30 hari agar radar selalu segar
+    $cutoffTs = strtotime('-30 days');
+    $merged = array();
+    foreach (array_values($byId) as $sig) {
+        $pubTs = !empty($sig['published_at']) ? strtotime((string) $sig['published_at']) : false;
+        if ($pubTs !== false && $pubTs < $cutoffTs) {
+            continue;
+        }
+        if (empty($sig['signal_kind'])) {
+            $sig['signal_kind'] = !empty($sig['detected_company']) ? 'company_opportunity' : 'market_trend';
+        }
+        $merged[] = $sig;
+    }
+
+    usort($merged, function ($a, $b) {
+        $ra = isset($a['relevance_score']) ? (int) $a['relevance_score'] : 0;
+        $rb = isset($b['relevance_score']) ? (int) $b['relevance_score'] : 0;
+        if ($rb !== $ra) {
+            return $rb - $ra;
+        }
+        return strcmp(isset($b['published_at']) ? (string) $b['published_at'] : '', isset($a['published_at']) ? (string) $a['published_at'] : '');
+    });
+    if (count($merged) > 120) {
+        $merged = array_slice($merged, 0, 120);
+    }
+
+    // Stage 2: micro-batch AI extractor (max 1 LLM call untuk maks 8 sinyal relevansi tinggi yg belum punya nama PT)
+    $merged = tkt_mkt_enrich_signals_with_ai_extractor($config, $merged);
+    usort($merged, function ($a, $b) {
+        $ra = isset($a['relevance_score']) ? (int) $a['relevance_score'] : 0;
+        $rb = isset($b['relevance_score']) ? (int) $b['relevance_score'] : 0;
+        if ($rb !== $ra) {
+            return $rb - $ra;
+        }
+        return strcmp(isset($b['published_at']) ? (string) $b['published_at'] : '', isset($a['published_at']) ? (string) $a['published_at'] : '');
+    });
+
+    tkt_mkt_write_json('rss_feeds', $feeds);
+    tkt_mkt_write_json('market_signals', $merged);
+
+    $rssMarker = dirname(__DIR__) . '/data/last_rss_refresh_date.txt';
+    @file_put_contents($rssMarker, date('Y-m-d'), LOCK_EX);
+
+    $companySignalsCount = 0;
+    foreach ($merged as $ms) {
+        if (!empty($ms['detected_company'])) {
+            $companySignalsCount++;
+        }
+    }
+
+    // Opsi A Guardrail: hanya masukkan otomatis ke research_accounts bila diminta eksplisit oleh tombol user ($autoQueueProspects === true)
+    $queuedCount = 0;
+    if ($autoQueueProspects) {
+        $accounts = tkt_mkt_read_json('research_accounts', array());
+        if (!is_array($accounts)) {
+            $accounts = array();
+        }
+        $leads = tkt_mkt_read_json('leads', array());
+        $outbound = tkt_mkt_read_json('outbound', array());
+        $ignoredList = tkt_mkt_load_ignored_companies();
+        $knownKeys = array();
+        foreach ($accounts as $acc) {
+            if (!empty($acc['company_name'])) {
+                $ck = tkt_mkt_canonical_company_key($acc['company_name']);
+                if ($ck !== '') {
+                    $knownKeys[$ck] = true;
+                }
+            }
+        }
+        $isKnownOrVariant = function ($candKey) use (&$knownKeys) {
+            if ($candKey === '' || isset($knownKeys[$candKey])) {
+                return true;
+            }
+            foreach (array_keys($knownKeys) as $existingKey) {
+                if (strlen($existingKey) >= 8 && strlen($candKey) >= 8) {
+                    if (strpos($candKey, $existingKey . ' ') === 0 || strpos($existingKey, $candKey . ' ') === 0) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        };
+
+        $modifiedAccounts = false;
+        foreach ($merged as $sig) {
+            if ($queuedCount >= 5) {
+                break;
+            }
+            $comp = isset($sig['detected_company']) ? trim((string) $sig['detected_company']) : '';
+            $candKey = tkt_mkt_canonical_company_key($comp);
+            if ($comp === '' || $isKnownOrVariant($candKey)) {
+                continue;
+            }
+            $col = tkt_mkt_check_prospect_collision($comp, '', $leads, $outbound, $accounts, $ignoredList);
+            if ($col['status'] !== 'new') {
+                continue;
+            }
+            $heur = tkt_mkt_heuristic_company_icp($comp, 'Industri / Korporat (Sinyal Berita)', $sig['title'] . ' ' . $sig['summary'], false);
+            $rec = array(
+                'research_id'               => tkt_mkt_new_id('RES'),
+                'created_at'                => $nowStr,
+                'company_name'              => $comp,
+                'entity_level'              => 'subsidiary',
+                'website_url'               => '',
+                'industry'                  => 'Sinyal Ekspansi B2B',
+                'notes'                     => 'Auto-temuan Radar Pasar: ' . $sig['title'] . (!empty($sig['link']) ? ' (' . $sig['link'] . ')' : ''),
+                'crawl_ok'                  => false,
+                'crawl_note'                => 'Berasal dari berita — isi website resmi perusahaan lalu klik Cek Website untuk tarik email & telepon',
+                'emails_found'              => array(),
+                'emails_primary'            => array(),
+                'emails_affiliated'         => array(),
+                'phones_found'              => array(),
+                'locations_found'           => array(),
+                'icp_score'                 => max($heur['score'], (int) $sig['relevance_score']),
+                'icp_tier'                  => ($heur['score'] >= 75 ? 'High Fit' : 'Medium Fit'),
+                'company_summary'           => $comp . ' terdeteksi dalam berita peluang ekspansi: "' . $sig['title'] . '". Tempel website resminya agar portal menarik email & telepon kantor.',
+                'it_infrastructure_signals' => $heur['signals'],
+                'pain_points'               => array('Kebutuhan infrastruktur jaringan, CCTV, dan rack server untuk lokasi/ekspansi baru'),
+                'decision_maker_roles'      => array('IT Manager', 'GA / Procurement Manager'),
+                'recommended_entry_offer'   => 'Free Site Survey & Audit Jaringan / CCTV',
+                'approach_strategy'         => 'Cari website & kontak resmi ' . $comp . ', kirim email perkenalan atau pindahkan ke Pipeline & Site untuk follow-up.',
+                'engine'                    => 'auto_radar_discovery',
+                'status'                    => 'Auto Discovered',
+            );
+            array_unshift($accounts, $rec);
+            $knownKeys[$candKey] = true;
+            $queuedCount++;
+            $modifiedAccounts = true;
+        }
+        if ($modifiedAccounts) {
+            tkt_mkt_write_json('research_accounts', array_values($accounts));
+        }
+    }
+
+    return array(
+        'presets_loaded'        => $presetsLoaded,
+        'feeds_scanned'         => $feedsScanned,
+        'new_count'             => $newCount,
+        'queued_count'          => $queuedCount,
+        'company_signals_count' => $companySignalsCount,
+        'total'                 => count($merged),
+        'last_scan_at'          => $nowStr,
+        'scan_errors'           => $scanErrors,
+    );
 }
 
 function tkt_mkt_compute_funnel_stats($leads, $outbound, $researchAccounts, $marketSignals, $trafficConfig)

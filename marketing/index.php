@@ -189,13 +189,15 @@ $esc = function ($val) {
             <!-- VIEW 1: OVERVIEW & MONITORING -->
             <section id="view-overview" class="portal-view space-y-6">
                 <div class="rounded-2xl bg-white border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 shadow-sm">
-                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
                         <span class="font-extrabold text-[#d9141d] uppercase text-[10px] tracking-wider">Alur Harian Tim</span>
-                        <span><strong>1.</strong> Cek Antrean Follow-Up &amp; BAST di sini</span>
+                        <span><strong>1.</strong> <button type="button" data-jump-view="research" class="font-bold text-slate-900 underline hover:text-[#d9141d]">Temukan Prospek Baru</button></span>
                         <span class="text-slate-300 hidden sm:inline">&rarr;</span>
-                        <span><strong>2.</strong> Kelola prospek &amp; upload foto/BAST di <button type="button" data-jump-view="leads" class="font-bold text-slate-900 underline hover:text-[#d9141d]">Pipeline &amp; Site</button></span>
+                        <span><strong>2.</strong> <button type="button" data-action="open-reminders" class="font-bold text-slate-900 underline hover:text-[#d9141d]">Cek Pengingat Follow-Up</button></span>
                         <span class="text-slate-300 hidden sm:inline">&rarr;</span>
-                        <span><strong>3.</strong> Cetak PDF / Excel rapat di <button type="button" data-jump-view="reports" class="font-bold text-slate-900 underline hover:text-[#d9141d]">Laporan Manajemen</button></span>
+                        <span><strong>3.</strong> Update Site &amp; BAST di <button type="button" data-jump-view="leads" class="font-bold text-slate-900 underline hover:text-[#d9141d]">Pipeline &amp; Site</button></span>
+                        <span class="text-slate-300 hidden sm:inline">&rarr;</span>
+                        <span><strong>4.</strong> Cetak PDF/Excel di <button type="button" data-jump-view="reports" class="font-bold text-slate-900 underline hover:text-[#d9141d]">Laporan Manajemen</button></span>
                     </div>
                 </div>
                 <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -296,8 +298,12 @@ $esc = function ($val) {
             <!-- VIEW 2: LEAD PIPELINE & SITE TRACKER (KANBAN + TABLE) -->
             <section id="view-leads" class="portal-view hidden space-y-5">
                 <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <input id="leads-search" type="search" placeholder="Cari perusahaan, site, PIC, lokasi..." class="w-full sm:w-56 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d]">
+                    <div class="flex flex-wrap items-center gap-2 min-w-0">
+                        <input id="leads-search" type="search" placeholder="Cari perusahaan, site, PIC, lokasi..." class="w-full sm:w-52 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d]">
+                        <div class="inline-flex rounded-xl bg-white border border-slate-200 p-0.5">
+                            <button id="leads-owner-all" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#090d16] text-white transition-colors">Semua Tim</button>
+                            <button id="leads-owner-mine" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-600 hover:text-slate-950 transition-colors">Prospek Saya</button>
+                        </div>
                         <select id="leads-client-type-filter" class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#d9141d]">
                             <option value="all">Semua Tipe Klien</option>
                             <option value="New Candidate">New Candidate</option>
@@ -336,6 +342,9 @@ $esc = function ($val) {
                         </button>
                     </div>
                 </div>
+
+                <!-- 7-Stage Kanban Quick Jump Bar -->
+                <div id="leads-stage-jumpbar" class="flex flex-wrap items-center gap-1.5 pb-1"></div>
 
                 <!-- Kanban Board View (Trello / Redmine Style) -->
                 <div id="leads-kanban-wrap" class="w-full overflow-x-auto tkt-scroll pb-3">
@@ -888,67 +897,251 @@ $esc = function ($val) {
                 </div>
             </section>
 
-            <!-- VIEW 7: CARI TARGET KLIEN & RADAR BERITA B2B -->
-            <section id="view-research" class="portal-view hidden space-y-5">
-                <div class="rounded-2xl bg-slate-950 text-slate-100 border border-slate-800 p-4 grid md:grid-cols-3 gap-3 text-xs">
-                    <div class="flex items-start gap-2.5 min-w-0">
-                        <span class="w-5 h-5 rounded-full bg-[#d9141d] text-white font-extrabold text-[11px] flex items-center justify-center flex-shrink-0 mt-0.5">1</span>
-                        <div class="min-w-0">
-                            <strong class="block text-white">Cari &amp; Analisa Website</strong>
-                            <span class="text-slate-300 text-[11px]">Masukkan nama + website resmi perusahaan target di bawah untuk mengambil email, telepon, &amp; kebutuhan IT-nya.</span>
+            <!-- VIEW 7: CARI TARGET KLIEN & PROSPECTOR B2B (2-MODE STICKY MASTER-DETAIL v8.0) -->
+            <section id="view-research" class="portal-view hidden space-y-4 min-w-0">
+                <!-- Segmented Intent Bar (Mode 1: Meja Kerja vs Mode 2: + Temukan Prospek Baru) -->
+                <div id="research-mode-bar" class="flex flex-col md:flex-row md:items-center justify-between gap-2.5 min-w-0">
+                    <div class="inline-flex flex-wrap items-center rounded-2xl bg-white border border-slate-200 p-1 shadow-sm gap-1 min-w-0">
+                        <button id="btn-res-mode-desk" type="button" class="px-3.5 py-2 rounded-xl bg-[#090d16] text-white text-xs font-bold flex items-center gap-2 transition-colors">
+                            <i data-lucide="briefcase" class="w-3.5 h-3.5 flex-shrink-0"></i>
+                            <span>Meja Kerja Calon Klien</span>
+                            <span id="res-tab-desk-count" class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-white/15 text-white">0</span>
+                        </button>
+                        <button id="btn-res-mode-discover" type="button" class="px-3.5 py-2 rounded-xl text-slate-700 hover:bg-slate-100 text-xs font-bold flex items-center gap-2 transition-colors">
+                            <i data-lucide="compass" class="w-3.5 h-3.5 text-[#d9141d] flex-shrink-0"></i>
+                            <span>+ Temukan Prospek Baru</span>
+                            <span id="res-tab-signals-badge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-100 text-sky-800 border border-sky-200">+0 baru</span>
+                        </button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button id="btn-open-ignored" type="button" data-action="ign-open" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors">
+                            <i data-lucide="eye-off" class="w-3.5 h-3.5 text-slate-500"></i>
+                            <span>Diabaikan</span>
+                            <span id="res-ignored-count" class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-700">0</span>
+                        </button>
+                        <a href="./api.php?action=export_csv&module=research" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors">
+                            <i data-lucide="download" class="w-3.5 h-3.5 text-slate-500"></i>
+                            <span>Ekspor CSV</span>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- MODE 1: MEJA KERJA CALON KLIEN (STICKY MASTER-DETAIL 4:8, ZERO DEAD COLUMN) -->
+                <div id="res-panel-desk" class="grid lg:grid-cols-12 gap-5 items-start min-w-0">
+                    <!-- Left Sticky Queue (4 Cols) -->
+                    <div id="res-queue-col" class="lg:col-span-4 lg:sticky lg:top-20 min-w-0 space-y-3">
+                        <div class="tkt-card rounded-2xl p-4 space-y-3 min-w-0">
+                            <div class="flex items-center justify-between gap-2 min-w-0">
+                                <h2 class="text-sm font-extrabold text-slate-950 truncate">Antrean Calon Klien</h2>
+                                <button type="button" data-action="res-goto-discover" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-[#d9141d] text-white text-[11px] font-bold flex items-center gap-1 flex-shrink-0 transition-colors">
+                                    <i data-lucide="plus" class="w-3 h-3"></i>
+                                    <span>Cari Baru</span>
+                                </button>
+                            </div>
+                            <input id="research-search" type="search" placeholder="Cari perusahaan, industri, website..." class="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d]">
+                            <div id="research-accounts-list" class="space-y-2 max-h-[54vh] lg:max-h-[58vh] overflow-y-auto tkt-scroll pr-0.5"></div>
+                            <div id="res-low-stock-cta" class="hidden p-3.5 rounded-xl bg-slate-50 border border-dashed border-slate-300 space-y-2 text-xs">
+                                <p id="res-low-stock-msg" class="text-slate-700 font-semibold leading-snug">Stok calon klien sedang tipis. Tambah target baru per sektor atau dari 10 sumber berita B2B.</p>
+                                <button type="button" data-action="res-goto-discover" class="w-full py-2 px-3 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-900 text-[11px] font-bold transition-colors">+ Temukan Prospek Baru &rarr;</button>
+                            </div>
+                            <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                                <button type="button" data-action="ign-open" class="hover:text-slate-900 font-semibold underline">Daftar Diabaikan (<span id="res-ignored-footer-count">0</span>)</button>
+                                <span id="res-queue-freshness-hint" class="text-[10px] text-slate-400 truncate max-w-[55%]"></span>
+                            </div>
                         </div>
                     </div>
-                    <div class="flex items-start gap-2.5 min-w-0">
-                        <span class="w-5 h-5 rounded-full bg-amber-500 text-slate-950 font-extrabold text-[11px] flex items-center justify-center flex-shrink-0 mt-0.5">2</span>
-                        <div class="min-w-0">
-                            <strong class="block text-white">Lengkapi Website Bila Dari Berita</strong>
-                            <span class="text-slate-300 text-[11px]">Jika kandidat muncul dari berita, klik <em>Cari Website di Google</em> di panel kanan, tempel URL-nya, lalu cek website.</span>
+
+                    <!-- Right Detail & Actionable Contacts Canvas (8 Cols) -->
+                    <div class="lg:col-span-8 min-w-0 space-y-3">
+                        <div id="res-mobile-back-bar" class="hidden lg:hidden">
+                            <button type="button" data-action="res-scroll-queue" class="w-full py-2 px-3 rounded-xl bg-white border border-slate-200 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm">
+                                <span>&uarr; Kembali ke Antrean Klien (<span id="res-mobile-queue-count">0</span>)</span>
+                            </button>
                         </div>
-                    </div>
-                    <div class="flex items-start gap-2.5 min-w-0">
-                        <span class="w-5 h-5 rounded-full bg-emerald-500 text-slate-950 font-extrabold text-[11px] flex items-center justify-center flex-shrink-0 mt-0.5">3</span>
-                        <div class="min-w-0">
-                            <strong class="block text-white">Pilih Langkah Lanjut</strong>
-                            <span class="text-slate-300 text-[11px]"><strong>Buat Draf Email Perkenalan</strong> untuk sapaan awal, atau <strong>Pindahkan ke Pipeline &amp; Site</strong> jika siap ditindaklanjuti.</span>
+                        <div id="research-detail-card" class="tkt-card rounded-2xl p-4 sm:p-5 space-y-4 min-w-0">
+                            <div class="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-slate-100">
+                                <h2 class="text-sm font-extrabold text-slate-950">Detail Perusahaan &amp; Kontak Siap Pakai</h2>
+                                <span class="text-[10px] font-semibold text-slate-400">Pilih kontak lalu pindahkan ke Pipeline atau Outbox</span>
+                            </div>
+                            <div id="research-detail-body" class="text-xs text-slate-500 min-w-0">
+                                Pilih perusahaan di Antrean Klien sebelah kiri, atau klik <strong>+ Temukan Prospek Baru</strong> untuk mencari perusahaan target.
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                <div class="grid lg:grid-cols-12 gap-6 items-start">
-                    <!-- Left: Analisa Website / Batch Opsional / Radar Berita -->
-                    <div class="lg:col-span-5 min-w-0 space-y-4">
-                        <form id="research-form" class="tkt-card rounded-2xl p-5 space-y-3.5">
+                <!-- MODE 2: + TEMUKAN PROSPEK BARU (3 JALUR AKUISISI HULU) -->
+                <div id="res-panel-discover" class="hidden space-y-4 min-w-0">
+                    <!-- Sub-Tab Navigation -->
+                    <div class="flex flex-wrap items-center gap-2 min-w-0">
+                        <button id="btn-disc-tab-sector" type="button" class="px-3.5 py-2 rounded-xl bg-[#090d16] text-white text-xs font-bold flex items-center gap-1.5 transition-colors">
+                            <i data-lucide="building-2" class="w-3.5 h-3.5"></i>
+                            <span>Cari per Sektor &amp; Wilayah</span>
+                        </button>
+                        <button id="btn-disc-tab-signals" type="button" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold flex items-center gap-1.5 transition-colors">
+                            <i data-lucide="newspaper" class="w-3.5 h-3.5"></i>
+                            <span>Sinyal Berita (10 Sumber)</span>
+                            <span id="disc-signals-count-pill" class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-700">0</span>
+                        </button>
+                        <button id="btn-disc-tab-manual" type="button" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold flex items-center gap-1.5 transition-colors">
+                            <i data-lucide="file-plus-2" class="w-3.5 h-3.5"></i>
+                            <span>Input Manual / Impor CSV</span>
+                        </button>
+                    </div>
+
+                    <!-- JALUR 1: ACTIVE B2B PROSPECTOR PER SEKTOR & WILAYAH -->
+                    <div id="res-disc-sector" class="space-y-4 min-w-0">
+                        <form id="prospector-search-form" class="tkt-card rounded-2xl p-4 sm:p-5 space-y-4 min-w-0">
+                            <div class="flex flex-wrap items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <span class="text-[10px] font-bold uppercase tracking-wider text-[#d9141d]">Active B2B Prospector &bull; Preview 0 Token AI</span>
+                                    <h3 class="text-sm font-extrabold text-slate-950 mt-0.5">Cari Daftar Perusahaan Berdasarkan Sektor &amp; Wilayah</h3>
+                                    <p class="text-xs text-slate-500">Pilih sektor target &amp; area industri di bawah. Sistem menyaring direktori/portal berita dan menandai perusahaan yang sudah ada di Pipeline atau Diabaikan.</p>
+                                </div>
+                            </div>
+
+                            <div class="space-y-1.5">
+                                <span class="block text-[11px] font-bold uppercase text-slate-700">1. Pilih Sektor Target</span>
+                                <div id="prospector-sector-chips" class="flex flex-wrap gap-2"></div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div class="min-w-0">
+                                    <label for="prospector-region" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">2. Wilayah Fokus</label>
+                                    <select id="prospector-region" class="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#d9141d]"></select>
+                                </div>
+                                <div class="min-w-0">
+                                    <label for="prospector-intent" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">3. Jenis Sinyal</label>
+                                    <select id="prospector-intent" class="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#d9141d]"></select>
+                                </div>
+                                <div class="min-w-0">
+                                    <label for="prospector-keyword" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Kata Kunci Tambahan <span class="font-normal text-slate-400">(opsional)</span></label>
+                                    <input id="prospector-keyword" type="text" placeholder="Mis: cold storage, otomotif, ISO..." class="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d]">
+                                </div>
+                            </div>
+
+                            <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-600 min-w-0">
+                                    <span id="prospector-quota-meter" class="font-semibold">Kuota Pencarian Gratis: 0 / 1.000 bln ini &bull; Cache 24 jam aktif</span>
+                                    <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-500 cursor-pointer select-none">
+                                        <input id="prospector-force-refresh" type="checkbox" class="rounded border-slate-300 text-[#d9141d] focus:ring-[#d9141d]">
+                                        <span>Paksa ambil data segar</span>
+                                    </label>
+                                </div>
+                                <button id="btn-prospector-search" type="submit" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold shadow-md shadow-red-600/20 flex items-center justify-center gap-1.5 flex-shrink-0 transition-colors">
+                                    <i data-lucide="search" class="w-4 h-4"></i>
+                                    <span>Cari Daftar Perusahaan</span>
+                                </button>
+                            </div>
+                        </form>
+
+                        <!-- Prospector Preview Results -->
+                        <div id="prospector-results-card" class="tkt-card rounded-2xl p-4 sm:p-5 space-y-3 min-w-0">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="min-w-0">
+                                    <h4 id="prospector-results-title" class="text-sm font-extrabold text-slate-950">Hasil Preview Kandidat</h4>
+                                    <p id="prospector-results-subtitle" class="text-[11px] text-slate-500">Pilih sektor &amp; wilayah di atas lalu klik <strong>Cari Daftar Perusahaan</strong>. Preview tidak memakan token AI.</p>
+                                </div>
+                                <div id="prospector-results-actions" class="hidden flex flex-wrap items-center gap-2">
+                                    <button id="btn-prospector-import-top" type="button" class="px-3 py-1.5 rounded-xl bg-[#090d16] hover:bg-[#d9141d] text-white text-[11px] font-bold transition-colors">+ Ambil 3 Teratas Baru</button>
+                                </div>
+                            </div>
+                            <div id="prospector-results-list" class="space-y-2.5 text-xs">
+                                <div class="p-5 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-center text-slate-500">
+                                    Belum ada pencarian dijalankan pada sesi ini. Pilih sektor (misal <strong>Pabrik &amp; Manufaktur</strong> di <strong>Cikarang</strong>) lalu klik <strong>Cari Daftar Perusahaan</strong>.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- JALUR 2: SINYAL BERITA EKSPANSI (10 SUMBER RSS PARALEL) -->
+                    <div id="res-disc-signals" class="hidden space-y-4 min-w-0">
+                        <div class="tkt-card rounded-2xl p-4 sm:p-5 space-y-4 min-w-0">
+                            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                                <div class="min-w-0">
+                                    <h3 class="text-sm font-extrabold text-slate-950">Radar Berita Ekspansi Bisnis Indonesia</h3>
+                                    <p id="rss-freshness-meta" class="text-[11px] text-slate-500 mt-0.5">Memuat status sumber berita...</p>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2 flex-shrink-0">
+                                    <button id="btn-rss-auto-discover" type="button" class="px-3.5 py-2 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold shadow-sm flex items-center gap-1.5 transition-colors">
+                                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                                        <span>Segarkan Berita Sekarang</span>
+                                    </button>
+                                    <button id="btn-rss-presets" type="button" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-xs font-bold transition-colors">Muat 10 Sumber B2B RI</button>
+                                    <a href="./api.php?action=export_csv&module=signals" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors">Ekspor CSV</a>
+                                </div>
+                            </div>
+
+                            <!-- Signal Kind Filter Pills -->
+                            <div id="rss-signal-filters" class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <button type="button" data-sig-filter="company" class="px-3 py-1.5 rounded-xl bg-[#090d16] text-white text-[11px] font-bold transition-colors">Ada Nama Perusahaan (<span id="sig-count-company">0</span>)</button>
+                                    <button type="button" data-sig-filter="all" class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 text-[11px] font-bold transition-colors">Semua Berita (<span id="sig-count-all">0</span>)</button>
+                                    <button type="button" data-sig-filter="trend" class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 text-[11px] font-bold transition-colors">Info Tren Pasar (<span id="sig-count-trend">0</span>)</button>
+                                </div>
+                                <span class="text-[10px] text-slate-400">Auto-refresh 1x/hari setelah 07:00 WIB (hanya daftar berita, Meja Kerja tidak disentuh)</span>
+                            </div>
+
+                            <div id="market-signals-list" class="space-y-2.5 max-h-[58vh] overflow-y-auto tkt-scroll text-xs"></div>
+
+                            <!-- Collapsible RSS Source Manager -->
+                            <details id="rss-manage-details" class="pt-3 border-t border-slate-100 group">
+                                <summary class="list-none cursor-pointer flex items-center justify-between text-xs font-bold text-slate-700 hover:text-slate-950 select-none">
+                                    <span>Kelola Sumber Berita &amp; Google Alerts (<span id="rss-feeds-count-badge">0</span>)</span>
+                                    <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 transition-transform group-open:rotate-180"></i>
+                                </summary>
+                                <div class="mt-3 space-y-3">
+                                    <form id="rss-feed-form" class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                                        <span class="block text-[11px] font-bold text-slate-700">Tambah Feed RSS / Google Alerts Baru</span>
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                            <input id="rss-label" type="text" placeholder="Label (mis: Google Alert Pabrik)" class="w-full min-w-0 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs">
+                                            <input id="rss-url" type="url" required placeholder="https://www.google.co.id/alerts/feeds/..." class="w-full min-w-0 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs">
+                                        </div>
+                                        <div class="flex flex-col sm:flex-row gap-2">
+                                            <input id="rss-keywords" type="text" placeholder="Kata kunci (pisah koma, opsional)" class="w-full min-w-0 sm:flex-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs">
+                                            <button type="submit" class="px-4 py-2 rounded-xl bg-[#090d16] hover:bg-[#d9141d] text-white text-xs font-bold flex-shrink-0">+ Tambah Sumber</button>
+                                        </div>
+                                    </form>
+                                    <div id="rss-feeds-list" class="space-y-1.5 text-xs"></div>
+                                </div>
+                            </details>
+                        </div>
+                    </div>
+
+                    <!-- JALUR 3: INPUT MANUAL 1 PERUSAHAAN & IMPOR CSV MASSAL -->
+                    <div id="res-disc-manual" class="hidden grid lg:grid-cols-12 gap-5 items-start min-w-0">
+                        <form id="research-form" class="lg:col-span-7 tkt-card rounded-2xl p-4 sm:p-5 space-y-3.5 min-w-0">
                             <div>
-                                <span class="text-[10px] font-bold uppercase tracking-wider text-[#d9141d]">Langkah 1 &bull; Analisa Calon Klien</span>
-                                <h2 class="text-sm font-extrabold text-slate-950">Riset Website Perusahaan Target</h2>
-                                <p class="text-xs text-slate-500">Masukkan nama &amp; website resmi perusahaan. Sistem membaca halaman publik (aman SSRF), mengekstrak kontak resmi, &amp; menilai kecocokan layanan Teknotama.</p>
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-[#d9141d]">Input Manual 1 Target</span>
+                                <h3 class="text-sm font-extrabold text-slate-950">Riset Website Perusahaan Target</h3>
+                                <p class="text-xs text-slate-500">Masukkan nama &amp; website resmi perusahaan dari referensi lapangan/kartu nama. Sistem membaca halaman publik (aman SSRF), mengekstrak kontak resmi, &amp; menilai kecocokan layanan.</p>
                             </div>
                             <div class="grid sm:grid-cols-2 gap-3">
-                                <div>
-                                    <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Nama Perusahaan</label>
-                                    <input id="res-company" type="text" placeholder="PT Mitra Logistik Nusantara" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d]">
+                                <div class="min-w-0">
+                                    <label for="res-company" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Nama Perusahaan</label>
+                                    <input id="res-company" type="text" placeholder="PT Mitra Logistik Nusantara" class="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d]">
                                 </div>
-                                <div>
-                                    <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Sektor / Industri</label>
-                                    <input id="res-industry" type="text" placeholder="Logistik / Manufaktur / Fit-Out" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d]">
+                                <div class="min-w-0">
+                                    <label for="res-industry" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Sektor / Industri</label>
+                                    <input id="res-industry" type="text" placeholder="Logistik / Manufaktur / Fit-Out" class="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d]">
                                 </div>
                             </div>
                             <div class="grid sm:grid-cols-2 gap-3">
-                                <div>
+                                <div class="min-w-0">
                                     <label for="res-entity-level" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Tingkat Entitas Target</label>
-                                    <select id="res-entity-level" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#d9141d]">
+                                    <select id="res-entity-level" class="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#d9141d]">
                                         <option value="subsidiary">Anak Perusahaan / Entitas Operasional / Site</option>
                                         <option value="holding">Induk / Holding / Kantor Pusat</option>
                                     </select>
                                 </div>
-                                <div>
+                                <div class="min-w-0">
                                     <label for="res-url" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Website Resmi <span class="font-normal text-slate-400">(opsional)</span></label>
-                                    <input id="res-url" type="text" placeholder="Kosongkan untuk auto-cari / https://..." class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d]">
+                                    <input id="res-url" type="text" placeholder="Kosongkan untuk auto-cari / https://..." class="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d]">
                                 </div>
                             </div>
                             <div>
-                                <label class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Catatan / Info Tambahan (Opsional)</label>
-                                <textarea id="res-notes" rows="2" placeholder="Misal: Buka gudang baru di Cikarang atau lowongan IT Support..." class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d]"></textarea>
+                                <label for="res-notes" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Catatan / Info Tambahan (Opsional)</label>
+                                <textarea id="res-notes" rows="2" placeholder="Misal: Buka gudang baru di Cikarang atau lowongan IT Support..." class="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d]"></textarea>
                             </div>
                             <button id="btn-run-research" type="submit" class="w-full py-2.5 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold shadow-md shadow-red-600/20 flex items-center justify-center gap-1.5">
                                 <i data-lucide="search-check" class="w-4 h-4"></i>
@@ -956,84 +1149,16 @@ $esc = function ($val) {
                             </button>
                         </form>
 
-                        <!-- Radar Berita Peluang (Opsional untuk Cari Kandidat Baru) -->
-                        <div class="tkt-card rounded-2xl p-5 space-y-3.5">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <div>
-                                    <h3 class="text-sm font-extrabold text-slate-950">Radar Berita Ekspansi Bisnis</h3>
-                                    <p class="text-[11px] text-slate-500">Cari berita pabrik baru, gudang, pindah kantor, &amp; data center di Indonesia untuk menemukan calon klien baru.</p>
-                                </div>
+                        <div class="lg:col-span-5 tkt-card rounded-2xl p-4 sm:p-5 space-y-3 min-w-0">
+                            <div>
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Impor Massal</span>
+                                <h3 class="text-sm font-extrabold text-slate-950">Tempel Daftar Banyak Target (CSV)</h3>
+                                <p class="text-xs text-slate-500 mt-0.5">Cocok untuk daftar tenant kawasan industri atau direktori asosiasi (1 baris = <code>Nama Perusahaan, Website, Industri</code>).</p>
                             </div>
-                            <div class="flex flex-wrap gap-2">
-                                <button id="btn-rss-auto-discover" type="button" class="flex-1 py-2 px-3 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-[11px] font-bold flex items-center justify-center gap-1.5">
-                                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-                                    <span>Scan Berita Peluang B2B</span>
-                                </button>
-                                <button id="btn-rss-presets" type="button" class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold">Muat Sumber B2B RI</button>
-                            </div>
-                            <details class="pt-2 border-t border-slate-100 group">
-                                <summary class="list-none cursor-pointer flex items-center justify-between text-[11px] font-bold text-slate-600 hover:text-slate-950 select-none">
-                                    <span>Atur Sumber Berita / Google Alerts (Opsional)</span>
-                                    <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform group-open:rotate-180"></i>
-                                </summary>
-                                <div class="mt-3 space-y-3">
-                                    <form id="rss-feed-form" class="space-y-2.5">
-                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                            <input id="rss-label" type="text" placeholder="Label (mis: Google Alert Pabrik)" class="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                                            <input id="rss-url" type="url" required placeholder="https://www.google.co.id/alerts/feeds/..." class="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                                        </div>
-                                        <input id="rss-keywords" type="text" placeholder="Kata kunci (pisah koma, opsional)" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                                        <button type="submit" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">+ Tambah Sumber Radar</button>
-                                    </form>
-                                    <div id="rss-feeds-list" class="space-y-1.5 text-xs"></div>
-                                </div>
-                            </details>
-                        </div>
-
-                        <!-- Batch Domain Import (Collapsed by default) -->
-                        <details class="tkt-card rounded-2xl p-4 group">
-                            <summary class="list-none cursor-pointer flex items-center justify-between gap-2 text-xs font-extrabold text-slate-900 select-none">
-                                <span>Impor Banyak Target Sekaligus (Opsional)</span>
-                                <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 transition-transform group-open:rotate-180"></i>
-                            </summary>
-                            <div class="mt-3 space-y-2.5">
-                                <p class="text-[11px] text-slate-500">Tempel daftar target (1 baris = <code>Nama Perusahaan, Website, Industri</code>) untuk masuk antrean riset.</p>
-                                <textarea id="res-batch-text" rows="3" placeholder="PT Maju Jaya, https://majujaya.co.id, Logistik&#10;PT Karya Bangun, https://karyabangun.id, Fit-Out Interior" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono focus:outline-none focus:border-[#d9141d]"></textarea>
-                                <button id="btn-research-batch" type="button" class="w-full py-2 rounded-xl bg-[#090d16] hover:bg-[#d9141d] text-white text-xs font-bold transition-colors">
-                                    Masukkan ke Antrean Riset
-                                </button>
-                            </div>
-                        </details>
-                    </div>
-
-                    <!-- Right: Research Results & Market Signals Feed -->
-                    <div class="lg:col-span-7 min-w-0 space-y-5">
-                        <div id="research-detail-card" class="tkt-card rounded-2xl p-5 space-y-4 min-w-0">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <h2 class="text-sm font-extrabold text-slate-950">Hasil Analisa &amp; Kontak Perusahaan</h2>
-                                <div class="flex items-center gap-2">
-                                    <a href="./api.php?action=export_csv&module=research" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-800">Ekspor Riset CSV</a>
-                                </div>
-                            </div>
-                            <div id="research-detail-body" class="text-xs text-slate-500 min-w-0">
-                                Pilih perusahaan dari daftar di bawah atau masukkan Nama + Website perusahaan di panel kiri untuk melihat skor kecocokan, kontak publik, dan kebutuhan IT-nya.
-                            </div>
-                        </div>
-
-                        <div class="tkt-card rounded-2xl p-5 space-y-3 min-w-0">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <h3 class="text-sm font-extrabold text-slate-950">Daftar Calon Klien Diriset</h3>
-                                <input id="research-search" type="search" placeholder="Cari perusahaan / industri..." class="w-full sm:w-48 min-w-0 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                            </div>
-                            <div id="research-accounts-list" class="space-y-2.5 max-h-80 overflow-y-auto tkt-scroll"></div>
-                        </div>
-
-                        <div class="tkt-card rounded-2xl p-5 space-y-3">
-                            <div class="flex items-center justify-between gap-2">
-                                <h3 class="text-sm font-extrabold text-slate-950">Berita Peluang Pasar (Dari RSS)</h3>
-                                <a href="./api.php?action=export_csv&module=signals" class="text-[11px] font-bold text-[#d9141d] hover:underline">Ekspor Berita CSV</a>
-                            </div>
-                            <div id="market-signals-list" class="space-y-2 max-h-72 overflow-y-auto tkt-scroll text-xs"></div>
+                            <textarea id="res-batch-text" rows="5" placeholder="PT Maju Jaya, https://majujaya.co.id, Logistik&#10;PT Karya Bangun, https://karyabangun.id, Fit-Out Interior" class="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono focus:outline-none focus:border-[#d9141d]"></textarea>
+                            <button id="btn-research-batch" type="button" class="w-full py-2.5 rounded-xl bg-[#090d16] hover:bg-[#d9141d] text-white text-xs font-bold transition-colors">
+                                Masukkan ke Antrean Meja Kerja
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -1744,9 +1869,25 @@ $esc = function ($val) {
         </div>
     </div>
 
+    <!-- MODAL: DAFTAR PERUSAHAAN DIABAIKAN (SUPPRESSION MEMORY v8.0) -->
+    <div id="modal-ignored-companies" class="hidden fixed inset-0 z-50 bg-slate-950/65 flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-white rounded-2xl sm:rounded-3xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl min-w-0">
+            <div class="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/90 flex items-start justify-between gap-3 flex-shrink-0">
+                <div class="min-w-0">
+                    <h3 class="text-base font-extrabold text-slate-950">Daftar Perusahaan Diabaikan</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Perusahaan yang pernah Anda hapus dari Meja Kerja otomatis diingat agar tidak masuk ulang saat scan berita atau prospector. Klik <strong>Buka Blokir</strong> jika ingin mengizinkannya muncul lagi.</p>
+                </div>
+                <button type="button" data-close-modal="modal-ignored-companies" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 flex-shrink-0" aria-label="Tutup">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div id="ignored-companies-list" class="flex-1 overflow-y-auto tkt-scroll p-4 sm:p-5 space-y-2.5 text-xs"></div>
+        </div>
+    </div>
+
     <!-- Toast Notification -->
     <div id="toast-container" class="hidden fixed bottom-5 right-5 z-[60] bg-[#090d16] text-white border border-red-500/60 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold no-print"></div>
 
-    <script src="./assets/app.js?v=20261211d" defer></script>
+    <script src="./assets/app.js?v=20261212" defer></script>
 </body>
 </html>

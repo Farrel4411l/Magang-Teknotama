@@ -23,8 +23,19 @@
         outbound: [],
         caseStudies: [],
         researchAccounts: [],
+        ignoredCompanies: [],
         rssFeeds: [],
+        rssMeta: null,
         marketSignals: [],
+        searchQuota: { total_used: 0, monthly_limit: 1000, remaining: 1000 },
+        prospectorCatalog: null,
+        prospectorSelectedSector: 'manufacturing',
+        prospectorResults: null,
+        researchMode: 'desk',
+        discoverSubTab: 'sector',
+        signalFilter: 'company',
+        leadsOwnerFilter: 'all',
+        highlightOutboundId: '',
         funnelStats: null,
         funnelCoach: null,
         logs: [],
@@ -364,6 +375,66 @@
         return data;
     }
 
+    function setBtnLoading(btn, loadingText) {
+        if (!btn) {
+            return function () {};
+        }
+        const origHtml = btn.innerHTML;
+        const wasDisabled = btn.disabled;
+        btn.disabled = true;
+        btn.classList.add('opacity-70', 'cursor-wait');
+        btn.innerHTML = '<span class="inline-block w-3 h-3 rounded-full border-2 border-current border-t-transparent animate-spin mr-1.5 align-middle"></span><span>' + escapeHtml(loadingText || 'Memproses...') + '</span>';
+        return function () {
+            btn.disabled = wasDisabled;
+            btn.classList.remove('opacity-70', 'cursor-wait');
+            btn.innerHTML = origHtml;
+            refreshIcons();
+        };
+    }
+
+    function setResearchMode(mode, subTab) {
+        state.researchMode = mode === 'discover' ? 'discover' : 'desk';
+        if (subTab && ['sector', 'signals', 'manual'].indexOf(subTab) !== -1) {
+            state.discoverSubTab = subTab;
+        }
+        const deskPanel = document.getElementById('res-panel-desk');
+        const discPanel = document.getElementById('res-panel-discover');
+        const btnDesk = document.getElementById('btn-res-mode-desk');
+        const btnDisc = document.getElementById('btn-res-mode-discover');
+        const isDesk = state.researchMode === 'desk';
+
+        if (deskPanel) { deskPanel.classList.toggle('hidden', !isDesk); }
+        if (discPanel) { discPanel.classList.toggle('hidden', isDesk); }
+        if (btnDesk) {
+            btnDesk.className = isDesk
+                ? 'px-3.5 py-2 rounded-xl bg-[#090d16] text-white text-xs font-bold flex items-center gap-2 transition-colors'
+                : 'px-3.5 py-2 rounded-xl text-slate-700 hover:bg-slate-100 text-xs font-bold flex items-center gap-2 transition-colors';
+        }
+        if (btnDisc) {
+            btnDisc.className = !isDesk
+                ? 'px-3.5 py-2 rounded-xl bg-[#090d16] text-white text-xs font-bold flex items-center gap-2 transition-colors'
+                : 'px-3.5 py-2 rounded-xl text-slate-700 hover:bg-slate-100 text-xs font-bold flex items-center gap-2 transition-colors';
+        }
+
+        const subMap = {
+            sector: { btn: 'btn-disc-tab-sector', panel: 'res-disc-sector' },
+            signals: { btn: 'btn-disc-tab-signals', panel: 'res-disc-signals' },
+            manual: { btn: 'btn-disc-tab-manual', panel: 'res-disc-manual' }
+        };
+        Object.keys(subMap).forEach(function (key) {
+            const active = state.discoverSubTab === key;
+            const b = document.getElementById(subMap[key].btn);
+            const p = document.getElementById(subMap[key].panel);
+            if (p) { p.classList.toggle('hidden', !active); }
+            if (b) {
+                b.className = active
+                    ? 'px-3.5 py-2 rounded-xl bg-[#090d16] text-white text-xs font-bold flex items-center gap-1.5 transition-colors'
+                    : 'px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold flex items-center gap-1.5 transition-colors';
+            }
+        });
+        refreshIcons();
+    }
+
     function openModal(id) {
         const el = document.getElementById(id);
         if (el) {
@@ -444,6 +515,7 @@
         renderCaseStudies();
         renderSettings();
         renderTrash();
+        renderIgnoredCompanies();
         renderReminders();
         renderTeamDatalist();
         renderQuotaIndicators();
@@ -802,8 +874,16 @@
         const query = ((searchEl && searchEl.value) || '').toLowerCase().trim();
         const statusFilter = (statusEl && statusEl.value) || 'all';
         const typeFilter = (typeEl && typeEl.value) || 'all';
+        const meFull = state.user && state.user.full_name ? String(state.user.full_name).trim().toLowerCase() : '';
+        const meUser = state.user && state.user.username ? String(state.user.username).trim().toLowerCase() : '';
 
         return state.leads.filter(function (l) {
+            if (state.leadsOwnerFilter === 'mine') {
+                const pic = String(l.assigned_to || '').trim().toLowerCase();
+                if (pic !== '' && pic !== meFull && pic !== meUser) {
+                    return false;
+                }
+            }
             if (statusFilter !== 'all' && l.status !== statusFilter) {
                 return false;
             }
@@ -818,11 +898,44 @@
         });
     }
 
+    function renderLeadsStageJumpBar(filtered) {
+        const bar = document.getElementById('leads-stage-jumpbar');
+        if (!bar) { return; }
+        const isKanban = state.leadsViewMode === 'kanban';
+        bar.classList.toggle('hidden', !isKanban);
+        if (!isKanban) { return; }
+        const shortLabels = {
+            'New Lead': 'New Lead',
+            'Contacted': 'Contacted',
+            'Meeting / Site Visit': 'Visit / Meeting',
+            'Quotation': 'Quotation',
+            'Won / Instalasi': 'Won / Instalasi',
+            'Dokumentasi & Selesai': 'Selesai',
+            'Stuck / Lost': 'Stuck / Lost'
+        };
+        bar.innerHTML = PIPELINE_STAGES.map(function (st) {
+            const cnt = filtered.filter(function (l) { return l.status === st.key; }).length;
+            return '<button type="button" data-action="kanban-jump" data-stage="' + escapeHtml(st.key) + '" class="flex-shrink-0 px-2.5 py-1 rounded-full border text-[11px] font-bold transition-colors hover:border-[#090d16] ' + (cnt > 0 ? st.pill : 'bg-white text-slate-500 border-slate-200') + '">'
+                + escapeHtml(shortLabels[st.key] || st.label) + ' <span class="font-extrabold">(' + cnt + ')</span></button>';
+        }).join('');
+    }
+
     function renderLeads() {
         const kanbanWrap = document.getElementById('leads-kanban-wrap');
         const tableWrap = document.getElementById('leads-table-wrap');
         const btnKanban = document.getElementById('btn-leads-mode-kanban');
         const btnTable = document.getElementById('btn-leads-mode-table');
+        const ownerAll = document.getElementById('leads-owner-all');
+        const ownerMine = document.getElementById('leads-owner-mine');
+        if (ownerAll && ownerMine) {
+            const isMine = state.leadsOwnerFilter === 'mine';
+            ownerAll.className = !isMine
+                ? 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#090d16] text-white transition-colors'
+                : 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-600 hover:text-slate-950 transition-colors';
+            ownerMine.className = isMine
+                ? 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#090d16] text-white transition-colors'
+                : 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-600 hover:text-slate-950 transition-colors';
+        }
         if (kanbanWrap && tableWrap) {
             const isKanban = state.leadsViewMode === 'kanban';
             kanbanWrap.classList.toggle('hidden', !isKanban);
@@ -832,6 +945,7 @@
         }
 
         const filtered = getFilteredLeads();
+        renderLeadsStageJumpBar(filtered);
         renderLeadsKanban(filtered);
         renderLeadsTable(filtered);
         refreshIcons();
@@ -896,7 +1010,7 @@
                         + '</div>';
                 }).join('');
 
-            return '<div class="kanban-col bg-slate-100/90 border border-slate-200 border-t-4 ' + st.accent + ' rounded-2xl p-3 space-y-2.5">'
+            return '<div data-stage-col="' + escapeHtml(st.key) + '" class="kanban-col bg-slate-100/90 border border-slate-200 border-t-4 ' + st.accent + ' rounded-2xl p-3 space-y-2.5">'
                 + '<div class="flex items-center justify-between gap-2 px-0.5">'
                 + '<h3 class="text-xs font-extrabold text-slate-900 truncate">' + escapeHtml(st.label) + '</h3>'
                 + '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-white border border-slate-200 text-slate-700">' + items.length + '</span>'
@@ -1393,10 +1507,15 @@
             return;
         }
         if (state.outbound.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-500">Belum ada daftar target outbound. Klik <strong>Tambah Prospek</strong> untuk menyusun daftar prospecting B2B.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-500 space-y-2">'
+                + '<span class="block">Belum ada antrean email prospek di Outbox.</span>'
+                + '<div class="flex flex-wrap items-center justify-center gap-2 pt-1">'
+                + '<button type="button" data-jump-view="research" class="px-3 py-1.5 rounded-xl bg-[#090d16] hover:bg-[#d9141d] text-white text-[11px] font-bold">Buka Meja Kerja Calon Klien &rarr;</button>'
+                + '</div></td></tr>';
             return;
         }
         tbody.innerHTML = state.outbound.map(function (o) {
+            const isHi = state.highlightOutboundId && o.prospect_id === state.highlightOutboundId;
             const st = o.approval_status || 'Draft';
             const stClass = st === 'Sent'
                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
@@ -1415,7 +1534,7 @@
             const pipePill = o.source_lead_id
                 ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[9px] font-bold">Pipeline</span>'
                 : '';
-            return '<tr class="hover:bg-slate-50/70">'
+            return '<tr data-out-row="' + escapeHtml(o.prospect_id) + '" class="' + (isHi ? 'bg-amber-50/70 ring-2 ring-inset ring-amber-400' : 'hover:bg-slate-50/70') + '">'
                 + '<td class="py-3 px-4 align-top"><span class="block font-extrabold text-slate-950">' + escapeHtml(o.company_name) + pipePill + '</span><span class="block text-[11px] text-slate-500">' + escapeHtml(o.pic_name) + ' (' + escapeHtml(o.pic_role) + ') &bull; ' + escapeHtml(o.email) + '</span></td>'
                 + '<td class="py-3 px-4 align-top font-semibold text-slate-700">' + escapeHtml(o.segment) + '</td>'
                 + '<td class="py-3 px-4 align-top text-slate-600">' + escapeHtml(o.trigger_signal) + '</td>'
@@ -1745,6 +1864,169 @@
         };
     }
 
+    function renderIgnoredCompanies() {
+        const list = state.ignoredCompanies || [];
+        const cntEl = document.getElementById('res-ignored-count');
+        const footCntEl = document.getElementById('res-ignored-footer-count');
+        if (cntEl) { cntEl.textContent = String(list.length); }
+        if (footCntEl) { footCntEl.textContent = String(list.length); }
+
+        const box = document.getElementById('ignored-companies-list');
+        if (!box) { return; }
+        if (list.length === 0) {
+            box.innerHTML = '<div class="p-6 rounded-2xl border border-dashed border-slate-300 text-center text-slate-500">Belum ada perusahaan yang diabaikan. Jika Anda menghapus kandidat dari Meja Kerja, namanya otomatis dicatat di sini agar tidak masuk ulang saat scan berita.</div>';
+            return;
+        }
+        box.innerHTML = list.map(function (it) {
+            return '<div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 min-w-0">'
+                + '<div class="min-w-0">'
+                + '<span class="block font-extrabold text-slate-950 break-words">' + escapeHtml(it.company_name || it.root_host) + '</span>'
+                + (it.root_host ? '<span class="block text-[11px] font-mono text-slate-500 break-all">' + escapeHtml(it.root_host) + '</span>' : '')
+                + '<span class="block text-[10px] text-slate-400">Diabaikan ' + escapeHtml(it.created_at || '') + ' oleh ' + escapeHtml(it.actor || 'Tim') + '</span>'
+                + '</div>'
+                + '<button type="button" data-action="ign-restore" data-id="' + escapeHtml(it.ignore_id) + '" class="px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 border border-slate-300 hover:border-emerald-300 text-slate-800 hover:text-emerald-800 text-[11px] font-bold flex-shrink-0 transition-colors">Buka Blokir</button>'
+                + '</div>';
+        }).join('');
+    }
+
+    function collisionBadgeHtml(col) {
+        if (!col || !col.status || col.status === 'trend') {
+            return '';
+        }
+        const map = {
+            'new': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+            'in_pipeline': 'bg-indigo-50 text-indigo-700 border-indigo-200',
+            'in_outbound': 'bg-purple-50 text-purple-700 border-purple-200',
+            'in_research': 'bg-sky-50 text-sky-700 border-sky-200',
+            'ignored': 'bg-slate-200 text-slate-700 border-slate-300'
+        };
+        const cls = map[col.status] || map.new;
+        return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ' + cls + '">' + escapeHtml(col.label || col.status) + '</span>';
+    }
+
+    function renderProspector() {
+        const defaultCatalog = {
+            sectors: [
+                { id: 'manufacturing', label: 'Pabrik & Manufaktur', industry: 'Manufaktur & Pabrik' },
+                { id: 'logistics', label: 'Gudang, Logistik & 3PL', industry: 'Logistik & Gudang' },
+                { id: 'healthcare', label: 'Rumah Sakit & Klinik', industry: 'Rumah Sakit & Kesehatan' },
+                { id: 'office_fitout', label: 'Kantor Korporat & Gedung', industry: 'Korporat & Perkantoran' },
+                { id: 'hospitality_edu', label: 'Hotel, Kampus & Sekolah', industry: 'Hospitality & Pendidikan' },
+                { id: 'interior_partner', label: 'Mitra Kontraktor Interior / MEP', industry: 'Kontraktor Fit-Out & MEP' }
+            ],
+            regions: ['Cikarang', 'Karawang', 'Bekasi', 'Tangerang / BSD', 'Jakarta Timur / Pulogadung', 'Jakarta Selatan / CBD', 'Surabaya / Sidoarjo', 'Indonesia (Nasional)'],
+            intents: [
+                { id: 'active_companies', label: 'Perusahaan & Fasilitas Aktif' },
+                { id: 'hiring_it', label: 'Sedang Rekrut Tim IT / Infrastruktur' },
+                { id: 'expansion_vendor', label: 'Ekspansi, Cabang Baru & e-Procurement' }
+            ]
+        };
+        const cat = state.prospectorCatalog || defaultCatalog;
+
+        const chipsBox = document.getElementById('prospector-sector-chips');
+        if (chipsBox) {
+            chipsBox.innerHTML = (cat.sectors || []).map(function (s) {
+                const active = state.prospectorSelectedSector === s.id;
+                return '<button type="button" data-action="prosp-sector" data-sector="' + escapeHtml(s.id) + '" class="px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors '
+                    + (active ? 'bg-[#090d16] text-white border-[#090d16]' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200')
+                    + '">' + escapeHtml(s.label) + '</button>';
+            }).join('');
+        }
+
+        const regSel = document.getElementById('prospector-region');
+        if (regSel && regSel.options.length === 0) {
+            regSel.innerHTML = (cat.regions || []).map(function (r) {
+                return '<option value="' + escapeHtml(r) + '">' + escapeHtml(r) + '</option>';
+            }).join('');
+        }
+        const intSel = document.getElementById('prospector-intent');
+        if (intSel && intSel.options.length === 0) {
+            intSel.innerHTML = (cat.intents || []).map(function (it) {
+                return '<option value="' + escapeHtml(it.id) + '">' + escapeHtml(it.label) + '</option>';
+            }).join('');
+        }
+
+        const meter = document.getElementById('prospector-quota-meter');
+        if (meter) {
+            const q = state.searchQuota || { total_used: 0, monthly_limit: 1000 };
+            const apiReady = Boolean((state.integrations && (state.integrations.search_tavily_ready || state.integrations.search_serper_ready)));
+            meter.innerHTML = apiReady
+                ? 'Kuota Pencarian Gratis: <strong>' + escapeHtml(q.total_used || 0) + ' / ' + escapeHtml(q.monthly_limit || 1000) + '</strong> bln ini &bull; Cache 24 jam aktif'
+                : '<span class="text-amber-700">API Key Tavily/Serper belum aktif</span> &bull; Mode Google Terkurasi siap dipakai (0 biaya)';
+        }
+
+        const listBox = document.getElementById('prospector-results-list');
+        const titleEl = document.getElementById('prospector-results-title');
+        const subEl = document.getElementById('prospector-results-subtitle');
+        const actBox = document.getElementById('prospector-results-actions');
+        if (!listBox) { return; }
+
+        const res = state.prospectorResults;
+        if (!res) {
+            if (actBox) { actBox.classList.add('hidden'); }
+            return;
+        }
+
+        const items = Array.isArray(res.items) ? res.items : [];
+        const newItems = items.filter(function (it) { return !it.collision || it.collision.status === 'new'; });
+        if (titleEl) {
+            titleEl.textContent = items.length > 0
+                ? ('Hasil Preview Kandidat (' + items.length + ' perusahaan)')
+                : 'Hasil Preview Kandidat';
+        }
+        if (subEl) {
+            if (!res.api_ready) {
+                subEl.textContent = 'API Key pencarian belum dipasang — gunakan tombol pencarian Google terkurasi di bawah.';
+            } else if (res.from_cache) {
+                subEl.textContent = 'Dimuat dari Cache 24 jam (0 kredit pencarian terpakai) • Preview 0 token AI.';
+            } else {
+                subEl.textContent = 'Hasil segar dari ' + String(res.provider || 'search').toUpperCase() + ' • Pilih target yang relevan untuk dicek kontaknya.';
+            }
+        }
+        if (actBox) {
+            actBox.classList.toggle('hidden', newItems.length === 0);
+        }
+
+        if (!res.api_ready) {
+            listBox.innerHTML = '<div class="p-4 rounded-xl bg-amber-50 border border-amber-200 space-y-2.5 text-amber-950">'
+                + '<strong class="block text-xs text-amber-900">Mode Pencarian Otomatis Memerlukan Kunci Gratis Tavily / Serper</strong>'
+                + '<p class="text-[11px] leading-relaxed">' + escapeHtml(res.note || 'Admin IT dapat menempelkan Tavily API Key gratis (1.000 pencarian/bulan tanpa kartu kredit) di menu Pengaturan → Integrasi.') + '</p>'
+                + '<div class="flex flex-wrap items-center gap-2 pt-1">'
+                + '<a id="prospector-google-fallback" href="' + escapeHtml(safeHttpUrl(res.google_fallback_url)) + '" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-[#090d16] hover:bg-[#d9141d] text-white text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors">Buka Pencarian Google Terkurasi &rarr;</a>'
+                + '<button type="button" data-action="prosp-goto-manual" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 border border-amber-300 text-amber-900 text-[11px] font-bold">Tempel Hasil ke Input Manual</button>'
+                + '</div></div>';
+            return;
+        }
+
+        if (items.length === 0) {
+            listBox.innerHTML = '<div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-slate-600">'
+                + '<p>' + escapeHtml(res.note || 'Belum ditemukan domain perusahaan baru untuk kombinasi filter ini.') + '</p>'
+                + '<a id="prospector-google-fallback" href="' + escapeHtml(safeHttpUrl(res.google_fallback_url)) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] font-bold text-[#d9141d] hover:underline">Buka Pencarian Google Terkurasi &rarr;</a>'
+                + '</div>';
+            return;
+        }
+
+        listBox.innerHTML = items.map(function (it, idx) {
+            const col = it.collision || { status: 'new', label: 'Baru', detail: '' };
+            const isInDesk = col.status === 'in_research' && col.detail;
+            const actionBtn = isInDesk
+                ? '<button type="button" data-action="prosp-open-existing" data-id="' + escapeHtml(col.detail) + '" class="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 text-[11px] font-bold flex-shrink-0">Buka di Meja Kerja</button>'
+                : '<button type="button" data-action="prosp-import-one" data-idx="' + idx + '" class="px-3 py-1.5 rounded-xl ' + (col.status === 'new' ? 'bg-[#090d16] hover:bg-[#d9141d] text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200') + ' text-[11px] font-bold flex-shrink-0 transition-colors">' + (col.status === 'new' ? '+ Ambil &amp; Cek Kontak' : 'Tetap Ambil') + '</button>';
+            return '<div class="p-3.5 rounded-xl bg-white border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">'
+                + '<div class="min-w-0 flex-1 space-y-1">'
+                + '<div class="flex flex-wrap items-center gap-1.5">'
+                + '<span class="font-extrabold text-slate-950 break-words">' + escapeHtml(it.company_name) + '</span>'
+                + collisionBadgeHtml(col)
+                + '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">Skor Awal ' + escapeHtml(it.initial_score || 65) + '</span>'
+                + '</div>'
+                + '<a href="' + escapeHtml(safeHttpUrl(it.website_url)) + '" target="_blank" rel="noopener noreferrer" class="block text-[11px] font-mono text-[#d9141d] hover:underline break-all">' + escapeHtml(it.website_url) + '</a>'
+                + (it.snippet ? '<p class="text-[11px] text-slate-600 line-clamp-2 break-words">' + escapeHtml(it.snippet) + '</p>' : '')
+                + '</div>'
+                + actionBtn
+                + '</div>';
+        }).join('');
+    }
+
     function renderResearch() {
         const detailBox = document.getElementById('research-detail-body');
         const listBox = document.getElementById('research-accounts-list');
@@ -1752,6 +2034,52 @@
         const signalsBox = document.getElementById('market-signals-list');
         if (!detailBox || !listBox || !feedsBox || !signalsBox) {
             return;
+        }
+
+        setResearchMode(state.researchMode, state.discoverSubTab);
+        renderProspector();
+
+        const deskCountEl = document.getElementById('res-tab-desk-count');
+        const mobQueueCnt = document.getElementById('res-mobile-queue-count');
+        const mobBackBar = document.getElementById('res-mobile-back-bar');
+        const totalAccs = state.researchAccounts.length;
+        if (deskCountEl) { deskCountEl.textContent = String(totalAccs); }
+        if (mobQueueCnt) { mobQueueCnt.textContent = String(totalAccs); }
+        if (mobBackBar) { mobBackBar.classList.toggle('hidden', totalAccs === 0); }
+
+        const rssMeta = state.rssMeta || {
+            total_feeds_count: state.rssFeeds.length,
+            active_feeds_count: state.rssFeeds.filter(function (f) { return f.active; }).length,
+            last_scan_at: '',
+            is_stale: true,
+            new_today_count: 0,
+            company_signals_count: state.marketSignals.filter(function (s) { return Boolean(s.detected_company); }).length,
+            trend_signals_count: state.marketSignals.filter(function (s) { return !s.detected_company; }).length
+        };
+        const sigTabBadge = document.getElementById('res-tab-signals-badge');
+        if (sigTabBadge) {
+            const nNew = Number(rssMeta.new_today_count || 0);
+            sigTabBadge.textContent = '+' + nNew + ' sinyal baru';
+            sigTabBadge.classList.toggle('hidden', nNew <= 0);
+        }
+        const discSigPill = document.getElementById('disc-signals-count-pill');
+        if (discSigPill) { discSigPill.textContent = String(state.marketSignals.length); }
+        const feedsCntBadge = document.getElementById('rss-feeds-count-badge');
+        if (feedsCntBadge) { feedsCntBadge.textContent = String(state.rssFeeds.length); }
+        const freshHint = document.getElementById('res-queue-freshness-hint');
+        if (freshHint) {
+            freshHint.textContent = rssMeta.last_scan_at ? ('Berita: ' + rssMeta.last_scan_at.slice(5, 16)) : 'Berita belum discan';
+        }
+
+        const lowCta = document.getElementById('res-low-stock-cta');
+        const lowMsg = document.getElementById('res-low-stock-msg');
+        if (lowCta) {
+            lowCta.classList.toggle('hidden', totalAccs > 2);
+            if (lowMsg) {
+                lowMsg.textContent = totalAccs === 0
+                    ? 'Meja Kerja masih kosong. Mulai temukan perusahaan target baru per sektor atau dari 10 sumber berita B2B.'
+                    : ('Stok calon klien menipis (' + totalAccs + ' tersisa). Tambah target baru per sektor atau dari 10 sumber berita B2B.');
+            }
         }
 
         const q = (document.getElementById('research-search').value || '').toLowerCase().trim();
@@ -1768,7 +2096,11 @@
         }
 
         if (!selected) {
-            detailBox.innerHTML = '<p class="text-slate-500">Belum ada calon klien dipilih. Masukkan <strong>Nama + Website</strong> perusahaan di panel kiri, atau klik <strong>Scan Berita Peluang B2B</strong> untuk mencari target baru.</p>';
+            detailBox.innerHTML = '<div class="p-6 rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 text-center space-y-3">'
+                + '<p class="text-slate-600 font-semibold">Belum ada calon klien di Meja Kerja.</p>'
+                + '<p class="text-[11px] text-slate-500">Gunakan <strong>Cari per Sektor &amp; Wilayah</strong>, <strong>Sinyal Berita (10 Sumber)</strong>, atau <strong>Input Manual</strong> untuk mengisi daftar prospek Anda.</p>'
+                + '<button type="button" data-action="res-goto-discover" class="px-4 py-2 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold shadow-sm">+ Temukan Prospek Baru &rarr;</button>'
+                + '</div>';
         } else {
             const fitLabels = {
                 'High Fit': 'Sangat Cocok',
@@ -1779,7 +2111,7 @@
                 'Auto Discovered': { text: 'Dari Berita (Belum Cek Web)', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
                 'Queued': { text: 'Antrean Riset', cls: 'bg-slate-100 text-slate-700 border-slate-200' },
                 'Analyzed': { text: 'Sudah Dicek', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
-                'Promoted Outbound': { text: 'Masuk Email Prospek', cls: 'bg-purple-50 text-purple-700 border-purple-200' },
+                'Promoted Outbound': { text: 'Masuk Outbox', cls: 'bg-purple-50 text-purple-700 border-purple-200' },
                 'Promoted CRM': { text: 'Sudah di Pipeline', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
             };
             const fitText = fitLabels[selected.icp_tier] || (selected.icp_score >= 75 ? 'Sangat Cocok' : (selected.icp_score >= 55 ? 'Cukup Cocok' : 'Kurang Cocok'));
@@ -1806,9 +2138,9 @@
             const emailsHtml = primaryEmails.length
                 ? primaryEmails.map(function (em) {
                     const isPicked = em === activeEmail;
-                    return '<button type="button" data-action="res-pick-email" data-id="' + escapeHtml(selected.research_id) + '" data-email="' + escapeHtml(em) + '" class="px-2 py-0.5 rounded border font-mono text-[10px] break-all transition-colors ' + (isPicked ? 'bg-[#d9141d] text-white border-[#d9141d] font-bold' : 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100') + '">' + (isPicked ? '&#10003; ' : '') + escapeHtml(em) + '</button>';
+                    return '<button type="button" data-action="res-pick-email" data-id="' + escapeHtml(selected.research_id) + '" data-email="' + escapeHtml(em) + '" class="px-2 py-0.5 rounded border font-mono text-[10px] break-all transition-colors ' + (isPicked ? 'bg-sky-700 text-white border-sky-700 font-bold' : 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100') + '">' + (isPicked ? '&#10003; ' : '') + escapeHtml(em) + '</button>';
                 }).join(' ')
-                : '<span class="text-slate-400">' + (selected.website_url ? 'Tidak ada email dengan domain utama situs ini' : 'Belum ditemukan (isi website resmi perusahaan di bawah)') + '</span>';
+                : '<span class="text-slate-400">' + (selected.website_url ? 'Tidak ada email dengan domain utama situs ini' : 'Belum ditemukan (isi website resmi perusahaan di atas)') + '</span>';
             const contactHelpers = buildContactSearchLinks(selected.company_name, selected.website_url);
             const emailHelperCls = primaryEmails.length === 0
                 ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300'
@@ -1826,7 +2158,7 @@
                     + affiliatedEmails.map(function (af) {
                         const isPicked = af.email === activeEmail;
                         return '<div class="flex flex-wrap items-center justify-between gap-1.5 p-1.5 rounded-lg bg-white border border-amber-200/80 min-w-0">'
-                            + '<button type="button" data-action="res-pick-email" data-id="' + escapeHtml(selected.research_id) + '" data-email="' + escapeHtml(af.email) + '" class="px-2 py-0.5 rounded border font-mono text-[10px] break-all text-left ' + (isPicked ? 'bg-[#d9141d] text-white border-[#d9141d] font-bold' : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-amber-50') + '">' + (isPicked ? '&#10003; ' : '') + escapeHtml(af.email) + '</button>'
+                            + '<button type="button" data-action="res-pick-email" data-id="' + escapeHtml(selected.research_id) + '" data-email="' + escapeHtml(af.email) + '" class="px-2 py-0.5 rounded border font-mono text-[10px] break-all text-left ' + (isPicked ? 'bg-sky-700 text-white border-sky-700 font-bold' : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-amber-50') + '">' + (isPicked ? '&#10003; ' : '') + escapeHtml(af.email) + '</button>'
                             + (af.is_corporate && af.suggested_url
                                 ? '<button type="button" data-action="res-spawn-affiliate" data-id="' + escapeHtml(selected.research_id) + '" data-url="' + escapeHtml(af.suggested_url) + '" data-domain="' + escapeHtml(af.domain) + '" data-email="' + escapeHtml(af.email) + '" class="px-2 py-0.5 rounded bg-[#090d16] hover:bg-[#d9141d] text-white text-[10px] font-bold flex-shrink-0">+ Riset Entitas Ini</button>'
                                 : '<span class="text-[10px] text-slate-400">Webmail umum</span>')
@@ -1864,7 +2196,7 @@
                 ? '<div id="res-duplicate-banner" class="p-2.5 rounded-xl bg-orange-50 border border-orange-200 text-orange-950 text-[11px] min-w-0 break-words">'
                     + '<strong>Peringatan Duplikat Domain:</strong> Website ini juga dipakai oleh <strong>'
                     + escapeHtml(dupMatches.map(function (d) { return d.company_name; }).join(', '))
-                    + '</strong>. Hapus duplikat lama di daftar bawah atau ganti ke website spesifik anak usahanya.'
+                    + '</strong>. Hapus duplikat lama di daftar kiri atau ganti ke website spesifik anak usahanya.'
                     + '</div>'
                 : '';
             const cands = Array.isArray(selected.website_candidates) ? selected.website_candidates : [];
@@ -1888,19 +2220,20 @@
             const resSrcTag = selected.website_resolution_source && selected.website_resolution_source !== 'manual' && selected.website_resolution_source !== 'none'
                 ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">Auto-Web (' + escapeHtml(selected.website_resolution_source) + ')</span>'
                 : '';
+            // Auto-Cari Web memakai gaya Secondary Outline (bukan crimson) agar 1 Primary CTA terjaga sesuai DESIGN.md
             const urlInlineBar = '<form id="res-detail-url-form" data-id="' + escapeHtml(selected.research_id) + '" class="p-3 rounded-xl border min-w-0 ' + (needsWebsite ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-200') + ' space-y-2">'
                 + '<div class="flex flex-wrap items-center justify-between gap-2 min-w-0">'
                 + '<span class="text-[11px] font-bold break-words min-w-0 ' + (needsWebsite ? 'text-amber-900' : 'text-slate-700') + '">'
                 + (needsWebsite ? 'Website perusahaan ini belum dikunci. Klik Auto-Cari Web, pilih kandidat, atau tempel URL resmi:' : 'Perbarui / cek ulang website perusahaan:')
                 + '</span>'
                 + '<div class="flex flex-wrap items-center gap-2 flex-shrink-0">'
-                + '<button type="button" data-action="res-auto-resolve" data-id="' + escapeHtml(selected.research_id) + '" class="px-2.5 py-1 rounded-lg bg-[#d9141d] hover:bg-[#b50e16] text-white text-[10px] font-bold">Auto-Cari Web</button>'
-                + '<a href="' + escapeHtml(googleSearchUrl) + '" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-[#d9141d] hover:underline">Cari Manual &rarr;</a>'
+                + '<button type="button" data-action="res-auto-resolve" data-id="' + escapeHtml(selected.research_id) + '" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-[10px] font-bold transition-colors">Auto-Cari Web</button>'
+                + '<a href="' + escapeHtml(googleSearchUrl) + '" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-slate-700 hover:text-[#d9141d] underline">Cari Manual &rarr;</a>'
                 + '</div>'
                 + '</div>'
                 + '<div class="flex flex-col sm:flex-row gap-2 min-w-0">'
                 + '<input id="res-detail-url-input" type="text" value="' + escapeHtml(selected.website_url || '') + '" placeholder="https://websiteperusahaan.co.id" class="w-full min-w-0 sm:flex-1 px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs focus:outline-none focus:border-[#d9141d]">'
-                + '<button type="submit" class="w-full sm:w-auto px-3 py-1.5 rounded-lg bg-[#090d16] hover:bg-[#d9141d] text-white text-[11px] font-bold flex-shrink-0">' + (needsWebsite ? 'Cek Website &amp; Analisa' : 'Analisa Ulang Website') + '</button>'
+                + '<button type="submit" class="w-full sm:w-auto px-3 py-1.5 rounded-lg bg-[#090d16] hover:bg-slate-800 text-white text-[11px] font-bold flex-shrink-0">' + (needsWebsite ? 'Cek Website &amp; Analisa' : 'Analisa Ulang Website') + '</button>'
                 + '</div>'
                 + otherCandsHtml
                 + '</form>';
@@ -1914,14 +2247,16 @@
                     + '</div>'
                 : '';
 
+            // 4-Zone Visual Hierarchy (DESIGN.md 5.2B): Zona 1 Identity -> Zona 2 Kontak Siap Pakai (ATAS!) -> Zona 3 Analisa AI -> Zona 4 Action Footer
             detailBox.innerHTML = '<div class="space-y-3.5 min-w-0">'
+                // ZONA 1: Identitas & Status Verifikasi
                 + '<div class="flex flex-wrap items-start justify-between gap-2 border-b border-slate-200 pb-3">'
                 + '<div class="min-w-0 flex-1">'
                 + '<div class="flex flex-wrap items-center gap-1.5 mb-1">'
                 + '<span class="text-[10px] font-bold uppercase text-slate-500">' + escapeHtml(selected.industry) + '</span>'
                 + '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ' + stBadge.cls + '">' + escapeHtml(stBadge.text) + '</span>'
                 + '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ' + (entityLevel === 'holding' ? 'bg-purple-50 text-purple-800 border-purple-200' : 'bg-slate-100 text-slate-800 border-slate-300') + '">' + escapeHtml(entityBadgeLabel) + '</span>'
-                + '<button type="button" data-action="res-toggle-entity" data-id="' + escapeHtml(selected.research_id) + '" data-next="' + (entityLevel === 'holding' ? 'subsidiary' : 'holding') + '" class="text-[10px] font-bold text-[#d9141d] hover:underline">' + escapeHtml(nextEntityLabel) + '</button>'
+                + '<button type="button" data-action="res-toggle-entity" data-id="' + escapeHtml(selected.research_id) + '" data-next="' + (entityLevel === 'holding' ? 'subsidiary' : 'holding') + '" class="text-[10px] font-bold text-slate-600 hover:text-[#d9141d] underline">' + escapeHtml(nextEntityLabel) + '</button>'
                 + verifyBadge
                 + resSrcTag
                 + '</div>'
@@ -1934,12 +2269,15 @@
                 + verifyBannerHtml
                 + dupBannerHtml
                 + urlInlineBar
-                + '<p class="text-slate-700 leading-relaxed break-words">' + escapeHtml(selected.company_summary) + '</p>'
-                + '<div class="grid sm:grid-cols-2 gap-2.5 bg-slate-50 border border-slate-200 rounded-xl p-3">'
-                + '<div class="min-w-0"><span class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Email Domain Utama (Klik untuk Pilih)</span><div id="res-primary-emails" class="flex flex-wrap gap-1">' + emailsHtml + '</div>' + contactHelpersHtml + '</div>'
-                + '<div class="min-w-0"><span class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Telepon / Lokasi (Klik untuk Pilih)</span><div class="flex flex-wrap gap-1 mb-1">' + phonesHtml + '</div><span class="text-[11px] text-slate-600 break-words">' + escapeHtml(locHtml) + '</span></div>'
+                // ZONA 2: Kontak Siap Pakai (DIPINDAH KE ATAS SEBELUM RINGKASAN PANJANG)
+                + '<div id="res-contacts-zone" class="grid sm:grid-cols-2 gap-2.5 bg-slate-50 border border-slate-200 rounded-xl p-3">'
+                + '<div class="min-w-0"><span class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Email Domain Utama (Klik untuk Pilih)</span><div id="res-primary-emails" class="flex flex-wrap gap-1">' + emailsHtml + '</div>' + contactHelpersHtml + '</div>'
+                + '<div class="min-w-0"><span class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Telepon / Lokasi (Klik untuk Pilih)</span><div class="flex flex-wrap gap-1 mb-1">' + phonesHtml + '</div><span class="text-[11px] text-slate-600 break-words">' + escapeHtml(locHtml) + '</span></div>'
                 + '</div>'
                 + affEmailsHtml
+                // ZONA 3: Analisa Profil & Potensi IT
+                + '<div id="res-summary-zone" class="space-y-3 min-w-0">'
+                + '<p class="text-slate-700 leading-relaxed break-words">' + escapeHtml(selected.company_summary) + '</p>'
                 + '<div><strong class="block text-slate-900 mb-1">Potensi Kebutuhan Infrastruktur IT:</strong><ul class="list-disc ml-4 space-y-1 text-slate-700 break-words">'
                 + (selected.it_infrastructure_signals || []).map(function (s) { return '<li>' + escapeHtml(s) + '</li>'; }).join('')
                 + '</ul></div>'
@@ -1948,9 +2286,11 @@
                 + '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 min-w-0 break-words"><strong class="block text-[11px] text-slate-900 mb-1">Ide Penawaran Awal</strong><span class="text-slate-700">' + escapeHtml(selected.recommended_entry_offer) + '</span></div>'
                 + '</div>'
                 + '<div class="p-3 rounded-xl bg-slate-900 text-slate-100 text-xs leading-relaxed break-words"><strong class="text-red-400">Strategi Pendekatan:</strong> ' + escapeHtml(selected.approach_strategy) + '</div>'
+                + '</div>'
+                // ZONA 4: Action Footer (1 Primary Brand CTA)
                 + selectedContactPreview
                 + '<div class="flex flex-wrap gap-2 pt-1">'
-                + '<button type="button" data-action="res-promote-lead" data-id="' + escapeHtml(selected.research_id) + '" class="px-3.5 py-2 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold">Pindahkan ke Pipeline &amp; Site</button>'
+                + '<button type="button" data-action="res-promote-lead" data-id="' + escapeHtml(selected.research_id) + '" class="px-3.5 py-2 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold shadow-sm">Pindahkan ke Pipeline &amp; Site</button>'
                 + '<button type="button" data-action="res-promote-out" data-id="' + escapeHtml(selected.research_id) + '" class="px-3.5 py-2 rounded-xl bg-[#090d16] hover:bg-slate-800 text-white text-xs font-bold">Buat Draf Email Perkenalan</button>'
                 + '<button type="button" data-action="res-reanalyze" data-id="' + escapeHtml(selected.research_id) + '" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">Analisa Ulang</button>'
                 + '</div>'
@@ -1961,11 +2301,11 @@
             'Auto Discovered': 'Belum Cek Web',
             'Queued': 'Antrean',
             'Analyzed': 'Sudah Dicek',
-            'Promoted Outbound': 'Di Email Prospek',
+            'Promoted Outbound': 'Di Outbox',
             'Promoted CRM': 'Di Pipeline'
         };
         if (filtered.length === 0) {
-            listBox.innerHTML = '<p class="text-xs text-slate-500 py-4 text-center">Belum ada calon klien diriset.</p>';
+            listBox.innerHTML = '<p class="text-xs text-slate-500 py-4 text-center">' + (q ? 'Tidak ada nama perusahaan yang cocok dengan pencarian.' : 'Belum ada calon klien di Meja Kerja.') + '</p>';
         } else {
             listBox.innerHTML = filtered.map(function (r) {
                 const isSel = selected && r.research_id === selected.research_id;
@@ -1973,46 +2313,101 @@
                 const hasDup = Array.isArray(r.duplicate_domain_matches) && r.duplicate_domain_matches.length > 0;
                 const webWarn = r.website_verification && r.website_verification.status && r.website_verification.status !== 'verified';
                 const webTag = !r.website_url ? '' : (webWarn ? ' &bull; <span class="text-amber-700 font-bold">Cek Ulang Web</span>' : ' &bull; Web OK');
-                const dupTag = hasDup ? ' &bull; <span class="text-orange-700 font-bold">Duplikat Domain</span>' : '';
-                return '<div class="p-3 rounded-xl border flex items-center justify-between gap-2 min-w-0 ' + (isSel ? 'border-[#d9141d] bg-red-50/30' : 'border-slate-200 bg-white') + '">'
+                const dupTag = hasDup ? ' &bull; <span class="text-orange-700 font-bold">Duplikat</span>' : '';
+                return '<div class="p-3 rounded-xl border flex items-center justify-between gap-2 min-w-0 transition-colors ' + (isSel ? 'border-[#d9141d] bg-red-50/40' : 'border-slate-200 bg-white hover:border-slate-300') + '">'
                     + '<button type="button" data-action="res-select" data-id="' + escapeHtml(r.research_id) + '" class="text-left min-w-0 flex-1">'
                     + '<span class="block text-xs font-extrabold text-slate-950 truncate">' + escapeHtml(r.company_name) + ' <span class="font-mono text-[10px] text-[#d9141d]">(Skor ' + escapeHtml(r.icp_score) + ')</span></span>'
                     + '<span class="block text-[11px] text-slate-500 truncate">' + escapeHtml(r.industry) + ' &bull; ' + escapeHtml(stText) + webTag + dupTag + '</span>'
                     + '</button>'
-                    + '<button type="button" data-action="res-delete" data-id="' + escapeHtml(r.research_id) + '" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-bold flex-shrink-0">Hapus</button>'
+                    + '<button type="button" data-action="res-delete" data-id="' + escapeHtml(r.research_id) + '" title="Hapus & masukkan ke Daftar Diabaikan" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-bold flex-shrink-0">Hapus</button>'
                     + '</div>';
             }).join('');
         }
 
+        // Mode 2 Sub-Panel B: Freshness Header, Filter Pills, Signals & Feed Manager
+        const freshEl = document.getElementById('rss-freshness-meta');
+        if (freshEl) {
+            const activeCnt = Number(rssMeta.active_feeds_count || 0);
+            const totalCnt = Number(rssMeta.total_feeds_count || 0);
+            if (totalCnt === 0) {
+                freshEl.innerHTML = '<span class="text-amber-700 font-semibold">Belum ada sumber berita terpasang</span> &bull; Klik <strong>Muat 10 Sumber B2B RI</strong> lalu <strong>Segarkan Berita Sekarang</strong>.';
+            } else {
+                const tsTxt = rssMeta.last_scan_at ? (escapeHtml(rssMeta.last_scan_at) + ' WIB') : 'Belum pernah disegarkan';
+                freshEl.innerHTML = '<strong>' + activeCnt + ' / ' + totalCnt + ' Sumber Aktif</strong> &bull; Terakhir diperbarui: <span class="' + (rssMeta.is_stale ? 'text-amber-700 font-bold' : 'text-emerald-700 font-bold') + '">' + tsTxt + '</span>';
+            }
+        }
+
         feedsBox.innerHTML = state.rssFeeds.length === 0
-            ? '<p class="text-[11px] text-slate-400">Belum ada feed RSS tersimpan.</p>'
+            ? '<p class="text-[11px] text-slate-400">Belum ada feed RSS tersimpan. Klik <strong>Muat 10 Sumber B2B RI</strong> di atas.</p>'
             : state.rssFeeds.map(function (f) {
-                return '<div class="p-2 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 min-w-0">'
-                    + '<div class="min-w-0 flex-1"><span class="block font-bold text-slate-800 truncate">' + escapeHtml(f.label) + '</span><span class="block text-[10px] text-slate-500 truncate">' + escapeHtml(f.feed_url) + '</span></div>'
-                    + '<button type="button" data-action="rss-delete" data-id="' + escapeHtml(f.feed_id) + '" class="px-2 py-1 rounded bg-red-50 text-red-700 text-[10px] font-bold flex-shrink-0">Hapus</button>'
-                    + '</div>';
+                const isAct = Boolean(f.active);
+                const catTag = f.category ? '<span class="px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-600 text-[9px] font-bold uppercase">' + escapeHtml(String(f.category).replace(/_/g, ' ')) + '</span>' : '';
+                return '<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 min-w-0">'
+                    + '<div class="min-w-0 flex-1">'
+                    + '<div class="flex flex-wrap items-center gap-1.5"><span class="font-bold text-slate-800 truncate">' + escapeHtml(f.label) + '</span>' + catTag + '</div>'
+                    + '<span class="block text-[10px] text-slate-500 truncate">' + escapeHtml(f.feed_url) + '</span>'
+                    + '</div>'
+                    + '<div class="flex items-center gap-1.5 flex-shrink-0">'
+                    + '<button type="button" data-action="rss-toggle" data-id="' + escapeHtml(f.feed_id) + '" class="px-2 py-1 rounded-lg text-[10px] font-bold border ' + (isAct ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-200 text-slate-600 border-slate-300') + '">' + (isAct ? 'Aktif' : 'Nonaktif') + '</button>'
+                    + '<button type="button" data-action="rss-delete" data-id="' + escapeHtml(f.feed_id) + '" class="px-2 py-1 rounded-lg bg-red-50 text-red-700 text-[10px] font-bold">Hapus</button>'
+                    + '</div></div>';
             }).join('');
 
-        signalsBox.innerHTML = state.marketSignals.length === 0
-            ? '<p class="text-slate-500 py-3 text-center">Belum ada berita peluang. Klik <strong>Scan Berita Peluang B2B</strong> di panel kiri jika ingin mencari berita ekspansi pabrik/kantor baru di Indonesia.</p>'
-            : state.marketSignals.map(function (s) {
+        const sigAll = state.marketSignals || [];
+        const sigWithComp = sigAll.filter(function (s) { return Boolean(s.detected_company); });
+        const sigTrends = sigAll.filter(function (s) { return !s.detected_company; });
+        const cntCompEl = document.getElementById('sig-count-company');
+        const cntAllEl = document.getElementById('sig-count-all');
+        const cntTrendEl = document.getElementById('sig-count-trend');
+        if (cntCompEl) { cntCompEl.textContent = String(sigWithComp.length); }
+        if (cntAllEl) { cntAllEl.textContent = String(sigAll.length); }
+        if (cntTrendEl) { cntTrendEl.textContent = String(sigTrends.length); }
+
+        document.querySelectorAll('#rss-signal-filters [data-sig-filter]').forEach(function (fb) {
+            const active = fb.getAttribute('data-sig-filter') === state.signalFilter;
+            fb.className = active
+                ? 'px-3 py-1.5 rounded-xl bg-[#090d16] text-white text-[11px] font-bold transition-colors'
+                : 'px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 text-[11px] font-bold transition-colors';
+        });
+
+        const visibleSignals = state.signalFilter === 'company'
+            ? sigWithComp
+            : (state.signalFilter === 'trend' ? sigTrends : sigAll);
+
+        if (sigAll.length === 0) {
+            signalsBox.innerHTML = '<div class="p-5 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-center space-y-2 text-slate-500">'
+                + '<p>Belum ada berita sinyal peluang. Klik <strong>Segarkan Berita Sekarang</strong> di atas untuk memindai 10 sumber berita B2B Indonesia secara paralel.</p>'
+                + '</div>';
+        } else if (visibleSignals.length === 0) {
+            signalsBox.innerHTML = '<div class="p-5 rounded-xl bg-slate-50 border border-slate-200 text-center space-y-2 text-slate-600">'
+                + '<p>Belum ada berita pada filter ini (' + (state.signalFilter === 'company' ? 'Ada Nama Perusahaan' : 'Info Tren Pasar') + ').</p>'
+                + '<button type="button" data-action="sig-show-all" class="px-3 py-1.5 rounded-xl bg-[#090d16] text-white text-[11px] font-bold">Lihat Semua Berita (' + sigAll.length + ')</button>'
+                + '</div>';
+        } else {
+            signalsBox.innerHTML = visibleSignals.map(function (s) {
                 const detPill = s.detected_company
-                    ? '<span class="inline-block max-w-full truncate px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">PT Terdeteksi: ' + escapeHtml(s.detected_company) + '</span>'
+                    ? '<span class="inline-block max-w-full truncate px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Target: ' + escapeHtml(s.detected_company) + '</span>'
+                    : '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">Info Tren Pasar</span>';
+                const colHtml = s.detected_company && s.collision ? collisionBadgeHtml(s.collision) : '';
+                const queueBtn = s.detected_company
+                    ? '<button type="button" data-action="sig-queue" data-id="' + escapeHtml(s.signal_id) + '" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold">+ Masukkan ke Meja Kerja</button>'
                     : '';
-                return '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 min-w-0">'
+                return '<div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 min-w-0">'
                     + '<div class="flex items-start justify-between gap-2 min-w-0">'
                     + '<a href="' + escapeHtml(safeHttpUrl(s.link)) + '" target="_blank" rel="noopener noreferrer" class="font-bold text-slate-950 hover:text-[#d9141d] min-w-0 break-words">' + escapeHtml(s.title) + '</a>'
                     + '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 flex-shrink-0">Relevansi ' + escapeHtml(s.relevance_score) + '</span>'
                     + '</div>'
-                    + (detPill ? '<div>' + detPill + '</div>' : '')
+                    + '<div class="flex flex-wrap items-center gap-1.5">' + detPill + colHtml + '</div>'
                     + '<p class="text-[11px] text-slate-600 break-words">' + escapeHtml(s.summary) + '</p>'
                     + '<div class="flex flex-wrap items-center justify-between gap-2 pt-1 min-w-0">'
                     + '<span class="text-[10px] text-slate-500 min-w-0 break-words">' + escapeHtml(s.source_label) + ' &bull; ' + escapeHtml(s.published_at) + ((s.matched_keywords || []).length ? ' &bull; Kata kunci: ' + escapeHtml(s.matched_keywords.join(', ')) : '') + '</span>'
-                    + '<div class="flex flex-wrap gap-1 flex-shrink-0">'
+                    + '<div class="flex flex-wrap gap-1.5 flex-shrink-0">'
+                    + queueBtn
                     + '<button type="button" data-action="sig-analyze" data-id="' + escapeHtml(s.signal_id) + '" class="px-2.5 py-1 rounded-lg bg-[#090d16] hover:bg-[#d9141d] text-white text-[10px] font-bold">Riset Perusahaan</button>'
                     + '<button type="button" data-action="sig-delete" data-id="' + escapeHtml(s.signal_id) + '" class="px-2 py-1 rounded-lg bg-red-50 text-red-700 text-[10px] font-bold">Hapus</button>'
                     + '</div></div></div>';
             }).join('');
+        }
     }
 
     function renderFunnel() {
@@ -2094,8 +2489,12 @@
         state.outbound = data.outbound || [];
         state.caseStudies = data.case_studies || [];
         state.researchAccounts = data.research_accounts || [];
+        state.ignoredCompanies = data.ignored_companies || [];
         state.rssFeeds = data.rss_feeds || [];
+        state.rssMeta = data.rss_meta || null;
         state.marketSignals = data.market_signals || [];
+        state.searchQuota = data.search_quota || state.searchQuota;
+        state.prospectorCatalog = data.prospector_catalog || state.prospectorCatalog;
         state.funnelStats = data.funnel_stats || null;
         state.funnelCoach = data.funnel_coach || null;
         state.logs = data.logs || [];
@@ -2171,10 +2570,10 @@
             });
         });
 
-        document.querySelectorAll('[data-jump-view]').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                switchView(btn.getAttribute('data-jump-view'));
-            });
+        document.body.addEventListener('click', function (e) {
+            const jBtn = e.target.closest('[data-jump-view]');
+            if (!jBtn) { return; }
+            switchView(jBtn.getAttribute('data-jump-view'));
         });
 
         document.getElementById('mobile-sidebar-open').addEventListener('click', openMobileSidebar);
@@ -2200,6 +2599,21 @@
         document.getElementById('leads-search').addEventListener('input', renderLeads);
         document.getElementById('leads-status-filter').addEventListener('change', renderLeads);
         document.getElementById('leads-client-type-filter').addEventListener('change', renderLeads);
+
+        const ownerAllBtn = document.getElementById('leads-owner-all');
+        const ownerMineBtn = document.getElementById('leads-owner-mine');
+        if (ownerAllBtn) {
+            ownerAllBtn.addEventListener('click', function () {
+                state.leadsOwnerFilter = 'all';
+                renderLeads();
+            });
+        }
+        if (ownerMineBtn) {
+            ownerMineBtn.addEventListener('click', function () {
+                state.leadsOwnerFilter = 'mine';
+                renderLeads();
+            });
+        }
 
         document.getElementById('btn-leads-mode-kanban').addEventListener('click', function () {
             state.leadsViewMode = 'kanban';
@@ -2683,13 +3097,18 @@
                 }
                 btnLeadQueueOutbound.disabled = true;
                 try {
-                    await apiPost('lead_queue_outbound', {
+                    const qRes = await apiPost('lead_queue_outbound', {
                         lead_id: leadId,
                         email: toEmail,
                         whatsapp: toWa,
                         subject: subject,
                         body: body
                     });
+                    if (qRes && qRes.prospect && qRes.prospect.prospect_id) {
+                        state.highlightOutboundId = qRes.prospect.prospect_id;
+                        const toolsGrp = document.getElementById('sidebar-tools-group');
+                        if (toolsGrp) { toolsGrp.open = true; }
+                    }
                     closeModal('modal-lead-ai');
                     await loadBootstrap();
                     showToast('Masuk ke Outbox & Antrean Terjadwal!');
@@ -3211,10 +3630,102 @@
 
         document.getElementById('research-search').addEventListener('input', renderResearch);
 
+        const btnModeDesk = document.getElementById('btn-res-mode-desk');
+        const btnModeDisc = document.getElementById('btn-res-mode-discover');
+        if (btnModeDesk) {
+            btnModeDesk.addEventListener('click', function () {
+                setResearchMode('desk');
+            });
+        }
+        if (btnModeDisc) {
+            btnModeDisc.addEventListener('click', function () {
+                setResearchMode('discover', state.discoverSubTab || 'sector');
+            });
+        }
+        ['sector', 'signals', 'manual'].forEach(function (stKey) {
+            const tabBtn = document.getElementById('btn-disc-tab-' + stKey);
+            if (tabBtn) {
+                tabBtn.addEventListener('click', function () {
+                    setResearchMode('discover', stKey);
+                });
+            }
+        });
+
+        const sigFiltersBox = document.getElementById('rss-signal-filters');
+        if (sigFiltersBox) {
+            sigFiltersBox.addEventListener('click', function (e) {
+                const fb = e.target.closest('[data-sig-filter]');
+                if (!fb) { return; }
+                state.signalFilter = fb.getAttribute('data-sig-filter') || 'company';
+                renderResearch();
+            });
+        }
+
+        const prospForm = document.getElementById('prospector-search-form');
+        if (prospForm) {
+            prospForm.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                const btn = document.getElementById('btn-prospector-search');
+                const restoreBtn = setBtnLoading(btn, 'Mencari perusahaan...');
+                try {
+                    const regionEl = document.getElementById('prospector-region');
+                    const intentEl = document.getElementById('prospector-intent');
+                    const kwEl = document.getElementById('prospector-keyword');
+                    const forceEl = document.getElementById('prospector-force-refresh');
+                    const res = await apiPost('research_prospector_search', {
+                        sector: state.prospectorSelectedSector || 'manufacturing',
+                        region: regionEl ? regionEl.value : 'Cikarang',
+                        intent: intentEl ? intentEl.value : 'active_companies',
+                        custom_keyword: kwEl ? kwEl.value.trim() : '',
+                        force_refresh: Boolean(forceEl && forceEl.checked)
+                    });
+                    state.prospectorResults = res;
+                    if (res.quota) { state.searchQuota = res.quota; }
+                    if (forceEl) { forceEl.checked = false; }
+                    renderProspector();
+                    if (!res.api_ready) {
+                        showToast('API Key pencarian belum dipasang — gunakan tombol Buka Pencarian Google Terkurasi.');
+                    } else {
+                        showToast('Ditemukan ' + (res.items ? res.items.length : 0) + ' kandidat' + (res.from_cache ? ' (dari cache 24 jam, 0 kredit).' : '.'));
+                    }
+                } catch (err) {
+                    showToast(err.message, true);
+                } finally {
+                    restoreBtn();
+                }
+            });
+        }
+
+        const btnProspImportTop = document.getElementById('btn-prospector-import-top');
+        if (btnProspImportTop) {
+            btnProspImportTop.addEventListener('click', async function () {
+                const items = (state.prospectorResults && Array.isArray(state.prospectorResults.items)) ? state.prospectorResults.items : [];
+                const topNew = items.filter(function (it) { return !it.collision || it.collision.status === 'new'; }).slice(0, 3);
+                if (topNew.length === 0) {
+                    showToast('Semua kandidat sudah ada di Meja Kerja atau Pipeline.', true);
+                    return;
+                }
+                const restoreBtn = setBtnLoading(btnProspImportTop, 'Mengimpor & cek kontak...');
+                try {
+                    const res = await apiPost('research_prospector_import', { items: topNew });
+                    if (res.first_research_id) {
+                        state.selectedResearchId = res.first_research_id;
+                    }
+                    state.researchMode = 'desk';
+                    await loadBootstrap();
+                    showToast(res.imported_count + ' perusahaan masuk Meja Kerja & kontaknya dicek.');
+                } catch (err) {
+                    showToast(err.message, true);
+                } finally {
+                    restoreBtn();
+                }
+            });
+        }
+
         document.getElementById('research-form').addEventListener('submit', async function (e) {
             e.preventDefault();
             const btn = document.getElementById('btn-run-research');
-            if (btn) { btn.disabled = true; }
+            const restoreBtn = setBtnLoading(btn, 'Memindai situs & analisa AI...');
             showToast('Memindai situs publik & menyusun analisa ICP AI...');
             try {
                 const res = await apiPost('research_analyze', {
@@ -3225,14 +3736,15 @@
                     notes: document.getElementById('res-notes').value
                 });
                 state.selectedResearchId = res.item.research_id;
+                state.researchMode = 'desk';
                 document.getElementById('research-form').reset();
                 trackEvent('tkt_mkt_research_analyze', 'research');
                 await loadBootstrap();
-                showToast(res.needs_confirmation ? 'Kandidat website ditemukan — konfirmasi kecocokan di panel kanan sebelum dikunci.' : 'Riset & analisa company profile selesai.');
+                showToast(res.needs_confirmation ? 'Kandidat website ditemukan — konfirmasi kecocokan di Meja Kerja sebelum dikunci.' : 'Riset & analisa company profile selesai.');
             } catch (err) {
                 showToast(err.message, true);
             } finally {
-                if (btn) { btn.disabled = false; }
+                restoreBtn();
             }
         });
 
@@ -3247,13 +3759,18 @@
                 showToast('Masukkan minimal 1 baris (Nama, URL, Industri).', true);
                 return;
             }
+            const btn = document.getElementById('btn-research-batch');
+            const restoreBtn = setBtnLoading(btn, 'Memasukkan ke antrean...');
             try {
                 const res = await apiPost('research_batch_import', { rows: rows });
                 document.getElementById('res-batch-text').value = '';
+                state.researchMode = 'desk';
                 await loadBootstrap();
-                showToast(res.added + ' perusahaan ditambahkan ke antrean riset.');
+                showToast(res.added + ' perusahaan ditambahkan ke Meja Kerja Calon Klien.');
             } catch (err) {
                 showToast(err.message, true);
+            } finally {
+                restoreBtn();
             }
         });
 
@@ -3276,16 +3793,17 @@
         const btnRssDiscover = document.getElementById('btn-rss-auto-discover');
         if (btnRssDiscover) {
             btnRssDiscover.addEventListener('click', async function () {
-                btnRssDiscover.disabled = true;
-                showToast('Memindai peluang B2B & mengumpulkan kandidat perusahaan...');
+                const restoreBtn = setBtnLoading(btnRssDiscover, 'Memindai sumber berita...');
+                showToast('Memindai seluruh sumber berita B2B Indonesia secara paralel...');
                 try {
-                    const res = await apiPost('rss_auto_discover', {});
+                    // Opsi A: segarkan daftar berita tanpa mengubah Meja Kerja diam-diam
+                    const res = await apiPost('rss_scan_now', { auto_discover: false });
                     await loadBootstrap();
-                    showToast('Scan selesai: ' + res.new_count + ' berita peluang & ' + (res.queued_count || 0) + ' kandidat PT masuk antrean riset.');
+                    showToast('Radar diperbarui: ' + (res.new_count || 0) + ' berita baru (' + (res.company_signals_count || 0) + ' punya target perusahaan) dari ' + (res.feeds_scanned || 0) + ' sumber.');
                 } catch (err) {
                     showToast(err.message, true);
                 } finally {
-                    btnRssDiscover.disabled = false;
+                    restoreBtn();
                 }
             });
         }
@@ -3293,12 +3811,15 @@
         const btnRssPresets = document.getElementById('btn-rss-presets');
         if (btnRssPresets) {
             btnRssPresets.addEventListener('click', async function () {
+                const restoreBtn = setBtnLoading(btnRssPresets, 'Memuat sumber...');
                 try {
                     const res = await apiPost('rss_load_presets', {});
                     await loadBootstrap();
-                    showToast(res.added + ' sumber berita B2B Indonesia ditambahkan.');
+                    showToast(res.added > 0 ? (res.added + ' sumber berita B2B Indonesia ditambahkan (total ' + (res.total_feeds || 10) + ').') : 'Seluruh 10 sumber berita B2B Indonesia sudah aktif.');
                 } catch (err) {
                     showToast(err.message, true);
+                } finally {
+                    restoreBtn();
                 }
             });
         }
@@ -3346,6 +3867,8 @@
                 if (urlInp) { urlInp.focus(); }
                 return;
             }
+            const subBtn = urlForm.querySelector('button[type="submit"]');
+            const restoreBtn = setBtnLoading(subBtn, 'Memindai web...');
             showToast('Memindai website perusahaan & memperbarui kontak...');
             try {
                 await apiPost('research_analyze', { research_id: rid, website_url: newUrl });
@@ -3353,6 +3876,8 @@
                 showToast('Website perusahaan selesai dipindai & dianalisa.');
             } catch (err) {
                 showToast(err.message, true);
+            } finally {
+                restoreBtn();
             }
         });
 
@@ -3539,29 +4064,97 @@
                     await apiPost('user_delete', { user_id: id });
                     await loadBootstrap();
                     showToast('Anggota ' + targetName + ' berhasil dihapus.');
+                } else if (action === 'open-reminders') {
+                    renderReminders();
+                    openModal('modal-reminders');
+                } else if (action === 'kanban-jump') {
+                    const stKey = btn.getAttribute('data-stage') || '';
+                    const wrap = document.getElementById('leads-kanban-wrap');
+                    const col = wrap ? wrap.querySelector('[data-stage-col="' + stKey.replace(/"/g, '\\"') + '"]') : null;
+                    if (wrap && col) {
+                        wrap.scrollTo({ left: Math.max(0, col.offsetLeft - 8), behavior: 'smooth' });
+                    }
+                } else if (action === 'res-goto-discover') {
+                    setResearchMode('discover', state.discoverSubTab || 'sector');
+                } else if (action === 'res-scroll-queue') {
+                    const qCol = document.getElementById('res-queue-col');
+                    if (qCol && typeof qCol.scrollIntoView === 'function') {
+                        qCol.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                } else if (action === 'ign-open') {
+                    renderIgnoredCompanies();
+                    openModal('modal-ignored-companies');
+                } else if (action === 'ign-restore') {
+                    await apiPost('research_ignored_restore', { ignore_id: id });
+                    await loadBootstrap();
+                    showToast('Blokir dibuka — perusahaan bisa muncul kembali pada pencarian baru.');
+                } else if (action === 'prosp-sector') {
+                    state.prospectorSelectedSector = btn.getAttribute('data-sector') || 'manufacturing';
+                    renderProspector();
+                } else if (action === 'prosp-goto-manual') {
+                    setResearchMode('discover', 'manual');
+                    const compInp = document.getElementById('res-company');
+                    if (compInp) { compInp.focus(); }
+                } else if (action === 'prosp-open-existing') {
+                    state.selectedResearchId = id;
+                    setResearchMode('desk');
+                    renderResearch();
+                } else if (action === 'prosp-import-one') {
+                    const idx = Number(btn.getAttribute('data-idx'));
+                    const items = (state.prospectorResults && Array.isArray(state.prospectorResults.items)) ? state.prospectorResults.items : [];
+                    const chosen = items[idx];
+                    if (!chosen) { return; }
+                    const restoreBtn = setBtnLoading(btn, 'Cek kontak...');
+                    try {
+                        const res = await apiPost('research_prospector_import', { items: [chosen] });
+                        if (res.first_research_id) {
+                            state.selectedResearchId = res.first_research_id;
+                        }
+                        state.researchMode = 'desk';
+                        await loadBootstrap();
+                        showToast(res.imported_count > 0 ? ('Berhasil mengambil ' + chosen.company_name + ' ke Meja Kerja!') : 'Perusahaan sudah ada di Meja Kerja — langsung dibuka.');
+                    } finally {
+                        restoreBtn();
+                    }
                 } else if (action === 'res-select') {
                     state.selectedResearchId = id;
                     renderResearch();
+                    if (window.innerWidth < 1024) {
+                        const dCard = document.getElementById('research-detail-card');
+                        if (dCard && typeof dCard.scrollIntoView === 'function') {
+                            dCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }
+                    }
                 } else if (action === 'res-delete') {
                     await apiPost('research_delete', { research_id: id });
                     if (state.selectedResearchId === id) {
                         state.selectedResearchId = '';
                     }
                     await loadBootstrap();
-                    showToast('Data riset dihapus.');
+                    showToast('Dihapus & masuk Daftar Diabaikan (dapat dibuka blokir kapan saja).');
                 } else if (action === 'res-reanalyze') {
+                    const restoreBtn = setBtnLoading(btn, 'Menganalisa...');
                     showToast('Menganalisa ulang website & ICP AI...');
-                    await apiPost('research_analyze', { research_id: id, force_regenerate: true });
-                    await loadBootstrap();
-                    showToast('Analisa ulang selesai.');
+                    try {
+                        await apiPost('research_analyze', { research_id: id, force_regenerate: true });
+                        await loadBootstrap();
+                        showToast('Analisa ulang selesai.');
+                    } finally {
+                        restoreBtn();
+                    }
                 } else if (action === 'res-auto-resolve') {
+                    const restoreBtn = setBtnLoading(btn, 'Mencari web...');
                     showToast('Mencari website resmi & memverifikasi kecocokan entitas...');
-                    const res = await apiPost('research_auto_resolve_site', { research_id: id });
-                    await loadBootstrap();
-                    if (res.needs_confirmation) {
-                        showToast(res.message || 'Kandidat website ditemukan — pilih kandidat yang tepat di panel kanan.');
-                    } else {
-                        showToast('Website resmi terverifikasi: ' + (res.item && res.item.website_url ? res.item.website_url : 'Selesai'));
+                    try {
+                        const res = await apiPost('research_auto_resolve_site', { research_id: id });
+                        await loadBootstrap();
+                        if (res.needs_confirmation) {
+                            showToast(res.message || 'Kandidat website ditemukan — pilih kandidat yang tepat di panel detail.');
+                        } else {
+                            showToast('Website resmi terverifikasi: ' + (res.item && res.item.website_url ? res.item.website_url : 'Selesai'));
+                        }
+                    } finally {
+                        restoreBtn();
                     }
                 } else if (action === 'res-toggle-entity') {
                     const nextLevel = btn.getAttribute('data-next') || 'subsidiary';
@@ -3584,28 +4177,38 @@
                     const affEmail = btn.getAttribute('data-email') || '';
                     const parentAcc = state.researchAccounts.find(function (x) { return x.research_id === id; });
                     if (!affUrl) { return; }
+                    const restoreBtn = setBtnLoading(btn, 'Meriset...');
                     showToast('Membuat profil riset khusus entitas ' + affDomain + '...');
-                    const res = await apiPost('research_analyze', {
-                        company_name: '',
-                        website_url: affUrl,
-                        industry: parentAcc ? (parentAcc.industry || 'Korporat B2B') : 'Korporat B2B',
-                        entity_level: 'subsidiary',
-                        auto_name_from_title: true,
-                        force_regenerate: true,
-                        notes: 'Anak perusahaan / afiliasi ditemukan dari ' + (parentAcc ? parentAcc.company_name : 'Holding') + (affEmail ? ' (kontak referensi: ' + affEmail + ')' : '')
-                    });
-                    if (res.item && res.item.research_id) {
-                        state.selectedResearchId = res.item.research_id;
+                    try {
+                        const res = await apiPost('research_analyze', {
+                            company_name: '',
+                            website_url: affUrl,
+                            industry: parentAcc ? (parentAcc.industry || 'Korporat B2B') : 'Korporat B2B',
+                            entity_level: 'subsidiary',
+                            auto_name_from_title: true,
+                            force_regenerate: true,
+                            notes: 'Anak perusahaan / afiliasi ditemukan dari ' + (parentAcc ? parentAcc.company_name : 'Holding') + (affEmail ? ' (kontak referensi: ' + affEmail + ')' : '')
+                        });
+                        if (res.item && res.item.research_id) {
+                            state.selectedResearchId = res.item.research_id;
+                        }
+                        await loadBootstrap();
+                        showToast('Riset terpisah untuk entitas ' + (res.item && res.item.company_name ? res.item.company_name : affDomain) + ' siap!');
+                    } finally {
+                        restoreBtn();
                     }
-                    await loadBootstrap();
-                    showToast('Riset terpisah untuk entitas ' + (res.item && res.item.company_name ? res.item.company_name : affDomain) + ' siap!');
                 } else if (action === 'res-pick-candidate') {
                     const pickedUrl = btn.getAttribute('data-url') || '';
                     if (!pickedUrl) { return; }
+                    const restoreBtn = setBtnLoading(btn, 'Memindai...');
                     showToast('Memindai website kandidat: ' + pickedUrl);
-                    await apiPost('research_analyze', { research_id: id, website_url: pickedUrl, force_regenerate: true });
-                    await loadBootstrap();
-                    showToast('Website kandidat selesai dipindai & dianalisa.');
+                    try {
+                        await apiPost('research_analyze', { research_id: id, website_url: pickedUrl, force_regenerate: true });
+                        await loadBootstrap();
+                        showToast('Website kandidat selesai dipindai & dianalisa.');
+                    } finally {
+                        restoreBtn();
+                    }
                 } else if (action === 'res-promote-out') {
                     const r = state.researchAccounts.find(function (x) { return x.research_id === id; });
                     const picked = state.selectedResearchContact[id] || {};
@@ -3628,10 +4231,17 @@
                     if ((isHoldingWarn || isAffPicked) && !window.confirm('Perhatian Ketepatan Target:\nEmail tujuan: ' + chosenEmail + (isAffPicked ? ' (domain afiliasi berbeda dari situs utama)' : ' (situs terindikasi Induk / Holding)') + '.\n\nLanjutkan membuat draf email perkenalan dengan kontak ini?')) {
                         return;
                     }
-                    await apiPost('research_promote_outbound', { research_id: id, email: chosenEmail, whatsapp: chosenPhone });
+                    const resOut = await apiPost('research_promote_outbound', { research_id: id, email: chosenEmail, whatsapp: chosenPhone });
+                    if (resOut && resOut.prospect && resOut.prospect.prospect_id) {
+                        state.highlightOutboundId = resOut.prospect.prospect_id;
+                        setTimeout(function () {
+                            state.highlightOutboundId = '';
+                            renderOutboundTable();
+                        }, 3500);
+                    }
                     await loadBootstrap();
                     switchView('outbound');
-                    showToast('Masuk ke Daftar Email Prospek (' + chosenEmail + ') lengkap dengan draf AI!');
+                    showToast('Masuk ke Outbox (' + chosenEmail + ') lengkap dengan draf AI!');
                 } else if (action === 'res-promote-lead') {
                     const r = state.researchAccounts.find(function (x) { return x.research_id === id; });
                     const picked = state.selectedResearchContact[id] || {};
@@ -3647,10 +4257,30 @@
                     await loadBootstrap();
                     switchView('leads');
                     showToast('Berhasil dipindahkan ke Pipeline & Site' + (chosenEmail ? ' (' + chosenEmail + ')' : '') + '.');
+                } else if (action === 'rss-toggle') {
+                    const resTog = await apiPost('rss_feed_toggle', { feed_id: id });
+                    await loadBootstrap();
+                    showToast('Sumber berita ' + (resTog.item && resTog.item.active ? 'diaktifkan.' : 'dinonaktifkan.'));
                 } else if (action === 'rss-delete') {
                     await apiPost('rss_feed_delete', { feed_id: id });
                     await loadBootstrap();
                     showToast('Feed RSS dihapus.');
+                } else if (action === 'sig-show-all') {
+                    state.signalFilter = 'all';
+                    renderResearch();
+                } else if (action === 'sig-queue') {
+                    const restoreBtn = setBtnLoading(btn, 'Memasukkan...');
+                    try {
+                        const resQ = await apiPost('research_signal_queue', { signal_id: id });
+                        if (resQ.item && resQ.item.research_id) {
+                            state.selectedResearchId = resQ.item.research_id;
+                        }
+                        state.researchMode = 'desk';
+                        await loadBootstrap();
+                        showToast(resQ.already_exists ? 'Perusahaan sudah ada di Meja Kerja — langsung dibuka.' : ('"' + (resQ.item ? resQ.item.company_name : 'Kandidat') + '" masuk ke Meja Kerja Calon Klien!'));
+                    } finally {
+                        restoreBtn();
+                    }
                 } else if (action === 'sig-delete') {
                     await apiPost('signal_delete', { signal_id: id });
                     await loadBootstrap();
@@ -3659,6 +4289,7 @@
                     const sig = state.marketSignals.find(function (x) { return x.signal_id === id; });
                     if (!sig) { return; }
                     switchView('research');
+                    setResearchMode('discover', 'manual');
                     const isNewsUrl = /https?:\/\/(?:[^/]+\.)?(?:news\.google\.|antaranews\.|kontan\.co\.id|kompas\.|bisnis\.com|cnbcindonesia\.|detik\.com|tempo\.co)/i.test(sig.link || '');
                     document.getElementById('res-company').value = sig.detected_company || '';
                     document.getElementById('res-url').value = isNewsUrl ? '' : (sig.link || '');
@@ -3680,10 +4311,11 @@
         const autoEl = document.getElementById('auto-scheduler-status');
         if (!autoEl) { return; }
         const sched = state.autoScheduler || {};
-        const lastRun = sched.last_run_at ? ('Terakhir jalan: ' + escapeHtml(sched.last_run_at) + (sched.last_summary ? ' (' + escapeHtml(sched.last_summary) + ')' : '')) : 'Menunggu antrean / jadwal 08:30 WIB pertama';
+        const lastRun = sched.last_run_at ? ('Terakhir jalan: ' + escapeHtml(sched.last_run_at) + (sched.last_summary ? ' (' + escapeHtml(sched.last_summary) + ')' : '')) : 'Menunggu antrean / jadwal 07:00 & 08:30 WIB pertama';
         const queued = Number(sched.pending_scheduled_count || 0);
+        const lastRss = sched.last_rss_refresh_date ? (' &bull; Radar Berita (Opsi A): ' + escapeHtml(sched.last_rss_refresh_date)) : '';
         autoEl.innerHTML = '<strong>Auto-Scheduler Bawaan Aktif (Tanpa cPanel):</strong> berjalan otomatis di latar belakang saat portal dibuka atau standby.'
-            + '<span class="block text-[10px] text-emerald-800 mt-0.5">' + lastRun + ' &bull; Antrean Outbox terjadwal: <strong>' + queued + '</strong></span>';
+            + '<span class="block text-[10px] text-emerald-800 mt-0.5">' + lastRun + ' &bull; Antrean Outbox terjadwal: <strong>' + queued + '</strong>' + lastRss + '</span>';
     }
 
     async function runBackgroundAutoTick() {
@@ -3694,7 +4326,14 @@
                 state.autoScheduler = res.auto_scheduler;
                 renderAutoSchedulerStatus();
             }
-            if (res && res.result && res.result.queue && Number(res.result.queue.processed || 0) > 0) {
+            const hasUpdates = Boolean(
+                (res && res.result && res.result.queue && Number(res.result.queue.processed || 0) > 0)
+                || (res && res.result && res.result.rss && Number(res.result.rss.new_count || 0) > 0)
+            );
+            // DESIGN.md Sec 6 #4: Jangan me-reset form saat pengguna sedang aktif mengetik
+            const activeTag = document.activeElement ? document.activeElement.tagName : '';
+            const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
+            if (hasUpdates && !isTyping) {
                 await loadBootstrap();
             }
         } catch (_ignore) {}
@@ -3703,7 +4342,7 @@
     function startAutoSchedulerHeartbeat() {
         if (state.autoTickStarted) { return; }
         state.autoTickStarted = true;
-        if (state.autoScheduler && (state.autoScheduler.queue_due_now || state.autoScheduler.reminder_due_now)) {
+        if (state.autoScheduler && (state.autoScheduler.queue_due_now || state.autoScheduler.reminder_due_now || state.autoScheduler.rss_refresh_due_now)) {
             setTimeout(function () {
                 runBackgroundAutoTick();
             }, 3500);

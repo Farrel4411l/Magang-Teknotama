@@ -102,6 +102,9 @@ function tkt_mkt_data_path($storeKey)
         'market_signals'    => 'market_signals.json',
         'funnel_traffic'    => 'funnel_traffic.json',
         'trash'             => 'trash.json',
+        'ignored_companies' => 'ignored_companies.json',
+        'prospector_cache'  => 'prospector_cache.json',
+        'search_quota'      => 'search_quota.json',
     );
     if (!isset($map[$storeKey])) {
         return '';

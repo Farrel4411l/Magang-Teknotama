@@ -3,8 +3,8 @@
 **Proyek:** Tekno AI Marketing (`https://teknotama.com/marketing/`)  
 **Perusahaan:** PT Teknotama Prakarsa Mulia  
 **Repository:** `Magang-Teknotama` (branch `main`)  
-**Terakhir Diperbarui:** 2026-12-11 (Rilis `v7.0` — Otomasi Website Resolver, Zero-Waste AI Caching, Email SMTP Hibrida E3, Outbox Terpadu, Cron Worker, & Lonceng Pengingat Follow-Up)  
-**Dokumen Terkait:** [README.md](./README.md) &bull; [LOGS.md](./LOGS.md) &bull; [../AGENTS.md](../AGENTS.md)
+**Terakhir Diperbarui:** 2026-12-12 (Rilis aktif `v7.1.1` + RFC & Perencanaan Arsitektur `v8.0` — Mesin Akuisisi Prospek Multi-Sumber, Active Sector/Region Prospector, Parallel RSS Engine v2 & Suppression Memory)  
+**Dokumen Terkait:** [README.md](./README.md) &bull; [DESIGN.md (Spesifikasi UI/UX & Frontend)](./DESIGN.md) &bull; [LOGS.md](./LOGS.md) &bull; [../AGENTS.md](../AGENTS.md)
 
 > Dokumen ini berfungsi sebagai acuan resmi pengembangan, dokumentasi *thought process*, serta bahan pertanggungjawaban teknis dan bisnis selama program magang. Setiap perubahan arsitektur, hak akses, atau struktur menu wajib dicatat di sini dan dilogkan di `LOGS.md`.
 
@@ -183,6 +183,13 @@ Bagian ini mendokumentasikan **thought process** di balik setiap keputusan besar
 - [x] **v6.1 (10 Des 2026):** Perbaikan UX hasil *dogfooding* peran Marketing: alur panduan `1 → 2 → 3`, Bahasa Indonesia polos di `Cari Target Klien`, penghentian auto-seed berita saat login bersih, inline bar *Cari di Google & Cek Website*, perbaikan bug `sig-analyze` URL berita, pemotong kalimat utuh `tkt_mkt_clean_sentence()`, serta deduplikasi PT berita `tkt_mkt_canonical_company_key()`.
 - [x] **v6.2 (10 Des 2026):** Perbaikan ekstraksi kontak website korporat (`researcher.php` 750 KB / prioritas `/hubungi-kami` / normalisasi telepon Indonesia + `wa.me` + `mailto:` + `cfemail`), edit & simpan kontak inline langsung di `#modal-lead-ai`, deteksi telepon kantor `(021)` vs HP/WA `08xx`, tombol salin draf, serta perbaikan bug `#btn-lead-open-wa` agar tidak membuka tab baru `index.php#`.
 - [x] **v7.0 (11 Des 2026):** Implementasi penuh **Fase 7A + 7B + 7C**: Zero-Waste AI Caching (`leads.json` `ai_draft`, `funnel_traffic.json` `last_coach`, `research_accounts.json` cache + tombol `Buat Ulang`), Profil Pengirim + klien SMTP murni PHP terenkripsi `AES-256-GCM` (**Opsi E3 Hibrida**), Multi-Tier Website Resolver (`Tavily` + `Serper` + Zero-Key Domain Probe + **`Auto-Cari Web`**), penyatuan **`Outbox & Antrean Email`** + `cron.php`, serta **Lonceng Pengingat Follow-Up Tanpa Scroll** + auto-log WA (**Opsi W3**).
+- [x] **v7.0.1 (11 Des 2026):** Auto-Scheduler Bawaan LiteSpeed Non-Blocking (`litespeed_finish_request` + `auto_cron.lock` + heartbeat 5 menit `POST ?action=auto_tick` + timezone `Asia/Jakarta`) untuk lingkungan FTP-only tanpa akses cPanel dan kebal WebShield.
+- [x] **v7.1 & v7.1.1 (11–12 Des 2026):** Guardrail Ketepatan Entitas B2B (Induk/Holding vs Anak Perusahaan/Site), *Verify-Before-Lock*, pemisahan kontak domain utama vs afiliasi + tombol `+ Riset Entitas Ini`, deteksi `Duplikat Domain`, serta pintasan 1-klik **Cari Email (`"@domain"`)** & **Cari PIC IT/GA (LinkedIn)**.
+
+### Tahap Berikutnya (RFC `v8.0` — Menunggu Persetujuan Eksekusi, Lihat Bagian 7)
+- [ ] **v8.0 — Fase 8A (`Suppression Memory & Smart Signal Extractor`):** Daftar abaikan (`ignored_companies.json`) anti-muncul-ulang saat dihapus, deduplikasi 4-lapis lintas CRM/Outbox/Riset/Ignored, serta ekstraktor entitas berita 2-tahap (menangkap brand korporat tanpa awalan `PT` & memisahkan artikel tren makro).
+- [ ] **v8.0 — Fase 8B (`Parallel RSS Signal Engine v2 & Controlled Daily Refresh`):** Ekspansi `4` → `10` sumber sinyal B2B spesifik kontraktor IT, fetcher paralel `curl_multi` ber-pinning SSRF (`< 5` detik total), indikator timestamp kesegaran sumber, dan auto-refresh sinyal harian 1x di latar belakang.
+- [ ] **v8.0 — Fase 8C (`Active Sector & Region B2B Prospector`):** Pencari perusahaan baru berbasis matriks **6 Vertikal Industri × Wilayah Industri × 3 Mode Sinyal** via Tavily/Serper Search API, cache query 24 jam (`0` kredit duplikat), meter kuota bulanan, laci *Selective Import* hemat token AI, & fallback pencarian tanpa API key.
 
 ### Backlog Terencana (Hanya Dikerjakan Bila Dibutuhkan Bisnis)
 - [ ] **Filter Pipeline per PIC Marketing:** Menambahkan dropdown filter PIC di toolbar `Pipeline & Site` apabila jumlah proyek aktif sudah >30 kartu agar tiap staf cepat memfilter site miliknya.
@@ -321,3 +328,171 @@ Bagian ini mendokumentasikan **thought process** di balik setiap keputusan besar
      - `tkt_mkt_enrich_research_account()` memperkaya seluruh data riset (termasuk data produksi lama) dengan `entity_level` (`subsidiary` vs `holding`, dapat diubah 1 klik lewat `research_set_entity_level`), `emails_primary`, `emails_affiliated`, `website_verification`, dan `duplicate_domain_matches` (banner peringatan & penanda `Duplikat Domain` di daftar). Konteks level entitas & status verifikasi juga diteruskan ke prompt LLM di `tkt_mkt_analyze_company_account()`.
   5. **Pintasan 1-Klik Cari Email (`"@domain"`) & Cari PIC IT/GA di LinkedIn (`v7.1.1`, 12 Des 2026):**
      - Menambahkan helper `buildContactSearchLinks()` di `assets/app.js` (`?v=20261211d`) untuk menyediakan tautan bantu 1-klik **Cari Email (`"@domain"`)** (Google query email/procurement berbasis domain situs atau nama perusahaan) dan **Cari PIC IT/GA (LinkedIn)** (`site:linkedin.com/in` bebas paywall) pada kartu `Cari Target Klien` (`#res-contact-helpers`) maupun modal `AI Balas Cepat` (`#ai-lead-contact-helpers`), terutama berguna untuk situs korporat/SPA yang tidak menampilkan alamat email publik di HTML beranda.
+
+---
+
+## 7. RFC & Rencana Arsitektur `v8.0` — Mesin Akuisisi Prospek B2B Multi-Sumber (*Multi-Source B2B Prospecting Engine, Parallel Signal Radar v2 & Suppression Memory*)
+
+> **Status:** `RFC / RENCANA ARSITEKTUR TERKUNCI DI DOKUMENTASI — MENUNGGU PERSETUJUAN EKSEKUSI (BELUM DIKODE)`  
+> **Tanggal Penyusunan:** 12 Desember 2026  
+> **Pemicu Evaluasi:** Setelah pengguna membersihkan 3 entri lama/kurang relevan dari `Daftar Calon Klien Diriset`, daftar kandidat menjadi tipis (tersisa 2 entri) dan tidak bertambah otomatis. Evaluasi mendalam menunjukkan bahwa meskipun modul *downstream* (crawler kontak, verifikasi entitas `v7.1`, AI scoring 0-token cache, CRM Kanban, BAST, Outbox, & Auto-Scheduler `v7.0.1`) sudah matang, **pipa akuisisi kandidat di bagian hulu (*top-of-funnel lead sourcing*) masih sempit dan pasif**.
+
+### 7.1 Audit Teknis & Bisnis Pipa Akuisisi Saat Ini (`v7.1.1`)
+
+Berdasarkan pemeriksaan langsung pada `marketing/api.php` (`tkt_mkt_run_rss_scan`, baris `414–535`), `marketing/includes/researcher.php` (`tkt_mkt_preset_b2b_feeds` & `tkt_mkt_extract_company_from_signal`, baris `996–1167`), serta data live produksi (`market_signals.json` & `research_accounts.json`), teridentifikasi **5 bottleneck struktural**:
+
+1. **Keterbatasan Volume & Bias Ukuran pada 4 Sumber RSS Bawaan (*Market Selection Bias*):**
+   - Sistem saat ini hanya memindai **4 feed RSS** (`2` query Google News RSS dengan syarat kaku `PT OR Tbk`, `1` ANTARA Ekonomi & Bisnis, `1` KONTAN Industri), membaca maksimal `25` item/feed (`researcher.php:1115`), menyimpan maksimal `80` sinyal (`api.php:456`), dan mengantrekan maksimal `5` kandidat per klik manual (`api.php:490`).
+   - **Dampak Bisnis:** Media berita nasional memiliki bias struktural terhadap **BUMN Holding & emiten raksasa** (seperti *PT Telkom Indonesia* yang memiliki anak usaha IT internal sendiri sehingga skor ICP hanya `45/100`), sementara **segmen *Sweet-Spot* PT Teknotama Prakarsa Mulia** — pabrik manufaktur menengah-besar di kawasan industri, gudang logistik/3PL, rumah sakit/klinik cabang baru, hotel/kampus swasta, dan perusahaan relokasi kantor / *fit-out* (`50–500` titik LAN/Fiber/CCTV/Wi-Fi/Server) — **90%+ tidak diliput media nasional**.
+2. **Kehilangan Kandidat Akibat Regex Nama Perusahaan yang Terlalu Kaku (*Low Entity Recall*):**
+   - Fungsi `tkt_mkt_extract_company_from_signal()` (`researcher.php:1035–1054`) hanya mengenali entitas yang ditulis eksplisit dengan awalan `PT / CV / UD` atau akhiran `Tbk`.
+   - **Bukti Nyata di Produksi:** Artikel *"Kabelmetal Indonesia Dukung Pembangunan Infrastruktur Listrik Data Center di Cikarang"* memiliki skor relevansi tinggi (`76`), merupakan perusahaan riil (**PT KMI Wire and Cable Tbk** di Cikarang), tetapi menghasilkan `detected_company = ""` karena redaksi berita menulis nama brand tanpa `"PT"`. Akibatnya kandidat tersebut gagal naik otomatis ke `Daftar Calon Klien Diriset` (`api.php:495`).
+   - Sebaliknya, artikel tren/regulasi murni tanpa perusahaan spesifik (misal *"Data Center akan Diarahkan Dibangun di Kawasan Industri"*) tercampur rata di daftar sinyal tanpa pemisahan label antara **`Peluang Perusahaan Spesifik`** vs **`Info Tren / Regulasi Pasar`**.
+3. **Bug Muncul-Ulang Setelah Dihapus (*Stateless Deletion / Zombie Re-Ingestion*):**
+   - Endpoint `research_delete` (`api.php:1926–1930`) menghapus record dari `research_accounts.json` tanpa mencatat identitas entitas/domain ke daftar blokir (*suppression memory*).
+   - Selama berita asalnya masih berada di `market_signals.json`, menekan **`Scan Berita Peluang B2B`** kembali akan membaca ulang sinyal tersebut, menilai perusahaan belum ada di `research_accounts.json`, lalu **memasukkannya kembali** ke daftar calon klien. Selain itu, belum ada pemeriksaan silang (*cross-dedupe*) terhadap perusahaan yang sebenarnya **sudah masuk ke `leads.json` (Pipeline CRM) atau `outbound.json` (Outbox)**.
+4. **Ketiadaan Indikator Kesegaran Data & Pembaruan Harian Terkendali:**
+   - Sejak `v6.1` mematikan auto-seed liar saat login, pembaruan sinyal `100%` menunggu klik manual pada `#btn-rss-auto-discover` tanpa menampilkan timestamp *"Terakhir dipindai"* di UI, sehingga sinyal live tertahan di tanggal `1–3 Desember 2026`.
+5. **Risiko Timeout HTTP Sinkron Jika Feed RSS Diperbanyak Tanpa Paralelisasi (*LiteSpeed Execution Budget*):**
+   - Saat ini `tkt_mkt_run_rss_scan()` (`api.php:433–450`) mengambil RSS secara **sekuensial** (`curl_exec` satu per satu dengan `timeout = 6` detik).
+   - Menaikkan sumber dari `4` ke `10–12` feed secara sekuensial berisiko menghasilkan waktu tunggu terburuk `10 × 5s = 50 detik`, melampaui batas nyaman respons UI (`<= 8` detik) dan berpotensi terputus oleh timeout LiteSpeed/gateway.
+
+---
+
+### 7.2 Arsitektur Target `v8.0`: 4-Channel B2B Prospecting & Deduplication Pipeline
+
+Arsitektur `v8.0` mengubah modul **`Cari Target Klien`** dari sekadar pembaca 4 RSS pasif menjadi **Mesin Akuisisi Prospek B2B Multi-Sumber** yang menggabungkan **pencarian aktif berbasis sektor/wilayah** dan **radar sinyal ekspansi pasif**, dengan kontrol kuota ketat dan biaya infrastruktur tetap **Rp 0**.
+
+```mermaid
+flowchart TD
+    subgraph Sources["Hulu: 4 Jalur Sumber Prospek B2B (Rp 0)"]
+        S1["1. Active Sector & Region Prospector\nTavily / Serper Search API (6 Sektor x Lokasi x 3 Intent)"]
+        S2["2. Radar RSS B2B v2 (10 Feed Spesifik)\nParallel curl_multi SSRF-Safe (< 5 dtk)"]
+        S3["3. Spawner Anak Usaha & Afiliasi (v7.1)\n1-Klik dari Situs Holding / Email Afiliasi"]
+        S4["4. Input Manual & Batch CSV Kawasan Industri\nDaftar Tenant / Direktori Lokal"]
+    end
+
+    subgraph Gate["Gerbang Kualitas, Ekstraksi & Memori Anti-Duplikat"]
+        EXT["2-Stage Entity Extractor\nStage 1: Regex PT/Tbk + Pola Brand Korporat\nStage 2: Micro-Batch LLM JSON (Opsional <= 8 Judul)"]
+        HYG["Domain Hygiene Filter v2\nBlokir Portal Berita, Sosmed, Job Board,\nMarketplace & Direktori Umum"]
+        DED["4-Layer Cross-Module Dedupe Gate\nCek leads.json + outbound.json +\nresearch_accounts.json + ignored_companies.json"]
+    end
+
+    subgraph StageUI["Tahap Kurasi Staf (Zero Token Waste)"]
+        PRV["Laci Kandidat Ditemukan (Preview Skor Awal 0 Token)\nTandai: Baru / Sudah di Pipeline / Pernah Diabaikan"]
+        VER["Verify-Before-Lock & Crawl Kontak (v7.1)\n Ambil Email/Telepon + Analisa AI Tersimpan DB"]
+    end
+
+    S1 --> HYG
+    S2 --> EXT --> DED
+    S3 --> VER
+    S4 --> DED
+    HYG --> DED --> PRV
+    PRV -->|"Staf Pilih Kandidat Potensial"| VER
+```
+
+---
+
+### 7.3 Spesifikasi Mendalam per Komponen (`v8.0`)
+
+#### Komponen 1 — Active Sector & Region B2B Prospector (*Pencari Prospek Aktif per Sektor & Wilayah*)
+Memanfaatkan integrasi **Tavily Search API (`1.000` kredit gratis/bulan tanpa kartu kredit)** dan cadangan **Serper.dev** yang sudah ada di sistem bukan lagi hanya untuk mencari URL 1 PT, melainkan **menemukan daftar perusahaan baru yang memiliki website resmi** sesuai segmen pasar paling menguntungkan bagi PT Teknotama Prakarsa Mulia:
+
+| Kode Sektor | Segmen Calon Klien Target | Contoh Wilayah Prioritas | Sinyal Kebutuhan Layanan Teknotama |
+| :--- | :--- | :--- | :--- |
+| `manufacturing` | **Pabrik & Manufaktur Kawasan Industri** | Cikarang, Karawang, Bekasi, Tangerang, Pulogadung, Semarang, Surabaya | Backbone Fiber Optic antar-gedung, IP CCTV kawasan/gudang, perapihan Server Rack, Wi-Fi area produksi. |
+| `logistics` | **Gudang, Logistik, Cold Storage & 3PL** | Marunda, Cakung, Cibitung, Balaraja, Bandara/Pelabuhan | Access Point Wi-Fi *high-ceiling* untuk scanner WMS/barcode, CCTV perimeter, firewall VPN multi-depo. |
+| `healthcare` | **Rumah Sakit, Klinik Utama & Laboratorium** | Jabodetabek, Bandung, Surabaya, Kota Tier-1/2 | LAN Cat6A untuk SIMRS/radiologi, Wi-Fi terpisah staf vs pasien, redundansi server/UPS, door access control. |
+| `office_fitout` | **Kantor Korporat, Gedung Komersial & Relokasi** | Jakarta Selatan (SCBD/TB Simatupang/Kuningan), Jakarta Pusat, BSD | Structured Cabling Cat6 + sertifikasi Fluke Test, ruang server ANSI/TIA-942, akses pintu sidik jari/kartu. |
+| `hospitality_edu` | **Hotel, Kampus, Sekolah Internasional & Training** | Jabodetabek, Bali, Bandung, Yogyakarta | Desain Wi-Fi Heatmap kepadatan tinggi, manajemen bandwidth Next-Gen Firewall, IP CCTV gedung. |
+| `interior_partner` | **Kontraktor Interior Fit-Out, Arsitek & MEP (*Mitra B2B2B*)** | Jakarta, Tangerang, Bekasi, Surabaya | **Channel Multiplier:** kemitraan subkon paket instalasi LAN/Wi-Fi/CCTV berulang setiap mereka memenangkan proyek renovasi kantor klien. |
+
+- **3 Mode Intensi Pencarian (*Discovery Intent Modes*):**
+  1. **`Daftar Perusahaan & Fasilitas Aktif`** — menyusun query pencarian korporat terfokus domain bisnis Indonesia (`.co.id` / `.id` / `.com` perusahaan berlokasi di area target, mengecualikan situs berita/lowongan/direktori).
+  2. **`Sinyal Rekrutmen / Tim IT Aktif`** — mencari perusahaan di sektor & lokasi tersebut yang mempublikasikan halaman karir/kebutuhan *IT Infrastructure, Network, Server, atau Facility* pada situs mereka atau pengumuman resmi.
+  3. **`Sinyal Ekspansi, Cabang/Pabrik Baru & Vendor Pengadaan`** — mencari pengumuman fasilitas baru, proyek konstruksi/relokasi, atau halaman *e-Procurement / Registrasi Vendor* perusahaan.
+- **Mekanisme *Selective Import* Hemat Token & Cache 24 Jam:**
+  - `1` klik pencarian hanya memakan **`1` kredit Tavily** (`search_depth: "basic"`, `max_results: 10`), dan hasil query disimpan pada `data/prospector_cache.json` ber-TTL **24 jam** (mengulang kombinasi sektor + lokasi + mode yang sama pada hari yang sama memakai **`0` kredit API**).
+  - Sistem **tidak** langsung menjalankan LLM pada ke-10 hasil; sistem mengekstrak nama bersih perusahaan, root domain resmi, snippet konteks, status duplikasi lintas-modul, serta skor heuristik awal (`0` token). Staf memilih kandidat mana yang ingin dimasukkan ke riset mendalam (*1-klik per baris* atau *Riset 3 Teratas*).
+  - **Fallback Tanpa API Key (`Rp 0 / Zero-Key Mode`):** Bila Admin IT belum mengisi Tavily/Serper API key, panel yang sama otomatis menyediakan tombol **Buka Query Prospektor Terkurasi di Google** + kotak tempel cepat URL hasil temuan agar staf tetap mendapat manfaat matriks query B2B tanpa error.
+
+#### Komponen 2 — Radar Berita RSS Generasi ke-2 (`10` Feed Spesifik + Parallel Multi-cURL SSRF-Safe)
+1. **Perluasan & Pemurnian Preset RSS (`4` → `10` Sumber Sinyal Pembelian Tinggi):**
+   - Mengganti ketergantungan pada berita ekonomi makro umum dengan **10 sumber RSS sinyal proyek fisik & IT**:
+     1. *Koridor Industri Bekasi–Cikarang–Karawang* (`Jababeka, MM2100, Deltamas, GIIC, Suryacipta, KIIC`)
+     2. *Koridor Industri Jakarta–Tangerang–Banten* (`JIEP Pulogadung, KBN Marunda, Jatake, ModernCikande`)
+     3. *Ekspansi Pabrik & Fasilitas Manufaktur Baru Indonesia* (tanpa syarat kaku wajib tertulis kata `PT` di judul)
+     4. *Gudang Baru, Distribution Center, Cold Storage & Hub Logistik*
+     5. *Data Center, Gedung Server & Infrastruktur Cloud Indonesia*
+     6. *Pembangunan & Cabang Baru Rumah Sakit / Klinik Utama*
+     7. *Proyek Hotel, Kampus, Sekolah & Gedung Komersial Baru*
+     8. *Relokasi Kantor Pusat, Renovasi Gedung & Interior Fit-Out*
+     9. *Pengumuman Tender, Pengadaan & Vendor Jaringan / CCTV / Server*
+     10. *KONTAN — Berita Industri & Sektor Riil*
+   - Setiap feed memiliki tombol **Aktif/Nonaktif (`active` toggle)** agar tim dapat mematikan sumber yang sedang tidak relevan tanpa kehilangan URL-nya.
+2. **Engine Pengambil Paralel `tkt_mkt_fetch_rss_batch_parallel()` (`curl_multi_init`):**
+   - Sebelum sebuah URL feed dimasukkan ke pool `curl_multi`, wajib lolos **`tkt_mkt_validate_public_url()`** (validasi skema HTTP/HTTPS, port 80/443, resolusi DNS, penolakan IP privat/loopback/reserved/cloud-metadata) dan dipasangi **`CURLOPT_RESOLVE`** (DNS rebinding protection), **`CURLOPT_FOLLOWLOCATION => false`** (dengan maksimal 1 hop redirect tervalidasi ulang bila HTTP `301/302`), batas unduh `250 KB` via `CURLOPT_WRITEFUNCTION`, dan `CURLOPT_TIMEOUT => 5`.
+   - Dieksekusi dalam gelombang paralel maksimal **`5` koneksi simultan**, menurunkan total waktu scan `10` feed menjadi **`~3–5` detik** (aman jauh di bawah batas timeout LiteSpeed).
+
+#### Komponen 3 — Ekstraktor Entitas 2-Tahap (*2-Stage Company Extractor* & Klasifikasi Sinyal)
+Mengatasi kasus nyata seperti *"Kabelmetal Indonesia Dukung Pembangunan Infrastruktur Listrik Data Center di Cikarang"*:
+1. **Tahap 1 — Deterministic Legal & Brand Pattern Extractor (`0` Token):**
+   - Lapis A: Pola badan hukum eksplisit (`PT / CV / UD / Perum ...` & `... Tbk`) yang sudah dibersihkan dari kata kerja berita.
+   - Lapis B: Pola subjek korporat awal judul berita Indonesia: menangkap frasa `Capitalized Brand (1–4 kata)` tepat di depan kata kerja aksi korporat (*Bangun, Resmikan, Buka, Operasikan, Perluas, Relokasi, Investasi, Gandeng, Dukung, Siapkan, Teken, Kembangkan, Luncurkan*), disaring melewati **Kamus Non-Perusahaan (*Negative Subject Lexicon*)** (*Pemerintah, Kementerian, Kemenperin, Kemenkes, Pemprov, Pemkab, Presiden, Menteri, DPR, Bank Indonesia, OJK, BPS, IHSG, Rupiah, Tarif, Daftar, Proyek, Kawasan Industri, Data Center, Indonesia, Jakarta, Cikarang, dll.*) agar kata benda umum atau instansi regulator tidak pernah salah dianggap calon klien.
+2. **Tahap 2 — Optional Micro-Batch AI Entity Extractor (Hemat Token, PII-Safe):**
+   - Hanya dijalankan pada maksimal **`8` judul berita skor tinggi (`>= 70`)** yang pada Tahap 1 masih kosong `detected_company`-nya, digabung menjadi **1 request JSON super ringkas (~250–350 token)** ke rantai LLM (`Groq → Gemini → OpenRouter`).
+   - Output mengklasifikasikan `signal_kind`: **`company_opportunity`** (ada perusahaan spesifik yang bisa diprospek) vs **`market_trend`** (artikel regulasi/tren industri umum tanpa satu perusahaan target). Hanya `company_opportunity` yang dapat diantrekan ke `Daftar Calon Klien Diriset`, sedangkan `market_trend` tetap tampil rapi di bawah dengan badge **`Info Tren Pasar`**.
+
+#### Komponen 4 — Memori Penolakan (`ignored_companies.json`) & Deduplikasi 4-Lapis
+1. **Penyimpanan `marketing/data/ignored_companies.json` (HTTP `403` Protected):**
+   - Saat pengguna menekan **`Hapus`** pada kartu di `Daftar Calon Klien Diriset`, sistem otomatis mencatat entri ringkas ke `ignored_companies.json` (`ignore_id`, `company_name`, `canonical_key`, `root_host`, `reason: "deleted_by_user"`, `actor`, `created_at`, dibatasi FIFO maks `500` item).
+   - Disediakan laci/modal ringan **`Daftar Diabaikan (X)`** dengan tombol **`Buka Blokir`** per item apabila staf ingin meriset kembali perusahaan tersebut di masa depan (dan apabila staf mengetik manual nama/URL perusahaan di form `#research-form`, input manual eksplisit otomatis melewati blokir!).
+2. **Gerbang Deduplikasi Lintas-Modul (`tkt_mkt_check_prospect_collision()`):**
+   - Setiap kandidat baru diperiksa terhadap 4 koleksi sekaligus menggunakan `tkt_mkt_canonical_company_key()` **dan** `tkt_mkt_normalize_root_host()`:
+     - `leads.json` → ditandai **`Sudah di Pipeline (PIC: ...)`**
+     - `outbound.json` → ditandai **`Sudah di Outbox`**
+     - `research_accounts.json` → ditandai **`Sudah di Daftar Riset`**
+     - `ignored_companies.json` → **disembunyikan otomatis** dari auto-queue RSS & ditandai di Prospector.
+
+#### Komponen 5 — Penyegaran Harian Terkendali via Auto-Scheduler `v7.0.1`
+- Memanfaatkan infrastruktur non-blocking `tkt_mkt_maybe_run_auto_tasks()` (`litespeed_finish_request()` — **`0 ms` dampak ke loading UI**):
+  - Maksimal **1x per hari** setelah pukul `07:00 WIB` (`data/last_rss_refresh_date.txt`), server menyegarkan daftar `market_signals.json` di latar belakang tanpa langsung membanjiri `Daftar Calon Klien Diriset` (atau hanya mengantrekan maks `3` kandidat *High-Fit* ber-perusahaan jelas yang lolos *Suppression Memory*, sesuai toggle pengaturan).
+  - Kartu Radar di UI menampilkan metadata transparan: **`Terakhir diperbarui: [Tanggal & Jam WIB] • [X] Sumber Aktif • [Y] Sinyal Perusahaan Baru`**.
+
+---
+
+### 7.4 Perhitungan Anggaran Sumber Daya, Kuota API & Skalabilitas
+
+| Parameter Sumber Daya | Estimasi Pemakaian `v8.0` (Tim 2–3 Orang) | Batas Aman / Kuota Gratis | Mitigasi & Fallback |
+| :--- | :--- | :--- | :--- |
+| **Tavily Search API (`1.000`/bln)** | `~176` kredit (*Auto-Cari Web* tunggal) + `~110` kredit (*Active Prospector* ~5x/hari kerja) = **`~286` kredit/bln (`28,6%`)** | **`1.000` kredit/bulan** (reset bulanan, Rp 0 tanpa CC) | Cache query 24 jam (`prospector_cache.json`) + meter kuota lokal `data/search_quota.json` + fallback Serper / pintasan Google tanpa key. |
+| **Token Cloud LLM (Batch Extractor)** | Maks `1` panggilan micro-batch (`~300` token) hanya saat ada sinyal RSS baru tanpa PT eksplisit | Groq / Gemini / OpenRouter Free-Tier | Jika LLM limit/mati, Tahap 1 (Regex + Brand Pattern Extractor) tetap berjalan `100%` deterministik (`0` token). |
+| **Waktu Eksekusi Scan RSS (`10` Feed)** | **`~3,0 – 5,0` detik** via `curl_multi` paralel (2 gelombang × 5 feed, timeout `5s`/feed) | Batas nyaman UI `< 10s` (LiteSpeed timeout `30s+`) | Jika 1–2 situs media lambat, feed tersebut di-cut pada detik ke-5 tanpa menggagalkan 8–9 feed lainnya. |
+| **Memori PHP (`ea-php83`) & Disk JSON** | Puncak RAM `< 8 MB` (5 stream × `250 KB`); penambahan disk total `< 200 KB` (`ignored_companies`, `prospector_cache`, `search_quota`, `market_signals` 120 item) | PHP Memory Limit shared hosting (`128M–256M`) | Auto-prune FIFO pada seluruh file JSON baru (`ignored <= 500`, `signals <= 120`, `cache <= 30` query terakhir). |
+
+---
+
+### 7.5 Rencana Tahapan Implementasi Modular (`Fase 8A → 8B → 8C`)
+
+1. **Fase 8A — Memori Penolakan (`Suppression List`), Deduplikasi 4-Lapis & Smart Entity Extractor v2:**
+   - File terdampak: `marketing/includes/bootstrap.php` (map store JSON baru), `marketing/includes/researcher.php` (Brand Pattern + Negative Lexicon + Micro-Batch AI Extractor + `tkt_mkt_check_prospect_collision()`), `marketing/api.php` (`research_delete` simpan ke `ignored_companies`, endpoint lihat/pulihkan daftar abaikan), `marketing/assets/app.js` & `marketing/index.php`.
+2. **Fase 8B — Radar RSS v2 (`10` Sumber Spesifik), Parallel `curl_multi` SSRF-Safe & Auto-Refresh Harian:**
+   - File terdampak: `marketing/includes/researcher.php` (`10` preset terkurasi + `tkt_mkt_fetch_rss_batch_parallel()`), `marketing/includes/mailer_notifier.php` (hook harian 1x pasca-`litespeed_finish_request`), `marketing/api.php` (`rss_feed_toggle` & metadata `last_rss_scan_at`), `marketing/assets/app.js`.
+3. **Fase 8C — Active Sector & Region B2B Prospector (Tavily/Serper + Cache 24 Jam + Kuota Meter):**
+   - File terdampak: `marketing/includes/researcher.php` (generator matriks query 6 sektor × wilayah × 3 intent + domain hygiene v2 + cache 24h + `search_quota`), `marketing/api.php` (`research_prospector_search` & `research_prospector_import`), `marketing/index.php` & `marketing/assets/app.js` (panel *Cari Prospek Baru per Sektor & Wilayah* + laci *Selective Import* responsif `360x640`).
+
+### 7.6 Keputusan Arsitektur `v8.0` yang Sudah Dikunci User (12 Des 2026)
+1. **Perilaku Auto-Refresh Harian Pagi — `Opsi A (Terkendali / Non-Intrusif)` [DISETUJUI]:**
+   - Penyegaran harian di latar belakang **hanya memperbarui kolam `Berita & Sinyal Peluang Pasar` serta menampilkan badge jumlah sinyal baru**; sistem **tidak** pernah diam-diam menyisipkan perusahaan baru ke dalam `Meja Kerja / Daftar Calon Klien` tanpa aksi eksplisit staf.
+2. **Strategi Eksekusi — `Terintegrasi Sekaligus (Backend Fase 8A+8B+8C + Redesign UI/UX Bagian 8)` [DISETUJUI]:**
+   - Dieksekusi dalam satu rilis utuh setelah rancangan UI/UX di Bagian 8 ini disetujui, dengan protokol wajib melapor dan berhenti meminta keputusan apabila ditemukan kendala teknis/batasan eksternal di tengah pengerjaan.
+
+---
+
+## 8. Spesifikasi Arsitektur UI/UX & Standar Ergonomi Frontend (`v8.0`)
+
+> **Dokumen Terpisah (Single Source of Truth Frontend):** Seluruh hasil audit heuristik usability, prinsip desain HCI/Gestalt, aturan *Design System* (hirarki 3-tingkat tombol *1 Primary CTA*, 4 warna semantik, tipografi, micro-states), wireframe spasial desktop & mobile `360×640` untuk **Redesign 2-Mode `Cari Target Klien` (`Meja Kerja Calon Klien` Sticky Master-Detail vs `+ Temukan Prospek Baru`)**, penyempurnaan navigasi Kanban `Pipeline & Site`, serta matriks checklist QA visual kini dipisahkan secara khusus ke dalam **[DESIGN.md](./DESIGN.md)**.
+
+### Checklist Penerimaan Terpadu (`Backend Bagian 7` + `Frontend DESIGN.md`) untuk Rilis `v8.0` — **IMPLEMENTED & TERVERIFIKASI (13 Des 2026)**
+- [x] **Frontend & Ergonomi UI/UX ([DESIGN.md](./DESIGN.md)):** Pola 2-Mode `Cari Target Klien` (*Sticky Master-Detail* tanpa kolom kiri kosong + Zona Kontak di atas), aturan ketat *1 Primary CTA*, *Freshness Timestamp* & *Inline Button Progress*, chip `Prospek Saya` + *Stage Jump Bar* Kanban (`flex-wrap`), serta `0px` overflow/clipping pada `360×640`, `400×738`, `768×1024`, `1024×768`, dan `1440×900` (`test_v8_ui_e2e.mjs` & `test_v6_ui_e2e.mjs` lulus penuh).
+- [x] **Backend Multi-Source & Anti-Duplikat (Bagian 7):** Active Prospector (6 sektor × 8 wilayah × 3 intent via Tavily/Serper + cache 24h `prospector_cache.json` + meter kuota `search_quota.json` + fallback Google tanpa key), Parallel RSS 10 sumber (`tkt_mkt_fetch_rss_batch_parallel` `curl_multi` SSRF-safe), 2-Stage Entity Extractor (Stage 1B Brand Pattern + Negative Lexicon + Stage 2 Micro-Batch AI), `ignored_companies.json` anti-muncul-ulang, deduplikasi 4-lapis (`tkt_mkt_check_prospect_collision`), serta Auto-Refresh Harian **Opsi A** di `mailer_notifier.php` lulus penuh pada PHP `8.3.37` (`ea-php83`) dan `7.2+` (`test_v8_prospecting.php`: 48/48 PASS).
