@@ -1,64 +1,65 @@
 1:"$Sreact.fragment"
 2:"static/chunks/246-765138ac6b8e4102.js"
 3:"static/chunks/166-ffd81ba8b38adf3d.js"
-4:"static/chunks/772-7b3b04b120cfcdc3.js"
-5:"static/chunks/804-80f136a33cc61a50.js"
+4:"static/chunks/537-242858f04dd493f4.js"
+5:"static/chunks/804-0905965f8c2582c6.js"
 6:"static/chunks/630-3893e088378b4ca5.js"
-7:"static/chunks/app/layout-9f58223c57fdb2ad.js"
-8:I[5237,["246","$2","166","$3","772","$4","804","$5","630","$6","177","$7"],"default"]
-9:I[7121,[],""]
-a:I[4581,[],""]
-b:"static/chunks/app/not-found-1c01261bd513c32d.js"
-c:I[5589,["246","$2","804","$5","345","$b"],"default"]
-19:"ViewportBoundary"
-1a:I[484,[],"$19"]
-1b:"MetadataBoundary"
-1c:I[484,[],"$1b"]
-1d:"$Sreact.suspense"
-:HL["/games/_next/static/css/37e6c018459c1b09.css","style"]
-e:X
-11:X
-11:C
-14:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$1","c",{"children":[[["$","script",null,{"type":"application/ld+json","dangerouslySetInnerHTML":{"__html":"{\"@context\":\"https://schema.org\",\"@type\":\"CollectionPage\",\"name\":\"Game Arkade Online Gratis - Teknogames\",\"description\":\"Kumpulan game arkade HTML5 gratis tanpa instalasi di Teknogames.\",\"url\":\"https://teknotama.com/games/category/arcade\",\"inLanguage\":\"id-ID\",\"mainEntity\":{\"@type\":\"ItemList\",\"numberOfItems\":4,\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Nusantara Runner: Escape to Bali\",\"url\":\"https://teknotama.com/games/play/nusantara-runner\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Becak Drift: Malioboro Rush\",\"url\":\"https://teknotama.com/games/play/becak-drift\"},{\"@type\":\"ListItem\",\"position\":3,\"name\":\"Pasar Terapung: Fruit Catch\",\"url\":\"https://teknotama.com/games/play/pasar-terapung\"},{\"@type\":\"ListItem\",\"position\":4,\"name\":\"Cyber Bird: Sky Dash\",\"url\":\"https://teknotama.com/games/play/cyber-bird\"}]}}"}}],"$L15","$L16"],null,"$L17"]}],"p":"$@18","v":null,"s":"$e"}}]]
-12:[["children",{"s":{"n":"category","t":"d","k":"arcade","s":[]},"h":96,"d":{"r":["$","$1","c",{"children":[null,["$","$L9",null,{"parallelRouterKey":"children","template":["$","$La",null,{}]}]]}],"p":"$@13","v":"$11","s":"$e"},"c":"$Q14"}]]
-f:[["children",{"s":"category","h":96,"d":{"r":["$","$1","c",{"children":[null,["$","$L9",null,{"parallelRouterKey":"children","template":["$","$La",null,{}]}]]}],"p":"$@10","v":"$11","s":"$e"},"c":"$Q12"}]]
-0:{"t":{"t":{"s":"","h":80,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/games/_next/static/css/37e6c018459c1b09.css","precedence":"next"}]],["$","html",null,{"lang":"id","suppressHydrationWarning":true,"className":"antialiased dark","children":[["$","head",null,{"children":[["$","script",null,{"dangerouslySetInnerHTML":{"__html":"try {\n              document.documentElement.dataset.theme =\n                localStorage.getItem(\"teknogame-theme\") === \"dark\" ? \"dark\" : \"light\";\n              var savedLang = localStorage.getItem(\"teknogame-lang\");\n              if (savedLang === \"en\" || savedLang === \"id\") {\n                document.documentElement.dataset.lang = savedLang;\n                document.documentElement.lang = savedLang;\n              } else {\n                document.documentElement.dataset.lang = \"id\";\n                document.documentElement.lang = \"id\";\n              }\n            } catch {\n              document.documentElement.dataset.theme = \"light\";\n              document.documentElement.dataset.lang = \"id\";\n              document.documentElement.lang = \"id\";\n            }"}}],["$","script",null,{"type":"application/ld+json","dangerouslySetInnerHTML":{"__html":"{\"@context\":\"https://schema.org\",\"@type\":\"WebSite\",\"name\":\"Teknogames\",\"alternateName\":\"Teknotama Games\",\"url\":\"https://teknotama.com/games/\",\"description\":\"Portal game web HTML5 gratis tanpa download resmi PT Teknotama Prakarsa Mulia. Pilihan game arcade, olahraga, puzzle, petualangan, dan sosial ringan di browser.\",\"inLanguage\":\"id-ID\",\"publisher\":{\"@type\":\"Organization\",\"name\":\"PT Teknotama Prakarsa Mulia\",\"url\":\"https://teknotama.com\"}}"}}],["$","link",null,{"rel":"preconnect","href":"https://pagead2.googlesyndication.com"}],["$","link",null,{"rel":"preconnect","href":"https://www.googletagmanager.com"}],["$","link",null,{"rel":"preconnect","href":"https://teknotama.com"}],["$","link",null,{"rel":"dns-prefetch","href":"https://pagead2.googlesyndication.com"}],["$","link",null,{"rel":"dns-prefetch","href":"https://www.googletagmanager.com"}],["$","link",null,{"rel":"dns-prefetch","href":"https://teknotama.com"}],["$","script",null,{"async":true,"src":"https://www.googletagmanager.com/gtag/js?id=G-BB3GKDLTSQ"}],["$","script",null,{"dangerouslySetInnerHTML":{"__html":"window.dataLayer = window.dataLayer || [];\n              function gtag(){dataLayer.push(arguments);}\n              gtag('js', new Date());\n              gtag('config', 'G-BB3GKDLTSQ');"}}],["$","meta",null,{"name":"google-adsense-account","content":"ca-pub-2185327779136938"}],["$","script",null,{"async":true,"src":"https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2185327779136938","crossOrigin":"anonymous"}]]}],["$","body",null,{"className":"min-h-full","suppressHydrationWarning":true,"children":["$","$L8",null,{"children":["$","$L9",null,{"parallelRouterKey":"children","template":["$","$La",null,{}],"notFound":[["$","$Lc",null,{}],[]]}]}]}]]}]]}],"p":"$@d","v":null,"s":"$e"},"c":"$Qf"},"h":{"r":["$","$1","h",{"children":[null,["$","$L1a",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, maximum-scale=5"}],["$","meta","2",{"name":"theme-color","content":"#170b0d"}]]}],["$","$L1c",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$1d",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Game Arkade Online Gratis Tanpa Download | Teknogames"}],["$","meta","1",{"name":"description","content":"Mainkan 4 game arkade online gratis seperti Nusantara Runner, Becak Drift, Pasar Terapung langsung di browser tanpa download."}],["$","meta","2",{"name":"application-name","content":"Teknogames"}],["$","link","3",{"rel":"author","href":"https://teknotama.com"}],["$","meta","4",{"name":"author","content":"PT Teknotama Prakarsa Mulia"}],["$","meta","5",{"name":"creator","content":"PT Teknotama Prakarsa Mulia"}],["$","meta","6",{"name":"publisher","content":"PT Teknotama Prakarsa Mulia"}],"$L1e","$L1f","$L20","$L21","$L22","$L23","$L24","$L25","$L26","$L27","$L28","$L29","$L2a","$L2b","$L2c","$L2d","$L2e","$L2f","$L30","$L31"]}]}],null]}],null]}],"p":"$@32","v":null,"s":"$e"}},"a":"$@33","u":"$@34","b":"kExiMhfim1fFb9NXHvSx5"}
-35:"static/chunks/11-bb5e2060912a0682.js"
-36:"static/chunks/932-df30dee310edf567.js"
-37:"static/chunks/app/category/%5Bcategory%5D/page-7bfd9f261e1febbd.js"
-38:I[4768,["246","$2","11","$35","804","$5","630","$6","932","$36","956","$37"],"default"]
-39:I[484,[],"OutletBoundary"]
-3b:I[6869,[],"IconMark"]
-15:["$","script",null,{"type":"application/ld+json","dangerouslySetInnerHTML":{"__html":"{\"@context\":\"https://schema.org\",\"@type\":\"BreadcrumbList\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Teknogames\",\"item\":\"https://teknotama.com/games/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Arkade\",\"item\":\"https://teknotama.com/games/category/arcade\"}]}"}}]
-16:["$","$L38",null,{"categoryId":"arcade","defaultLabel":"Arkade","games":[{"id":"nusantara-runner","slug":"nusantara-runner","title":"Nusantara Runner: Escape to Bali","description":"Lari santai melintasi Malioboro, Bromo, hingga Pantai Kuta. Hindari rintangan dan kumpulkan tiket kapal!","category":"arcade","thumbnailUrl":"/games/nusantara-runner/preview.png","gamePath":"/games/nusantara-runner/index.html","playCount":14250,"likesCount":1240,"rating":4.9,"badge":"HOT","featured":true,"controlsGuide":{"keyboard":["Spasi / Panah Atas : Lompat","Panah Bawah : Meluncur"],"touch":"Tap atas untuk lompat, swipe bawah untuk meluncur"}},{"id":"becak-drift","slug":"becak-drift","title":"Becak Drift: Malioboro Rush","description":"Ngebut meliuk di lorong Malioboro & Keraton Jogja! Lakukan drifting tajam, hindari andong, dan jemput turis!","category":"arcade","thumbnailUrl":"/games/becak-drift/preview.png","gamePath":"/games/becak-drift/index.html","playCount":8750,"likesCount":780,"rating":4.8,"badge":"BARU","controlsGuide":{"keyboard":["A / D atau Panah Kiri / Kanan : Kemudi Belok & Drift"],"touch":"Tap sisi kiri atau kanan layar untuk belok"}},{"id":"pasar-terapung","slug":"pasar-terapung","title":"Pasar Terapung: Fruit Catch","description":"Geser perahu jukung di Sungai Martapura Banjarmasin! Tangkap buah-buahan segar nusantara & hindari batu sungai!","category":"arcade","thumbnailUrl":"/games/pasar-terapung/preview.png","gamePath":"/games/pasar-terapung/index.html","playCount":10560,"likesCount":930,"rating":4.9,"badge":"HOT","controlsGuide":{"keyboard":["A / D atau Panah Kiri / Kanan : Kayuh Perahu"],"touch":"Geser jari di layar untuk memandu perahu jukung"}},{"id":"cyber-bird","slug":"cyber-bird","title":"Cyber Bird: Sky Dash","description":"Terbang dan kepakkan sayap melintasi pilar sirkuit neon! Kecepatan semakin kencang seiring bertambahnya poin.","category":"arcade","thumbnailUrl":"/games/cyber-bird/preview.png","gamePath":"/games/cyber-bird/index.html","playCount":4230,"likesCount":390,"rating":4.8,"badge":"BARU","controlsGuide":{"keyboard":["Spasi / Panah Atas : Terbang / Kepak Sayap"],"touch":"Tap di mana saja pada layar untuk terbang"}}],"adSlot":""}]
-17:["$","$L39",null,{"children":["$","$1d",null,{"name":"Next.MetadataOutlet","children":"$@3a"}]}]
-1e:["$","meta","7",{"name":"robots","content":"index, follow"}]
-1f:["$","meta","8",{"name":"googlebot","content":"index, follow, max-image-preview:large"}]
-20:["$","link","9",{"rel":"canonical","href":"https://teknotama.com/games/category/arcade"}]
-21:["$","meta","10",{"name":"google-site-verification","content":"Ah1PLcbGLxlQMDSBQG6VOTwoCrGjzWJOaTLr8d6L8g0"}]
-22:["$","meta","11",{"property":"og:title","content":"Game Arkade Online Gratis Tanpa Download | Teknogames"}]
-23:["$","meta","12",{"property":"og:description","content":"Mainkan 4 game arkade online gratis seperti Nusantara Runner, Becak Drift, Pasar Terapung langsung di browser tanpa download."}]
-24:["$","meta","13",{"property":"og:url","content":"https://teknotama.com/games/category/arcade"}]
-25:["$","meta","14",{"property":"og:site_name","content":"Teknogames"}]
-26:["$","meta","15",{"property":"og:locale","content":"id_ID"}]
-27:["$","meta","16",{"property":"og:image","content":"https://teknotama.com/games/images/games/nusantara-runner.webp"}]
-28:["$","meta","17",{"property":"og:image:alt","content":"Kategori Game Arkade - Teknogames"}]
-29:["$","meta","18",{"property":"og:type","content":"website"}]
-2a:["$","meta","19",{"name":"twitter:card","content":"summary_large_image"}]
-2b:["$","meta","20",{"name":"twitter:title","content":"Game Arkade Online Gratis Tanpa Download | Teknogames"}]
-2c:["$","meta","21",{"name":"twitter:description","content":"Mainkan 4 game arkade online gratis seperti Nusantara Runner, Becak Drift, Pasar Terapung langsung di browser tanpa download."}]
-2d:["$","meta","22",{"name":"twitter:image","content":"https://teknotama.com/games/images/games/nusantara-runner.webp"}]
-2e:["$","link","23",{"rel":"shortcut icon","href":"/games/TeknoGame_logo_red.png"}]
-2f:["$","link","24",{"rel":"icon","href":"/games/TeknoGame_logo_red.png","type":"image/png"}]
-30:["$","link","25",{"rel":"apple-touch-icon","href":"/games/TeknoGame_logo_red.png"}]
-31:["$","$L3b","26",{}]
-e:300
-3a:null
-34:true
-e:C
-33:0
-13:"$undefined"
-10:"$undefined"
-d:"$undefined"
-32:"$undefined"
-18:"$undefined"
+7:"static/chunks/509-1d832b767e8bdf14.js"
+8:"static/chunks/app/layout-5f493777657a0cd3.js"
+9:I[5237,["246","$2","166","$3","537","$4","804","$5","630","$6","509","$7","177","$8"],"default"]
+a:I[7121,[],""]
+b:I[4581,[],""]
+c:"static/chunks/app/not-found-1c01261bd513c32d.js"
+d:I[5589,["246","$2","804","$5","345","$c"],"default"]
+1a:"ViewportBoundary"
+1b:I[484,[],"$1a"]
+1c:"MetadataBoundary"
+1d:I[484,[],"$1c"]
+1e:"$Sreact.suspense"
+:HL["/games/_next/static/css/35d2197ad49aaaed.css","style"]
+f:X
+12:X
+12:C
+15:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$1","c",{"children":[[["$","script",null,{"type":"application/ld+json","dangerouslySetInnerHTML":{"__html":"{\"@context\":\"https://schema.org\",\"@type\":\"CollectionPage\",\"name\":\"Game Arkade Online Gratis - Teknogames\",\"description\":\"Kumpulan game arkade HTML5 gratis tanpa instalasi di Teknogames.\",\"url\":\"https://teknotama.com/games/category/arcade\",\"inLanguage\":\"id-ID\",\"mainEntity\":{\"@type\":\"ItemList\",\"numberOfItems\":4,\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Nusantara Runner: Escape to Bali\",\"url\":\"https://teknotama.com/games/play/nusantara-runner\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Becak Drift: Malioboro Rush\",\"url\":\"https://teknotama.com/games/play/becak-drift\"},{\"@type\":\"ListItem\",\"position\":3,\"name\":\"Pasar Terapung: Fruit Catch\",\"url\":\"https://teknotama.com/games/play/pasar-terapung\"},{\"@type\":\"ListItem\",\"position\":4,\"name\":\"Cyber Bird: Sky Dash\",\"url\":\"https://teknotama.com/games/play/cyber-bird\"}]}}"}}],"$L16","$L17"],null,"$L18"]}],"p":"$@19","v":null,"s":"$f"}}]]
+13:[["children",{"s":{"n":"category","t":"d","k":"arcade","s":[]},"h":96,"d":{"r":["$","$1","c",{"children":[null,["$","$La",null,{"parallelRouterKey":"children","template":["$","$Lb",null,{}]}]]}],"p":"$@14","v":"$12","s":"$f"},"c":"$Q15"}]]
+10:[["children",{"s":"category","h":96,"d":{"r":["$","$1","c",{"children":[null,["$","$La",null,{"parallelRouterKey":"children","template":["$","$Lb",null,{}]}]]}],"p":"$@11","v":"$12","s":"$f"},"c":"$Q13"}]]
+0:{"t":{"t":{"s":"","h":80,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/games/_next/static/css/35d2197ad49aaaed.css","precedence":"next"}]],["$","html",null,{"lang":"id","suppressHydrationWarning":true,"className":"antialiased dark","children":[["$","head",null,{"children":[["$","script",null,{"dangerouslySetInnerHTML":{"__html":"try {\n              document.documentElement.dataset.theme =\n                localStorage.getItem(\"teknogame-theme\") === \"dark\" ? \"dark\" : \"light\";\n              var savedLang = localStorage.getItem(\"teknogame-lang\");\n              if (savedLang === \"en\" || savedLang === \"id\") {\n                document.documentElement.dataset.lang = savedLang;\n                document.documentElement.lang = savedLang;\n              } else {\n                document.documentElement.dataset.lang = \"id\";\n                document.documentElement.lang = \"id\";\n              }\n            } catch {\n              document.documentElement.dataset.theme = \"light\";\n              document.documentElement.dataset.lang = \"id\";\n              document.documentElement.lang = \"id\";\n            }"}}],["$","script",null,{"type":"application/ld+json","dangerouslySetInnerHTML":{"__html":"{\"@context\":\"https://schema.org\",\"@type\":\"WebSite\",\"name\":\"Teknogames\",\"alternateName\":\"Teknotama Games\",\"url\":\"https://teknotama.com/games/\",\"description\":\"Portal game web HTML5 gratis tanpa download resmi PT Teknotama Prakarsa Mulia. Pilihan game arcade, olahraga, puzzle, petualangan, dan sosial ringan di browser.\",\"inLanguage\":\"id-ID\",\"publisher\":{\"@type\":\"Organization\",\"name\":\"PT Teknotama Prakarsa Mulia\",\"url\":\"https://teknotama.com\"}}"}}],["$","link",null,{"rel":"preconnect","href":"https://pagead2.googlesyndication.com"}],["$","link",null,{"rel":"preconnect","href":"https://www.googletagmanager.com"}],["$","link",null,{"rel":"preconnect","href":"https://teknotama.com"}],["$","link",null,{"rel":"dns-prefetch","href":"https://pagead2.googlesyndication.com"}],["$","link",null,{"rel":"dns-prefetch","href":"https://www.googletagmanager.com"}],["$","link",null,{"rel":"dns-prefetch","href":"https://teknotama.com"}],["$","script",null,{"async":true,"src":"https://www.googletagmanager.com/gtag/js?id=G-BB3GKDLTSQ"}],["$","script",null,{"dangerouslySetInnerHTML":{"__html":"window.dataLayer = window.dataLayer || [];\n              function gtag(){dataLayer.push(arguments);}\n              gtag('js', new Date());\n              gtag('config', 'G-BB3GKDLTSQ');"}}],["$","meta",null,{"name":"google-adsense-account","content":"ca-pub-2185327779136938"}],["$","script",null,{"async":true,"src":"https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2185327779136938","crossOrigin":"anonymous"}]]}],["$","body",null,{"className":"min-h-full","suppressHydrationWarning":true,"children":["$","$L9",null,{"children":["$","$La",null,{"parallelRouterKey":"children","template":["$","$Lb",null,{}],"notFound":[["$","$Ld",null,{}],[]]}]}]}]]}]]}],"p":"$@e","v":null,"s":"$f"},"c":"$Q10"},"h":{"r":["$","$1","h",{"children":[null,["$","$L1b",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, maximum-scale=5"}],["$","meta","2",{"name":"theme-color","content":"#170b0d"}]]}],["$","$L1d",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$1e",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Game Arkade Online Gratis Tanpa Download | Teknogames"}],["$","meta","1",{"name":"description","content":"Mainkan 4 game arkade online gratis seperti Nusantara Runner, Becak Drift, Pasar Terapung langsung di browser tanpa download."}],["$","meta","2",{"name":"application-name","content":"Teknogames"}],["$","link","3",{"rel":"author","href":"https://teknotama.com"}],["$","meta","4",{"name":"author","content":"PT Teknotama Prakarsa Mulia"}],["$","meta","5",{"name":"creator","content":"PT Teknotama Prakarsa Mulia"}],["$","meta","6",{"name":"publisher","content":"PT Teknotama Prakarsa Mulia"}],"$L1f","$L20","$L21","$L22","$L23","$L24","$L25","$L26","$L27","$L28","$L29","$L2a","$L2b","$L2c","$L2d","$L2e","$L2f","$L30","$L31","$L32"]}]}],null]}],null]}],"p":"$@33","v":null,"s":"$f"}},"a":"$@34","u":"$@35","b":"72B7U4Zb4F_QUtA6gHBqJ"}
+36:"static/chunks/11-bb5e2060912a0682.js"
+37:"static/chunks/551-356a6e5f7d55f153.js"
+38:"static/chunks/app/category/%5Bcategory%5D/page-345f15004d5ec478.js"
+39:I[4768,["246","$2","11","$36","804","$5","630","$6","551","$37","956","$38"],"default"]
+3a:I[484,[],"OutletBoundary"]
+3c:I[6869,[],"IconMark"]
+16:["$","script",null,{"type":"application/ld+json","dangerouslySetInnerHTML":{"__html":"{\"@context\":\"https://schema.org\",\"@type\":\"BreadcrumbList\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Teknogames\",\"item\":\"https://teknotama.com/games/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Arkade\",\"item\":\"https://teknotama.com/games/category/arcade\"}]}"}}]
+17:["$","$L39",null,{"categoryId":"arcade","defaultLabel":"Arkade","games":[{"id":"nusantara-runner","slug":"nusantara-runner","title":"Nusantara Runner: Escape to Bali","description":"Lari santai melintasi Malioboro, Bromo, hingga Pantai Kuta. Hindari rintangan dan kumpulkan tiket kapal!","category":"arcade","thumbnailUrl":"/games/nusantara-runner/preview.png","gamePath":"/games/nusantara-runner/index.html","playCount":14250,"likesCount":1240,"rating":4.9,"badge":"HOT","featured":true,"controlsGuide":{"keyboard":["Spasi / Panah Atas : Lompat","Panah Bawah : Meluncur"],"touch":"Tap atas untuk lompat, swipe bawah untuk meluncur"}},{"id":"becak-drift","slug":"becak-drift","title":"Becak Drift: Malioboro Rush","description":"Ngebut meliuk di lorong Malioboro & Keraton Jogja! Lakukan drifting tajam, hindari andong, dan jemput turis!","category":"arcade","thumbnailUrl":"/games/becak-drift/preview.png","gamePath":"/games/becak-drift/index.html","playCount":8750,"likesCount":780,"rating":4.8,"badge":"BARU","controlsGuide":{"keyboard":["A / D atau Panah Kiri / Kanan : Kemudi Belok & Drift"],"touch":"Tap sisi kiri atau kanan layar untuk belok"}},{"id":"pasar-terapung","slug":"pasar-terapung","title":"Pasar Terapung: Fruit Catch","description":"Geser perahu jukung di Sungai Martapura Banjarmasin! Tangkap buah-buahan segar nusantara & hindari batu sungai!","category":"arcade","thumbnailUrl":"/games/pasar-terapung/preview.png","gamePath":"/games/pasar-terapung/index.html","playCount":10560,"likesCount":930,"rating":4.9,"badge":"HOT","controlsGuide":{"keyboard":["A / D atau Panah Kiri / Kanan : Kayuh Perahu"],"touch":"Geser jari di layar untuk memandu perahu jukung"}},{"id":"cyber-bird","slug":"cyber-bird","title":"Cyber Bird: Sky Dash","description":"Terbang dan kepakkan sayap melintasi pilar sirkuit neon! Kecepatan semakin kencang seiring bertambahnya poin.","category":"arcade","thumbnailUrl":"/games/cyber-bird/preview.png","gamePath":"/games/cyber-bird/index.html","playCount":4230,"likesCount":390,"rating":4.8,"badge":"BARU","controlsGuide":{"keyboard":["Spasi / Panah Atas : Terbang / Kepak Sayap"],"touch":"Tap di mana saja pada layar untuk terbang"}}],"adSlot":""}]
+18:["$","$L3a",null,{"children":["$","$1e",null,{"name":"Next.MetadataOutlet","children":"$@3b"}]}]
+1f:["$","meta","7",{"name":"robots","content":"index, follow"}]
+20:["$","meta","8",{"name":"googlebot","content":"index, follow, max-image-preview:large"}]
+21:["$","link","9",{"rel":"canonical","href":"https://teknotama.com/games/category/arcade"}]
+22:["$","meta","10",{"name":"google-site-verification","content":"Ah1PLcbGLxlQMDSBQG6VOTwoCrGjzWJOaTLr8d6L8g0"}]
+23:["$","meta","11",{"property":"og:title","content":"Game Arkade Online Gratis Tanpa Download | Teknogames"}]
+24:["$","meta","12",{"property":"og:description","content":"Mainkan 4 game arkade online gratis seperti Nusantara Runner, Becak Drift, Pasar Terapung langsung di browser tanpa download."}]
+25:["$","meta","13",{"property":"og:url","content":"https://teknotama.com/games/category/arcade"}]
+26:["$","meta","14",{"property":"og:site_name","content":"Teknogames"}]
+27:["$","meta","15",{"property":"og:locale","content":"id_ID"}]
+28:["$","meta","16",{"property":"og:image","content":"https://teknotama.com/games/images/games/nusantara-runner.webp"}]
+29:["$","meta","17",{"property":"og:image:alt","content":"Kategori Game Arkade - Teknogames"}]
+2a:["$","meta","18",{"property":"og:type","content":"website"}]
+2b:["$","meta","19",{"name":"twitter:card","content":"summary_large_image"}]
+2c:["$","meta","20",{"name":"twitter:title","content":"Game Arkade Online Gratis Tanpa Download | Teknogames"}]
+2d:["$","meta","21",{"name":"twitter:description","content":"Mainkan 4 game arkade online gratis seperti Nusantara Runner, Becak Drift, Pasar Terapung langsung di browser tanpa download."}]
+2e:["$","meta","22",{"name":"twitter:image","content":"https://teknotama.com/games/images/games/nusantara-runner.webp"}]
+2f:["$","link","23",{"rel":"shortcut icon","href":"/games/TeknoGame_logo_red.png"}]
+30:["$","link","24",{"rel":"icon","href":"/games/TeknoGame_logo_red.png","type":"image/png"}]
+31:["$","link","25",{"rel":"apple-touch-icon","href":"/games/TeknoGame_logo_red.png"}]
+32:["$","$L3c","26",{}]
+f:300
+3b:null
+35:true
+f:C
+34:0
+14:"$undefined"
+11:"$undefined"
+e:"$undefined"
+33:"$undefined"
+19:"$undefined"

@@ -1,5 +1,5 @@
-:HL["/games/_next/static/css/37e6c018459c1b09.css","style"]
+:HL["/games/_next/static/css/35d2197ad49aaaed.css","style"]
 3:[["children",{"s":"__PAGE__","h":160}]]
 2:[["children",{"s":{"n":"slug","t":"d","k":"tetris","s":[]},"h":96,"c":"$Q3"}]]
 1:[["children",{"s":"play","h":96,"c":"$Q2"}]]
-0:{"b":"kExiMhfim1fFb9NXHvSx5","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"72B7U4Zb4F_QUtA6gHBqJ","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

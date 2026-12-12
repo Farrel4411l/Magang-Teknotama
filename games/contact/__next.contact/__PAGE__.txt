@@ -1,57 +1,58 @@
 1:"$Sreact.fragment"
 2:"static/chunks/246-765138ac6b8e4102.js"
 3:"static/chunks/166-ffd81ba8b38adf3d.js"
-4:"static/chunks/772-7b3b04b120cfcdc3.js"
-5:"static/chunks/804-80f136a33cc61a50.js"
+4:"static/chunks/537-242858f04dd493f4.js"
+5:"static/chunks/804-0905965f8c2582c6.js"
 6:"static/chunks/630-3893e088378b4ca5.js"
-7:"static/chunks/app/layout-9f58223c57fdb2ad.js"
-8:I[5237,["246","$2","166","$3","772","$4","804","$5","630","$6","177","$7"],"default"]
-9:I[7121,[],""]
-a:I[4581,[],""]
-b:"static/chunks/app/not-found-1c01261bd513c32d.js"
-c:I[5589,["246","$2","804","$5","345","$b"],"default"]
-13:"static/chunks/512-83a897e11cfba0ca.js"
-14:"static/chunks/app/contact/page-a10e193e7ac8fdf5.js"
-15:I[8114,["246","$2","804","$5","512","$13","977","$14"],"default"]
-16:I[484,[],"OutletBoundary"]
-17:"$Sreact.suspense"
-1a:"ViewportBoundary"
-1b:I[484,[],"$1a"]
-1c:"MetadataBoundary"
-1d:I[484,[],"$1c"]
-:HL["/games/_next/static/css/37e6c018459c1b09.css","style"]
-e:X
-11:X
-11:C
-12:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$1","c",{"children":[[["$","script",null,{"type":"application/ld+json","dangerouslySetInnerHTML":{"__html":"{\"@context\":\"https://schema.org\",\"@type\":\"ContactPage\",\"name\":\"Hubungi Kami - Dukungan Teknogames\",\"description\":\"Saluran kontak resmi Teknogames (admin@teknotama.com) untuk laporan bug permainan HTML5, masukan pengguna, dan kerja sama bersama PT Teknotama Prakarsa Mulia.\",\"url\":\"https://teknotama.com/games/contact\",\"inLanguage\":\"id-ID\",\"publisher\":{\"@type\":\"Organization\",\"name\":\"PT Teknotama Prakarsa Mulia\",\"url\":\"https://teknotama.com/\",\"email\":\"admin@teknotama.com\"}}"}}],["$","$L15",null,{"pageKey":"contact"}]],null,["$","$L16",null,{"children":["$","$17",null,{"name":"Next.MetadataOutlet","children":"$@18"}]}]]}],"p":"$@19","v":null,"s":"$e"}}]]
-f:[["children",{"s":"contact","h":96,"d":{"r":["$","$1","c",{"children":[null,["$","$L9",null,{"parallelRouterKey":"children","template":["$","$La",null,{}]}]]}],"p":"$@10","v":"$11","s":"$e"},"c":"$Q12"}]]
-0:{"t":{"t":{"s":"","h":80,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/games/_next/static/css/37e6c018459c1b09.css","precedence":"next"}]],["$","html",null,{"lang":"id","suppressHydrationWarning":true,"className":"antialiased dark","children":[["$","head",null,{"children":[["$","script",null,{"dangerouslySetInnerHTML":{"__html":"try {\n              document.documentElement.dataset.theme =\n                localStorage.getItem(\"teknogame-theme\") === \"dark\" ? \"dark\" : \"light\";\n              var savedLang = localStorage.getItem(\"teknogame-lang\");\n              if (savedLang === \"en\" || savedLang === \"id\") {\n                document.documentElement.dataset.lang = savedLang;\n                document.documentElement.lang = savedLang;\n              } else {\n                document.documentElement.dataset.lang = \"id\";\n                document.documentElement.lang = \"id\";\n              }\n            } catch {\n              document.documentElement.dataset.theme = \"light\";\n              document.documentElement.dataset.lang = \"id\";\n              document.documentElement.lang = \"id\";\n            }"}}],["$","script",null,{"type":"application/ld+json","dangerouslySetInnerHTML":{"__html":"{\"@context\":\"https://schema.org\",\"@type\":\"WebSite\",\"name\":\"Teknogames\",\"alternateName\":\"Teknotama Games\",\"url\":\"https://teknotama.com/games/\",\"description\":\"Portal game web HTML5 gratis tanpa download resmi PT Teknotama Prakarsa Mulia. Pilihan game arcade, olahraga, puzzle, petualangan, dan sosial ringan di browser.\",\"inLanguage\":\"id-ID\",\"publisher\":{\"@type\":\"Organization\",\"name\":\"PT Teknotama Prakarsa Mulia\",\"url\":\"https://teknotama.com\"}}"}}],["$","link",null,{"rel":"preconnect","href":"https://pagead2.googlesyndication.com"}],["$","link",null,{"rel":"preconnect","href":"https://www.googletagmanager.com"}],["$","link",null,{"rel":"preconnect","href":"https://teknotama.com"}],["$","link",null,{"rel":"dns-prefetch","href":"https://pagead2.googlesyndication.com"}],["$","link",null,{"rel":"dns-prefetch","href":"https://www.googletagmanager.com"}],["$","link",null,{"rel":"dns-prefetch","href":"https://teknotama.com"}],["$","script",null,{"async":true,"src":"https://www.googletagmanager.com/gtag/js?id=G-BB3GKDLTSQ"}],["$","script",null,{"dangerouslySetInnerHTML":{"__html":"window.dataLayer = window.dataLayer || [];\n              function gtag(){dataLayer.push(arguments);}\n              gtag('js', new Date());\n              gtag('config', 'G-BB3GKDLTSQ');"}}],["$","meta",null,{"name":"google-adsense-account","content":"ca-pub-2185327779136938"}],["$","script",null,{"async":true,"src":"https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2185327779136938","crossOrigin":"anonymous"}]]}],["$","body",null,{"className":"min-h-full","suppressHydrationWarning":true,"children":["$","$L8",null,{"children":["$","$L9",null,{"parallelRouterKey":"children","template":["$","$La",null,{}],"notFound":[["$","$Lc",null,{}],[]]}]}]}]]}]]}],"p":"$@d","v":null,"s":"$e"},"c":"$Qf"},"h":{"r":["$","$1","h",{"children":[null,["$","$L1b",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, maximum-scale=5"}],["$","meta","2",{"name":"theme-color","content":"#170b0d"}]]}],["$","$L1d",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$17",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Hubungi Kami - Dukungan Teknogames | Teknogames"}],["$","meta","1",{"name":"description","content":"Saluran kontak resmi Teknogames (admin@teknotama.com) untuk laporan bug permainan HTML5, masukan pengguna, dan kerja sama bersama PT Teknotama Prakarsa Mulia."}],["$","meta","2",{"name":"application-name","content":"Teknogames"}],["$","link","3",{"rel":"author","href":"https://teknotama.com"}],["$","meta","4",{"name":"author","content":"PT Teknotama Prakarsa Mulia"}],["$","meta","5",{"name":"creator","content":"PT Teknotama Prakarsa Mulia"}],["$","meta","6",{"name":"publisher","content":"PT Teknotama Prakarsa Mulia"}],"$L1e","$L1f","$L20","$L21","$L22","$L23","$L24","$L25","$L26","$L27","$L28","$L29","$L2a","$L2b","$L2c","$L2d","$L2e","$L2f","$L30"]}]}],null]}],null]}],"p":"$@31","v":null,"s":"$e"}},"a":"$@32","u":"$@33","b":"kExiMhfim1fFb9NXHvSx5"}
-34:I[6869,[],"IconMark"]
-18:null
-1e:["$","meta","7",{"name":"robots","content":"index, follow"}]
-1f:["$","link","8",{"rel":"canonical","href":"https://teknotama.com/games/contact"}]
-20:["$","meta","9",{"name":"google-site-verification","content":"Ah1PLcbGLxlQMDSBQG6VOTwoCrGjzWJOaTLr8d6L8g0"}]
-21:["$","meta","10",{"property":"og:title","content":"Hubungi Kami - Dukungan Teknogames | Teknogames"}]
-22:["$","meta","11",{"property":"og:description","content":"Saluran kontak resmi Teknogames (admin@teknotama.com) untuk laporan bug permainan HTML5, masukan pengguna, dan kerja sama bersama PT Teknotama Prakarsa Mulia."}]
-23:["$","meta","12",{"property":"og:url","content":"https://teknotama.com/games/contact"}]
-24:["$","meta","13",{"property":"og:site_name","content":"Teknogames"}]
-25:["$","meta","14",{"property":"og:locale","content":"id_ID"}]
-26:["$","meta","15",{"property":"og:image","content":"https://teknotama.com/games/TeknoGame_logo_red.png"}]
-27:["$","meta","16",{"property":"og:image:alt","content":"Hubungi Kami - Dukungan Teknogames"}]
-28:["$","meta","17",{"property":"og:type","content":"website"}]
-29:["$","meta","18",{"name":"twitter:card","content":"summary_large_image"}]
-2a:["$","meta","19",{"name":"twitter:title","content":"Hubungi Kami - Dukungan Teknogames | Teknogames"}]
-2b:["$","meta","20",{"name":"twitter:description","content":"Saluran kontak resmi Teknogames (admin@teknotama.com) untuk laporan bug permainan HTML5, masukan pengguna, dan kerja sama bersama PT Teknotama Prakarsa Mulia."}]
-2c:["$","meta","21",{"name":"twitter:image","content":"https://teknotama.com/games/TeknoGame_logo_red.png"}]
-2d:["$","link","22",{"rel":"shortcut icon","href":"/games/TeknoGame_logo_red.png"}]
-2e:["$","link","23",{"rel":"icon","href":"/games/TeknoGame_logo_red.png","type":"image/png"}]
-2f:["$","link","24",{"rel":"apple-touch-icon","href":"/games/TeknoGame_logo_red.png"}]
-30:["$","$L34","25",{}]
-e:300
-33:true
-e:C
-32:0
-10:"$undefined"
-d:"$undefined"
-31:"$undefined"
-19:"$undefined"
+7:"static/chunks/509-1d832b767e8bdf14.js"
+8:"static/chunks/app/layout-5f493777657a0cd3.js"
+9:I[5237,["246","$2","166","$3","537","$4","804","$5","630","$6","509","$7","177","$8"],"default"]
+a:I[7121,[],""]
+b:I[4581,[],""]
+c:"static/chunks/app/not-found-1c01261bd513c32d.js"
+d:I[5589,["246","$2","804","$5","345","$c"],"default"]
+14:"static/chunks/512-83a897e11cfba0ca.js"
+15:"static/chunks/app/contact/page-a10e193e7ac8fdf5.js"
+16:I[8114,["246","$2","804","$5","512","$14","977","$15"],"default"]
+17:I[484,[],"OutletBoundary"]
+18:"$Sreact.suspense"
+1b:"ViewportBoundary"
+1c:I[484,[],"$1b"]
+1d:"MetadataBoundary"
+1e:I[484,[],"$1d"]
+:HL["/games/_next/static/css/35d2197ad49aaaed.css","style"]
+f:X
+12:X
+12:C
+13:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$1","c",{"children":[[["$","script",null,{"type":"application/ld+json","dangerouslySetInnerHTML":{"__html":"{\"@context\":\"https://schema.org\",\"@type\":\"ContactPage\",\"name\":\"Hubungi Kami - Dukungan Teknogames\",\"description\":\"Saluran kontak resmi Teknogames (admin@teknotama.com) untuk laporan bug permainan HTML5, masukan pengguna, dan kerja sama bersama PT Teknotama Prakarsa Mulia.\",\"url\":\"https://teknotama.com/games/contact\",\"inLanguage\":\"id-ID\",\"publisher\":{\"@type\":\"Organization\",\"name\":\"PT Teknotama Prakarsa Mulia\",\"url\":\"https://teknotama.com/\",\"email\":\"admin@teknotama.com\"}}"}}],["$","$L16",null,{"pageKey":"contact"}]],null,["$","$L17",null,{"children":["$","$18",null,{"name":"Next.MetadataOutlet","children":"$@19"}]}]]}],"p":"$@1a","v":null,"s":"$f"}}]]
+10:[["children",{"s":"contact","h":96,"d":{"r":["$","$1","c",{"children":[null,["$","$La",null,{"parallelRouterKey":"children","template":["$","$Lb",null,{}]}]]}],"p":"$@11","v":"$12","s":"$f"},"c":"$Q13"}]]
+0:{"t":{"t":{"s":"","h":80,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/games/_next/static/css/35d2197ad49aaaed.css","precedence":"next"}]],["$","html",null,{"lang":"id","suppressHydrationWarning":true,"className":"antialiased dark","children":[["$","head",null,{"children":[["$","script",null,{"dangerouslySetInnerHTML":{"__html":"try {\n              document.documentElement.dataset.theme =\n                localStorage.getItem(\"teknogame-theme\") === \"dark\" ? \"dark\" : \"light\";\n              var savedLang = localStorage.getItem(\"teknogame-lang\");\n              if (savedLang === \"en\" || savedLang === \"id\") {\n                document.documentElement.dataset.lang = savedLang;\n                document.documentElement.lang = savedLang;\n              } else {\n                document.documentElement.dataset.lang = \"id\";\n                document.documentElement.lang = \"id\";\n              }\n            } catch {\n              document.documentElement.dataset.theme = \"light\";\n              document.documentElement.dataset.lang = \"id\";\n              document.documentElement.lang = \"id\";\n            }"}}],["$","script",null,{"type":"application/ld+json","dangerouslySetInnerHTML":{"__html":"{\"@context\":\"https://schema.org\",\"@type\":\"WebSite\",\"name\":\"Teknogames\",\"alternateName\":\"Teknotama Games\",\"url\":\"https://teknotama.com/games/\",\"description\":\"Portal game web HTML5 gratis tanpa download resmi PT Teknotama Prakarsa Mulia. Pilihan game arcade, olahraga, puzzle, petualangan, dan sosial ringan di browser.\",\"inLanguage\":\"id-ID\",\"publisher\":{\"@type\":\"Organization\",\"name\":\"PT Teknotama Prakarsa Mulia\",\"url\":\"https://teknotama.com\"}}"}}],["$","link",null,{"rel":"preconnect","href":"https://pagead2.googlesyndication.com"}],["$","link",null,{"rel":"preconnect","href":"https://www.googletagmanager.com"}],["$","link",null,{"rel":"preconnect","href":"https://teknotama.com"}],["$","link",null,{"rel":"dns-prefetch","href":"https://pagead2.googlesyndication.com"}],["$","link",null,{"rel":"dns-prefetch","href":"https://www.googletagmanager.com"}],["$","link",null,{"rel":"dns-prefetch","href":"https://teknotama.com"}],["$","script",null,{"async":true,"src":"https://www.googletagmanager.com/gtag/js?id=G-BB3GKDLTSQ"}],["$","script",null,{"dangerouslySetInnerHTML":{"__html":"window.dataLayer = window.dataLayer || [];\n              function gtag(){dataLayer.push(arguments);}\n              gtag('js', new Date());\n              gtag('config', 'G-BB3GKDLTSQ');"}}],["$","meta",null,{"name":"google-adsense-account","content":"ca-pub-2185327779136938"}],["$","script",null,{"async":true,"src":"https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2185327779136938","crossOrigin":"anonymous"}]]}],["$","body",null,{"className":"min-h-full","suppressHydrationWarning":true,"children":["$","$L9",null,{"children":["$","$La",null,{"parallelRouterKey":"children","template":["$","$Lb",null,{}],"notFound":[["$","$Ld",null,{}],[]]}]}]}]]}]]}],"p":"$@e","v":null,"s":"$f"},"c":"$Q10"},"h":{"r":["$","$1","h",{"children":[null,["$","$L1c",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, maximum-scale=5"}],["$","meta","2",{"name":"theme-color","content":"#170b0d"}]]}],["$","$L1e",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$18",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Hubungi Kami - Dukungan Teknogames | Teknogames"}],["$","meta","1",{"name":"description","content":"Saluran kontak resmi Teknogames (admin@teknotama.com) untuk laporan bug permainan HTML5, masukan pengguna, dan kerja sama bersama PT Teknotama Prakarsa Mulia."}],["$","meta","2",{"name":"application-name","content":"Teknogames"}],["$","link","3",{"rel":"author","href":"https://teknotama.com"}],["$","meta","4",{"name":"author","content":"PT Teknotama Prakarsa Mulia"}],["$","meta","5",{"name":"creator","content":"PT Teknotama Prakarsa Mulia"}],["$","meta","6",{"name":"publisher","content":"PT Teknotama Prakarsa Mulia"}],"$L1f","$L20","$L21","$L22","$L23","$L24","$L25","$L26","$L27","$L28","$L29","$L2a","$L2b","$L2c","$L2d","$L2e","$L2f","$L30","$L31"]}]}],null]}],null]}],"p":"$@32","v":null,"s":"$f"}},"a":"$@33","u":"$@34","b":"72B7U4Zb4F_QUtA6gHBqJ"}
+35:I[6869,[],"IconMark"]
+19:null
+1f:["$","meta","7",{"name":"robots","content":"index, follow"}]
+20:["$","link","8",{"rel":"canonical","href":"https://teknotama.com/games/contact"}]
+21:["$","meta","9",{"name":"google-site-verification","content":"Ah1PLcbGLxlQMDSBQG6VOTwoCrGjzWJOaTLr8d6L8g0"}]
+22:["$","meta","10",{"property":"og:title","content":"Hubungi Kami - Dukungan Teknogames | Teknogames"}]
+23:["$","meta","11",{"property":"og:description","content":"Saluran kontak resmi Teknogames (admin@teknotama.com) untuk laporan bug permainan HTML5, masukan pengguna, dan kerja sama bersama PT Teknotama Prakarsa Mulia."}]
+24:["$","meta","12",{"property":"og:url","content":"https://teknotama.com/games/contact"}]
+25:["$","meta","13",{"property":"og:site_name","content":"Teknogames"}]
+26:["$","meta","14",{"property":"og:locale","content":"id_ID"}]
+27:["$","meta","15",{"property":"og:image","content":"https://teknotama.com/games/TeknoGame_logo_red.png"}]
+28:["$","meta","16",{"property":"og:image:alt","content":"Hubungi Kami - Dukungan Teknogames"}]
+29:["$","meta","17",{"property":"og:type","content":"website"}]
+2a:["$","meta","18",{"name":"twitter:card","content":"summary_large_image"}]
+2b:["$","meta","19",{"name":"twitter:title","content":"Hubungi Kami - Dukungan Teknogames | Teknogames"}]
+2c:["$","meta","20",{"name":"twitter:description","content":"Saluran kontak resmi Teknogames (admin@teknotama.com) untuk laporan bug permainan HTML5, masukan pengguna, dan kerja sama bersama PT Teknotama Prakarsa Mulia."}]
+2d:["$","meta","21",{"name":"twitter:image","content":"https://teknotama.com/games/TeknoGame_logo_red.png"}]
+2e:["$","link","22",{"rel":"shortcut icon","href":"/games/TeknoGame_logo_red.png"}]
+2f:["$","link","23",{"rel":"icon","href":"/games/TeknoGame_logo_red.png","type":"image/png"}]
+30:["$","link","24",{"rel":"apple-touch-icon","href":"/games/TeknoGame_logo_red.png"}]
+31:["$","$L35","25",{}]
+f:300
+34:true
+f:C
+33:0
+11:"$undefined"
+e:"$undefined"
+32:"$undefined"
+1a:"$undefined"

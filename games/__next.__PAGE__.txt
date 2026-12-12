@@ -1,55 +1,56 @@
 1:"$Sreact.fragment"
 2:"static/chunks/246-765138ac6b8e4102.js"
 3:"static/chunks/166-ffd81ba8b38adf3d.js"
-4:"static/chunks/772-7b3b04b120cfcdc3.js"
-5:"static/chunks/804-80f136a33cc61a50.js"
+4:"static/chunks/537-242858f04dd493f4.js"
+5:"static/chunks/804-0905965f8c2582c6.js"
 6:"static/chunks/630-3893e088378b4ca5.js"
-7:"static/chunks/app/layout-9f58223c57fdb2ad.js"
-8:I[5237,["246","$2","166","$3","772","$4","804","$5","630","$6","177","$7"],"default"]
-9:I[7121,[],""]
-a:I[4581,[],""]
-b:"static/chunks/app/not-found-1c01261bd513c32d.js"
-c:I[5589,["246","$2","804","$5","345","$b"],"default"]
-14:"ViewportBoundary"
-15:I[484,[],"$14"]
-16:"MetadataBoundary"
-17:I[484,[],"$16"]
-18:"$Sreact.suspense"
-:HL["/games/_next/static/css/37e6c018459c1b09.css","style"]
-e:X
-10:Tbfc,{"@context":"https://schema.org","@type":"CollectionPage","name":"Teknogames - Game Online Gratis Tanpa Download","description":"Koleksi game web HTML5 gratis tanpa instalasi di portal resmi Teknogames.","url":"https://teknotama.com/games/","inLanguage":"id-ID","mainEntity":{"@type":"ItemList","numberOfItems":22,"itemListElement":[{"@type":"ListItem","position":1,"name":"Nusantara Runner: Escape to Bali","url":"https://teknotama.com/games/play/nusantara-runner"},{"@type":"ListItem","position":2,"name":"Kapal Feri: Island Hopper","url":"https://teknotama.com/games/play/kapal-feri"},{"@type":"ListItem","position":3,"name":"Packing Master: Koper Rapi","url":"https://teknotama.com/games/play/packing-master"},{"@type":"ListItem","position":4,"name":"Becak Drift: Malioboro Rush","url":"https://teknotama.com/games/play/becak-drift"},{"@type":"ListItem","position":5,"name":"Candi Stacker: Megalitikum","url":"https://teknotama.com/games/play/candi-stacker"},{"@type":"ListItem","position":6,"name":"Layangan Sanur: Wind Battle","url":"https://teknotama.com/games/play/layangan-sanur"},{"@type":"ListItem","position":7,"name":"Kopi Klotok: Barista Rhythm","url":"https://teknotama.com/games/play/kopi-klotok"},{"@type":"ListItem","position":8,"name":"Pasar Terapung: Fruit Catch","url":"https://teknotama.com/games/play/pasar-terapung"},{"@type":"ListItem","position":9,"name":"Werewolf: Malam & Desa","url":"https://teknotama.com/games/play/werewolf"},{"@type":"ListItem","position":10,"name":"Cyber Bird: Sky Dash","url":"https://teknotama.com/games/play/cyber-bird"},{"@type":"ListItem","position":11,"name":"Tekno Memory: Matrix Match","url":"https://teknotama.com/games/play/tekno-memory"},{"@type":"ListItem","position":12,"name":"Circuit Flow: Node Connect","url":"https://teknotama.com/games/play/circuit-flow"},{"@type":"ListItem","position":13,"name":"Undercover: Classified Dossier","url":"https://teknotama.com/games/play/undercover"},{"@type":"ListItem","position":14,"name":"Tekno Tetris","url":"https://teknotama.com/games/play/tetris"},{"@type":"ListItem","position":15,"name":"Garuda Penalty: Adu Penalti Nusantara","url":"https://teknotama.com/games/play/garuda-penalty"},{"@type":"ListItem","position":16,"name":"Smash Badminton: Istora Clash","url":"https://teknotama.com/games/play/smash-badminton"},{"@type":"ListItem","position":17,"name":"Buah Nusantara Merge","url":"https://teknotama.com/games/play/buah-nusantara-merge"},{"@type":"ListItem","position":18,"name":"Ashes of Oakhaven: The Hollow Crown","url":"https://teknotama.com/games/play/ashes-of-oakhaven"},{"@type":"ListItem","position":19,"name":"CAHIK: Cindaku Arena","url":"https://teknotama.com/games/play/cahik"},{"@type":"ListItem","position":20,"name":"Mech Protocol: Overdrive","url":"https://teknotama.com/games/play/mech-protocol-overdrive"},{"@type":"ListItem","position":21,"name":"Night Market Defender","url":"https://teknotama.com/games/play/nightmarket-defender"},{"@type":"ListItem","position":22,"name":"Dervish","url":"https://teknotama.com/games/play/dervish"}]}}f:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$1","c",{"children":[[["$","script",null,{"type":"application/ld+json","dangerouslySetInnerHTML":{"__html":"$10"}}],"$L11"],null,"$L12"]}],"p":"$@13","v":null,"s":"$e"}}]]
-0:{"t":{"t":{"s":"","h":80,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/games/_next/static/css/37e6c018459c1b09.css","precedence":"next"}]],["$","html",null,{"lang":"id","suppressHydrationWarning":true,"className":"antialiased dark","children":[["$","head",null,{"children":[["$","script",null,{"dangerouslySetInnerHTML":{"__html":"try {\n              document.documentElement.dataset.theme =\n                localStorage.getItem(\"teknogame-theme\") === \"dark\" ? \"dark\" : \"light\";\n              var savedLang = localStorage.getItem(\"teknogame-lang\");\n              if (savedLang === \"en\" || savedLang === \"id\") {\n                document.documentElement.dataset.lang = savedLang;\n                document.documentElement.lang = savedLang;\n              } else {\n                document.documentElement.dataset.lang = \"id\";\n                document.documentElement.lang = \"id\";\n              }\n            } catch {\n              document.documentElement.dataset.theme = \"light\";\n              document.documentElement.dataset.lang = \"id\";\n              document.documentElement.lang = \"id\";\n            }"}}],["$","script",null,{"type":"application/ld+json","dangerouslySetInnerHTML":{"__html":"{\"@context\":\"https://schema.org\",\"@type\":\"WebSite\",\"name\":\"Teknogames\",\"alternateName\":\"Teknotama Games\",\"url\":\"https://teknotama.com/games/\",\"description\":\"Portal game web HTML5 gratis tanpa download resmi PT Teknotama Prakarsa Mulia. Pilihan game arcade, olahraga, puzzle, petualangan, dan sosial ringan di browser.\",\"inLanguage\":\"id-ID\",\"publisher\":{\"@type\":\"Organization\",\"name\":\"PT Teknotama Prakarsa Mulia\",\"url\":\"https://teknotama.com\"}}"}}],["$","link",null,{"rel":"preconnect","href":"https://pagead2.googlesyndication.com"}],["$","link",null,{"rel":"preconnect","href":"https://www.googletagmanager.com"}],["$","link",null,{"rel":"preconnect","href":"https://teknotama.com"}],["$","link",null,{"rel":"dns-prefetch","href":"https://pagead2.googlesyndication.com"}],["$","link",null,{"rel":"dns-prefetch","href":"https://www.googletagmanager.com"}],["$","link",null,{"rel":"dns-prefetch","href":"https://teknotama.com"}],["$","script",null,{"async":true,"src":"https://www.googletagmanager.com/gtag/js?id=G-BB3GKDLTSQ"}],["$","script",null,{"dangerouslySetInnerHTML":{"__html":"window.dataLayer = window.dataLayer || [];\n              function gtag(){dataLayer.push(arguments);}\n              gtag('js', new Date());\n              gtag('config', 'G-BB3GKDLTSQ');"}}],["$","meta",null,{"name":"google-adsense-account","content":"ca-pub-2185327779136938"}],["$","script",null,{"async":true,"src":"https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2185327779136938","crossOrigin":"anonymous"}]]}],["$","body",null,{"className":"min-h-full","suppressHydrationWarning":true,"children":["$","$L8",null,{"children":["$","$L9",null,{"parallelRouterKey":"children","template":["$","$La",null,{}],"notFound":[["$","$Lc",null,{}],[]]}]}]}]]}]]}],"p":"$@d","v":null,"s":"$e"},"c":"$Qf"},"h":{"r":["$","$1","h",{"children":[null,["$","$L15",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, maximum-scale=5"}],["$","meta","2",{"name":"theme-color","content":"#170b0d"}]]}],["$","$L17",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$18",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Teknogames - Game Online Gratis Tanpa Download"}],["$","meta","1",{"name":"description","content":"Mainkan 17+ game web HTML5 gratis tanpa download di Teknogames! Pilihan game arcade, olahraga, puzzle, strategi & multiplayer langsung di browser."}],["$","meta","2",{"name":"application-name","content":"Teknogames"}],["$","link","3",{"rel":"author","href":"https://teknotama.com"}],["$","meta","4",{"name":"author","content":"PT Teknotama Prakarsa Mulia"}],["$","meta","5",{"name":"creator","content":"PT Teknotama Prakarsa Mulia"}],["$","meta","6",{"name":"publisher","content":"PT Teknotama Prakarsa Mulia"}],"$L19","$L1a","$L1b","$L1c","$L1d","$L1e","$L1f","$L20","$L21","$L22","$L23","$L24","$L25","$L26","$L27","$L28","$L29","$L2a","$L2b","$L2c"]}]}],null]}],null]}],"p":"$@2d","v":null,"s":"$e"}},"a":"$@2e","u":"$@2f","b":"kExiMhfim1fFb9NXHvSx5"}
-30:"static/chunks/app/page-14f81c0c33554303.js"
-31:I[8607,["246","$2","166","$3","804","$5","630","$6","974","$30"],"default"]
-32:I[484,[],"OutletBoundary"]
-34:I[6869,[],"IconMark"]
-11:["$","$L31",null,{}]
-12:["$","$L32",null,{"children":["$","$18",null,{"name":"Next.MetadataOutlet","children":"$@33"}]}]
-19:["$","meta","7",{"name":"robots","content":"index, follow"}]
-1a:["$","meta","8",{"name":"googlebot","content":"index, follow, max-video-preview:-1, max-image-preview:large, max-snippet:-1"}]
-1b:["$","link","9",{"rel":"canonical","href":"https://teknotama.com/games/"}]
-1c:["$","meta","10",{"name":"google-site-verification","content":"Ah1PLcbGLxlQMDSBQG6VOTwoCrGjzWJOaTLr8d6L8g0"}]
-1d:["$","meta","11",{"property":"og:title","content":"Teknogames - Game Online Gratis Tanpa Download"}]
-1e:["$","meta","12",{"property":"og:description","content":"Mainkan 17+ game web HTML5 gratis tanpa download di Teknogames! Pilihan game arcade, olahraga, puzzle, strategi & multiplayer langsung di browser."}]
-1f:["$","meta","13",{"property":"og:url","content":"https://teknotama.com/games/"}]
-20:["$","meta","14",{"property":"og:site_name","content":"Teknogames"}]
-21:["$","meta","15",{"property":"og:locale","content":"id_ID"}]
-22:["$","meta","16",{"property":"og:image","content":"https://teknotama.com/games/TeknoGame_logo_red.png"}]
-23:["$","meta","17",{"property":"og:image:alt","content":"Teknogames - Portal Game Web HTML5 Gratis Tanpa Download"}]
-24:["$","meta","18",{"property":"og:type","content":"website"}]
-25:["$","meta","19",{"name":"twitter:card","content":"summary_large_image"}]
-26:["$","meta","20",{"name":"twitter:title","content":"Teknogames - Game Online Gratis Tanpa Download"}]
-27:["$","meta","21",{"name":"twitter:description","content":"Mainkan 17+ game web HTML5 gratis tanpa download di Teknogames! Pilihan game arcade, olahraga, puzzle, strategi & multiplayer langsung di browser."}]
-28:["$","meta","22",{"name":"twitter:image","content":"https://teknotama.com/games/TeknoGame_logo_red.png"}]
-29:["$","link","23",{"rel":"shortcut icon","href":"/games/TeknoGame_logo_red.png"}]
-2a:["$","link","24",{"rel":"icon","href":"/games/TeknoGame_logo_red.png","type":"image/png"}]
-2b:["$","link","25",{"rel":"apple-touch-icon","href":"/games/TeknoGame_logo_red.png"}]
-2c:["$","$L34","26",{}]
-e:300
-33:null
-2f:true
-e:C
-2e:0
-d:"$undefined"
-2d:"$undefined"
-13:"$undefined"
+7:"static/chunks/509-1d832b767e8bdf14.js"
+8:"static/chunks/app/layout-5f493777657a0cd3.js"
+9:I[5237,["246","$2","166","$3","537","$4","804","$5","630","$6","509","$7","177","$8"],"default"]
+a:I[7121,[],""]
+b:I[4581,[],""]
+c:"static/chunks/app/not-found-1c01261bd513c32d.js"
+d:I[5589,["246","$2","804","$5","345","$c"],"default"]
+15:"ViewportBoundary"
+16:I[484,[],"$15"]
+17:"MetadataBoundary"
+18:I[484,[],"$17"]
+19:"$Sreact.suspense"
+:HL["/games/_next/static/css/35d2197ad49aaaed.css","style"]
+f:X
+11:Tbfc,{"@context":"https://schema.org","@type":"CollectionPage","name":"Teknogames - Game Online Gratis Tanpa Download","description":"Koleksi game web HTML5 gratis tanpa instalasi di portal resmi Teknogames.","url":"https://teknotama.com/games/","inLanguage":"id-ID","mainEntity":{"@type":"ItemList","numberOfItems":22,"itemListElement":[{"@type":"ListItem","position":1,"name":"Nusantara Runner: Escape to Bali","url":"https://teknotama.com/games/play/nusantara-runner"},{"@type":"ListItem","position":2,"name":"Kapal Feri: Island Hopper","url":"https://teknotama.com/games/play/kapal-feri"},{"@type":"ListItem","position":3,"name":"Packing Master: Koper Rapi","url":"https://teknotama.com/games/play/packing-master"},{"@type":"ListItem","position":4,"name":"Becak Drift: Malioboro Rush","url":"https://teknotama.com/games/play/becak-drift"},{"@type":"ListItem","position":5,"name":"Candi Stacker: Megalitikum","url":"https://teknotama.com/games/play/candi-stacker"},{"@type":"ListItem","position":6,"name":"Layangan Sanur: Wind Battle","url":"https://teknotama.com/games/play/layangan-sanur"},{"@type":"ListItem","position":7,"name":"Kopi Klotok: Barista Rhythm","url":"https://teknotama.com/games/play/kopi-klotok"},{"@type":"ListItem","position":8,"name":"Pasar Terapung: Fruit Catch","url":"https://teknotama.com/games/play/pasar-terapung"},{"@type":"ListItem","position":9,"name":"Werewolf: Malam & Desa","url":"https://teknotama.com/games/play/werewolf"},{"@type":"ListItem","position":10,"name":"Cyber Bird: Sky Dash","url":"https://teknotama.com/games/play/cyber-bird"},{"@type":"ListItem","position":11,"name":"Tekno Memory: Matrix Match","url":"https://teknotama.com/games/play/tekno-memory"},{"@type":"ListItem","position":12,"name":"Circuit Flow: Node Connect","url":"https://teknotama.com/games/play/circuit-flow"},{"@type":"ListItem","position":13,"name":"Undercover: Classified Dossier","url":"https://teknotama.com/games/play/undercover"},{"@type":"ListItem","position":14,"name":"Tekno Tetris","url":"https://teknotama.com/games/play/tetris"},{"@type":"ListItem","position":15,"name":"Garuda Penalty: Adu Penalti Nusantara","url":"https://teknotama.com/games/play/garuda-penalty"},{"@type":"ListItem","position":16,"name":"Smash Badminton: Istora Clash","url":"https://teknotama.com/games/play/smash-badminton"},{"@type":"ListItem","position":17,"name":"Buah Nusantara Merge","url":"https://teknotama.com/games/play/buah-nusantara-merge"},{"@type":"ListItem","position":18,"name":"Ashes of Oakhaven: The Hollow Crown","url":"https://teknotama.com/games/play/ashes-of-oakhaven"},{"@type":"ListItem","position":19,"name":"CAHIK: Cindaku Arena","url":"https://teknotama.com/games/play/cahik"},{"@type":"ListItem","position":20,"name":"Mech Protocol: Overdrive","url":"https://teknotama.com/games/play/mech-protocol-overdrive"},{"@type":"ListItem","position":21,"name":"Night Market Defender","url":"https://teknotama.com/games/play/nightmarket-defender"},{"@type":"ListItem","position":22,"name":"Dervish","url":"https://teknotama.com/games/play/dervish"}]}}10:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$1","c",{"children":[[["$","script",null,{"type":"application/ld+json","dangerouslySetInnerHTML":{"__html":"$11"}}],"$L12"],null,"$L13"]}],"p":"$@14","v":null,"s":"$f"}}]]
+0:{"t":{"t":{"s":"","h":80,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/games/_next/static/css/35d2197ad49aaaed.css","precedence":"next"}]],["$","html",null,{"lang":"id","suppressHydrationWarning":true,"className":"antialiased dark","children":[["$","head",null,{"children":[["$","script",null,{"dangerouslySetInnerHTML":{"__html":"try {\n              document.documentElement.dataset.theme =\n                localStorage.getItem(\"teknogame-theme\") === \"dark\" ? \"dark\" : \"light\";\n              var savedLang = localStorage.getItem(\"teknogame-lang\");\n              if (savedLang === \"en\" || savedLang === \"id\") {\n                document.documentElement.dataset.lang = savedLang;\n                document.documentElement.lang = savedLang;\n              } else {\n                document.documentElement.dataset.lang = \"id\";\n                document.documentElement.lang = \"id\";\n              }\n            } catch {\n              document.documentElement.dataset.theme = \"light\";\n              document.documentElement.dataset.lang = \"id\";\n              document.documentElement.lang = \"id\";\n            }"}}],["$","script",null,{"type":"application/ld+json","dangerouslySetInnerHTML":{"__html":"{\"@context\":\"https://schema.org\",\"@type\":\"WebSite\",\"name\":\"Teknogames\",\"alternateName\":\"Teknotama Games\",\"url\":\"https://teknotama.com/games/\",\"description\":\"Portal game web HTML5 gratis tanpa download resmi PT Teknotama Prakarsa Mulia. Pilihan game arcade, olahraga, puzzle, petualangan, dan sosial ringan di browser.\",\"inLanguage\":\"id-ID\",\"publisher\":{\"@type\":\"Organization\",\"name\":\"PT Teknotama Prakarsa Mulia\",\"url\":\"https://teknotama.com\"}}"}}],["$","link",null,{"rel":"preconnect","href":"https://pagead2.googlesyndication.com"}],["$","link",null,{"rel":"preconnect","href":"https://www.googletagmanager.com"}],["$","link",null,{"rel":"preconnect","href":"https://teknotama.com"}],["$","link",null,{"rel":"dns-prefetch","href":"https://pagead2.googlesyndication.com"}],["$","link",null,{"rel":"dns-prefetch","href":"https://www.googletagmanager.com"}],["$","link",null,{"rel":"dns-prefetch","href":"https://teknotama.com"}],["$","script",null,{"async":true,"src":"https://www.googletagmanager.com/gtag/js?id=G-BB3GKDLTSQ"}],["$","script",null,{"dangerouslySetInnerHTML":{"__html":"window.dataLayer = window.dataLayer || [];\n              function gtag(){dataLayer.push(arguments);}\n              gtag('js', new Date());\n              gtag('config', 'G-BB3GKDLTSQ');"}}],["$","meta",null,{"name":"google-adsense-account","content":"ca-pub-2185327779136938"}],["$","script",null,{"async":true,"src":"https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2185327779136938","crossOrigin":"anonymous"}]]}],["$","body",null,{"className":"min-h-full","suppressHydrationWarning":true,"children":["$","$L9",null,{"children":["$","$La",null,{"parallelRouterKey":"children","template":["$","$Lb",null,{}],"notFound":[["$","$Ld",null,{}],[]]}]}]}]]}]]}],"p":"$@e","v":null,"s":"$f"},"c":"$Q10"},"h":{"r":["$","$1","h",{"children":[null,["$","$L16",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, maximum-scale=5"}],["$","meta","2",{"name":"theme-color","content":"#170b0d"}]]}],["$","$L18",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$19",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Teknogames - Game Online Gratis Tanpa Download"}],["$","meta","1",{"name":"description","content":"Mainkan 17+ game web HTML5 gratis tanpa download di Teknogames! Pilihan game arcade, olahraga, puzzle, strategi & multiplayer langsung di browser."}],["$","meta","2",{"name":"application-name","content":"Teknogames"}],["$","link","3",{"rel":"author","href":"https://teknotama.com"}],["$","meta","4",{"name":"author","content":"PT Teknotama Prakarsa Mulia"}],["$","meta","5",{"name":"creator","content":"PT Teknotama Prakarsa Mulia"}],["$","meta","6",{"name":"publisher","content":"PT Teknotama Prakarsa Mulia"}],"$L1a","$L1b","$L1c","$L1d","$L1e","$L1f","$L20","$L21","$L22","$L23","$L24","$L25","$L26","$L27","$L28","$L29","$L2a","$L2b","$L2c","$L2d"]}]}],null]}],null]}],"p":"$@2e","v":null,"s":"$f"}},"a":"$@2f","u":"$@30","b":"72B7U4Zb4F_QUtA6gHBqJ"}
+31:"static/chunks/app/page-14f81c0c33554303.js"
+32:I[8607,["246","$2","166","$3","804","$5","630","$6","974","$31"],"default"]
+33:I[484,[],"OutletBoundary"]
+35:I[6869,[],"IconMark"]
+12:["$","$L32",null,{}]
+13:["$","$L33",null,{"children":["$","$19",null,{"name":"Next.MetadataOutlet","children":"$@34"}]}]
+1a:["$","meta","7",{"name":"robots","content":"index, follow"}]
+1b:["$","meta","8",{"name":"googlebot","content":"index, follow, max-video-preview:-1, max-image-preview:large, max-snippet:-1"}]
+1c:["$","link","9",{"rel":"canonical","href":"https://teknotama.com/games/"}]
+1d:["$","meta","10",{"name":"google-site-verification","content":"Ah1PLcbGLxlQMDSBQG6VOTwoCrGjzWJOaTLr8d6L8g0"}]
+1e:["$","meta","11",{"property":"og:title","content":"Teknogames - Game Online Gratis Tanpa Download"}]
+1f:["$","meta","12",{"property":"og:description","content":"Mainkan 17+ game web HTML5 gratis tanpa download di Teknogames! Pilihan game arcade, olahraga, puzzle, strategi & multiplayer langsung di browser."}]
+20:["$","meta","13",{"property":"og:url","content":"https://teknotama.com/games/"}]
+21:["$","meta","14",{"property":"og:site_name","content":"Teknogames"}]
+22:["$","meta","15",{"property":"og:locale","content":"id_ID"}]
+23:["$","meta","16",{"property":"og:image","content":"https://teknotama.com/games/TeknoGame_logo_red.png"}]
+24:["$","meta","17",{"property":"og:image:alt","content":"Teknogames - Portal Game Web HTML5 Gratis Tanpa Download"}]
+25:["$","meta","18",{"property":"og:type","content":"website"}]
+26:["$","meta","19",{"name":"twitter:card","content":"summary_large_image"}]
+27:["$","meta","20",{"name":"twitter:title","content":"Teknogames - Game Online Gratis Tanpa Download"}]
+28:["$","meta","21",{"name":"twitter:description","content":"Mainkan 17+ game web HTML5 gratis tanpa download di Teknogames! Pilihan game arcade, olahraga, puzzle, strategi & multiplayer langsung di browser."}]
+29:["$","meta","22",{"name":"twitter:image","content":"https://teknotama.com/games/TeknoGame_logo_red.png"}]
+2a:["$","link","23",{"rel":"shortcut icon","href":"/games/TeknoGame_logo_red.png"}]
+2b:["$","link","24",{"rel":"icon","href":"/games/TeknoGame_logo_red.png","type":"image/png"}]
+2c:["$","link","25",{"rel":"apple-touch-icon","href":"/games/TeknoGame_logo_red.png"}]
+2d:["$","$L35","26",{}]
+f:300
+34:null
+30:true
+f:C
+2f:0
+e:"$undefined"
+2e:"$undefined"
+14:"$undefined"
