@@ -1,19 +1,57 @@
 # ==============================================================================
-# TeknoTax AI (/teknotaxai/) — Baseline Proteksi, Keamanan, & PHP 8.3 Handler
+# TeknoTaxAI (/teknotaxai/) — Bilingual Routing, Proteksi 403, & PHP 8.3 Handler
 # ==============================================================================
-# Cegah directory listing ketika folder kosong atau belum memiliki index
+# Cegah directory listing di seluruh folder & sub-folder
 Options -Indexes
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /teknotaxai/
 
-  # Blokir akses langsung HTTP ke folder backend, data, template, & perkakas dev lokal
-  RewriteRule ^(config|data|includes|secrets|views|src|scripts|tests|node_modules)(/|$) - [F,L]
+  # 1. Blokir akses langsung HTTP (403 Forbidden) ke folder backend, data, korpus, template, & dev
+  RewriteRule ^(config|data|docs|includes|knowledge|secrets|views|src|scripts|tests|node_modules)(/|$) - [F,L]
+
+  # 2. Blokir akses langsung HTTP ke front controller router.php (hanya lewat rewrite internal)
+  RewriteCond %{THE_REQUEST} \s/+teknotaxai/router\.php[\s?] [NC]
+  RewriteRule ^router\.php$ - [F,L]
+
+  # 3. Redirect kanonik index.php / index.html -> /teknotaxai/ (pertahankan query string mis. ?ref=teknotamacom)
+  RewriteCond %{THE_REQUEST} \s/+teknotaxai/index\.(?:php|html)[\s?] [NC]
+  RewriteRule ^index\.(?:php|html)$ /teknotaxai/ [R=301,L,QSA]
+
+  # 4. Normalisasi prefiks /id/... -> root /teknotaxai/... (ID adalah bahasa kanonik tanpa prefiks)
+  RewriteRule ^id/?$ /teknotaxai/ [R=301,L,QSA]
+  RewriteRule ^id/(.*[^/])$ /teknotaxai/$1/ [R=301,L,QSA]
+  RewriteRule ^id/(.*/)$ /teknotaxai/$1 [R=301,L,QSA]
+
+  # 5. 3 Redirect ramah 301 untuk slug terjemahan EN (single-hop dengan atau tanpa trailing slash)
+  RewriteRule ^en/regulasi/?$ /teknotaxai/en/regulations/ [R=301,L,QSA]
+  RewriteRule ^en/simulators/umkm-vs-umum/?$ /teknotaxai/en/simulators/msme-vs-general/ [R=301,L,QSA]
+  RewriteRule ^en/simulators/badan-usaha/?$ /teknotaxai/en/simulators/business-entity/ [R=301,L,QSA]
+
+  # 6. Normalisasi trailing slash (301) untuk seluruh rute publik non-file/non-api/non-assets
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteCond %{REQUEST_URI} !^/teknotaxai/(?:api|assets)/
+  RewriteRule ^(.+[^/])$ /teknotaxai/$1/ [R=301,L,QSA]
+
+  # 7. Dispatch root & clean URL bilingual (ID & EN) ke front controller router.php
+  RewriteRule ^$ router.php?lang=id&route= [L,QSA]
+
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^en/(.*)$ router.php?lang=en&route=$1 [L,QSA]
+
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^(.+)$ router.php?lang=id&route=$1 [L,QSA]
 </IfModule>
 
-# Blokir akses HTTP langsung ke file konfigurasi sensitif, rahasia, log, DB SQLite, Markdown, & dev files
-<FilesMatch "^(\.htaccess|\.gitignore|\.env.*|.*secrets.*\.php|.*portal_config.*\.php|.*local\.php|.*\.md|.*\.log|.*\.sqlite3?(?:-(?:wal|shm|journal))?|package(-lock)?\.json|tailwind\.config\.(?:js|cjs|mjs))$">
+# Custom 404 bilingual (mengembalikan HTTP 404 + X-Robots-Tag: noindex, nofollow)
+ErrorDocument 404 /teknotaxai/404.php
+
+# Blokir akses HTTP langsung ke file konfigurasi, rahasia, korpus JSON, SQL/SQLite, Markdown, log, & dev files
+<FilesMatch "^(\.htaccess|\.gitignore|\.env.*|.*secrets.*\.php|.*portal_config.*\.php|.*local\.php|.*\.md|.*\.log|.*\.sql|.*\.sqlite3?(?:-(?:wal|shm|journal))?|.*\.json|package(-lock)?\.json|tailwind\.config\.(?:js|cjs|mjs))$">
   <IfModule mod_authz_core.c>
     Require all denied
   </IfModule>
@@ -23,7 +61,12 @@ Options -Indexes
   </IfModule>
 </FilesMatch>
 
-# Sub-portal ini bersifat PUBLIK (SEO-ready); JANGAN pasang header global X-Robots-Tag: noindex kecuali pada route 404/API.
+# Security headers struktural (selaras teknotools/.htaccess: tanpa script-src statis agar GTM-K8MSKHH7 berjalan 0 console error)
+<IfModule mod_headers.c>
+  Header always set Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=()"
+</IfModule>
+
+# Sub-portal ini bersifat PUBLIK (SEO-ready); JANGAN pasang header global X-Robots-Tag: noindex kecuali pada 404/API/preview.
 
 # Kunci handler PHP subfolder ke ea-php83 (PHP 8.3.37) agar kebal bila .htaccess root ter-revert ke ea-php72
 <IfModule mime_module>

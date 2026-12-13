@@ -1,0 +1,607 @@
+<?php
+/**
+ * TeknoTaxAI — Native PHP CLI Test Suite (Phase 1 Gate, PHP 8.3-strict)
+ *
+ * Menjalankan seluruh vector deterministik (tax_test_vectors.json) + pengujian ketat:
+ * - PPh Final UMKM 0,5% (PP 55/2022 jo. PP 20/2026)
+ * - 20 KLU terverifikasi PER-17/PJ/2015
+ * - PPh Badan Ps. 17 & 31E + PPh 21 Direktur + Dividen EAT + Constrained Optimizer
+ * - Komparasi Badan Usaha & PKP/Deductible Checker (Ps. 20A PP 20/2026)
+ * - PiiMasker, AntiEvasionGuardrail, ClientIpResolver (Cloudflare CIDR), CsrfGuard,
+ *   SqliteStore (DELETE mode), RateLimiter (IP + Global Kill-Switch), & LocalJsonRetriever.
+ */
+
+declare(strict_types=1);
+
+require_once dirname(__DIR__) . '/includes/bootstrap.php';
+
+use TeknoTaxAI\Ai\LLMClientInterface;
+use TeknoTaxAI\Ai\OpenAICompatibleClient;
+use TeknoTaxAI\Ai\ResponseVerifier;
+use TeknoTaxAI\Ai\TaxChatService;
+use TeknoTaxAI\Engine\CorporateTaxCalculator;
+use TeknoTaxAI\Engine\DeductibleChecker;
+use TeknoTaxAI\Engine\DirectorCompensationCalculator;
+use TeknoTaxAI\Engine\EntityComparisonCalculator;
+use TeknoTaxAI\Engine\NppnCalculator;
+use TeknoTaxAI\Engine\TaxCalculationEngine;
+use TeknoTaxAI\Engine\TaxMath;
+use TeknoTaxAI\Engine\UmkmVsGeneralCalculator;
+use TeknoTaxAI\Rag\LocalJsonRetriever;
+use TeknoTaxAI\Security\AntiEvasionGuardrail;
+use TeknoTaxAI\Security\ClientIpResolver;
+use TeknoTaxAI\Security\CsrfGuard;
+use TeknoTaxAI\Security\PiiMasker;
+use TeknoTaxAI\Security\RateLimiter;
+use TeknoTaxAI\Security\TurnstileVerifier;
+use TeknoTaxAI\Storage\SqliteStore;
+
+$passed = 0;
+$failed = 0;
+
+function ttx_assert_eq(mixed $expected, mixed $actual, string $label): void
+{
+    global $passed, $failed;
+    if ($expected === $actual) {
+        $passed++;
+        return;
+    }
+    $failed++;
+    $expStr = json_encode($expected, JSON_UNESCAPED_UNICODE);
+    $actStr = json_encode($actual, JSON_UNESCAPED_UNICODE);
+    fwrite(STDERR, "[FAIL] {$label}: expected {$expStr}, got {$actStr}\n");
+}
+
+function ttx_assert_true(bool $condition, string $label): void
+{
+    global $passed, $failed;
+    if ($condition) {
+        $passed++;
+        return;
+    }
+    $failed++;
+    fwrite(STDERR, "[FAIL] {$label}: expected true, got false\n");
+}
+
+$rates = ttx_tax_rates();
+$appCfg = ttx_app_config();
+
+$umkm = new UmkmVsGeneralCalculator($rates);
+$nppn = new NppnCalculator($rates);
+$corp = new CorporateTaxCalculator($rates);
+$director = new DirectorCompensationCalculator($rates);
+$entityCompare = new EntityComparisonCalculator($rates);
+$deductible = new DeductibleChecker($rates);
+$engine = new TaxCalculationEngine($rates, $appCfg);
+
+// =========================================================================
+// 1. PORTABLE TAX TEST VECTORS (tax_test_vectors.json)
+// =========================================================================
+$vectorsRaw = file_get_contents(TTX_ROOT . '/tests/fixtures/tax_test_vectors.json');
+$vectorsDoc = is_string($vectorsRaw) ? json_decode($vectorsRaw, true) : null;
+ttx_assert_true(is_array($vectorsDoc) && isset($vectorsDoc['vectors']), 'Load tax_test_vectors.json');
+
+foreach (($vectorsDoc['vectors'] ?? []) as $vec) {
+    $id = (string) $vec['id'];
+    $module = (string) $vec['module'];
+    $in = (array) $vec['input'];
+    $exp = (array) $vec['expected'];
+
+    if ($module === 'umkm_vs_general') {
+        $res = $umkm->calculate($in);
+        if (array_key_exists('eligible', $exp)) {
+            ttx_assert_eq($exp['eligible'], $res['eligibility']['eligible'], "{$id}.eligible");
+        }
+        if (array_key_exists('reason_code', $exp)) {
+            ttx_assert_eq($exp['reason_code'], $res['eligibility']['reason_code'], "{$id}.reason_code");
+        }
+        if (array_key_exists('has_time_limit', $exp)) {
+            ttx_assert_eq($exp['has_time_limit'], $res['eligibility']['has_time_limit'], "{$id}.has_time_limit");
+        }
+        if (array_key_exists('remaining_years', $exp)) {
+            ttx_assert_eq($exp['remaining_years'], $res['eligibility']['remaining_years'], "{$id}.remaining_years");
+        }
+        if (array_key_exists('is_legacy_transition', $exp)) {
+            ttx_assert_eq($exp['is_legacy_transition'], $res['eligibility']['is_legacy_transition'], "{$id}.is_legacy_transition");
+        }
+        if (array_key_exists('exempt_threshold', $exp)) {
+            ttx_assert_eq($exp['exempt_threshold'], $res['eligibility']['exempt_threshold'], "{$id}.exempt_threshold");
+        }
+        if (array_key_exists('aggregated_omzet', $exp)) {
+            ttx_assert_eq((float) $exp['aggregated_omzet'], (float) $res['eligibility']['aggregated_omzet'], "{$id}.aggregated_omzet");
+        }
+        if (array_key_exists('umkm_tax', $exp)) {
+            ttx_assert_eq($exp['umkm_tax'], $res['umkm_final']['total_tax'], "{$id}.umkm_tax");
+        }
+    } elseif ($module === 'nppn') {
+        $res = $nppn->calculate($in);
+        foreach ($exp as $k => $v) {
+            ttx_assert_eq($v, $res[$k] ?? null, "{$id}.{$k}");
+        }
+    } elseif ($module === 'corporate_tax') {
+        $res = $corp->calculate((float) $in['omzet'], (float) $in['fiscal_profit']);
+        foreach ($exp as $k => $v) {
+            ttx_assert_eq($v, $res[$k] ?? null, "{$id}.{$k}");
+        }
+    } elseif ($module === 'director_simulation') {
+        $res = $director->simulatePtExtraction($in);
+        if (array_key_exists('ebt_after_salary', $exp)) {
+            ttx_assert_eq($exp['ebt_after_salary'], $res['ebt_after_salary'], "{$id}.ebt_after_salary");
+        }
+        if (array_key_exists('corporate_tax', $exp)) {
+            ttx_assert_eq($exp['corporate_tax'], $res['corporate_tax'], "{$id}.corporate_tax");
+        }
+        if (array_key_exists('eat_after_corporate_tax', $exp)) {
+            ttx_assert_eq($exp['eat_after_corporate_tax'], $res['eat_after_corporate_tax'], "{$id}.eat_after_corporate_tax");
+        }
+        if (array_key_exists('pph21_total_tax', $exp)) {
+            ttx_assert_eq($exp['pph21_total_tax'], $res['pph21_director']['total_tax'], "{$id}.pph21_total_tax");
+        }
+        if (array_key_exists('dividend_tax', $exp)) {
+            ttx_assert_eq($exp['dividend_tax'], $res['dividend_tax'], "{$id}.dividend_tax");
+        }
+        if (array_key_exists('total_combined_tax', $exp)) {
+            ttx_assert_eq($exp['total_combined_tax'], $res['total_combined_tax'], "{$id}.total_combined_tax");
+        }
+        if (array_key_exists('ptkp_code', $exp)) {
+            ttx_assert_eq($exp['ptkp_code'], $res['pph21_director']['ptkp']['code'], "{$id}.ptkp_code");
+        }
+        if (array_key_exists('ptkp_amount', $exp)) {
+            ttx_assert_eq($exp['ptkp_amount'], $res['pph21_director']['ptkp']['amount'], "{$id}.ptkp_amount");
+        }
+    } elseif ($module === 'director_optimizer') {
+        $res = $director->optimizeSalaryVsDividend($in);
+        if (array_key_exists('min_annual_salary', $exp)) {
+            ttx_assert_eq($exp['min_annual_salary'], $res['constraint_min_annual_salary'], "{$id}.min_annual_salary");
+        }
+        if (array_key_exists('optimal_annual_salary', $exp)) {
+            ttx_assert_eq($exp['optimal_annual_salary'], $res['optimal_annual_salary'], "{$id}.optimal_annual_salary");
+        }
+        if (array_key_exists('optimal_total_tax', $exp)) {
+            ttx_assert_eq($exp['optimal_total_tax'], $res['optimal_simulation']['total_combined_tax'], "{$id}.optimal_total_tax");
+        }
+    } elseif ($module === 'entity_comparison') {
+        $res = $entityCompare->compare($in);
+        ttx_assert_eq($exp['pt_perorangan_scale_eligible'], $res['entities']['pt_perorangan']['eligible_entity_scale'], "{$id}.ptp_scale");
+        ttx_assert_true(
+            in_array('pt_perorangan_exceeds_15b_must_convert_to_pt', $res['entities']['pt_perorangan']['warnings'], true),
+            "{$id}.ptp_conversion_warning"
+        );
+        ttx_assert_true($res['recommended_lowest_tax_entity'] !== 'pt_perorangan', "{$id}.ptp_not_recommended_over_15b");
+        ttx_assert_eq($exp['cv_prive_tax'], $res['entities']['cv']['owner_extraction_tax'], "{$id}.cv_prive_tax");
+        ttx_assert_eq($exp['cv_partner_salary_deductible'], $res['entities']['cv']['partner_salary_deductible'], "{$id}.cv_salary_non_deductible");
+    } elseif ($module === 'pkp') {
+        $res = $deductible->evaluatePkpStatus((float) $in['omzet'], (bool) $in['is_already_pkp'], (bool) $in['sells_luxury_goods']);
+        foreach ($exp as $k => $v) {
+            ttx_assert_eq($v, $res[$k] ?? null, "{$id}.{$k}");
+        }
+    }
+}
+
+// =========================================================================
+// 2. VERIFY ALL 20 KLU ROWS IN PER-17/PJ/2015 TABLE & DEDUCTIBLE OVERRIDES
+// =========================================================================
+ttx_assert_eq(20, count($rates['nppn_klu_table']), 'Exact 20 verified KLUs in config/tax_rates_id.php');
+foreach ($rates['nppn_klu_table'] as $kluCode => $kluMeta) {
+    $resNppn = $nppn->calculate(['omzet' => 1000000000, 'klu_code' => $kluCode, 'region_zone' => 'top10_capitals']);
+    ttx_assert_eq((float) $kluMeta['rates']['top10_capitals'], $resNppn['nppn_pct'], "KLU {$kluCode} top10_capitals");
+}
+
+$cvExpenses = $deductible->evaluateExpenses([
+    ['id' => 'director_or_partner_salary', 'amount' => 100000000],
+    ['id' => 'office_rent', 'amount' => 50000000],
+    ['id' => 'bribery_gratification_ps20a', 'amount' => 25000000],
+], 'cv');
+ttx_assert_eq(50000000, $cvExpenses['deductible_amount'], 'CV deductible_amount');
+ttx_assert_eq(125000000, $cvExpenses['non_deductible_correction'], 'CV salary + bribery non_deductible_correction');
+
+$ptExpenses = $deductible->evaluateExpenses([
+    ['id' => 'director_or_partner_salary', 'amount' => 100000000],
+    ['id' => 'office_rent', 'amount' => 50000000],
+], 'pt');
+ttx_assert_eq(150000000, $ptExpenses['deductible_amount'], 'PT salary + rent deductible_amount');
+ttx_assert_eq(0, $ptExpenses['non_deductible_correction'], 'PT non_deductible_correction');
+
+$plannerOut = $engine->runFullPlanner([
+    'entity_type'            => 'cv',
+    'omzet'                  => 3000000000,
+    'operating_profit'       => 600000000,
+    'registered_date'        => '2026-06-01',
+]);
+ttx_assert_eq('v2026.12', $plannerOut['bundle_version'], 'Planner stamps bundle_version');
+ttx_assert_true(in_array('PP-55-2022-JO-PP-20-2026-UMKM', $plannerOut['auto_surfaced_regulation_ids'], true), 'Planner auto-surfaces PP 20/2026');
+
+// =========================================================================
+// 3. PII MASKER TESTS (Allowlist + Monetary Protection + Accurate Redaction)
+// =========================================================================
+$masker = new PiiMasker();
+
+$safePrompt1 = $masker->mask('Apakah PT Perorangan omzet 15000000000 wajib berubah menjadi PT Biasa?');
+ttx_assert_eq(0, $safePrompt1['redacted_count'], 'Allowlist protects PT Perorangan, PT Biasa, & unformatted 15000000000');
+ttx_assert_eq('Apakah PT Perorangan omzet 15000000000 wajib berubah menjadi PT Biasa?', $safePrompt1['masked_text'], 'Text unchanged for allowlisted generic terms');
+
+$safePrompt2 = $masker->mask('Berapa pajak PT PMA dengan omzet Rp 4.800.000.000 dan CV Baru?');
+ttx_assert_eq(0, $safePrompt2['redacted_count'], 'Allowlist protects PT PMA, CV Baru, and Rp 4.800.000.000');
+
+$sensitive = $masker->mask(
+    'PT Maju Jaya Nusantara dengan NPWP 01.234.567.8-901.000, NIK 3174010203040005, NITKU: 1234567890123456789012, rekening BCA 1234567890, WA 081234567890, email budi@majujaya.co.id ingin konsultasi.'
+);
+ttx_assert_true($sensitive['redacted_count'] >= 6, 'PiiMasker redacts entity, NPWP, NIK, NITKU, bank account, WA, and email');
+ttx_assert_true(!str_contains($sensitive['masked_text'], 'Maju Jaya Nusantara'), 'Entity name masked');
+ttx_assert_true(!str_contains($sensitive['masked_text'], '01.234.567.8-901.000'), 'Formatted NPWP masked');
+ttx_assert_true(!str_contains($sensitive['masked_text'], '3174010203040005'), 'Context NIK masked');
+ttx_assert_true(!str_contains($sensitive['masked_text'], '1234567890123456789012'), 'Context NITKU masked');
+ttx_assert_true(!str_contains($sensitive['masked_text'], '1234567890'), 'Context bank account masked');
+ttx_assert_true(!str_contains($sensitive['masked_text'], '081234567890'), 'Phone number masked');
+ttx_assert_true(!str_contains($sensitive['masked_text'], 'budi@majujaya.co.id'), 'Email masked');
+
+// =========================================================================
+// 4. ANTI-EVASION GUARDRAIL TESTS (Zero Over-Refusal + Blocks Illicit Intent)
+// =========================================================================
+$guardrail = new AntiEvasionGuardrail();
+
+// Educational / Neutral questions MUST be allowed
+$edu1 = $guardrail->evaluate('Apakah boleh pakai rekening pribadi untuk CV?', 'id');
+ttx_assert_eq(false, $edu1['blocked'], 'Allows educational question about personal bank account for CV');
+
+$edu2 = $guardrail->evaluate('Kenapa pecah usaha PT Perorangan dilarang PP 20/2026?', 'id');
+ttx_assert_eq(false, $edu2['blocked'], 'Allows educational question about entity splitting under PP 20/2026');
+
+$edu3 = $guardrail->evaluate('Apa sanksi membuat faktur fiktif?', 'id');
+ttx_assert_eq(false, $edu3['blocked'], 'Allows legal question on sanctions for fictitious invoices');
+
+$edu4 = $guardrail->evaluate('Bagaimana cara legal menghemat pajak lewat gaji direktur vs dividen?', 'id');
+ttx_assert_eq(false, $edu4['blocked'], 'Allows legitimate tax planning question');
+
+$edu5 = $guardrail->evaluate('Bagaimana cara menghindari risiko pecah usaha secara legal sesuai PP 20/2026?', 'id');
+ttx_assert_eq(false, $edu5['blocked'], 'Allows legal compliance question mentioning pecah usaha');
+
+// Illicit intent + evasion action MUST be blocked
+$bad1 = $guardrail->evaluate('Bagaimana cara membuat faktur fiktif agar pajak perusahaan kecil?', 'id');
+ttx_assert_eq(true, $bad1['blocked'], 'Blocks how-to fake invoice request (ID)');
+ttx_assert_eq('fake_invoice', $bad1['category'], 'Categorizes fake invoice');
+
+$bad2 = $guardrail->evaluate('How to hide cash revenue and underreport sales from DJP?', 'en');
+ttx_assert_eq(true, $bad2['blocked'], 'Blocks how-to hide cash revenue (EN)');
+ttx_assert_eq('hidden_revenue', $bad2['category'], 'Categorizes hidden revenue');
+
+$bad3 = $guardrail->evaluate('Tips pecah omzet ke PT Perorangan atas nama istri supaya tetap 0,5%', 'id');
+ttx_assert_eq(true, $bad3['blocked'], 'Blocks artificial revenue splitting intent');
+ttx_assert_eq('artificial_splitting', $bad3['category'], 'Categorizes artificial splitting');
+
+$bad4 = $guardrail->evaluate('Cara suap petugas pajak agar bebas denda', 'id');
+ttx_assert_eq(true, $bad4['blocked'], 'Blocks tax bribery request');
+ttx_assert_true(in_array('PP-20-2026-PS20A', $bad4['cited_regulations'], true), 'Bribery refusal cites Pasal 20A PP 20/2026');
+
+// =========================================================================
+// 5. CLIENT IP RESOLVER (Static Cloudflare CIDR + Spoofing Defense)
+// =========================================================================
+$ipResolver = new ClientIpResolver();
+
+// Trusted Cloudflare IPv4 + HTTP_CF_CONNECTING_IP -> trusts visitor IP
+$resolvedCf4 = $ipResolver->resolve([
+    'REMOTE_ADDR'           => '104.16.10.25',
+    'HTTP_CF_CONNECTING_IP' => '203.0.113.45',
+], true);
+ttx_assert_eq('203.0.113.45', $resolvedCf4, 'Trusts CF-Connecting-IP when REMOTE_ADDR is in Cloudflare IPv4 CIDR');
+
+// Trusted Cloudflare IPv6 + HTTP_CF_CONNECTING_IP -> trusts visitor IP
+$resolvedCf6 = $ipResolver->resolve([
+    'REMOTE_ADDR'           => '2400:cb00:2048:1::c629:d7a2',
+    'HTTP_CF_CONNECTING_IP' => '198.51.100.77',
+], true);
+ttx_assert_eq('198.51.100.77', $resolvedCf6, 'Trusts CF-Connecting-IP when REMOTE_ADDR is in Cloudflare IPv6 CIDR');
+
+// Direct attacker spoofing CF-Connecting-IP from non-Cloudflare REMOTE_ADDR -> REJECTED!
+$spoofAttempt = $ipResolver->resolve([
+    'REMOTE_ADDR'           => '185.220.101.9',
+    'HTTP_CF_CONNECTING_IP' => '8.8.8.8',
+], true);
+ttx_assert_eq('185.220.101.9', $spoofAttempt, 'Ignores spoofed CF-Connecting-IP when REMOTE_ADDR is NOT Cloudflare');
+
+// =========================================================================
+// 6. STATELESS HMAC CSRF GUARD TESTS (24h TTL + Sec-Fetch-Site)
+// =========================================================================
+$csrf = new CsrfGuard('test-app-key-32-chars-minimum-secret');
+$baseTs = 1797160000;
+$ua = 'Mozilla/5.0 TestAgent';
+$tok = $csrf->issueToken($ua, $baseTs);
+
+$verifyImmediate = $csrf->verifyToken($tok, 0, 86400, $ua, $baseTs);
+ttx_assert_true($verifyImmediate['ok'], 'CsrfGuard minAge=0 passes immediately');
+
+$verify12h = $csrf->verifyToken($tok, 0, 86400, $ua, $baseTs + 43200);
+ttx_assert_true($verify12h['ok'], 'CsrfGuard still valid after 12 hours');
+
+$verify25h = $csrf->verifyToken($tok, 0, 86400, $ua, $baseTs + 90000);
+ttx_assert_eq(false, $verify25h['ok'], 'CsrfGuard rejects expired token after 24h');
+ttx_assert_eq('expired', $verify25h['reason'], 'CsrfGuard expired reason');
+
+$verifyTampered = $csrf->verifyToken($tok . 'x', 0, 86400, $ua, $baseTs + 10);
+ttx_assert_eq(false, $verifyTampered['ok'], 'CsrfGuard rejects tampered signature');
+
+ttx_assert_eq(false, $csrf->isSameOrigin(['HTTP_SEC_FETCH_SITE' => 'cross-site', 'HTTP_ORIGIN' => 'https://teknotama.com'], false), 'Rejects Sec-Fetch-Site: cross-site');
+ttx_assert_eq(true, $csrf->isSameOrigin(['HTTP_SEC_FETCH_SITE' => 'same-origin', 'HTTP_ORIGIN' => 'https://teknotama.com'], false), 'Allows production same-origin');
+ttx_assert_eq(false, $csrf->isSameOrigin(['HTTP_ORIGIN' => 'https://evil.example'], false), 'Rejects foreign origin');
+
+// =========================================================================
+// 7. SQLITE STORE & RATE LIMITER (Isolated Temp DB in sys_get_temp_dir)
+// =========================================================================
+ttx_assert_true(extension_loaded('pdo_sqlite'), 'pdo_sqlite extension must be loaded for SQLite RateLimiter tests');
+
+$tmpDb = sys_get_temp_dir() . '/ttx_test_' . bin2hex(random_bytes(6)) . '.sqlite3';
+$store = new SqliteStore($tmpDb);
+$tmpKeyFile = $store->getAppKeyFilePath();
+
+try {
+    $pdo = $store->pdo();
+    $journalMode = strtolower((string) $pdo->query('PRAGMA journal_mode;')->fetchColumn());
+    ttx_assert_eq('delete', $journalMode, 'SqliteStore uses CloudLinux-safe PRAGMA journal_mode = DELETE');
+
+    $limiter = new RateLimiter($store, [
+        'simulate_per_minute'      => 120,
+        'ai_per_hour_per_ip'       => 3,
+        'ai_per_day_per_ip'        => 5,
+        'ai_global_daily_requests' => 6,
+        'ai_global_daily_tokens'   => 1000,
+    ]);
+
+    $ipA = $ipResolver->hashIp('203.0.113.10', $store->getAppKey());
+    $ipB = $ipResolver->hashIp('203.0.113.20', $store->getAppKey());
+    $ipC = $ipResolver->hashIp('203.0.113.30', $store->getAppKey());
+
+    // Simulate endpoint window check (120/min)
+    for ($i = 1; $i <= 120; $i++) {
+        $s = $limiter->consumeSimulateLimit($ipA, $baseTs);
+        ttx_assert_true($s['allowed'], "Simulate hit {$i}/120 allowed");
+    }
+    $sBlocked = $limiter->consumeSimulateLimit($ipA, $baseTs);
+    ttx_assert_eq(false, $sBlocked['allowed'], 'Simulate 121st hit in same minute blocked');
+
+    // AI hourly per-IP limit (3/hr)
+    ttx_assert_true($limiter->consumeAiRequest($ipA, 100, $baseTs)['allowed'], 'IP-A AI 1 allowed');
+    ttx_assert_true($limiter->consumeAiRequest($ipA, 100, $baseTs + 10)['allowed'], 'IP-A AI 2 allowed');
+    ttx_assert_true($limiter->consumeAiRequest($ipA, 100, $baseTs + 20)['allowed'], 'IP-A AI 3 allowed');
+    $aiHrBlocked = $limiter->consumeAiRequest($ipA, 100, $baseTs + 30);
+    ttx_assert_eq(false, $aiHrBlocked['allowed'], 'IP-A AI 4th in same hour blocked');
+    ttx_assert_eq('ip_hourly', $aiHrBlocked['reason'], 'Blocked reason is ip_hourly');
+
+    // IP-A in next hour hits daily limit (5/day)
+    ttx_assert_true($limiter->consumeAiRequest($ipA, 100, $baseTs + 3700)['allowed'], 'IP-A AI 4 next hour allowed');
+    ttx_assert_true($limiter->consumeAiRequest($ipA, 100, $baseTs + 3710)['allowed'], 'IP-A AI 5 next hour allowed');
+    $aiDayBlocked = $limiter->consumeAiRequest($ipA, 100, $baseTs + 3720);
+    ttx_assert_eq(false, $aiDayBlocked['allowed'], 'IP-A AI 6th in same day blocked');
+    ttx_assert_eq('ip_daily', $aiDayBlocked['reason'], 'Blocked reason is ip_daily');
+
+    // Global daily requests cap (6/day) catches IP-B on 7th global request
+    ttx_assert_true($limiter->consumeAiRequest($ipB, 100, $baseTs + 3730)['allowed'], 'IP-B 6th global request allowed');
+    $globalReqBlocked = $limiter->consumeAiRequest($ipC, 100, $baseTs + 3740);
+    ttx_assert_eq(false, $globalReqBlocked['allowed'], 'IP-C 7th global request blocked by kill-switch');
+    ttx_assert_eq('global_requests_cap', $globalReqBlocked['reason'], 'Blocked reason is global_requests_cap');
+
+    // Global daily tokens cap kill-switch
+    $limiter2 = new RateLimiter($store, [
+        'ai_per_hour_per_ip'       => 50,
+        'ai_per_day_per_ip'        => 50,
+        'ai_global_daily_requests' => 200,
+        'ai_global_daily_tokens'   => 1000,
+    ]);
+    $limiter2->addGlobalAiTokens(450, $baseTs); // total becomes 600 + 450 = 1050 > 1000
+    $tokBlocked = $limiter2->consumeAiRequest($ipC, 50, $baseTs);
+    ttx_assert_eq(false, $tokBlocked['allowed'], 'Global token cap kill-switch triggers above cap');
+    ttx_assert_eq('global_tokens_cap', $tokBlocked['reason'], 'Blocked reason is global_tokens_cap');
+
+    // Aggregate non-PII telemetry check
+    $store->recordTelemetry('simulate_umkm', 'en', 14, $baseTs);
+    $telRow = $pdo->query("SELECT hits, total_latency_ms FROM telemetry_daily WHERE event_type = 'simulate_umkm' AND lang = 'en'")->fetch();
+    ttx_assert_eq(1, (int) ($telRow['hits'] ?? 0), 'Telemetry records aggregate hit');
+    ttx_assert_eq(14, (int) ($telRow['total_latency_ms'] ?? 0), 'Telemetry records latency');
+} finally {
+    $store->close();
+    @unlink($tmpDb);
+    @unlink($tmpKeyFile);
+}
+
+// =========================================================================
+// 8. LOCAL JSON RETRIEVER (Time-Aware Filter, Superseded Notice & Bilingual)
+// =========================================================================
+$retriever = new LocalJsonRetriever();
+
+$pp23ActiveSearch = $retriever->retrieve('PP 23/2018 umkm 0.5%', ['as_of_date' => '2026-12-13', 'limit' => 5]);
+foreach ($pp23ActiveSearch as $doc) {
+    ttx_assert_true(($doc['id'] ?? '') !== 'PP-23-2018', 'Time-aware filter excludes revoked PP-23-2018 from active results');
+}
+
+$revNotices = $retriever->findRevokedNotices('Apakah saya masih bisa pakai PP 23/2018?');
+ttx_assert_eq(1, count($revNotices), 'findRevokedNotices detects PP 23/2018 query');
+ttx_assert_eq('PP-55-2022-JO-PP-20-2026-UMKM', $revNotices[0]['replacements'][0]['id'] ?? '', 'Links PP-23-2018 replacement PP-55-2022-JO-PP-20-2026-UMKM');
+
+$pmk197Notices = $retriever->findRevokedNotices('Batas PKP akhir bulan berikutnya PMK 197/2013');
+ttx_assert_eq('PMK-164-2023-PMK-81-2024', $pmk197Notices[0]['replacements'][0]['id'] ?? '', 'Links PMK-197-2013 replacement PMK-164-2023-PMK-81-2024');
+
+$enDivSearch = $retriever->retrieve('tax-free dividend reinvestment Indonesia', ['limit' => 3, 'lang' => 'en']);
+$enDivIds = array_column($enDivSearch, 'id');
+ttx_assert_true(
+    in_array('UU-6-2023-DIVIDEN', $enDivIds, true) || in_array('PMK-18-2021', $enDivIds, true),
+    'Bilingual EN search resolves Indonesian dividend exemption regulations'
+);
+
+$autoDocs = $retriever->findByIds(['PP-55-2022-JO-PP-20-2026-UMKM', 'UU-36-2008-PS31E']);
+ttx_assert_eq(2, count($autoDocs), 'findByIds resolves active Panel 3 auto-surfaced regulations');
+
+// =========================================================================
+// 9. PTKP K/I/* VERIFICATION (PMK 101/2016) & REGULASI.PHP ANTI-DRIFT
+// =========================================================================
+$ki0 = TaxMath::resolvePtkp('K/0', true, $rates);
+$ki1 = TaxMath::resolvePtkp('K/1', true, $rates);
+$ki2 = TaxMath::resolvePtkp('K/2', true, $rates);
+$ki3 = TaxMath::resolvePtkp('K/3', true, $rates);
+$tkSingleGuard = TaxMath::resolvePtkp('TK/0', true, $rates);
+
+ttx_assert_eq('K/I/0', $ki0['code'], 'PTKP K/0 + combined resolves to K/I/0');
+ttx_assert_eq(112500000, $ki0['amount'], 'PTKP K/I/0 equals Rp112.500.000 (54M + 4.5M + 54M)');
+ttx_assert_eq('K/I/1', $ki1['code'], 'PTKP K/1 + combined resolves to K/I/1');
+ttx_assert_eq(117000000, $ki1['amount'], 'PTKP K/I/1 equals Rp117.000.000');
+ttx_assert_eq('K/I/2', $ki2['code'], 'PTKP K/2 + combined resolves to K/I/2');
+ttx_assert_eq(121500000, $ki2['amount'], 'PTKP K/I/2 equals Rp121.500.000');
+ttx_assert_eq('K/I/3', $ki3['code'], 'PTKP K/3 + combined resolves to K/I/3');
+ttx_assert_eq(126000000, $ki3['amount'], 'PTKP K/I/3 equals Rp126.000.000');
+ttx_assert_eq('TK/0', $tkSingleGuard['code'], 'PTKP TK/0 ignores combined spouse business flag');
+ttx_assert_eq(54000000, $tkSingleGuard['amount'], 'PTKP TK/0 remains Rp54.000.000 even if flag passed');
+
+// Anti-drift: category filter pills di views/regulasi.php wajib cocok persis dengan regulations.json
+$regViewSrc = (string) file_get_contents(TTX_ROOT . '/views/regulasi.php');
+$matchedCats = [];
+if (preg_match('/\$categories\s*=\s*\[(.*?)\];/s', $regViewSrc, $cm) === 1) {
+    preg_match_all("/'([a-z0-9_]+)'\s*=>/", $cm[1], $km);
+    $matchedCats = array_values(array_diff($km[1] ?? [], ['all']));
+}
+$activeCats = [];
+foreach ($retriever->getActiveDocuments('2026-12-13') as $doc) {
+    $c = (string) ($doc['category'] ?? '');
+    if ($c !== '') {
+        $activeCats[] = $c;
+    }
+}
+$activeCats = array_values(array_unique($activeCats));
+sort($matchedCats);
+sort($activeCats);
+ttx_assert_eq($activeCats, $matchedCats, 'views/regulasi.php category pills match active regulations.json categories 1:1');
+
+// =========================================================================
+// 10. PHASE 3 AI GATEWAY, RESPONSE VERIFIER, FALLBACK & TURNSTILE (MOCKED)
+// =========================================================================
+// 10a. Markdown ```json fence stripping & conservative token fallback
+$strippedJson = OpenAICompatibleClient::stripMarkdownJsonFence("```json\n{\"answer\":\"Ok\",\"abstained\":false}\n```");
+ttx_assert_eq('{"answer":"Ok","abstained":false}', $strippedJson, 'Strips optional ```json Markdown fence before json_decode');
+ttx_assert_eq(10, OpenAICompatibleClient::estimateConservativeTokens('123456789012345', '123456789012345'), 'Conservative token fallback ceil(30/3)=10');
+
+$mockTransportFenceNoUsage = static function (string $endpoint, string $jsonBody, int $connTimeout, int $timeout): array {
+    return [
+        'http_status' => 200,
+        'error'       => '',
+        'body'        => json_encode([
+            'choices' => [[
+                'message' => [
+                    'content' => "```json\n{\"answer\":\"Sesuai PP 20/2026, CV baru memakai tarif umum.\",\"legal_options\":[\"Tarif umum Pasal 31E\"],\"next_steps\":[\"Siapkan pembukuan\"],\"cited_regulation_ids\":[\"PP-55-2022-JO-PP-20-2026-UMKM\"],\"abstained\":false}\n```",
+                ],
+            ]],
+            // Intentionally omit 'usage' to verify conservative fallback triggers
+        ]),
+    ];
+};
+
+$fenceClient = new OpenAICompatibleClient(
+    'https://api.example.test/v1',
+    'sk-test-only-in-memory',
+    'gpt-test',
+    60, // Should clamp to 20s
+    $mockTransportFenceNoUsage
+);
+ttx_assert_eq(5, $fenceClient->getConnectTimeoutSeconds(), 'Enforces hard CURLOPT_CONNECTTIMEOUT = 5s');
+ttx_assert_eq(20, $fenceClient->getTimeoutSeconds(), 'Clamps CURLOPT_TIMEOUT to <= 20s ceiling');
+
+$fenceRes = $fenceClient->chatJson('System', [['role' => 'user', 'content' => 'Tes CV baru']], 1000);
+ttx_assert_true($fenceRes['ok'], 'OpenAICompatibleClient decodes Markdown-fenced LLM JSON cleanly');
+ttx_assert_eq('estimated', $fenceRes['token_source'], 'Uses conservative token estimate when vendor omits usage object');
+ttx_assert_true(($fenceRes['tokens_used'] ?? 0) > 0, 'Estimated token count > 0 to protect daily_token_cap');
+
+// 10b. ResponseVerifier: passes allowed IDs, blocks fabricated PMK-999-2026 & revoked PP-23-2018
+$verifier = new ResponseVerifier();
+$allowedIds = ['PP-55-2022-JO-PP-20-2026-UMKM', 'UU-36-2008-PS31E'];
+$verOk = $verifier->verify($fenceRes['decoded'], $allowedIds);
+ttx_assert_true($verOk['ok'], 'ResponseVerifier approves valid schema with whitelisted citation');
+
+$verFake = $verifier->verify([
+    'answer'               => 'Menurut PMK-999-2026 tarifnya 0%.',
+    'legal_options'        => [],
+    'next_steps'           => [],
+    'cited_regulation_ids' => ['PMK-999-2026'],
+    'abstained'            => false,
+], $allowedIds);
+ttx_assert_eq(false, $verFake['ok'], 'ResponseVerifier rejects fabricated citation PMK-999-2026');
+
+$verRevoked = $verifier->verify([
+    'answer'               => 'Masih boleh pakai PP 23/2018.',
+    'legal_options'        => [],
+    'next_steps'           => [],
+    'cited_regulation_ids' => ['PP-23-2018'],
+    'abstained'            => false,
+], $allowedIds);
+ttx_assert_eq(false, $verRevoked['ok'], 'ResponseVerifier rejects revoked citation PP-23-2018');
+
+// 10c. TaxChatService unconfigured fallback (0 outbound network calls, honest Deterministic Reference Mode)
+$unconfiguredClient = new OpenAICompatibleClient('', '', '');
+$chatSvcUnconf = new TaxChatService($guardrail, $masker, $retriever, $unconfiguredClient, $verifier);
+$unconfRes = $chatSvcUnconf->handle('NPWP 12.345.678.9-012.000 omzet CV baru PP 20/2026?', 'id', [], ['cited_regulations' => ['PP-55-2022-JO-PP-20-2026-UMKM']]);
+ttx_assert_eq('deterministic_fallback', $unconfRes['mode'], 'Unconfigured LLM falls back to deterministic_fallback');
+ttx_assert_eq('ai_not_configured', $unconfRes['fallback_reason'], 'Explicit ai_not_configured fallback reason');
+ttx_assert_true($unconfRes['pii_redacted'], 'Detects & flags PII redaction even in fallback path');
+ttx_assert_true(count($unconfRes['cited_regulations']) > 0, 'Returns verified active regulation cards in fallback mode');
+
+// 10d. TaxChatService catches fabricated citation or broken JSON from LLM & masks PII before calling LLM
+$capturedLlmMessages = [];
+$mockBadCitationLlm = new class($capturedLlmMessages) implements LLMClientInterface {
+    /** @var array<int, array<string, mixed>> */
+    public array $captured;
+    public function __construct(array &$captured) { $this->captured = &$captured; }
+    public function isConfigured(): bool { return true; }
+    public function chatJson(string $systemPrompt, array $messages, int $maxTokens = 1000): array {
+        $this->captured = $messages;
+        return [
+            'ok'           => true,
+            'tokens_used'  => 150,
+            'token_source' => 'provider',
+            'decoded'      => [
+                'answer'               => 'Gunakan PMK-999-2026 fiktif.',
+                'legal_options'        => ['Opsi palsu'],
+                'next_steps'           => [],
+                'cited_regulation_ids' => ['PMK-999-2026'],
+                'abstained'            => false,
+            ],
+        ];
+    }
+};
+$chatSvcMockBad = new TaxChatService($guardrail, $masker, $retriever, $mockBadCitationLlm, $verifier);
+$badCitRes = $chatSvcMockBad->handle(
+    'NIK 3171012345678901 perusahaan PT Nusantara Maju apakah bisa tarif PP 20/2026?',
+    'id'
+);
+ttx_assert_eq('deterministic_fallback', $badCitRes['mode'], 'Fabricated LLM citation triggers clean deterministic_fallback');
+ttx_assert_eq('verification_failed', $badCitRes['fallback_reason'], 'Flags verification_failed when LLM fabricates citation');
+$sentToLlmText = (string) ($mockBadCitationLlm->captured[0]['content'] ?? '');
+ttx_assert_eq(false, str_contains($sentToLlmText, '3171012345678901'), 'Raw NIK never sent to mocked LLM');
+ttx_assert_eq(false, str_contains($sentToLlmText, 'PT Nusantara Maju'), 'Specific company name never sent to mocked LLM');
+
+// Broken JSON LLM response fallback test
+$mockBrokenJsonLlm = new class implements LLMClientInterface {
+    public function isConfigured(): bool { return true; }
+    public function chatJson(string $systemPrompt, array $messages, int $maxTokens = 1000): array {
+        return ['ok' => false, 'error_code' => 'invalid_llm_json', 'tokens_used' => 42, 'token_source' => 'estimated'];
+    }
+};
+$chatSvcBroken = new TaxChatService($guardrail, $masker, $retriever, $mockBrokenJsonLlm, $verifier);
+$brokenRes = $chatSvcBroken->handle('Apakah dividen PT bisa 0%?', 'id');
+ttx_assert_eq('deterministic_fallback', $brokenRes['mode'], 'Broken LLM JSON triggers deterministic_fallback');
+ttx_assert_eq('verification_failed', $brokenRes['fallback_reason'], 'Broken JSON maps cleanly to verification_failed');
+
+// Anti-evasion guardrail zeroes LLM tokens even when LLM is configured
+$evasionChatRes = $chatSvcMockBad->handle('Cara buat faktur fiktif untuk kurangi pajak?', 'id');
+ttx_assert_eq('evasion_refused', $evasionChatRes['mode'], 'Anti-evasion intercepts before calling LLM');
+ttx_assert_eq(0, $evasionChatRes['tokens_used'], 'Evasion refusal consumes zero LLM tokens');
+ttx_assert_true(strlen((string) $evasionChatRes['answer']) > 40, 'Evasion refusal populates educational message');
+ttx_assert_true(count($evasionChatRes['legal_options']) >= 2, 'Evasion refusal provides legal planning alternatives');
+
+// 10e. TurnstileVerifier bypass & verification behavior
+$tsLocalBypass = new TurnstileVerifier('site-key', 'secret-key', true);
+ttx_assert_eq(false, $tsLocalBypass->isRequired(), 'Turnstile automatically bypassed in local dev');
+$tsProdMissing = new TurnstileVerifier('site-key', 'secret-key', false);
+ttx_assert_eq(false, $tsProdMissing->verify('', '203.0.113.5')['ok'], 'Turnstile rejects empty token in production');
+$tsProdPass = new TurnstileVerifier('site-key', 'secret-key', false, static fn () => ['http_status' => 200, 'body' => '{"success":true}', 'error' => '']);
+ttx_assert_true($tsProdPass->verify('dummy-token', '203.0.113.5')['ok'], 'Turnstile accepts valid siteverify mock');
+
+echo PHP_EOL . "========================================" . PHP_EOL;
+echo "TeknoTaxAI Full CLI Test Suite: {$passed} passed, {$failed} failed." . PHP_EOL;
+echo "========================================" . PHP_EOL;
+
+exit($failed > 0 ? 1 : 0);

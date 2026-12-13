@@ -1,0 +1,309 @@
+{
+  "schema_version": "1.0.0",
+  "bundle_version": "v2026.12",
+  "description": "Portable Indonesian Tax Calculation Oracle Vectors (shared foundation for PHP unit tests and future IndoTaxBench research)",
+  "vectors": [
+    {
+      "id": "umkm_op_400m_exempt",
+      "module": "umkm_vs_general",
+      "input": { "entity_type": "op", "omzet": 400000000, "profit": 100000000 },
+      "expected": { "eligible": true, "exempt_threshold": 500000000, "umkm_tax": 0 }
+    },
+    {
+      "id": "umkm_op_1_2b",
+      "module": "umkm_vs_general",
+      "input": { "entity_type": "op", "omzet": 1200000000, "profit": 300000000 },
+      "expected": { "eligible": true, "umkm_tax": 3500000 }
+    },
+    {
+      "id": "umkm_op_4_8b_boundary",
+      "module": "umkm_vs_general",
+      "input": { "entity_type": "op", "omzet": 4800000000, "profit": 1000000000 },
+      "expected": { "eligible": true, "umkm_tax": 21500000 }
+    },
+    {
+      "id": "umkm_op_5b_ineligible",
+      "module": "umkm_vs_general",
+      "input": { "entity_type": "op", "omzet": 5000000000, "profit": 1000000000 },
+      "expected": { "eligible": false, "reason_code": "omzet_exceeds_4_8b", "umkm_tax": null }
+    },
+    {
+      "id": "pp20_op_10yr_no_timer",
+      "module": "umkm_vs_general",
+      "input": { "entity_type": "op", "omzet": 1500000000, "profit": 400000000, "registered_date": "2016-01-10", "years_used": 10 },
+      "expected": { "eligible": true, "has_time_limit": false, "remaining_years": null, "umkm_tax": 5000000 }
+    },
+    {
+      "id": "pp20_pt_perorangan_trading_no_timer",
+      "module": "umkm_vs_general",
+      "input": { "entity_type": "pt_perorangan", "omzet": 3000000000, "profit": 600000000, "registered_date": "2020-05-01", "years_used": 6 },
+      "expected": { "eligible": true, "has_time_limit": false, "exempt_threshold": 0, "umkm_tax": 15000000 }
+    },
+    {
+      "id": "pp20_pt_perorangan_free_profession_excluded",
+      "module": "umkm_vs_general",
+      "input": { "entity_type": "pt_perorangan", "omzet": 2000000000, "profit": 800000000, "is_free_profession": true },
+      "expected": { "eligible": false, "reason_code": "pt_perorangan_free_profession_excluded", "umkm_tax": null }
+    },
+    {
+      "id": "pp20_spouse_and_ptp_aggregation_excluded",
+      "module": "umkm_vs_general",
+      "input": { "entity_type": "op", "omzet": 3000000000, "combined_other_omzet": 2500000000, "profit": 500000000 },
+      "expected": { "eligible": false, "reason_code": "aggregated_omzet_exceeds_4_8b", "aggregated_omzet": 5500000000 }
+    },
+    {
+      "id": "pp20_koperasi_3yr_eligible",
+      "module": "umkm_vs_general",
+      "input": { "entity_type": "koperasi", "omzet": 2000000000, "profit": 300000000, "years_used": 3 },
+      "expected": { "eligible": true, "remaining_years": 1, "umkm_tax": 10000000 }
+    },
+    {
+      "id": "pp20_koperasi_4yr_expired",
+      "module": "umkm_vs_general",
+      "input": { "entity_type": "koperasi", "omzet": 2000000000, "profit": 300000000, "years_used": 4 },
+      "expected": { "eligible": false, "reason_code": "koperasi_4yr_expired", "umkm_tax": null }
+    },
+    {
+      "id": "pp20_new_cv_excluded",
+      "module": "umkm_vs_general",
+      "input": { "entity_type": "cv", "omzet": 2000000000, "profit": 400000000, "registered_date": "2026-05-01", "years_used": 0 },
+      "expected": { "eligible": false, "reason_code": "entity_excluded_under_pp20_2026", "umkm_tax": null }
+    },
+    {
+      "id": "pp20_legacy_cv_transition",
+      "module": "umkm_vs_general",
+      "input": { "entity_type": "cv", "omzet": 2000000000, "profit": 400000000, "registered_date": "2024-01-10", "years_used": 2 },
+      "expected": { "eligible": true, "is_legacy_transition": true, "remaining_years": 2, "umkm_tax": 10000000 }
+    },
+    {
+      "id": "pp20_new_pt_excluded",
+      "module": "umkm_vs_general",
+      "input": { "entity_type": "pt", "omzet": 2000000000, "profit": 400000000, "registered_date": "2026-05-01", "years_used": 0 },
+      "expected": { "eligible": false, "reason_code": "entity_excluded_under_pp20_2026", "umkm_tax": null }
+    },
+    {
+      "id": "pp20_legacy_pt_transition",
+      "module": "umkm_vs_general",
+      "input": { "entity_type": "pt", "omzet": 2000000000, "profit": 400000000, "registered_date": "2025-01-10", "years_used": 1 },
+      "expected": { "eligible": true, "is_legacy_transition": true, "remaining_years": 2, "umkm_tax": 10000000 }
+    },
+    {
+      "id": "nppn_62010_jakarta_1b",
+      "module": "nppn",
+      "input": { "omzet": 1000000000, "klu_code": "62010", "region_zone": "top10_capitals", "ptkp_status": "TK/0" },
+      "expected": { "eligible": true, "nppn_pct": 50.0, "net_income": 500000000, "phkp": 446000000, "total_tax": 80500000 }
+    },
+    {
+      "id": "nppn_63120_other_capitals",
+      "module": "nppn",
+      "input": { "omzet": 1000000000, "klu_code": "63120", "region_zone": "other_capitals", "ptkp_status": "TK/0" },
+      "expected": { "eligible": true, "nppn_pct": 53.0, "net_income": 530000000 }
+    },
+    {
+      "id": "nppn_69100_jakarta_51pct",
+      "module": "nppn",
+      "input": { "omzet": 1000000000, "klu_code": "69100", "region_zone": "top10_capitals", "ptkp_status": "TK/0" },
+      "expected": { "eligible": true, "nppn_pct": 51.0, "net_income": 510000000 }
+    },
+    {
+      "id": "nppn_74100_other_regions_29pct",
+      "module": "nppn",
+      "input": { "omzet": 1000000000, "klu_code": "74100", "region_zone": "other_regions", "ptkp_status": "TK/0" },
+      "expected": { "eligible": true, "nppn_pct": 29.0, "net_income": 290000000 }
+    },
+    {
+      "id": "nppn_85499_other_capitals_27_5pct",
+      "module": "nppn",
+      "input": { "omzet": 1000000000, "klu_code": "85499", "region_zone": "other_capitals", "ptkp_status": "TK/0" },
+      "expected": { "eligible": true, "nppn_pct": 27.5, "net_income": 275000000 }
+    },
+    {
+      "id": "nppn_68200_other_capitals_17_5pct",
+      "module": "nppn",
+      "input": { "omzet": 1000000000, "klu_code": "68200", "region_zone": "other_capitals", "ptkp_status": "TK/0" },
+      "expected": { "eligible": true, "nppn_pct": 17.5, "net_income": 175000000 }
+    },
+    {
+      "id": "nppn_manual_40pct_k3",
+      "module": "nppn",
+      "input": { "omzet": 1000000000, "custom_nppn_pct": 40, "region_zone": "top10_capitals", "ptkp_status": "K/3" },
+      "expected": { "eligible": true, "is_custom_pct": true, "nppn_pct": 40.0, "net_income": 400000000, "phkp": 328000000, "total_tax": 51000000 }
+    },
+    {
+      "id": "nppn_4_8b_ineligible",
+      "module": "nppn",
+      "input": { "omzet": 4800000000, "klu_code": "62010", "region_zone": "top10_capitals", "ptkp_status": "TK/0" },
+      "expected": { "eligible": false, "reason_code": "omzet_exceeds_4_8b_must_bookkeep" }
+    },
+    {
+      "id": "corp_zero_omzet_safe",
+      "module": "corporate_tax",
+      "input": { "omzet": 0, "fiscal_profit": 500000000 },
+      "expected": { "zone": "loss_or_zero", "total_tax": 0 }
+    },
+    {
+      "id": "corp_negative_profit_zero",
+      "module": "corporate_tax",
+      "input": { "omzet": 5000000000, "fiscal_profit": -100000000 },
+      "expected": { "zone": "loss_or_zero", "total_tax": 0 }
+    },
+    {
+      "id": "corp_4_8b_full_31e_11pct",
+      "module": "corporate_tax",
+      "input": { "omzet": 4800000000, "fiscal_profit": 1000000000 },
+      "expected": { "zone": "full_31e_11pct", "phkp": 1000000000, "total_tax": 110000000 }
+    },
+    {
+      "id": "corp_10b_proportional_31e",
+      "module": "corporate_tax",
+      "input": { "omzet": 10000000000, "fiscal_profit": 2000000000 },
+      "expected": { "zone": "proportional_31e", "facility_phkp": 960000000, "non_facility_phkp": 1040000000, "facility_tax": 105600000, "non_facility_tax": 228800000, "total_tax": 334400000 }
+    },
+    {
+      "id": "corp_60b_standard_22pct",
+      "module": "corporate_tax",
+      "input": { "omzet": 60000000000, "fiscal_profit": 10000000000 },
+      "expected": { "zone": "standard_22pct", "total_tax": 2200000000 }
+    },
+    {
+      "id": "corp_thousands_floor_se02",
+      "module": "corporate_tax",
+      "input": { "omzet": 3000000000, "fiscal_profit": 100000999 },
+      "expected": { "phkp": 100000000, "total_tax": 11000000 }
+    },
+    {
+      "id": "director_extract_general_10pct_dividend",
+      "module": "director_simulation",
+      "input": {
+        "omzet": 4000000000,
+        "profit_before_director_salary": 800000000,
+        "annual_director_salary": 310000000,
+        "ptkp_status": "TK/0",
+        "wife_business_combined": false,
+        "dividend_reinvested": false,
+        "use_umkm_final_regime": false
+      },
+      "expected": {
+        "ebt_after_salary": 490000000,
+        "corporate_tax": 53900000,
+        "eat_after_corporate_tax": 436100000,
+        "pph21_total_tax": 31500000,
+        "dividend_tax": 43610000,
+        "total_combined_tax": 129010000
+      }
+    },
+    {
+      "id": "director_extract_wife_combined_ki1",
+      "module": "director_simulation",
+      "input": {
+        "omzet": 4000000000,
+        "profit_before_director_salary": 600000000,
+        "annual_director_salary": 200000000,
+        "ptkp_status": "K/1",
+        "wife_business_combined": true,
+        "dividend_reinvested": true,
+        "use_umkm_final_regime": false
+      },
+      "expected": {
+        "ptkp_code": "K/I/1",
+        "ptkp_amount": 117000000,
+        "pph21_total_tax": 5550000,
+        "dividend_tax": 0
+      }
+    },
+    {
+      "id": "director_extract_final_0_5_no_salary_deduction",
+      "module": "director_simulation",
+      "input": {
+        "omzet": 3000000000,
+        "profit_before_director_salary": 600000000,
+        "annual_director_salary": 200000000,
+        "ptkp_status": "TK/0",
+        "wife_business_combined": false,
+        "dividend_reinvested": true,
+        "use_umkm_final_regime": true
+      },
+      "expected": {
+        "corporate_tax": 15000000,
+        "eat_after_corporate_tax": 385000000,
+        "pph21_total_tax": 15000000,
+        "dividend_tax": 0,
+        "total_combined_tax": 30000000
+      }
+    },
+    {
+      "id": "director_optimizer_constrained_reinvested_final",
+      "module": "director_optimizer",
+      "input": {
+        "omzet": 3000000000,
+        "profit_before_director_salary": 600000000,
+        "annual_director_salary": 200000000,
+        "min_monthly_living_cash": 10000000,
+        "ptkp_status": "TK/0",
+        "dividend_reinvested": true,
+        "use_umkm_final_regime": true
+      },
+      "expected": {
+        "min_annual_salary": 120000000,
+        "optimal_annual_salary": 120000000,
+        "optimal_total_tax": 18000000
+      }
+    },
+    {
+      "id": "director_optimizer_31e_vs_10pct_dividend",
+      "module": "director_optimizer",
+      "input": {
+        "omzet": 4000000000,
+        "profit_before_director_salary": 800000000,
+        "annual_director_salary": 120000000,
+        "min_monthly_living_cash": 10000000,
+        "ptkp_status": "TK/0",
+        "dividend_reinvested": false,
+        "use_umkm_final_regime": false
+      },
+      "expected": {
+        "optimal_annual_salary": 310000000,
+        "optimal_total_tax": 129010000
+      }
+    },
+    {
+      "id": "entity_comparison_pt_perorangan_over_15b",
+      "module": "entity_comparison",
+      "input": {
+        "omzet": 20000000000,
+        "operating_profit": 3000000000,
+        "registered_date": "2026-06-01",
+        "dividend_reinvested": false,
+        "min_monthly_living_cash": 15000000
+      },
+      "expected": {
+        "pt_perorangan_scale_eligible": false,
+        "cv_prive_tax": 0,
+        "cv_partner_salary_deductible": false
+      }
+    },
+    {
+      "id": "pkp_threshold_exact_4_8b_not_mandatory",
+      "module": "pkp",
+      "input": { "omzet": 4800000000, "is_already_pkp": false, "sells_luxury_goods": false },
+      "expected": { "exceeds_pkp_threshold": false, "must_register_pkp": false, "effective_ppn_rate_pct": 11.0 }
+    },
+    {
+      "id": "pkp_threshold_over_4_8b_mandatory_end_of_year",
+      "module": "pkp",
+      "input": { "omzet": 4800000001, "is_already_pkp": false, "sells_luxury_goods": false },
+      "expected": {
+        "exceeds_pkp_threshold": true,
+        "must_register_pkp": true,
+        "registration_deadline": "end_of_fiscal_year",
+        "effective_ppn_rate_pct": 11.0
+      }
+    },
+    {
+      "id": "pkp_luxury_12pct",
+      "module": "pkp",
+      "input": { "omzet": 6000000000, "is_already_pkp": true, "sells_luxury_goods": true },
+      "expected": { "must_register_pkp": false, "effective_ppn_rate_pct": 12.0 }
+    }
+  ]
+}

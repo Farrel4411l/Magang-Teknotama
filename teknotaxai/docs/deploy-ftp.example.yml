@@ -1,0 +1,78 @@
+# Template Referensi GitHub Actions FTPS Deploy (KHUSUS TeknoTaxAI)
+#
+# CATATAN ARSITEKTUR REPO:
+# Di repo Magang-Teknotama saat ini (Opsi A), deploy produksi dilakukan lewat
+# Deployment Manifest ke Ops Agent agar sinkron dengan batas FTPS Pure-FTPd TLS
+# (maks 8 koneksi paralel di /public_html/).
+#
+# Jika di masa depan tim mengaktifkan CI/CD FTPS khusus subfolder /public_html/teknotaxai/,
+# pindahkan/salin template ini ke root `.github/workflows/` dengan persetujuan mentor.
+
+name: Deploy TeknoTaxAI to cPanel FTPS
+
+on:
+  workflow_dispatch:
+  # Aktifkan push trigger hanya setelah mendapat persetujuan Ops & mentor:
+  # push:
+  #   branches:
+  #     - main
+  #   paths:
+  #     - 'teknotaxai/**'
+  #     - '!teknotaxai/**/*.md'
+  #     - '!teknotaxai/docs/**'
+  #     - '!teknotaxai/tests/**'
+  #     - '!teknotaxai/scripts/**'
+
+jobs:
+  verify-and-deploy:
+    name: Verify PHP 8.3 & Upload /public_html/teknotaxai/
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3 (match live ea-php83)
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, sqlite3, mbstring, curl, openssl
+
+      - name: PHP Lint, Compat Check, Corpus Validation & Unit Tests
+        working-directory: ./teknotaxai
+        run: |
+          find . -type f -name '*.php' -not -path './node_modules/*' -print0 | xargs -0 -n1 php -l
+          php scripts/check-php83-compat.php
+          php scripts/validate-knowledge.php
+          php tests/run_tests.php
+          php scripts/audit-seo.php
+
+      - name: Deploy via FTPS to /public_html/teknotaxai/
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
+          local-dir: ./teknotaxai/
+          server-dir: /public_html/teknotaxai/
+          # CRITICAL: Never overwrite server runtime data/, SQLite, .app_key, or config/secrets.php
+          exclude: |
+            **/.git*
+            **/.env*
+            **/*.md
+            **/*.log
+            **/*.sqlite*
+            **/data/**
+            **/docs/**
+            **/node_modules/**
+            **/src/**
+            **/scripts/**
+            **/tests/**
+            **/config/*secrets*.php
+            **/config/local.php
+            **/config/portal_config.php
+            **/package.json
+            **/package-lock.json
+            **/tailwind.config.*

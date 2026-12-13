@@ -1,6 +1,7 @@
 # Rahasia, data runtime produksi, & dependensi build lokal (JANGAN commit ke Git)
 .env
 .env.*
+!.env.example
 *.log
 *.sqlite
 *.sqlite3

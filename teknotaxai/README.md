@@ -1,15 +1,115 @@
 # TeknoTax AI (`https://teknotama.com/teknotaxai/`)
 
-Subfolder layanan baru **PT Teknotama Prakarsa Mulia** untuk asisten & portal **AI Spesialis Perpajakan Indonesia** pada alamat `https://teknotama.com/teknotaxai/` (`/public_html/teknotaxai/`).
+Platform web asisten simulasi & perencanaan pajak legal berbasis aturan deterministik untuk pengusaha Indonesia (UMKM naik kelas hingga perusahaan menengah) milik **PT Teknotama Prakarsa Mulia**.
 
-> **Wajib Dibaca AI Developer Agent Sebelum Mulai Ngoding:**
-> Baca lengkap **[AGENTS.md](./AGENTS.md)** dan aturan induk **[../AGENTS.md](../AGENTS.md)** untuk memahami:
-> 1. Profil riil server (**cPanel / CloudLinux EL8 `baciro.idweb.host` + LiteSpeed `lsapi V8.4` + PHP `8.3.37` `ea-php83`**; awas CLI lokal PHP `8.5.5`).
-> 2. Stack yang didukung (Frontend Static Build + AI Gateway PHP `8.3.37` / SQLite3) & limitasi keras (**tidak bisa Node/Python/Vector-DB daemon & tidak auto-deploy dari Git `main`**).
-> 3. Aturan khusus AI Pajak (proteksi API key server-side, rate limit, PII masking NPWP/NIK, disclaimer perpajakan Indonesia wajib, `GTM-K8MSKHH7`, SEO publik `index, follow`) & format **Deployment Manifest** untuk Ops Agent.
+> **Status Pengembangan:** **Fase 1–3 Selesai (`v1.0.0` Siap Audit Ops Agent & Rilis)**
+> **Panduan Server & Keamanan:** Baca **[AGENTS.md](./AGENTS.md)**, **[../AGENTS.md](../AGENTS.md)**, **[TAX_RULES_UPDATE_GUIDE.md](./TAX_RULES_UPDATE_GUIDE.md)**, dan **[LEGAL_AND_SECURITY_CHECKLIST.md](./LEGAL_AND_SECURITY_CHECKLIST.md)**.
 
-## Struktur Starter Saat Ini
-- `.htaccess` — Proteksi `Options -Indexes`, blokir HTTP `403` untuk `config/`, `data/`, `includes/`, `secrets/`, `views/`, `src/`, `scripts/`, `tests/`, `node_modules/`, serta file `*.md`/`*.log`/`*.sqlite*`/secrets; mengunci handler **`ea-php83`** (`PHP 8.3.37`).
-- `.gitignore` — Mengabaikan `.env*`, `data/`, `sessions/`, `uploads/`, `config/*secrets*.php`, `*.sqlite3*`, `node_modules/`, dan `*.log`.
-- `AGENTS.md` — Kontrak teknis server, kapabilitas, limitasi, keamanan AI pajak, dan SOP AI Agent Developer.
-- `README.md` — Ringkasan folder & indeks dokumentasi.
+---
+
+## Arsitektur Inti (Lean & Production-Ready untuk cPanel PHP `8.3.37`)
+
+1. **Deterministic Tax Engine (`includes/Engine/`):**
+   Seluruh angka pajak dihitung murni di PHP 8.3 dari satu sumber konfigurasi (`config/tax_rates_id.php`) mencakup 6 modul: PPh Final UMKM 0,5% (`PP 55/2022 jo. PP 20/2026`), NPPN OP (`PER-17/PJ/2015`), PPh Badan `Pasal 17 & 31E`, PPh 21 Tahunan Direktur (`PMK 168/2023`) + Dividen `EAT` + Optimizer berbobot kebutuhan kas minimum, Komparasi Badan Usaha (`OP`/`CV`/`PT Perorangan`/`PT`), serta Ambang PKP/PPN (`PMK 164/2023`, `PMK 81/2024`, `PMK 131/2024`) & *Deductible Checker*.
+2. **Keamanan, Anti-Abuse, & UU PDP (`includes/Security/`, `includes/Storage/`):**
+   - `SqliteStore` di `teknotaxai/data/` (`PRAGMA journal_mode = DELETE`, `PRAGMA busy_timeout = 5000`) untuk rate limit per-IP (`120/menit` simulate, `15/jam` & `40/hari` AI) serta plafon global ganda (`200 req/hari` & `500.000 token/hari`), plus telemetri agregat non-PII (`0%` simpan teks chat).
+   - `ClientIpResolver` memverifikasi `REMOTE_ADDR` terhadap CIDR Cloudflare statis (`config/cloudflare_ips.php`) sebelum membaca `CF-Connecting-IP`.
+   - `CsrfGuard` token HMAC-SHA256 *stateless* + cek *Same-Origin* / `Sec-Fetch-Site`.
+   - `PiiMasker` (*allowlist* istilah generik + konteks digit + pelindung nominal uang) & `AntiEvasionGuardrail` (*intent + action*, bebas *over-refusal*).
+3. **Time-Aware Curated Legal Corpus & Grounded AI Gateway (`knowledge/`, `includes/Rag/`, `includes/Ai/`):**
+   - `knowledge/regulations.json` (20 regulasi aktif + 2 regulasi dicabut berfield `superseded_by`) dan `knowledge/deductible_items.json` (18 pos biaya).
+   - `LocalJsonRetriever` melakukan filter tanggal berlaku & status, pencarian token + sinonim bilingual ID/EN, dan peringatan penggantian aturan usang.
+   - `OpenAICompatibleClient` (hard cURL timeout `5s`/`20s`, strip ```` ```json ````, fallback hitung token konservatif) + `ResponseVerifier` (JSON Schema & Citation ID Whitelist) + `TaxChatService` (jujur masuk *Deterministic Reference Mode* saat API key kosong atau vendor gagal, tanpa data dummy) + `TurnstileVerifier`.
+
+---
+
+## Struktur Direktori (`v1.0.0` Fase 1–3)
+
+```text
+teknotaxai/
+├── .env.example                       # Template environment lokal (terlacak Git; .env asli diabaikan)
+├── .htaccess                          # Routing 16 URL bilingual, 3 redirect 301 EN, 403 proteksi, ea-php83
+├── .gitignore                         # Mengabaikan .env, data/*.sqlite3*, config/*secrets*.php, node_modules/
+├── index.php / router.php / 404.php   # Front controller bilingual & custom 404 (noindex, nofollow)
+├── sitemap.xml                        # Sitemap terisolasi 16 URL kanonik aktif (termasuk /planner/) + hreflang
+├── api/
+│   ├── csrf.php                       # GET stateless HMAC token (Cache-Control: no-store, private + Same-Origin)
+│   ├── simulate.php                   # POST deterministic tax calculation API (CSRF + SQLite 120/mnt/IP)
+│   ├── regulations.php                # GET read-only legal corpus search (max-age=300 + revoked_notices)
+│   ├── chat.php                       # POST grounded AI chat (clamp history 6 giliran, Turnstile, FinOps cap)
+│   └── consultation.php               # POST HITL webhook opsional (503 bersih jika kosong, anti-SSRF https)
+├── assets/
+│   ├── css/app.min.css                # Tailwind CSS v3 pre-compiled + @media print (0% CDN)
+│   └── js/{app,simulators,regulations,planner}.js # Vanilla JS root-relative /teknotaxai/... (planner.js 0% innerHTML)
+├── config/
+│   ├── app.php                        # Konfigurasi aplikasi, 8 pasang rute bilingual, batas kuota, HITL kosong default
+│   ├── cloudflare_ips.php             # Daftar CIDR IPv4/IPv6 resmi Cloudflare statis
+│   ├── secrets.example.php            # Template secret produksi
+│   └── tax_rates_id.php               # Sumber tunggal tarif, PTKP, bracket, & 20 KLU PER-17/PJ/2015
+├── data/
+│   └── .gitkeep                       # Direktori runtime SQLite & .app_key (HTTP 403 & excluded saat deploy)
+├── docs/
+│   └── deploy-ftp.example.yml         # Template opsional FTPS GitHub Actions (HTTP 403 & excluded saat deploy)
+├── includes/
+│   ├── bootstrap.php / i18n.php       # Autoloader PSR-4, loader secrets, i18n, ttx_route_url, ttx_asset
+│   ├── Ai/                            # LLMClientInterface, OpenAICompatibleClient, ResponseVerifier, TaxChatService
+│   ├── Engine/                        # 8 kelas mesin kalkulasi pajak deterministik
+│   ├── Rag/                           # LegalRetrieverInterface & LocalJsonRetriever
+│   ├── Security/                      # ClientIpResolver, CsrfGuard, RateLimiter, PiiMasker, AntiEvasionGuardrail, TurnstileVerifier
+│   ├── Seo/MetaBuilder.php            # Canonical, hreflang id/en/x-default, JSON-LD
+│   └── Storage/                       # SqliteStore (DELETE journal mode + busy_timeout=5000)
+├── knowledge/                         # regulations.json, deductible_items.json, supabase_schema.sql
+├── lang/{id,en}.php                   # Kamus dwibahasa ID & EN (mempertahankan istilah hukum positif RI)
+├── views/                             # layout.php, landing, planner (3-panel), regulasi, privacy, 3 simulators
+├── src/css/input.css                  # Sumber Tailwind + @media print (excluded saat deploy)
+├── scripts/                           # check-php83-compat, validate-knowledge, audit-seo, dev-router (excluded)
+└── tests/                             # run_tests.php, verify_http.php, & fixtures/tax_test_vectors.json (excluded)
+```
+
+---
+
+## Perintah Build & Verifikasi CLI Lokal
+
+Jalankan dari direktori `teknotaxai/`:
+
+```powershell
+# 0. Compile Tailwind CSS pre-minified (hanya assets/css/app.min.css yang diunggah ke produksi)
+npm run build:css
+
+# 1. Cek sintaks seluruh file PHP
+Get-ChildItem -Recurse -Filter *.php | Where-Object { $_.FullName -notmatch '\\node_modules\\' } | ForEach-Object { php -l $_.FullName; if ($LASTEXITCODE -ne 0) { exit 1 } }
+
+# 2. Cek kompatibilitas ketat PHP 8.3.37 (bebas fitur PHP 8.4/8.5)
+php scripts/check-php83-compat.php
+
+# 3. Validasi skema & referensi korpus hukum JSON
+php scripts/validate-knowledge.php
+
+# 4. Cek sintaks seluruh JS klien
+Get-ChildItem assets/js/*.js | ForEach-Object { node --check $_.FullName; if ($LASTEXITCODE -ne 0) { exit 1 } }
+
+# 5. Audit SEO bilingual otomatis (16 halaman aktif + sitemap.xml + canonical + hreflang + JSON-LD)
+php -d extension=pdo_sqlite -d extension=sqlite3 scripts/audit-seo.php
+
+# 6. Jalankan seluruh unit test deterministik, PTKP K/I/*, anti-drift, & AI mock/fallback
+php -d extension=pdo_sqlite -d extension=sqlite3 tests/run_tests.php
+
+# 7. Jalankan dev server lokal & suite verifikasi HTTP live (dari root repository)
+php -d extension=pdo_sqlite -d extension=sqlite3 -S 127.0.0.1:8088 teknotaxai/scripts/dev-router.php
+php teknotaxai/tests/verify_http.php
+```
+
+> **Catatan Deployment:** Seluruh file `*.md`, `.env*`, folder `data/`, `docs/`, `tests/`, `scripts/`, `src/`, `node_modules/`, `package*.json`, `tailwind.config.cjs`, dan `config/*secrets*.php` wajib masuk daftar pengecualian (`[EXCLUDED_FILES]`) pada Deployment Manifest ke Ops Agent.
+
+---
+
+## Panduan Aktivasi Produksi (`config/secrets.php`)
+
+Secara default, produksi berjalan aman pada **Mode Referensi Deterministik** tanpa kunci rahasia apa pun. Untuk mengaktifkan **AI Chat LLM (Zero Data Retention)**, **Cloudflare Turnstile & Proxy**, atau **Kanal Konsultan Pajak (HITL)** di server live:
+
+1. Di cPanel File Manager / Ops Agent, salin `/public_html/teknotaxai/config/secrets.example.php` menjadi **`/public_html/teknotaxai/config/secrets.php`** (izin file `0640`/`0600`, **JANGAN pernah commit ke Git**).
+2. Isi variabel sesuai kebutuhan produksi:
+   - **LLM OpenAI-Compatible (ZDR Tier):** `LLM_BASE_URL` (mis. endpoint OpenRouter ZDR / OpenAI / Gemini OpenAI-compatible `https://...`), `LLM_API_KEY`, `LLM_MODEL`, & `LLM_TIMEOUT_SECONDS` (`5`–`20` detik; di-clamp keras maksimal `20s`).
+   - **Cloudflare Proxy & Turnstile:** setel `TRUST_CLOUDFLARE_PROXY => 'true'` bila domain diproksikan Cloudflare (IP terverifikasi statis lewat `config/cloudflare_ips.php`), lalu isi `TURNSTILE_SITE_KEY` & `TURNSTILE_SECRET_KEY`.
+   - **Kanal HITL Konsultan Pajak (BKP):** isi `CONSULTANT_WHATSAPP` (format `628...`), `CONSULTANT_EMAIL`, dan/atau `HITL_WEBHOOK_URL` (`https://` publik saja; dilindungi anti-SSRF).
+3. **Verifikasi Pasca-Aktivasi:** buka `https://teknotama.com/teknotaxai/planner/`, pastikan badge berubah ke `AI Bersitasi Aktif`, centang persetujuan UU PDP, kirim uji pesan berisi NPWP contoh untuk memastikan sensor `[NPWP_REDACTED]` + jawaban ber-JSON lolos `ResponseVerifier`, dan pastikan `/teknotaxai/config/secrets.php` mengembalikan **HTTP `403`**.

@@ -1,0 +1,216 @@
+{
+  "schema_version": "1.0.0",
+  "last_reviewed": "2026-12-13",
+  "items": [
+    {
+      "id": "director_or_partner_salary",
+      "category": "sdm",
+      "status": "deductible",
+      "name_id": "Gaji Direktur / Pengurus Pemegang Saham",
+      "name_en": "Director / Managing Partner Salary",
+      "explanation_id": "Pada PT & PT Perorangan (skema umum), gaji direktur merupakan biaya deductible (Pasal 6(1)a) dan dikenai PPh 21 pada diri direktur. Namun pada CV/Firma, gaji anggota/sekutu tidak boleh dikurangkan dari laba kena pajak CV (Pasal 9(1)j).",
+      "explanation_en": "In a PT or PT Perorangan (general tax regime), director salary is deductible at the entity level (Article 6(1)a) and subject to personal PPh 21. In a CV or Firma, partner salaries are strictly non-deductible (Article 9(1)j).",
+      "regulation_ids": ["UU-36-2008-PS6-PS9", "UU-36-2008-PS4-PS9-CV", "PP-58-2023-PMK-168-2023"],
+      "keywords": ["gaji direktur", "gaji sekutu", "salary", "cv", "pt"],
+      "entity_overrides": {
+        "cv": {
+          "status": "non_deductible",
+          "explanation_id": "WAJIB KOREKSI FISKAL POSITIF: Berdasarkan Pasal 9 ayat (1) huruf j UU PPh, gaji yang dibayarkan kepada anggota/sekutu CV yang modalnya tidak terbagi atas saham TIDAK boleh dibiayakan sebagai pengurang laba CV. Sebagai gantinya, pembagian laba (prive) bukan objek pajak (Pasal 4(3)i).",
+          "explanation_en": "NON-DEDUCTIBLE ON CV: Under Article 9(1)j of the Income Tax Law, salaries paid to partners of a CV cannot be deducted as business expenses. Instead, partner profit withdrawals (prive) are 0% tax-exempt (Article 4(3)i)."
+        },
+        "firma": {
+          "status": "non_deductible",
+          "explanation_id": "WAJIB KOREKSI FISKAL POSITIF: Berdasarkan Pasal 9 ayat (1) huruf j UU PPh, gaji yang dibayarkan kepada anggota Firma tidak boleh dikurangkan sebagai biaya usaha.",
+          "explanation_en": "NON-DEDUCTIBLE ON FIRMA: Under Article 9(1)j of the Income Tax Law, salaries paid to partners of a Firma cannot be deducted."
+        }
+      }
+    },
+    {
+      "id": "employee_salaries",
+      "category": "sdm",
+      "status": "deductible",
+      "name_id": "Gaji & Tunjangan Karyawan Tetap/Kontrak (Non-Pemilik CV)",
+      "name_en": "Employee Salaries & Taxable Allowances (Non-Partner Staff)",
+      "explanation_id": "Dapat dibiayakan penuh (deductible) sepanjang berhubungan dengan kegiatan 3M usaha dan kewajiban pemotongan PPh 21 karyawan dipenuhi.",
+      "explanation_en": "Fully deductible when related to 3M business operations and properly subjected to PPh 21 withholding.",
+      "regulation_ids": ["UU-36-2008-PS6-PS9", "PP-58-2023-PMK-168-2023"],
+      "keywords": ["gaji karyawan", "upah", "staff payroll", "pph 21"]
+    },
+    {
+      "id": "bpjs_employer_premium",
+      "category": "sdm",
+      "status": "deductible",
+      "name_id": "Iuran BPJS Kesehatan & Ketenagakerjaan (JKK/JKM/JHT) Porsi Perusahaan",
+      "name_en": "Employer Portion of BPJS Health & Employment Contributions",
+      "explanation_id": "Premi/iuran jaminan sosial ketenagakerjaan & kesehatan yang dibayar pemberi kerja merupakan biaya yang dapat dikurangkan sesuai Pasal 6 ayat (1) huruf a & c UU PPh.",
+      "explanation_en": "Mandatory social security contributions paid by the employer are deductible under Article 6(1)a and c.",
+      "regulation_ids": ["UU-36-2008-PS6-PS9"],
+      "keywords": ["bpjs", "jaminan sosial", "pensiun", "jkk", "jht"]
+    },
+    {
+      "id": "workplace_meals_all_staff",
+      "category": "natura",
+      "status": "deductible",
+      "name_id": "Penyediaan Makanan/Minuman di Tempat Kerja untuk Seluruh Pegawai",
+      "name_en": "Workplace Meals & Beverages Provided to All Employees",
+      "explanation_id": "Dapat dibiayakan penuh oleh perusahaan (deductible) berdasarkan Pasal 6 UU PPh jo. PMK 66/2023, sekaligus dikecualikan dari objek PPh 21 bagi seluruh pegawai yang menerimanya.",
+      "explanation_en": "Fully deductible for the employer under UU HPP and PMK 66/2023, and tax-exempt for receiving employees when offered across all staff.",
+      "regulation_ids": ["UU-7-2021-PPH-BADAN", "PMK-66-2023"],
+      "keywords": ["makan siang", "natura", "katering kantor", "meals"]
+    },
+    {
+      "id": "holiday_hampers_employees",
+      "category": "natura",
+      "status": "conditional",
+      "name_id": "Bingkisan Hari Raya & Natura di Luar Tempat Kerja",
+      "name_en": "Religious Holiday Hampers & Non-Workplace Benefits-in-Kind",
+      "explanation_id": "Deductible di sisi perusahaan bila terkait 3M. Di sisi pegawai: bingkisan hari raya keagamaan (Idulfitri, Natal, Nyepi, Waisak, Imlek) bebas pajak; bingkisan di luar hari raya atau melewati batasan nilai PMK 66/2023 menjadi objek PPh 21 pegawai.",
+      "explanation_en": "Deductible for the company if tied to 3M. For employees: major religious holiday hampers are tax-exempt; non-holiday gifts exceeding PMK 66/2023 thresholds trigger PPh 21.",
+      "regulation_ids": ["PMK-66-2023", "UU-7-2021-PPH-BADAN"],
+      "keywords": ["parsel", "hampers", "bingkisan", "natura", "thr"]
+    },
+    {
+      "id": "office_rent",
+      "category": "operasional",
+      "status": "deductible",
+      "name_id": "Biaya Sewa Kantor, Gudang, & Hosting/Cloud Bisnis",
+      "name_en": "Office/Warehouse Rent & Business Cloud/Software Subscriptions",
+      "explanation_id": "Dapat dibiayakan (deductible) sepanjang memiliki kontrak atas nama badan usaha dan memenuhi kewajiban pemotongan PPh Pasal 4(2) (untuk sewa tanah/bangunan) atau PPh 23.",
+      "explanation_en": "Deductible when contracted in the entity's name for business use, subject to proper PPh 4(2) final tax or PPh 23 withholding.",
+      "regulation_ids": ["UU-36-2008-PS6-PS9"],
+      "keywords": ["sewa kantor", "gudang", "cloud", "software", "saas", "rent"]
+    },
+    {
+      "id": "marketing_ads",
+      "category": "pemasaran",
+      "status": "conditional",
+      "name_id": "Biaya Iklan Digital, Promosi, & Sponsorship",
+      "name_en": "Digital Ads, Promotional Campaigns & Sponsorships",
+      "explanation_id": "Dapat dibiayakan apabila benar-benar untuk promosi produk/usaha (3M) dan disertai Daftar Nominatif Biaya Promosi sesuai ketentuan DJP (serta bukti potong PPh 23 jika memakai agensi/vendor).",
+      "explanation_en": "Deductible for 3M business promotion provided a Promotional Expense Nominative List is attached and PPh 23 withholding is executed on vendor fees.",
+      "regulation_ids": ["UU-36-2008-PS6-PS9", "SE-27-PJ22-1986"],
+      "keywords": ["iklan", "ads", "promosi", "marketing", "sponsorship"]
+    },
+    {
+      "id": "business_entertainment",
+      "category": "pemasaran",
+      "status": "conditional",
+      "name_id": "Biaya Jamuan Klien / Entertainment",
+      "name_en": "Client Hospitality / Business Entertainment",
+      "explanation_id": "DEDUCTIBLE BERSYARAT: Hanya boleh dibiayakan jika disertai bukti transaksi sah DAN wajib dilampiri Daftar Nominatif (tanggal, tempat, jenis, jumlah, nama/posisi relasi) pada SPT Tahunan sesuai SE-27/PJ.22/1986. Tanpa Daftar Nominatif, wajib dikoreksi positif!",
+      "explanation_en": "CONDITIONAL DEDUCTIBLE: Deductible only with valid receipts AND a Nominative List attached to the annual tax return under SE-27/PJ.22/1986. Otherwise disallowed.",
+      "regulation_ids": ["UU-36-2008-PS6-PS9", "SE-27-PJ22-1986"],
+      "keywords": ["entertainment", "jamuan", "makan klien", "daftar nominatif", "hospitality"]
+    },
+    {
+      "id": "company_vehicle_phone_50pct",
+      "category": "operasional",
+      "status": "conditional",
+      "name_id": "Kendaraan Dinas & Ponsel Perusahaan yang Dibawa Pulang Pegawai Tertentu",
+      "name_en": "Company Cars & Phones Used Both for Business and Personal Commute",
+      "explanation_id": "Diatur secara khusus dalam aturan penyusutan/natura (KEP-220/PJ/2002 & batasan PMK 66/2023): umumnya pembebanan biaya & penyusutan kendaraan/telepon seluler dinas yang juga dipakai pribadi hanya diakui 50% (atau mengikuti batasan nilai kenikmatan PMK 66/2023).",
+      "explanation_en": "Partially deductible (historically 50% allocation under KEP-220/PJ/2002 alongside PMK 66/2023 benefit-in-kind thresholds) when company cars or phones are also taken home for personal use.",
+      "regulation_ids": ["UU-36-2008-PS6-PS9", "PMK-66-2023"],
+      "keywords": ["mobil dinas", "pulsa", "hp kantor", "kendaraan", "50%"]
+    },
+    {
+      "id": "asset_depreciation",
+      "category": "operasional",
+      "status": "deductible",
+      "name_id": "Penyusutan Aset Tetap & Amortisasi Fiskal",
+      "name_en": "Fiscal Depreciation of Business Assets & Amortization",
+      "explanation_id": "Boleh dibiayakan sesuai masa manfaat kelompok aset fiskal (Pasal 11 & 11A UU PPh) menggunakan metode garis lurus atau saldo menurun.",
+      "explanation_en": "Deductible according to statutory fiscal asset useful-life groups (Articles 11 & 11A) using straight-line or declining-balance methods.",
+      "regulation_ids": ["UU-36-2008-PS6-PS9"],
+      "keywords": ["penyusutan", "depresiasi", "aset tetap", "mesin", "laptop kantor"]
+    },
+    {
+      "id": "business_loan_interest",
+      "category": "keuangan",
+      "status": "conditional",
+      "name_id": "Bunga Pinjaman Modal Usaha Bank/Lembaga Keuangan",
+      "name_en": "Business Loan Interest Expense",
+      "explanation_id": "Deductible sepanjang pinjaman digunakan untuk kegiatan usaha 3M (memperhatikan rasio utang terhadap modal / biaya pinjaman sesuai PMK terkait & keterkaitan dengan penghasilan non-final).",
+      "explanation_en": "Deductible when loan proceeds fund 3M taxable business operations, subject to thin-capitalization/borrowing-cost rules and non-final income matching.",
+      "regulation_ids": ["UU-36-2008-PS6-PS9"],
+      "keywords": ["bunga bank", "pinjaman usaha", "kredit modal", "interest"]
+    },
+    {
+      "id": "verified_bad_debt",
+      "category": "keuangan",
+      "status": "conditional",
+      "name_id": "Piutang Tak Tertagih yang Nyata-Nyata Tidak Dapat Ditagih",
+      "name_en": "Written-Off Uncollectible Accounts Receivable",
+      "explanation_id": "Hanya boleh dibiayakan jika memenuhi syarat ketat Pasal 6(1) huruf h UU PPh: telah dibukukan sebagai biaya komersial, menyerahkan daftar piutang ke DJP, dan telah diserahkan perkaranya ke PN/DJKN atau diumumkan di media massa/khusus (dengan pengecualian plafon debitur kecil).",
+      "explanation_en": "Deductible only under strict Article 6(1)h rules: written off commercially, list submitted to DJP, and legal collection/publication steps executed.",
+      "regulation_ids": ["UU-36-2008-PS6-PS9"],
+      "keywords": ["piutang tak tertagih", "bad debt", "write off"]
+    },
+    {
+      "id": "personal_family_expenses",
+      "category": "koreksi_fiskal",
+      "status": "non_deductible",
+      "name_id": "Biaya Kepentingan Pribadi Pemilik, Pemegang Saham, atau Keluarga",
+      "name_en": "Personal Living Expenses of Owners, Shareholders, or Family",
+      "explanation_id": "NON-DEDUCTIBLE (Pasal 9 ayat (1) huruf i): Pengeluaran untuk keperluan pribadi pemilik atau orang yang menjadi tanggungannya tidak boleh dibebankan sebagai biaya perusahaan.",
+      "explanation_en": "NON-DEDUCTIBLE (Article 9(1)i): Personal or family expenses of owners or shareholders must be excluded via positive fiscal adjustment.",
+      "regulation_ids": ["UU-36-2008-PS6-PS9"],
+      "keywords": ["pribadi", "keluarga", "liburan keluarga", "personal expense"]
+    },
+    {
+      "id": "tax_penalties_sanctions",
+      "category": "koreksi_fiskal",
+      "status": "non_deductible",
+      "name_id": "Sanksi Administrasi Pajak (Denda, Bunga, Kenaikan) & Sanksi Pidana",
+      "name_en": "Tax Administrative Penalties, Interest Fines & Criminal Sanctions",
+      "explanation_id": "NON-DEDUCTIBLE (Pasal 9 ayat (1) huruf k): Bunga, denda, dan kenaikan yang berkenaan dengan pelaksanaan peraturan perundang-undangan perpajakan dilarang menjadi pengurang penghasilan bruto.",
+      "explanation_en": "NON-DEDUCTIBLE (Article 9(1)k): All tax penalties, late-payment interest surcharges, and fines are disallowed for fiscal deduction.",
+      "regulation_ids": ["UU-36-2008-PS6-PS9"],
+      "keywords": ["denda pajak", "sanksi administrasi", "bunga stp", "tax penalty"]
+    },
+    {
+      "id": "income_tax_expense",
+      "category": "koreksi_fiskal",
+      "status": "non_deductible",
+      "name_id": "Pajak Penghasilan (PPh Badan / PPh Final) Itu Sendiri",
+      "name_en": "Income Tax Expense Itself (Corporate Tax / Final PPh)",
+      "explanation_id": "NON-DEDUCTIBLE (Pasal 9 ayat (1) huruf h): Pajak Penghasilan (kecuali PPh Pasal 26 yang ditanggung dalam skema tertentu bukan PPh sendiri) tidak boleh dikurangkan dari laba kena pajak. Berbeda dengan PBB, Pajak Daerah, atau Bea Meterai 3M yang tetap boleh dibiayakan.",
+      "explanation_en": "NON-DEDUCTIBLE (Article 9(1)h): Income tax cannot be deducted to compute taxable income (unlike regional taxes, land/building tax PBB, or stamp duty tied to 3M).",
+      "regulation_ids": ["UU-36-2008-PS6-PS9"],
+      "keywords": ["pph badan", "beban pajak penghasilan", "income tax expense"]
+    },
+    {
+      "id": "dividend_distribution",
+      "category": "koreksi_fiskal",
+      "status": "non_deductible",
+      "name_id": "Pembagian Laba / Dividen dengan Nama dan Bentuk Apa Pun",
+      "name_en": "Profit Distribution / Dividends in Any Name or Form",
+      "explanation_id": "NON-DEDUCTIBLE (Pasal 9 ayat (1) huruf a): Pembagian laba atau dividen tidak dapat dibiayakan oleh PT; dividen selalu diambil dari laba bersih setelah pajak (EAT).",
+      "explanation_en": "NON-DEDUCTIBLE (Article 9(1)a): Dividends are profit appropriations from after-tax earnings (EAT) and never deductible expenses.",
+      "regulation_ids": ["UU-36-2008-PS6-PS9", "UU-6-2023-DIVIDEN"],
+      "keywords": ["dividen", "pembagian laba", "dividend"]
+    },
+    {
+      "id": "non_qualifying_donations",
+      "category": "koreksi_fiskal",
+      "status": "non_deductible",
+      "name_id": "Sumbangan / Bantuan di Luar Kategori Peraturan Pemerintah",
+      "name_en": "Charitable Donations Outside Statutory Deductible Categories",
+      "explanation_id": "NON-DEDUCTIBLE (Pasal 9 ayat (1) huruf g): Harta yang dihibahkan, bantuan, atau sumbangan tidak dapat dibiayakan kecuali sumbangan khusus (bencana nasional, litbang, infrastruktur sosial, pendidikan, olahraga) yang memenuhi syarat PP 93/2010 & zakat/sumbangan keagamaan lewat badan resmi.",
+      "explanation_en": "NON-DEDUCTIBLE (Article 9(1)g): General gifts and donations are disallowed unless meeting strict PP 93/2010 criteria or official religious charity bodies.",
+      "regulation_ids": ["UU-36-2008-PS6-PS9"],
+      "keywords": ["sumbangan", "hibah", "donasi", "csr"]
+    },
+    {
+      "id": "bribery_gratification_ps20a",
+      "category": "koreksi_fiskal",
+      "status": "non_deductible",
+      "name_id": "Pemberian Suap, Gratifikasi, & Uang Pelicin Pejabat Publik (DN/Asing)",
+      "name_en": "Bribes, Gratifications & Facilitation Payments to Public Officials",
+      "explanation_id": "TEGAS NON-DEDUCTIBLE (Pasal 20A PP 20/2026): Pengeluaran berupa suap, gratifikasi, atau pemberian lain terkait tindak pidana korupsi/suap kepada pejabat dalam negeri maupun pejabat publik asing dilarang keras menjadi pengurang penghasilan bruto.",
+      "explanation_en": "STRICTLY NON-DEDUCTIBLE (Article 20A PP 20/2026): Any bribe, gratification, or illicit payment to domestic or foreign public officials is explicitly prohibited from fiscal deduction.",
+      "regulation_ids": ["PP-20-2026-PS20A", "UU-36-2008-PS6-PS9"],
+      "keywords": ["suap", "gratifikasi", "uang pelicin", "pasal 20a", "bribe", "anti korupsi"]
+    }
+  ]
+}
