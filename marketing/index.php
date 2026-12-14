@@ -21,12 +21,8 @@ $esc = function ($val) {
 <html lang="id">
 <head>
     <!-- GTM: Tekno AI Marketing -->
+    <script src="./assets/gtm-init.js?v=20261214"></script>
     <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-NK99NBN3"></script>
-    <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    </script>
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -36,13 +32,12 @@ $esc = function ($val) {
     <meta name="csrf-token" content="<?php echo $esc($csrfToken); ?>">
     <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
 
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="./assets/tailwind-config.js?v=20261124"></script>
+    <link rel="stylesheet" href="./assets/tailwind.min.css?v=20261214">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <link rel="stylesheet" href="./assets/style.css?v=20261205">
+    <link rel="stylesheet" href="./assets/style.css?v=20261214">
+    <script src="./assets/vendor/lucide.min.js?v=20261214" defer></script>
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
 
@@ -784,7 +779,10 @@ $esc = function ($val) {
                                                 <div class="grid grid-cols-2 gap-1.5">
                                                     <div>
                                                         <label for="sec-smtp-port" class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Port</label>
-                                                        <input id="sec-smtp-port" type="number" value="587" class="w-full px-2 py-1.5 rounded-lg bg-white border border-slate-200 text-xs">
+                                                        <select id="sec-smtp-port" class="w-full px-2 py-1.5 rounded-lg bg-white border border-slate-200 text-xs">
+                                                            <option value="587">587</option>
+                                                            <option value="465">465</option>
+                                                        </select>
                                                     </div>
                                                     <div>
                                                         <label for="sec-smtp-enc" class="block text-[10px] font-bold uppercase text-slate-600 mb-1">TLS/SSL</label>
@@ -1888,6 +1886,6 @@ $esc = function ($val) {
     <!-- Toast Notification -->
     <div id="toast-container" class="hidden fixed bottom-5 right-5 z-[60] bg-[#090d16] text-white border border-red-500/60 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold no-print"></div>
 
-    <script src="./assets/app.js?v=20261212" defer></script>
+    <script src="./assets/app.js?v=20261214" defer></script>
 </body>
 </html>

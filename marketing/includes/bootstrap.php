@@ -41,15 +41,127 @@ function tkt_mkt_send_security_headers($isJson)
 {
     header('X-Robots-Tag: noindex, nofollow, noarchive');
     header('X-Content-Type-Options: nosniff');
-    header('X-Frame-Options: SAMEORIGIN');
+    header('X-Frame-Options: DENY');
     header('Referrer-Policy: strict-origin-when-cross-origin');
+    header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+    header('Cross-Origin-Opener-Policy: same-origin');
+    header('Cross-Origin-Resource-Policy: same-origin');
     header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
     header('Pragma: no-cache');
+    if (tkt_mkt_is_https()) {
+        header('Strict-Transport-Security: max-age=31536000');
+    }
     if ($isJson) {
+        header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
         header('Content-Type: application/json; charset=UTF-8');
     } else {
+        header("Content-Security-Policy: default-src 'self'; script-src 'self' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://www.googletagmanager.com; media-src 'self' blob:; connect-src 'self' https://www.google-analytics.com https://analytics.google.com https://region1.google-analytics.com https://stats.g.doubleclick.net; frame-src 'self' https://drive.google.com https://docs.google.com https://www.youtube-nocookie.com https://www.loom.com https://player.vimeo.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'");
         header('Content-Type: text/html; charset=UTF-8');
     }
+}
+
+function tkt_mkt_ensure_deny_htaccess($dir, $mode = 0755)
+{
+    if (!is_dir($dir)) {
+        @mkdir($dir, $mode, true);
+    }
+    if (is_dir($dir)) {
+        $ht = rtrim($dir, '/\\') . '/.htaccess';
+        $rules = "Options -Indexes -ExecCGI\n"
+            . "<IfModule mod_authz_core.c>\n  Require all denied\n</IfModule>\n"
+            . "<IfModule !mod_authz_core.c>\n  Order allow,deny\n  Deny from all\n</IfModule>\n";
+        $existing = is_file($ht) ? (string) @file_get_contents($ht) : '';
+        if ($existing === '' || strpos($existing, '-ExecCGI') === false) {
+            @file_put_contents($ht, $rules, LOCK_EX);
+        }
+    }
+}
+
+function tkt_mkt_is_public_ip($ip)
+{
+    $rawIp = trim((string) $ip);
+    if ($rawIp === '' || strpos($rawIp, '%') !== false) {
+        return false;
+    }
+    $bin = @inet_pton($rawIp);
+    if ($bin === false) {
+        return false;
+    }
+
+    if (strlen($bin) === 16) {
+        // IPv4-mapped ::ffff:0:0/96 (termasuk format hex ::ffff:7f00:1 / ::ffff:a9fe:a9fe)
+        if (substr($bin, 0, 12) === "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff") {
+            $v4 = @inet_ntop(substr($bin, 12, 4));
+            return $v4 !== false ? tkt_mkt_is_public_ip($v4) : false;
+        }
+        // IPv4-compatible ::/96 (loopback ::1, unspecified ::, atau IPv4 tersemat)
+        if (substr($bin, 0, 12) === str_repeat("\x00", 12)) {
+            $tail = substr($bin, 12, 4);
+            if ($tail === "\x00\x00\x00\x00" || $tail === "\x00\x00\x00\x01") {
+                return false;
+            }
+            $v4 = @inet_ntop($tail);
+            return $v4 !== false ? tkt_mkt_is_public_ip($v4) : false;
+        }
+        // NAT64 well-known 64:ff9b::/96 & local 64:ff9b:1::/48
+        if (substr($bin, 0, 12) === "\x00\x64\xff\x9b\x00\x00\x00\x00\x00\x00\x00\x00"
+            || substr($bin, 0, 6) === "\x00\x64\xff\x9b\x00\x01") {
+            $v4 = @inet_ntop(substr($bin, 12, 4));
+            return $v4 !== false ? tkt_mkt_is_public_ip($v4) : false;
+        }
+        // Teredo (2001:0000::/32), 6to4 (2002::/16), Benchmark (2001:0002::/48), Orchid (2001:0010::/28), Docs (2001:db8::/32)
+        $b0 = ord($bin[0]);
+        $b1 = ord($bin[1]);
+        $b2 = ord($bin[2]);
+        $b3 = ord($bin[3]);
+        if ($b0 === 0x20 && $b1 === 0x02) {
+            return false;
+        }
+        if ($b0 === 0x20 && $b1 === 0x01 && $b2 === 0x00 && $b3 === 0x00) {
+            return false;
+        }
+        if ($b0 === 0x20 && $b1 === 0x01 && $b2 === 0x0d && $b3 === 0xb8) {
+            return false;
+        }
+        // ULA fc00::/7, Link-local fe80::/10, Site-local fec0::/10, Multicast ff00::/8
+        if (($b0 & 0xfe) === 0xfc || $b0 === 0xff) {
+            return false;
+        }
+        if ($b0 === 0xfe && (($b1 & 0xc0) === 0x80 || ($b1 & 0xc0) === 0xc0)) {
+            return false;
+        }
+        return filter_var($rawIp, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+    }
+
+    if (strlen($bin) === 4) {
+        $b0 = ord($bin[0]);
+        $b1 = ord($bin[1]);
+        $b2 = ord($bin[2]);
+        if ($b0 === 0 || $b0 === 10 || $b0 === 127 || $b0 >= 224) {
+            return false;
+        }
+        if ($b0 === 100 && $b1 >= 64 && $b1 <= 127) { // CGNAT 100.64.0.0/10
+            return false;
+        }
+        if ($b0 === 169 && $b1 === 254) { // Link-local & Cloud Metadata
+            return false;
+        }
+        if ($b0 === 172 && $b1 >= 16 && $b1 <= 31) {
+            return false;
+        }
+        if ($b0 === 192 && (($b1 === 0 && ($b2 === 0 || $b2 === 2)) || ($b1 === 88 && $b2 === 99) || $b1 === 168)) {
+            return false;
+        }
+        if ($b0 === 198 && ($b1 === 18 || $b1 === 19 || ($b1 === 51 && $b2 === 100))) {
+            return false;
+        }
+        if ($b0 === 203 && $b1 === 0 && $b2 === 113) {
+            return false;
+        }
+        return filter_var($rawIp, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+    }
+
+    return false;
 }
 
 function tkt_mkt_send_json($data, $statusCode)
@@ -110,10 +222,45 @@ function tkt_mkt_data_path($storeKey)
         return '';
     }
     $dir = dirname(__DIR__) . '/data';
-    if (!is_dir($dir)) {
-        @mkdir($dir, 0755, true);
-    }
+    tkt_mkt_ensure_deny_htaccess($dir);
     return $dir . '/' . $map[$storeKey];
+}
+
+function tkt_mkt_lock_path($storeKey)
+{
+    $safe = preg_replace('/[^a-zA-Z0-9._-]/', '_', (string) $storeKey);
+    $locksDir = dirname(__DIR__) . '/data/.locks';
+    tkt_mkt_ensure_deny_htaccess($locksDir);
+    return $locksDir . '/' . $safe . '.lock';
+}
+
+function tkt_mkt_atomic_write_file($file, $contents)
+{
+    $str = (string) $contents;
+    $rand = function_exists('random_bytes') ? bin2hex(random_bytes(4)) : substr(md5(uniqid('', true)), 0, 8);
+    $tmp = $file . '.tmp.' . getmypid() . '.' . $rand;
+    $fp = @fopen($tmp, 'wb');
+    if (!$fp) {
+        return false;
+    }
+    $len = strlen($str);
+    $written = fwrite($fp, $str);
+    fflush($fp);
+    fclose($fp);
+    if ($written === false || $written !== $len) {
+        @unlink($tmp);
+        return false;
+    }
+    if (!@rename($tmp, $file)) {
+        if (is_file($file)) {
+            @unlink($file);
+        }
+        if (!@rename($tmp, $file)) {
+            @unlink($tmp);
+            return false;
+        }
+    }
+    return true;
 }
 
 function tkt_mkt_read_json($storeKey, $default)
@@ -122,16 +269,28 @@ function tkt_mkt_read_json($storeKey, $default)
     if ($file === '') {
         return $default;
     }
+    $lockFile = tkt_mkt_lock_path($storeKey);
+    $lockFp = @fopen($lockFile, 'c+');
+    if ($lockFp) {
+        @flock($lockFp, LOCK_SH);
+    }
+
+    $result = $default;
     if (is_file($file) && is_readable($file)) {
         $raw = @file_get_contents($file);
         if (is_string($raw) && trim($raw) !== '') {
             $decoded = json_decode($raw, true);
             if (is_array($decoded)) {
-                return $decoded;
+                $result = $decoded;
             }
         }
     }
-    return $default;
+
+    if ($lockFp) {
+        @flock($lockFp, LOCK_UN);
+        @fclose($lockFp);
+    }
+    return $result;
 }
 
 function tkt_mkt_utf8_substr($val, $maxLen)
@@ -160,7 +319,68 @@ function tkt_mkt_write_json($storeKey, $data)
     if (!is_string($json) || $json === '') {
         return false;
     }
-    return @file_put_contents($file, $json, LOCK_EX) !== false;
+
+    $lockFile = tkt_mkt_lock_path($storeKey);
+    $lockFp = @fopen($lockFile, 'c+');
+    if (!$lockFp || !@flock($lockFp, LOCK_EX)) {
+        if ($lockFp) {
+            @fclose($lockFp);
+        }
+        return tkt_mkt_atomic_write_file($file, $json);
+    }
+
+    $ok = tkt_mkt_atomic_write_file($file, $json);
+    @flock($lockFp, LOCK_UN);
+    @fclose($lockFp);
+    return $ok;
+}
+
+function tkt_mkt_mutate_json($storeKey, $default, $callback)
+{
+    $file = tkt_mkt_data_path($storeKey);
+    if ($file === '' || !is_callable($callback)) {
+        return false;
+    }
+    $lockFile = tkt_mkt_lock_path($storeKey);
+    $lockFp = @fopen($lockFile, 'c+');
+    if (!$lockFp || !@flock($lockFp, LOCK_EX)) {
+        if ($lockFp) {
+            @fclose($lockFp);
+        }
+        return false;
+    }
+
+    $current = $default;
+    if (is_file($file) && is_readable($file)) {
+        $raw = @file_get_contents($file);
+        if (is_string($raw) && trim($raw) !== '') {
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                $current = $decoded;
+            }
+        }
+    }
+
+    $outcome = call_user_func($callback, $current);
+    $shouldWrite = is_array($outcome) && array_key_exists('data', $outcome) && (!isset($outcome['write']) || !empty($outcome['write']));
+    $ok = true;
+    if ($shouldWrite) {
+        $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
+        $json = json_encode($outcome['data'], $flags);
+        if (!is_string($json) || $json === '') {
+            $ok = false;
+        } else {
+            $ok = tkt_mkt_atomic_write_file($file, $json);
+        }
+    }
+
+    @flock($lockFp, LOCK_UN);
+    @fclose($lockFp);
+
+    if (!$ok) {
+        return false;
+    }
+    return (is_array($outcome) && array_key_exists('result', $outcome)) ? $outcome['result'] : true;
 }
 
 function tkt_mkt_clean_text($val, $maxLen)
@@ -225,9 +445,10 @@ function tkt_mkt_load_config()
         'email_from'           => 'noreply@teknotama.com',
         'email_reply_to'       => 'admin@teknotama.com',
         'alert_email_to'       => 'admin@teknotama.com',
-        'whatsapp_number'      => '6285167694457',
-        'cms_admin_key'        => getenv('TEKNOTAMA_CMS_KEY') ?: '',
-        'cron_secret'          => getenv('TEKNOTAMA_CRON_SECRET') ?: '',
+        'whatsapp_number'        => '6285167694457',
+        'cms_admin_key'          => getenv('TEKNOTAMA_CMS_KEY') ?: '',
+        'marketing_recovery_key' => getenv('TEKNOTAMA_MKT_RECOVERY_KEY') ?: '',
+        'cron_secret'            => getenv('TEKNOTAMA_CRON_SECRET') ?: '',
         'setup_secret_key'     => '',
         'bootstrap_admin_user' => 'admin',
         'bootstrap_admin_hash' => '',
@@ -262,9 +483,10 @@ function tkt_mkt_load_config()
                     'serper_api_key'     => 'serper_api_key',
                     'booking_email_to'   => 'alert_email_to',
                     'booking_email_from' => 'email_from',
-                    'whatsapp_number'    => 'whatsapp_number',
-                    'cms_admin_key'      => 'cms_admin_key',
-                    'cron_secret'        => 'cron_secret',
+                    'whatsapp_number'        => 'whatsapp_number',
+                    'cms_admin_key'          => 'cms_admin_key',
+                    'marketing_recovery_key' => 'marketing_recovery_key',
+                    'cron_secret'            => 'cron_secret',
                 );
                 foreach ($mapKeys as $srcKey => $dstKey) {
                     if (!empty($loaded[$srcKey])) {
@@ -292,26 +514,40 @@ function tkt_mkt_load_config()
         }
     }
 
-    // 3. Pengaturan integrasi yang disimpan via UI (di data/integrations.json, terproteksi .htaccess)
+    // 3. Pengaturan integrasi yang disimpan via UI (di data/integrations.json, secret terenkripsi AES-256-GCM)
     $savedIntegrations = tkt_mkt_read_json('integrations', array());
     if (is_array($savedIntegrations)) {
-        $allowedUiKeys = array(
-            'telegram_bot_token',
+        $plainUiKeys = array(
             'telegram_chat_id',
             'gas_webhook_url',
-            'gas_shared_secret',
             'gdrive_folder_url',
             'gsheet_url',
             'outbound_daily_limit',
             'email_reply_to',
             'alert_email_to',
+        );
+        foreach ($plainUiKeys as $k) {
+            if (isset($savedIntegrations[$k]) && $savedIntegrations[$k] !== '') {
+                $defaults[$k] = $savedIntegrations[$k];
+            }
+        }
+        $secretUiKeys = array(
+            'telegram_bot_token',
+            'gas_shared_secret',
             'tavily_api_key',
             'serper_api_key',
             'cron_secret',
         );
-        foreach ($allowedUiKeys as $k) {
-            if (isset($savedIntegrations[$k]) && $savedIntegrations[$k] !== '') {
-                $defaults[$k] = $savedIntegrations[$k];
+        foreach ($secretUiKeys as $sk) {
+            if (!empty($savedIntegrations[$sk . '_enc'])) {
+                $dec = tkt_mkt_decrypt_secret($savedIntegrations[$sk . '_enc'], $defaults);
+                if ($dec !== '') {
+                    $defaults[$sk] = $dec;
+                    continue;
+                }
+            }
+            if (isset($savedIntegrations[$sk]) && $savedIntegrations[$sk] !== '') {
+                $defaults[$sk] = $savedIntegrations[$sk];
             }
         }
     }
@@ -328,21 +564,52 @@ function tkt_mkt_load_config()
     return $defaults;
 }
 
-function tkt_mkt_check_rate_limit($bucket, $maxRequests, $windowSeconds)
+function tkt_mkt_rate_limit_file($bucket, $keyOverride = null)
 {
-    $ipHash = hash('sha256', tkt_mkt_get_client_ip() . '|' . $bucket);
     $rateDir = dirname(__DIR__) . '/data/ratelimit';
-    if (!is_dir($rateDir)) {
-        @mkdir($rateDir, 0755, true);
-        @file_put_contents($rateDir . '/.htaccess', "Require all denied\n", LOCK_EX);
-    }
-    $file = $rateDir . '/' . $ipHash . '.json';
-    $now = time();
-    $entries = array();
+    tkt_mkt_ensure_deny_htaccess($rateDir);
+    $safeBucket = preg_replace('/[^a-zA-Z0-9._-]/', '_', (string) $bucket);
+    $keyBase = ($keyOverride !== null && $keyOverride !== '') ? (string) $keyOverride : tkt_mkt_get_client_ip();
+    $ipHash = hash('sha256', $keyBase . '|' . $safeBucket);
+    return array('dir' => $rateDir, 'file' => $rateDir . '/' . $ipHash . '.json');
+}
 
-    if (is_file($file) && is_readable($file)) {
-        $raw = @file_get_contents($file);
-        $decoded = json_decode((string) $raw, true);
+function tkt_mkt_rate_limit_op($bucket, $maxRequests, $windowSeconds, $recordHit, $keyOverride = null)
+{
+    $paths = tkt_mkt_rate_limit_file($bucket, $keyOverride);
+    $rateDir = $paths['dir'];
+    $file = $paths['file'];
+    $now = time();
+
+    // Probabilistic garbage collection untuk mencegah penumpukan inode
+    if (mt_rand(1, 50) === 1 && is_dir($rateDir)) {
+        $oldFiles = @glob($rateDir . '/*.json');
+        if (is_array($oldFiles)) {
+            $cleaned = 0;
+            foreach ($oldFiles as $of) {
+                if (@filemtime($of) !== false && ($now - @filemtime($of)) > 3600) {
+                    @unlink($of);
+                    $cleaned++;
+                    if ($cleaned >= 40) {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    $fp = @fopen($file, 'c+');
+    if (!$fp || !@flock($fp, LOCK_EX)) {
+        if ($fp) {
+            @fclose($fp);
+        }
+        return true;
+    }
+
+    $entries = array();
+    $raw = stream_get_contents($fp);
+    if (is_string($raw) && trim($raw) !== '') {
+        $decoded = json_decode($raw, true);
         if (is_array($decoded)) {
             foreach ($decoded as $ts) {
                 if (is_int($ts) && ($now - $ts) < $windowSeconds) {
@@ -352,55 +619,94 @@ function tkt_mkt_check_rate_limit($bucket, $maxRequests, $windowSeconds)
         }
     }
 
-    if (count($entries) >= $maxRequests) {
-        return false;
+    $allowed = (count($entries) < $maxRequests);
+    if ($allowed && $recordHit) {
+        $entries[] = $now;
+        ftruncate($fp, 0);
+        rewind($fp);
+        fwrite($fp, json_encode($entries));
+        fflush($fp);
+    } elseif (!$recordHit && count($entries) > 0) {
+        ftruncate($fp, 0);
+        rewind($fp);
+        fwrite($fp, json_encode($entries));
+        fflush($fp);
     }
 
-    $entries[] = $now;
-    @file_put_contents($file, json_encode($entries), LOCK_EX);
-    return true;
+    @flock($fp, LOCK_UN);
+    @fclose($fp);
+    return $allowed;
+}
+
+function tkt_mkt_check_rate_limit($bucket, $maxRequests, $windowSeconds, $keyOverride = null)
+{
+    return tkt_mkt_rate_limit_op($bucket, $maxRequests, $windowSeconds, true, $keyOverride);
+}
+
+function tkt_mkt_rate_limit_allowed($bucket, $maxRequests, $windowSeconds, $keyOverride = null)
+{
+    return tkt_mkt_rate_limit_op($bucket, $maxRequests, $windowSeconds, false, $keyOverride);
+}
+
+function tkt_mkt_record_rate_limit_hit($bucket, $windowSeconds, $keyOverride = null)
+{
+    return tkt_mkt_rate_limit_op($bucket, PHP_INT_MAX, $windowSeconds, true, $keyOverride);
+}
+
+function tkt_mkt_clear_rate_limit($bucket, $keyOverride = null)
+{
+    $paths = tkt_mkt_rate_limit_file($bucket, $keyOverride);
+    if (is_file($paths['file'])) {
+        @unlink($paths['file']);
+    }
 }
 
 function tkt_mkt_log($module, $level, $message, $actor, $config)
 {
-    $logs = tkt_mkt_read_json('logs', array());
-    if (!is_array($logs)) {
-        $logs = array();
-    }
+    $rand = function_exists('random_bytes') ? bin2hex(random_bytes(2)) : substr(md5(uniqid('', true)), 0, 4);
     $entry = array(
-        'log_id'     => 'LOG-' . date('YmdHis') . '-' . substr(md5(uniqid('', true)), 0, 4),
+        'log_id'     => 'LOG-' . date('YmdHis') . '-' . $rand,
         'created_at' => date('Y-m-d H:i:s'),
         'module'     => tkt_mkt_clean_text($module, 40),
         'level'      => strtoupper(tkt_mkt_clean_text($level, 12)),
         'message'    => tkt_mkt_clean_text($message, 400),
         'actor'      => tkt_mkt_clean_text($actor !== '' ? $actor : 'system', 60),
+        'ip'         => tkt_mkt_get_client_ip(),
     );
-    array_unshift($logs, $entry);
-    if (count($logs) > 200) {
-        $logs = array_slice($logs, 0, 200);
-    }
-    tkt_mkt_write_json('logs', $logs);
 
-    if ($entry['level'] === 'ERROR' && is_array($config) && function_exists('tkt_mkt_dispatch_error_alert')) {
+    tkt_mkt_mutate_json('logs', array(), function ($logs) use ($entry) {
+        if (!is_array($logs)) {
+            $logs = array();
+        }
+        array_unshift($logs, $entry);
+        if (count($logs) > 500) {
+            $logs = array_slice($logs, 0, 500);
+        }
+        return array('data' => $logs, 'write' => true, 'result' => true);
+    });
+
+    if (($entry['level'] === 'ERROR' || $entry['level'] === 'SECURITY') && is_array($config) && function_exists('tkt_mkt_dispatch_error_alert')) {
         tkt_mkt_dispatch_error_alert($config, $entry);
     }
 }
 
 function tkt_mkt_new_id($prefix)
 {
-    return $prefix . '-' . date('Ymd') . '-' . strtoupper(substr(md5(uniqid((string) mt_rand(), true)), 0, 5));
+    $rand = function_exists('random_bytes') ? strtoupper(bin2hex(random_bytes(3))) : strtoupper(substr(md5(uniqid((string) mt_rand(), true)), 0, 6));
+    return $prefix . '-' . date('Ymd') . '-' . substr($rand, 0, 5);
 }
 
 function tkt_mkt_csv_safe_cell($value)
 {
     $str = str_replace(array("\r\n", "\r", "\n"), ' ', (string) $value);
-    if ($str !== '' && in_array($str[0], array('=', '+', '-', '@', "\t"), true)) {
+    $trimmed = ltrim($str, ' ');
+    if ($str !== '' && ($str[0] === "\t" || ($trimmed !== '' && in_array($trimmed[0], array('=', '+', '-', '@'), true)))) {
         return "'" . $str;
     }
     return $str;
 }
 
-function tkt_mkt_app_cipher_key($config)
+function tkt_mkt_app_cipher_key_v1($config)
 {
     $seed = '';
     if (!empty($config['cms_admin_key'])) {
@@ -412,17 +718,36 @@ function tkt_mkt_app_cipher_key($config)
         if (is_file($keyFile) && is_readable($keyFile)) {
             $seed = trim((string) @file_get_contents($keyFile));
         }
-        if ($seed === '') {
-            $dataDir = dirname($keyFile);
-            if (!is_dir($dataDir)) {
-                @mkdir($dataDir, 0755, true);
-            }
-            $seed = bin2hex(random_bytes(32));
-            @file_put_contents($keyFile, $seed, LOCK_EX);
-            @chmod($keyFile, 0600);
-        }
     }
     return hash('sha256', 'tkt_mkt_v7_cipher|' . $seed, true);
+}
+
+function tkt_mkt_app_cipher_key_v2()
+{
+    $dataDir = dirname(__DIR__) . '/data';
+    tkt_mkt_ensure_deny_htaccess($dataDir);
+    $keyFile = $dataDir . '/.app_key';
+    $lockFile = tkt_mkt_lock_path('app_key');
+    $lockFp = @fopen($lockFile, 'c+');
+    if ($lockFp) {
+        @flock($lockFp, LOCK_EX);
+    }
+
+    $seed = '';
+    if (is_file($keyFile) && is_readable($keyFile)) {
+        $seed = trim((string) @file_get_contents($keyFile));
+    }
+    if ($seed === '') {
+        $seed = bin2hex(random_bytes(32));
+        tkt_mkt_atomic_write_file($keyFile, $seed);
+        @chmod($keyFile, 0600);
+    }
+
+    if ($lockFp) {
+        @flock($lockFp, LOCK_UN);
+        @fclose($lockFp);
+    }
+    return hash('sha256', 'tkt_mkt_v81_cipher|' . $seed, true);
 }
 
 function tkt_mkt_encrypt_secret($plaintext, $config)
@@ -431,20 +756,25 @@ function tkt_mkt_encrypt_secret($plaintext, $config)
     if ($plain === '' || !function_exists('openssl_encrypt')) {
         return '';
     }
-    $key = tkt_mkt_app_cipher_key($config);
+    $key = tkt_mkt_app_cipher_key_v2();
     $iv = random_bytes(12);
     $tag = '';
     $cipher = @openssl_encrypt($plain, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag, '', 16);
     if ($cipher === false || $tag === '') {
         return '';
     }
-    return 'v1:' . base64_encode($iv . $tag . $cipher);
+    return 'v2:' . base64_encode($iv . $tag . $cipher);
 }
 
 function tkt_mkt_decrypt_secret($encoded, $config)
 {
     $raw = trim((string) $encoded);
-    if ($raw === '' || strpos($raw, 'v1:') !== 0 || !function_exists('openssl_decrypt')) {
+    if ($raw === '' || !function_exists('openssl_decrypt')) {
+        return '';
+    }
+    $isV2 = (strpos($raw, 'v2:') === 0);
+    $isV1 = (strpos($raw, 'v1:') === 0);
+    if (!$isV2 && !$isV1) {
         return '';
     }
     $bin = base64_decode(substr($raw, 3), true);
@@ -454,7 +784,7 @@ function tkt_mkt_decrypt_secret($encoded, $config)
     $iv = substr($bin, 0, 12);
     $tag = substr($bin, 12, 16);
     $cipher = substr($bin, 28);
-    $key = tkt_mkt_app_cipher_key($config);
+    $key = $isV2 ? tkt_mkt_app_cipher_key_v2() : tkt_mkt_app_cipher_key_v1($config);
     $plain = @openssl_decrypt($cipher, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);
     return is_string($plain) ? $plain : '';
 }

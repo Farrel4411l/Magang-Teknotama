@@ -28,7 +28,6 @@ $action = isset($_GET['action']) ? trim((string) $_GET['action']) : '';
 if ($action === 'health') {
     teknotama_send_json(array(
         'ok' => true,
-        'php_version' => PHP_VERSION,
         'curl_available' => function_exists('curl_init'),
         'providers' => array(
             'groq' => !empty($config['groq_api_key']),
@@ -37,7 +36,6 @@ if ($action === 'health') {
             'cohere' => !empty($config['cohere_api_key']) && !empty($config['enable_cohere']),
             'local_engine' => true,
         ),
-        'booking_target' => $config['booking_email_to'],
         'whatsapp_number' => $config['whatsapp_number'],
         'cms_testimonials' => true,
     ), 200);
@@ -54,7 +52,16 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     ), 405);
 }
 
-$rawBody = file_get_contents('php://input');
+$rawBody = file_get_contents('php://input', false, null, 0, 262145);
+if (!is_string($rawBody)) {
+    $rawBody = '';
+}
+if (strlen($rawBody) > 262144) {
+    teknotama_send_json(array(
+        'ok' => false,
+        'error' => 'Ukuran payload melebihi batas maksimum (256 KB).',
+    ), 413);
+}
 $input = json_decode($rawBody, true);
 if (!is_array($input)) {
     teknotama_send_json(array(
@@ -147,27 +154,40 @@ function teknotama_send_json($data, $statusCode)
 
 function teknotama_get_client_ip()
 {
-    if (!empty($_SERVER['HTTP_CF_RAY']) && !empty($_SERVER['HTTP_CF_CONNECTING_IP'])) {
-        return (string) $_SERVER['HTTP_CF_CONNECTING_IP'];
-    }
     return isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : '0.0.0.0';
 }
 
-function teknotama_check_rate_limit($bucket, $maxRequests, $windowSeconds)
+function teknotama_rate_limit_file($bucket)
 {
     $tmpDir = sys_get_temp_dir();
     if (!$tmpDir || !is_writable($tmpDir)) {
+        return '';
+    }
+    $safeBucket = preg_replace('/[^a-zA-Z0-9._-]/', '_', (string) $bucket);
+    $ipHash = substr(hash('sha256', teknotama_get_client_ip() . '|teknotama_rl'), 0, 24);
+    return rtrim($tmpDir, '/\\') . DIRECTORY_SEPARATOR . 'tkt_rl_' . $safeBucket . '_' . $ipHash . '.json';
+}
+
+function teknotama_rate_limit_op($bucket, $maxRequests, $windowSeconds, $recordHit)
+{
+    $file = teknotama_rate_limit_file($bucket);
+    if ($file === '') {
+        return true;
+    }
+    $fp = @fopen($file, 'c+');
+    if (!$fp) {
+        return true;
+    }
+    if (!@flock($fp, LOCK_EX)) {
+        @fclose($fp);
         return true;
     }
 
-    $ipHash = substr(hash('sha256', teknotama_get_client_ip() . '|teknotama_rl'), 0, 24);
-    $file = rtrim($tmpDir, '/\\') . DIRECTORY_SEPARATOR . 'tkt_rl_' . $bucket . '_' . $ipHash . '.json';
     $now = time();
     $timestamps = array();
-
-    if (is_file($file)) {
-        $raw = @file_get_contents($file);
-        $decoded = json_decode((string) $raw, true);
+    $raw = stream_get_contents($fp);
+    if (is_string($raw) && trim($raw) !== '') {
+        $decoded = json_decode($raw, true);
         if (is_array($decoded)) {
             foreach ($decoded as $ts) {
                 if (is_int($ts) && ($now - $ts) < $windowSeconds) {
@@ -177,13 +197,39 @@ function teknotama_check_rate_limit($bucket, $maxRequests, $windowSeconds)
         }
     }
 
-    if (count($timestamps) >= $maxRequests) {
-        return false;
+    $allowed = (count($timestamps) < $maxRequests);
+    if ($allowed && $recordHit) {
+        $timestamps[] = $now;
+        ftruncate($fp, 0);
+        rewind($fp);
+        fwrite($fp, json_encode($timestamps));
+        fflush($fp);
+    } elseif (!$recordHit && count($timestamps) > 0) {
+        // Trim expired entries lazily
+        ftruncate($fp, 0);
+        rewind($fp);
+        fwrite($fp, json_encode($timestamps));
+        fflush($fp);
     }
 
-    $timestamps[] = $now;
-    @file_put_contents($file, json_encode($timestamps), LOCK_EX);
-    return true;
+    @flock($fp, LOCK_UN);
+    @fclose($fp);
+    return $allowed;
+}
+
+function teknotama_check_rate_limit($bucket, $maxRequests, $windowSeconds)
+{
+    return teknotama_rate_limit_op($bucket, $maxRequests, $windowSeconds, true);
+}
+
+function teknotama_rate_limit_is_allowed($bucket, $maxRequests, $windowSeconds)
+{
+    return teknotama_rate_limit_op($bucket, $maxRequests, $windowSeconds, false);
+}
+
+function teknotama_rate_limit_record($bucket, $windowSeconds)
+{
+    return teknotama_rate_limit_op($bucket, PHP_INT_MAX, $windowSeconds, true);
 }
 
 /* ============================================================================
@@ -803,21 +849,26 @@ function teknotama_handle_booking($config, $input)
         ), 400);
     }
 
-    // Sanitasi newline untuk mencegah header injection email
-    $safeEmail = str_replace(array("\r", "\n"), '', $email);
-    $safeCompany = str_replace(array("\r", "\n"), ' ', $company);
+    // Sanitasi kontrol / newline ketat untuk mencegah header injection email (kompatibel PHP 7.2)
+    $safeEmail = preg_replace('/[\x00-\x1F\x7F\s<>",;:\\\\]+/', '', $email);
+    $safeCompany = trim(preg_replace('/[\x00-\x1F\x7F]+/', ' ', $company));
+    $safeService = trim(preg_replace('/[\x00-\x1F\x7F]+/', ' ', $service));
+    if ($safeService === '') {
+        $safeService = 'Enterprise Network & Cabling';
+    }
+    $replyName = trim(preg_replace('/[<>"\\\\,;]+/', '', $safeCompany));
     $refId = 'TKT-' . date('Ymd') . '-' . strtoupper(substr(md5(uniqid('', true)), 0, 5));
 
     $to = $config['booking_email_to'];
-    $from = $config['booking_email_from'];
-    $subject = "[Permintaan Survei & BOQ] {$safeCompany} - {$service} ({$refId})";
+    $from = preg_replace('/[\x00-\x1F\x7F\s<>]+/', '', $config['booking_email_from']);
+    $subject = preg_replace('/[\x00-\x1F\x7F]+/', ' ', "[Permintaan Survei & BOQ] {$safeCompany} - {$safeService} ({$refId})");
 
     $htmlBody = teknotama_build_booking_email_html(array(
         'ref_id' => $refId,
         'company' => $safeCompany,
         'email' => $safeEmail,
         'phone' => $phone,
-        'service' => $service,
+        'service' => $safeService,
         'survey_date' => $surveyDate,
         'message' => $message,
         'ai_summary' => $aiSummary,
@@ -828,8 +879,7 @@ function teknotama_handle_booking($config, $input)
     $headers[] = 'MIME-Version: 1.0';
     $headers[] = 'Content-Type: text/html; charset=UTF-8';
     $headers[] = 'From: Teknotama Web System <' . $from . '>';
-    $headers[] = 'Reply-To: ' . $safeCompany . ' <' . $safeEmail . '>';
-    $headers[] = 'X-Mailer: PHP/' . PHP_VERSION;
+    $headers[] = 'Reply-To: ' . ($replyName !== '' ? ($replyName . ' ') : '') . '<' . $safeEmail . '>';
 
     $mailSent = @mail($to, $subject, $htmlBody, implode("\r\n", $headers));
 
@@ -838,18 +888,18 @@ function teknotama_handle_booking($config, $input)
         . "Saya baru saja mengirim Formulir Survei melalui website:\n"
         . "- Perusahaan/Klien: {$safeCompany}\n"
         . "- Email: {$safeEmail}\n"
-        . "- Layanan: {$service}\n"
+        . "- Layanan: {$safeService}\n"
         . ($surveyDate !== '' ? "- Rencana Survei: {$surveyDate}\n" : '')
         . "- Kebutuhan: " . substr($message, 0, 450);
 
     $waUrl = 'https://wa.me/' . $config['whatsapp_number'] . '?text=' . rawurlencode($waText);
 
-    $marketingSynced = teknotama_sync_booking_to_marketing(array(
+    $marketingSynced = teknotama_sync_booking_to_marketing($config, array(
         'ref_id' => $refId,
         'company' => $safeCompany,
         'email' => $safeEmail,
         'phone' => $phone,
-        'service' => $service,
+        'service' => $safeService,
         'survey_date' => $surveyDate,
         'message' => $message,
         'ai_summary' => $aiSummary,
@@ -906,33 +956,116 @@ function teknotama_score_booking_lead($booking)
     return array('tier' => $tier, 'score' => min(99, $score));
 }
 
-function teknotama_sync_booking_to_marketing($booking)
+function teknotama_atomic_write_json($lockFile, $targetFile, $data)
+{
+    $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if (!is_string($json) || $json === '') {
+        return false;
+    }
+    $tmpFile = $targetFile . '.tmp.' . getmypid() . '.' . substr(md5(uniqid('', true)), 0, 6);
+    $fp = @fopen($tmpFile, 'wb');
+    if (!$fp) {
+        return false;
+    }
+    $len = strlen($json);
+    $written = fwrite($fp, $json);
+    fflush($fp);
+    fclose($fp);
+    if ($written === false || $written !== $len) {
+        @unlink($tmpFile);
+        return false;
+    }
+    if (!@rename($tmpFile, $targetFile)) {
+        if (is_file($targetFile)) {
+            @unlink($targetFile);
+        }
+        if (!@rename($tmpFile, $targetFile)) {
+            @unlink($tmpFile);
+            return false;
+        }
+    }
+    return true;
+}
+
+function teknotama_decrypt_mkt_secret($encoded, $dataDir, $config)
+{
+    $raw = trim((string) $encoded);
+    if ($raw === '' || !function_exists('openssl_decrypt')) {
+        return '';
+    }
+    $isV2 = (strpos($raw, 'v2:') === 0);
+    $isV1 = (strpos($raw, 'v1:') === 0);
+    if (!$isV2 && !$isV1) {
+        return $raw;
+    }
+    $bin = base64_decode(substr($raw, 3), true);
+    if (!is_string($bin) || strlen($bin) <= 28) {
+        return '';
+    }
+    $seed = '';
+    if ($isV2) {
+        $keyFile = $dataDir . '/.app_key';
+        if (is_file($keyFile) && is_readable($keyFile)) {
+            $seed = trim((string) @file_get_contents($keyFile));
+        }
+        if ($seed === '') {
+            return '';
+        }
+        $key = hash('sha256', 'tkt_mkt_v81_cipher|' . $seed, true);
+    } else {
+        if (!empty($config['cms_admin_key'])) {
+            $seed = (string) $config['cms_admin_key'];
+        } else {
+            $keyFile = $dataDir . '/.app_key';
+            if (is_file($keyFile) && is_readable($keyFile)) {
+                $seed = trim((string) @file_get_contents($keyFile));
+            }
+        }
+        $key = hash('sha256', 'tkt_mkt_v7_cipher|' . $seed, true);
+    }
+    $iv = substr($bin, 0, 12);
+    $tag = substr($bin, 12, 16);
+    $cipher = substr($bin, 28);
+    $plain = @openssl_decrypt($cipher, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);
+    return is_string($plain) ? $plain : '';
+}
+
+function teknotama_sanitize_sheet_cell($value)
+{
+    if (is_array($value)) {
+        $out = array();
+        foreach ($value as $k => $v) {
+            $out[$k] = teknotama_sanitize_sheet_cell($v);
+        }
+        return $out;
+    }
+    if (!is_string($value)) {
+        return $value;
+    }
+    $trimmed = ltrim($value, " ");
+    if ($value !== '' && ($value[0] === "\t" || $value[0] === "\r" || ($trimmed !== '' && in_array($trimmed[0], array('=', '+', '-', '@'), true)))) {
+        return "'" . $value;
+    }
+    return $value;
+}
+
+function teknotama_sync_booking_to_marketing($config, $booking)
 {
     $marketingDir = __DIR__ . '/marketing';
     if (!is_dir($marketingDir)) {
         return false;
     }
 
+    $denyRules = "Options -Indexes -ExecCGI\n<IfModule mod_authz_core.c>\n  Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n  Order allow,deny\n  Deny from all\n</IfModule>\n";
     $dataDir = $marketingDir . '/data';
     if (!is_dir($dataDir)) {
         @mkdir($dataDir, 0755, true);
-        @file_put_contents($dataDir . '/.htaccess', "<IfModule mod_authz_core.c>\n  Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n  Order allow,deny\n  Deny from all\n</IfModule>\n", LOCK_EX);
+        @file_put_contents($dataDir . '/.htaccess', $denyRules, LOCK_EX);
     }
-
-    $leadsFile = $dataDir . '/leads.json';
-    $leads = array();
-    if (is_file($leadsFile) && is_readable($leadsFile)) {
-        $decoded = json_decode((string) @file_get_contents($leadsFile), true);
-        if (is_array($decoded)) {
-            $leads = $decoded;
-        }
-    }
-
-    $refId = isset($booking['ref_id']) ? (string) $booking['ref_id'] : '';
-    foreach ($leads as $existing) {
-        if (isset($existing['lead_id']) && $existing['lead_id'] === $refId) {
-            return true;
-        }
+    $locksDir = $dataDir . '/.locks';
+    if (!is_dir($locksDir)) {
+        @mkdir($locksDir, 0755, true);
+        @file_put_contents($locksDir . '/.htaccess', $denyRules, LOCK_EX);
     }
 
     $boqSummary = '';
@@ -964,6 +1097,7 @@ function teknotama_sync_booking_to_marketing($booking)
     $notesJoined = implode("\n", $notesParts);
     $notesSafe = function_exists('mb_substr') ? mb_substr($notesJoined, 0, 800, 'UTF-8') : substr($notesJoined, 0, 800);
 
+    $refId = isset($booking['ref_id']) ? (string) $booking['ref_id'] : '';
     $score = teknotama_score_booking_lead($booking);
     $leadRecord = array(
         'lead_id'          => $refId,
@@ -985,38 +1119,81 @@ function teknotama_sync_booking_to_marketing($booking)
         'score_numeric'    => $score['score'],
     );
 
-    array_unshift($leads, $leadRecord);
-    $encodedLeads = json_encode(array_values($leads), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    if (!is_string($encodedLeads) || $encodedLeads === '') {
+    $leadsFile = $dataDir . '/leads.json';
+    $leadsLockPath = $locksDir . '/leads.lock';
+    $lockFp = @fopen($leadsLockPath, 'c+');
+    if (!$lockFp || !@flock($lockFp, LOCK_EX)) {
+        if ($lockFp) {
+            @fclose($lockFp);
+        }
         return false;
     }
-    $written = @file_put_contents($leadsFile, $encodedLeads, LOCK_EX);
-    if ($written === false) {
+
+    $leads = array();
+    if (is_file($leadsFile) && is_readable($leadsFile)) {
+        $decoded = json_decode((string) @file_get_contents($leadsFile), true);
+        if (is_array($decoded)) {
+            $leads = $decoded;
+        }
+    }
+
+    $cutoff24h = date('Y-m-d H:i:s', time() - 86400);
+    $recentWebCount = 0;
+    foreach ($leads as $existing) {
+        if (isset($existing['lead_id']) && $existing['lead_id'] === $refId) {
+            @flock($lockFp, LOCK_UN);
+            @fclose($lockFp);
+            return true;
+        }
+        if (isset($existing['source']) && $existing['source'] === 'web_booking'
+            && isset($existing['created_at']) && $existing['created_at'] >= $cutoff24h) {
+            $recentWebCount++;
+        }
+    }
+
+    // Flood cap: lindungi leads.json jika scanner otomatis membanjiri form publik
+    if ($recentWebCount >= 50) {
+        @flock($lockFp, LOCK_UN);
+        @fclose($lockFp);
+        return false;
+    }
+
+    array_unshift($leads, $leadRecord);
+    $written = teknotama_atomic_write_json($leadsLockPath, $leadsFile, array_values($leads));
+    @flock($lockFp, LOCK_UN);
+    @fclose($lockFp);
+    if (!$written) {
         return false;
     }
 
     $logsFile = $dataDir . '/system_logs.json';
-    $logs = array();
-    if (is_file($logsFile) && is_readable($logsFile)) {
-        $decodedLogs = json_decode((string) @file_get_contents($logsFile), true);
-        if (is_array($decodedLogs)) {
-            $logs = $decodedLogs;
+    $logsLockPath = $locksDir . '/logs.lock';
+    $logFp = @fopen($logsLockPath, 'c+');
+    if ($logFp && @flock($logFp, LOCK_EX)) {
+        $logs = array();
+        if (is_file($logsFile) && is_readable($logsFile)) {
+            $decodedLogs = json_decode((string) @file_get_contents($logsFile), true);
+            if (is_array($decodedLogs)) {
+                $logs = $decodedLogs;
+            }
         }
-    }
-    array_unshift($logs, array(
-        'log_id'     => 'LOG-' . date('YmdHis') . '-' . substr(md5(uniqid('', true)), 0, 4),
-        'created_at' => date('Y-m-d H:i:s'),
-        'module'     => 'web_booking',
-        'level'      => 'INFO',
-        'message'    => 'Lead survei otomatis dari teknotama.com: ' . $leadRecord['company_name'] . ' (' . $leadRecord['ai_score'] . ')',
-        'actor'      => 'teknotama.com',
-    ));
-    if (count($logs) > 200) {
-        $logs = array_slice($logs, 0, 200);
-    }
-    $encodedLogs = json_encode($logs, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    if (is_string($encodedLogs) && $encodedLogs !== '') {
-        @file_put_contents($logsFile, $encodedLogs, LOCK_EX);
+        array_unshift($logs, array(
+            'log_id'     => 'LOG-' . date('YmdHis') . '-' . substr(md5(uniqid('', true)), 0, 4),
+            'created_at' => date('Y-m-d H:i:s'),
+            'module'     => 'web_booking',
+            'level'      => 'INFO',
+            'message'    => 'Lead survei otomatis dari teknotama.com: ' . $leadRecord['company_name'] . ' (' . $leadRecord['ai_score'] . ')',
+            'actor'      => 'teknotama.com',
+            'ip'         => teknotama_get_client_ip(),
+        ));
+        if (count($logs) > 500) {
+            $logs = array_slice($logs, 0, 500);
+        }
+        teknotama_atomic_write_json($logsLockPath, $logsFile, $logs);
+        @flock($logFp, LOCK_UN);
+        @fclose($logFp);
+    } elseif ($logFp) {
+        @fclose($logFp);
     }
 
     // Notifikasi opsional ke Telegram / Google Apps Script jika sudah dikonfigurasi di portal marketing
@@ -1037,6 +1214,14 @@ function teknotama_sync_booking_to_marketing($booking)
             $decodedInt = json_decode((string) @file_get_contents($intFile), true);
             if (is_array($decodedInt)) {
                 $intCfg = array_merge($intCfg, $decodedInt);
+                foreach (array('telegram_bot_token', 'gas_shared_secret') as $secField) {
+                    if (!empty($decodedInt[$secField . '_enc'])) {
+                        $dec = teknotama_decrypt_mkt_secret($decodedInt[$secField . '_enc'], $dataDir, $config);
+                        if ($dec !== '') {
+                            $intCfg[$secField] = $dec;
+                        }
+                    }
+                }
             }
         }
 
@@ -1049,12 +1234,12 @@ function teknotama_sync_booking_to_marketing($booking)
             ), 3);
         }
 
-        if (!empty($intCfg['gas_webhook_url']) && stripos((string) $intCfg['gas_webhook_url'], 'https://script.google.com/') === 0) {
+        if (!empty($intCfg['gas_webhook_url']) && stripos((string) $intCfg['gas_webhook_url'], 'https://script.google.com/macros/s/') === 0) {
             teknotama_http_post_json((string) $intCfg['gas_webhook_url'], array('Content-Type: application/json'), array(
                 'event'         => 'lead_upsert',
                 'shared_secret' => isset($intCfg['gas_shared_secret']) ? (string) $intCfg['gas_shared_secret'] : '',
                 'timestamp'     => date('c'),
-                'payload'       => $leadRecord,
+                'payload'       => teknotama_sanitize_sheet_cell($leadRecord),
             ), 3);
         }
     }
@@ -1270,6 +1455,13 @@ function teknotama_handle_testimonials_save($config, $input)
         $rating = 5;
     }
 
+    if (!teknotama_rate_limit_is_allowed('cms_admin_fail', 6, 900)) {
+        teknotama_send_json(array(
+            'ok' => false,
+            'error' => 'Terlalu banyak percobaan kode akses CMS gagal. Silakan tunggu 15 menit.',
+        ), 429);
+    }
+
     $configuredAdminKey = isset($config['cms_admin_key']) ? trim((string) $config['cms_admin_key']) : '';
     if ($configuredAdminKey === '') {
         teknotama_send_json(array(
@@ -1280,6 +1472,7 @@ function teknotama_handle_testimonials_save($config, $input)
 
     $isAdmin = ($adminKey !== '' && hash_equals($configuredAdminKey, $adminKey));
     if (!$isAdmin) {
+        teknotama_rate_limit_record('cms_admin_fail', 900);
         teknotama_send_json(array(
             'ok' => false,
             'error' => 'Kode Akses Admin CMS tidak valid untuk menambah atau mengubah testimoni.',
@@ -1335,11 +1528,19 @@ function teknotama_handle_testimonials_save($config, $input)
 
 function teknotama_handle_testimonials_delete($config, $input)
 {
+    if (!teknotama_rate_limit_is_allowed('cms_admin_fail', 6, 900)) {
+        teknotama_send_json(array(
+            'ok' => false,
+            'error' => 'Terlalu banyak percobaan kode akses CMS gagal. Silakan tunggu 15 menit.',
+        ), 429);
+    }
+
     $id = isset($input['id']) ? teknotama_sanitize_testimonial_text($input['id'], 40) : '';
     $adminKey = isset($input['admin_key']) ? trim((string) $input['admin_key']) : '';
     $configuredAdminKey = isset($config['cms_admin_key']) ? trim((string) $config['cms_admin_key']) : '';
 
     if ($configuredAdminKey === '' || $adminKey === '' || !hash_equals($configuredAdminKey, $adminKey)) {
+        teknotama_rate_limit_record('cms_admin_fail', 900);
         teknotama_send_json(array(
             'ok' => false,
             'error' => 'Kode Akses Admin CMS tidak valid untuk menghapus testimoni.',

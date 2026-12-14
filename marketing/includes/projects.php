@@ -154,12 +154,16 @@ function tkt_mkt_safe_lead_folder($leadId)
 function tkt_mkt_uploads_base_dir()
 {
     $base = dirname(__DIR__) . '/data/uploads';
+    if (function_exists('tkt_mkt_ensure_deny_htaccess')) {
+        tkt_mkt_ensure_deny_htaccess($base);
+        return $base;
+    }
     if (!is_dir($base)) {
         @mkdir($base, 0755, true);
     }
     $ht = $base . '/.htaccess';
     if (!is_file($ht)) {
-        $rules = "<IfModule mod_authz_core.c>\n  Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n  Order allow,deny\n  Deny from all\n</IfModule>\n";
+        $rules = "Options -Indexes -ExecCGI\n<IfModule mod_authz_core.c>\n  Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n  Order allow,deny\n  Deny from all\n</IfModule>\n";
         @file_put_contents($ht, $rules, LOCK_EX);
     }
     return $base;
@@ -331,6 +335,9 @@ function tkt_mkt_parse_embed_link($rawUrl)
     if ($url === '' || strlen($url) > 1000) {
         return array('ok' => false, 'error' => 'URL link dokumentasi wajib diisi.');
     }
+    if (preg_match('#^(javascript|data|vbscript|file):#i', $url)) {
+        return array('ok' => false, 'error' => 'Skema tautan tidak diizinkan untuk keamanan.');
+    }
     if (!preg_match('#^https?://#i', $url)) {
         $url = 'https://' . ltrim($url, '/');
     }
@@ -341,15 +348,28 @@ function tkt_mkt_parse_embed_link($rawUrl)
     $parts = parse_url($url);
     $scheme = isset($parts['scheme']) ? strtolower($parts['scheme']) : '';
     $host = isset($parts['host']) ? strtolower(trim($parts['host'], '.')) : '';
-    if (($scheme !== 'http' && $scheme !== 'https') || $host === '') {
-        return array('ok' => false, 'error' => 'Hanya link HTTP/HTTPS publik yang diizinkan.');
+    if ($scheme !== 'https' || $host === '') {
+        return array('ok' => false, 'error' => 'Hanya tautan HTTPS publik yang diizinkan untuk keamanan dokumentasi.');
     }
-    if ($host === 'localhost' || $host === '127.0.0.1' || preg_match('/\.(local|internal|localhost|lan)$/i', $host)) {
-        return array('ok' => false, 'error' => 'Host internal/lokal tidak diizinkan untuk link dokumentasi.');
+    if (isset($parts['user']) || isset($parts['pass'])) {
+        return array('ok' => false, 'error' => 'Tautan dengan kredensial tersemat tidak diizinkan.');
+    }
+    if ($host === 'localhost' || $host === '127.0.0.1' || filter_var($host, FILTER_VALIDATE_IP) || preg_match('/\.(local|internal|localhost|lan|home)$/i', $host)) {
+        return array('ok' => false, 'error' => 'Host internal/lokal atau IP mentah tidak diizinkan untuk link dokumentasi.');
+    }
+
+    $ips = @gethostbynamel($host);
+    if (is_array($ips)) {
+        foreach ($ips as $ip) {
+            $okPub = function_exists('tkt_mkt_is_public_ip') ? tkt_mkt_is_public_ip($ip) : (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false);
+            if (!$okPub) {
+                return array('ok' => false, 'error' => 'Host tautan mengarah ke IP privat/lokal dan diblokir.');
+            }
+        }
     }
 
     $embedUrl = '';
-    $previewMode = 'iframe_fallback';
+    $previewMode = 'external';
     $provider = 'External Link';
 
     // 1. Google Drive File (/file/d/<ID>, /open?id=<ID>, /uc?id=<ID>)
@@ -416,24 +436,24 @@ function tkt_mkt_parse_embed_link($rawUrl)
         $provider = 'Vimeo';
     }
 
-    // 5. Direct image / PDF / video links
+    // 5. Direct image / video / external HTTPS links (PDF & web sembarang tidak pernah di-frame inline)
     $pathLower = strtolower(isset($parts['path']) ? $parts['path'] : '');
     if ($embedUrl === '') {
         if (preg_match('/\.(jpe?g|png|webp|gif)$/', $pathLower)) {
             $embedUrl = $url;
-            $previewMode = 'image';
+            $previewMode = 'external';
             $provider = 'Direct Image';
         } elseif (preg_match('/\.(mp4|webm)$/', $pathLower)) {
             $embedUrl = $url;
-            $previewMode = 'video';
+            $previewMode = 'external';
             $provider = 'Direct Video';
         } elseif (preg_match('/\.pdf$/', $pathLower)) {
             $embedUrl = $url;
-            $previewMode = 'iframe';
+            $previewMode = 'external';
             $provider = 'PDF Link';
         } else {
             $embedUrl = $url;
-            $previewMode = 'iframe_fallback';
+            $previewMode = 'external';
             $provider = 'Web Link';
         }
     }
@@ -507,11 +527,23 @@ function tkt_mkt_stream_attachment($leadId, $attachment, $forceDownload)
     $dispName = isset($attachment['orig_name']) && $attachment['orig_name'] !== ''
         ? preg_replace('/[^A-Za-z0-9._ -]/', '_', (string) $attachment['orig_name'])
         : $safeFile;
+    if ($mime === 'application/octet-stream') {
+        $forceDownload = true;
+    }
     $dispType = $forceDownload ? 'attachment' : 'inline';
 
     header('X-Robots-Tag: noindex, nofollow, noarchive');
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: SAMEORIGIN');
+    header('Referrer-Policy: no-referrer');
+    header('Cross-Origin-Resource-Policy: same-origin');
+    if ($mime === 'application/pdf') {
+        header("Content-Security-Policy: default-src 'none'; script-src 'none'; object-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
+    } elseif (strpos($mime, 'image/') === 0 || strpos($mime, 'video/') === 0) {
+        header("Content-Security-Policy: default-src 'none'; img-src 'self'; media-src 'self'; frame-ancestors 'self'; sandbox");
+    } else {
+        header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; sandbox");
+    }
     header('Cache-Control: private, max-age=300');
     header('Content-Type: ' . $mime);
     header('Content-Disposition: ' . $dispType . '; filename="' . $dispName . '"');

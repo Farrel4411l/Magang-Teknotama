@@ -20,7 +20,7 @@ if (tkt_mkt_current_user() !== null) {
 
 $setupStatus = tkt_mkt_setup_status($config);
 $business = tkt_mkt_get_business_profile();
-$hasServerKey = !empty($config['cms_admin_key']) || !empty($config['setup_secret_key']);
+$hasServerKey = !empty($config['marketing_recovery_key']) || !empty($config['cms_admin_key']) || !empty($config['setup_secret_key']);
 $viewMode = (isset($_GET['mode']) && $_GET['mode'] === 'forgot' && $setupStatus === 'ready') ? 'forgot' : 'login';
 $forgotTab = (isset($_GET['tab']) && $_GET['tab'] === 'key') ? 'key' : 'otp';
 $prefillUser = isset($_GET['username']) ? strtolower(preg_replace('/[^a-zA-Z0-9.@_-]/', '', trim((string) $_GET['username']))) : '';
@@ -116,12 +116,8 @@ $esc = function ($val) {
 <html lang="id">
 <head>
     <!-- GTM: Tekno AI Marketing -->
+    <script src="./assets/gtm-init.js?v=20261214"></script>
     <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-NK99NBN3"></script>
-    <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    </script>
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -130,13 +126,13 @@ $esc = function ($val) {
     <meta name="googlebot" content="noindex, nofollow">
     <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
 
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="./assets/tailwind-config.js?v=20261124"></script>
+    <link rel="stylesheet" href="./assets/tailwind.min.css?v=20261214">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <link rel="stylesheet" href="./assets/style.css?v=20261203b">
+    <link rel="stylesheet" href="./assets/style.css?v=20261214">
+    <script src="./assets/vendor/lucide.min.js?v=20261214" defer></script>
+    <script src="./assets/login.js?v=20261214" defer></script>
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col justify-between">
     <header class="bg-white border-b border-slate-200 py-4 px-4 sm:px-8">
@@ -308,7 +304,7 @@ $esc = function ($val) {
                                     <input type="hidden" name="csrf_token" value="<?php echo $esc($csrfToken); ?>">
                                     <input type="hidden" name="form_mode" value="forgot_otp_request">
                                     <p class="text-[11px] text-slate-600 leading-relaxed">
-                                        <strong>Langkah 1:</strong> Masukkan username atau email pemulihan Anda. Kode OTP 8 karakter akan dikirim ke email akun Anda (atau email/Telegram admin <code><?php echo $esc($config['alert_email_to']); ?></code>).
+                                        <strong>Langkah 1:</strong> Masukkan username atau email pemulihan Anda. Kode OTP 8 karakter akan dikirim khusus ke email pribadi yang terdaftar pada akun Anda.
                                     </p>
                                     <div class="flex gap-2">
                                         <input name="username" type="text" required autocomplete="off" value="<?php echo $esc($prefillUser); ?>" placeholder="Username atau email..." class="min-w-0 flex-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d]">
@@ -378,30 +374,6 @@ $esc = function ($val) {
     <footer class="py-4 text-center text-[11px] text-slate-400">
         Tekno AI Marketing Internal Portal &bull; <?php echo date('Y'); ?> &bull; <a href="https://teknotama.com/" class="hover:text-[#d9141d]">teknotama.com</a>
     </footer>
-    <script>
-        if (window.lucide && typeof window.lucide.createIcons === 'function') {
-            window.lucide.createIcons();
-        }
-        document.addEventListener('click', function (e) {
-            var btn = e.target && e.target.closest ? e.target.closest('[data-toggle-pw]') : null;
-            if (!btn) return;
-            var inp = document.getElementById(btn.getAttribute('data-toggle-pw'));
-            if (!inp) return;
-            var show = inp.type === 'password';
-            inp.type = show ? 'text' : 'password';
-            btn.textContent = show ? 'Tutup' : 'Lihat';
-        });
-        var fLink = document.getElementById('login-forgot-link');
-        var uInp = document.getElementById('login-username');
-        if (fLink && uInp) {
-            fLink.addEventListener('click', function () {
-                var val = (uInp.value || '').trim();
-                if (val) {
-                    fLink.href = './login.php?mode=forgot&username=' + encodeURIComponent(val);
-                }
-            });
-        }
-    </script>
 </body>
 </html>
 <?php

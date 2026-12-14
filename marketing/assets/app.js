@@ -11,7 +11,8 @@
             can_manage_users: false,
             can_manage_system: false,
             can_manage_pricing: false,
-            can_purge_trash: false
+            can_purge_trash: false,
+            can_manage_workspace_config: false
         },
         csrfToken: '',
         business: {},
@@ -106,6 +107,11 @@
     function safeHttpUrl(url) {
         const raw = String(url == null ? '' : url).trim();
         return /^https?:\/\//i.test(raw) ? raw : '#';
+    }
+
+    function isTrustedEmbedUrl(url) {
+        const clean = safeHttpUrl(url);
+        return /^https:\/\/(?:drive\.google\.com|docs\.google\.com|www\.youtube-nocookie\.com|www\.loom\.com|player\.vimeo\.com)\//i.test(clean);
     }
 
     function renderSafeMarkdown(rawText) {
@@ -621,7 +627,8 @@
 
         const syncBtn = document.getElementById('header-sync-gas-btn');
         if (syncBtn) {
-            const showSync = Boolean((state.permissions && state.permissions.can_manage_system) || (state.integrations && state.integrations.gas_configured));
+            const canCfg = Boolean(state.permissions && (state.permissions.can_manage_workspace_config || state.permissions.can_manage_system));
+            const showSync = canCfg && Boolean((state.permissions && state.permissions.can_manage_system) || (state.integrations && state.integrations.gas_configured));
             syncBtn.classList.toggle('hidden', !showSync);
             syncBtn.classList.toggle('md:inline-flex', showSync);
         }
@@ -1304,11 +1311,18 @@
             } else if (att.preview_mode === 'video' && embUrl !== '#') {
                 hintEl.textContent = 'Preview video eksternal langsung di halaman.';
                 stage.innerHTML = '<video controls playsinline preload="metadata" src="' + escapeHtml(embUrl) + '" class="w-full max-h-[74vh] rounded-xl bg-black"></video>';
-            } else if (embUrl !== '#') {
+            } else if (embUrl !== '#' && isTrustedEmbedUrl(embUrl)) {
                 hintEl.textContent = String(att.provider || '').indexOf('Google') !== -1
                     ? 'Pastikan link Google Drive disetel "Siapa saja yang memiliki link" agar preview tampil tanpa perlu pindah halaman.'
-                    : 'Jika situs sumber memblokir tampilan embed, klik tombol "Buka Tab Baru" di kanan atas.';
-                stage.innerHTML = '<iframe src="' + escapeHtml(embUrl) + '" title="' + escapeHtml(att.title) + '" class="w-full h-[74vh] bg-white rounded-xl border-0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="no-referrer"></iframe>';
+                    : 'Embed aktif dari penyedia tepercaya (' + escapeHtml(att.provider || 'Eksternal') + ').';
+                stage.innerHTML = '<iframe src="' + escapeHtml(embUrl) + '" title="' + escapeHtml(att.title) + '" class="w-full h-[74vh] bg-white rounded-xl border-0" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="no-referrer"></iframe>';
+            } else if (extUrl !== '#') {
+                hintEl.textContent = 'Tautan eksternal non-embed dibuka terpisah di tab baru demi keamanan CSP & sandbox.';
+                stage.innerHTML = '<div class="p-6 rounded-2xl bg-slate-900 border border-slate-700 text-center space-y-3 max-w-md">'
+                    + '<p class="text-sm font-bold text-white">' + escapeHtml(att.title || 'Tautan Eksternal') + '</p>'
+                    + '<p class="text-xs text-slate-300 break-all">' + escapeHtml(extUrl) + '</p>'
+                    + '<a href="' + escapeHtml(extUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold">Buka Tautan di Tab Baru</a>'
+                    + '</div>';
             } else {
                 hintEl.textContent = '';
                 stage.innerHTML = '<p class="text-sm text-red-300">URL link tidak valid.</p>';
@@ -1364,7 +1378,9 @@
         extBtn.href = safeHttpUrl(rawUrl);
         extBtn.setAttribute('target', '_blank');
         extLabel.textContent = 'Buka Tab Baru';
-        stage.innerHTML = '<iframe src="' + escapeHtml(embUrl) + '" title="Workspace Preview" class="w-full h-[74vh] bg-white rounded-xl border-0" allowfullscreen referrerpolicy="no-referrer"></iframe>';
+        stage.innerHTML = isTrustedEmbedUrl(embUrl)
+            ? '<iframe src="' + escapeHtml(embUrl) + '" title="Workspace Preview" class="w-full h-[74vh] bg-white rounded-xl border-0" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups" allowfullscreen referrerpolicy="no-referrer"></iframe>'
+            : '<div class="p-6 text-center text-slate-300 text-xs">URL workspace harus berasal dari domain resmi Google Drive / Google Sheets.</div>';
         openModal('modal-media-preview');
     }
 
@@ -1721,11 +1737,12 @@
         }
         const smtpPortEl = document.getElementById('sec-smtp-port');
         if (smtpPortEl && document.activeElement !== smtpPortEl) {
-            smtpPortEl.value = uProf.smtp_port || 587;
+            const pVal = Number(uProf.smtp_port || 587);
+            smtpPortEl.value = (pVal === 465) ? '465' : '587';
         }
         const smtpEncEl = document.getElementById('sec-smtp-enc');
         if (smtpEncEl && document.activeElement !== smtpEncEl) {
-            smtpEncEl.value = uProf.smtp_encryption || 'tls';
+            smtpEncEl.value = (uProf.smtp_encryption === 'ssl') ? 'ssl' : 'tls';
         }
         const smtpUserEl = document.getElementById('sec-smtp-user');
         if (smtpUserEl && document.activeElement !== smtpUserEl) {
@@ -1828,14 +1845,15 @@
                 logsBox.innerHTML = '<p class="text-slate-500">Belum ada catatan aktivitas.</p>';
             } else {
                 logsBox.innerHTML = state.logs.map(function (lg) {
-                    const lvlClass = lg.level === 'ERROR'
+                    const lvlClass = (lg.level === 'ERROR' || lg.level === 'SECURITY')
                         ? 'text-red-700 bg-red-50 border-red-200'
                         : (lg.level === 'WARN' ? 'text-amber-700 bg-amber-50 border-amber-200' : 'text-slate-600 bg-slate-50 border-slate-200');
+                    const ipPart = lg.ip ? ' &bull; IP: ' + escapeHtml(lg.ip) : '';
                     return '<div class="p-2 rounded-lg border ' + lvlClass + '">'
                         + '<span class="font-mono font-bold">[' + escapeHtml(lg.level) + ']</span> '
                         + '<span class="font-semibold">' + escapeHtml(lg.module) + '</span>: '
                         + escapeHtml(lg.message)
-                        + ' <span class="text-[10px] opacity-75">(' + escapeHtml(lg.created_at) + ' oleh ' + escapeHtml(lg.actor) + ')</span>'
+                        + ' <span class="text-[10px] opacity-75">(' + escapeHtml(lg.created_at) + ' oleh ' + escapeHtml(lg.actor) + ipPart + ')</span>'
                         + '</div>';
                 }).join('');
             }
@@ -2337,19 +2355,28 @@
             }
         }
 
+        const canManageCfg = Boolean(state.permissions && (state.permissions.can_manage_workspace_config || state.permissions.can_manage_system));
+        const btnRssPresetsEl = document.getElementById('btn-rss-presets');
+        const rssFormEl = document.getElementById('rss-feed-form');
+        if (btnRssPresetsEl) { btnRssPresetsEl.classList.toggle('hidden', !canManageCfg); }
+        if (rssFormEl) { rssFormEl.classList.toggle('hidden', !canManageCfg); }
+
         feedsBox.innerHTML = state.rssFeeds.length === 0
-            ? '<p class="text-[11px] text-slate-400">Belum ada feed RSS tersimpan. Klik <strong>Muat 10 Sumber B2B RI</strong> di atas.</p>'
+            ? '<p class="text-[11px] text-slate-400">Belum ada feed RSS tersimpan.' + (canManageCfg ? ' Klik <strong>Muat 10 Sumber B2B RI</strong> di atas.' : ' Hubungi Ketua Marketing / Admin IT untuk memuat sumber RSS.') + '</p>'
             : state.rssFeeds.map(function (f) {
                 const isAct = Boolean(f.active);
                 const catTag = f.category ? '<span class="px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-600 text-[9px] font-bold uppercase">' + escapeHtml(String(f.category).replace(/_/g, ' ')) + '</span>' : '';
+                const ctrlHtml = canManageCfg
+                    ? ('<button type="button" data-action="rss-toggle" data-id="' + escapeHtml(f.feed_id) + '" class="px-2 py-1 rounded-lg text-[10px] font-bold border ' + (isAct ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-200 text-slate-600 border-slate-300') + '">' + (isAct ? 'Aktif' : 'Nonaktif') + '</button>'
+                        + '<button type="button" data-action="rss-delete" data-id="' + escapeHtml(f.feed_id) + '" class="px-2 py-1 rounded-lg bg-red-50 text-red-700 text-[10px] font-bold">Hapus</button>')
+                    : ('<span class="px-2 py-1 rounded-lg text-[10px] font-bold border ' + (isAct ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-200 text-slate-600 border-slate-300') + '">' + (isAct ? 'Aktif' : 'Nonaktif') + '</span>');
                 return '<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 min-w-0">'
                     + '<div class="min-w-0 flex-1">'
                     + '<div class="flex flex-wrap items-center gap-1.5"><span class="font-bold text-slate-800 truncate">' + escapeHtml(f.label) + '</span>' + catTag + '</div>'
                     + '<span class="block text-[10px] text-slate-500 truncate">' + escapeHtml(f.feed_url) + '</span>'
                     + '</div>'
                     + '<div class="flex items-center gap-1.5 flex-shrink-0">'
-                    + '<button type="button" data-action="rss-toggle" data-id="' + escapeHtml(f.feed_id) + '" class="px-2 py-1 rounded-lg text-[10px] font-bold border ' + (isAct ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-200 text-slate-600 border-slate-300') + '">' + (isAct ? 'Aktif' : 'Nonaktif') + '</button>'
-                    + '<button type="button" data-action="rss-delete" data-id="' + escapeHtml(f.feed_id) + '" class="px-2 py-1 rounded-lg bg-red-50 text-red-700 text-[10px] font-bold">Hapus</button>'
+                    + ctrlHtml
                     + '</div></div>';
             }).join('');
 
@@ -2425,6 +2452,12 @@
         document.getElementById('fn-web-visits').value = traffic.web_visits || 0;
         document.getElementById('fn-boq-uses').value = traffic.boq_calculator_uses || 0;
         document.getElementById('fn-period').value = traffic.period_label || 'Bulan Berjalan';
+        const fnForm = document.getElementById('funnel-traffic-form');
+        const canManageCfgFn = Boolean(state.permissions && (state.permissions.can_manage_workspace_config || state.permissions.can_manage_system));
+        if (fnForm) {
+            const fnBtn = fnForm.querySelector('button[type="submit"]');
+            if (fnBtn) { fnBtn.classList.toggle('hidden', !canManageCfgFn); }
+        }
 
         const stages = fs.stages || [];
         const maxVal = Math.max(1, Math.max.apply(null, stages.map(function (s) { return Number(s.count) || 0; })));
@@ -2477,7 +2510,8 @@
             can_manage_users: false,
             can_manage_system: false,
             can_manage_pricing: false,
-            can_purge_trash: false
+            can_purge_trash: false,
+            can_manage_workspace_config: false
         };
         state.csrfToken = data.csrf_token;
         state.business = data.business || {};
@@ -2963,7 +2997,10 @@
             const sendBtn = this;
             sendBtn.disabled = true;
             try {
-                await apiPost('lead_send_email', { lead_id: leadId, email: toEmail, whatsapp: toWa, subject: subject, body: body });
+                const sendRes = await apiPost('lead_send_email', { lead_id: leadId, email: toEmail, whatsapp: toWa, subject: subject, body: body });
+                if (sendRes && sendRes.quota) {
+                    state.quota = sendRes.quota;
+                }
                 closeModal('modal-lead-ai');
                 await loadBootstrap();
                 showToast('Email penawaran berhasil dikirim.');

@@ -21,13 +21,38 @@ var SHEET_SCHEMAS = {
   System_Logs: ['log_id', 'created_at', 'module', 'level', 'actor', 'message']
 };
 
+function timingSafeEqual_(a, b) {
+  var sa = String(a || '');
+  var sb = String(b || '');
+  var len = Math.max(sa.length, sb.length);
+  var diff = sa.length ^ sb.length;
+  for (var i = 0; i < len; i++) {
+    var ca = i < sa.length ? sa.charCodeAt(i) : 0;
+    var cb = i < sb.length ? sb.charCodeAt(i) : 0;
+    diff |= (ca ^ cb);
+  }
+  return diff === 0 && sa.length > 0;
+}
+
+function sanitizeCell_(val) {
+  if (val == null) return '';
+  if (typeof val === 'number' || typeof val === 'boolean') return val;
+  var s = String(val);
+  var trimmed = s.replace(/^ +/, '');
+  if (s !== '' && (s.charAt(0) === '\t' || s.charAt(0) === '\r' || /^[=+\-@]/.test(trimmed))) {
+    return "'" + s;
+  }
+  return s;
+}
+
 function doPost(e) {
   try {
     var body = JSON.parse(e.postData.contents || '{}');
     var props = PropertiesService.getScriptProperties();
     var expectedSecret = props.getProperty('SHARED_SECRET') || '';
 
-    if (expectedSecret && body.shared_secret !== expectedSecret) {
+    // Fail-closed: SHARED_SECRET wajib terisi dan cocok secara waktu-konstan
+    if (!expectedSecret || !timingSafeEqual_(body.shared_secret || '', expectedSecret)) {
       return ContentService.createTextOutput(JSON.stringify({ ok: false, error: 'Unauthorized' }))
         .setMimeType(ContentService.MimeType.JSON);
     }
@@ -208,7 +233,7 @@ function upsertRowByKey_(sheet, keyCol, obj, cols) {
   var rows = sheet.getDataRange().getValues();
   var keyIdx = cols.indexOf(keyCol);
   var keyVal = String(obj[keyCol] || '');
-  var rowVals = cols.map(function (c) { return obj[c] != null ? obj[c] : ''; });
+  var rowVals = cols.map(function (c) { return obj[c] != null ? sanitizeCell_(obj[c]) : ''; });
 
   for (var i = 1; i < rows.length; i++) {
     if (String(rows[i][keyIdx]) === keyVal) {
@@ -224,7 +249,7 @@ function replaceSheet_(sheet, items, cols) {
   sheet.appendRow(cols);
   if (!items || !items.length) return;
   var matrix = items.map(function (item) {
-    return cols.map(function (c) { return item[c] != null ? item[c] : ''; });
+    return cols.map(function (c) { return item[c] != null ? sanitizeCell_(item[c]) : ''; });
   });
   sheet.getRange(2, 1, matrix.length, cols.length).setValues(matrix);
 }

@@ -5,6 +5,10 @@ data/*.log
 data/ratelimit/
 data/sessions/
 data/uploads/
+data/.app_key
+data/.locks/
+data/*.lock
+data/*.txt
 *.log
 .DS_Store
 Thumbs.db

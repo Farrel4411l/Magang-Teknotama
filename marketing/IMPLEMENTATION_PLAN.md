@@ -3,8 +3,8 @@
 **Proyek:** Tekno AI Marketing (`https://teknotama.com/marketing/`)  
 **Perusahaan:** PT Teknotama Prakarsa Mulia  
 **Repository:** `Magang-Teknotama` (branch `main`)  
-**Terakhir Diperbarui:** 2026-12-12 (Rilis aktif `v7.1.1` + RFC & Perencanaan Arsitektur `v8.0` — Mesin Akuisisi Prospek Multi-Sumber, Active Sector/Region Prospector, Parallel RSS Engine v2 & Suppression Memory)  
-**Dokumen Terkait:** [README.md](./README.md) &bull; [DESIGN.md (Spesifikasi UI/UX & Frontend)](./DESIGN.md) &bull; [LOGS.md](./LOGS.md) &bull; [../AGENTS.md](../AGENTS.md)
+**Terakhir Diperbarui:** 2026-12-14 (Rilis `v8.1 Security Hardening` — Penutupan Lengkap `SEC-01`–`SEC-20`, Self-Hosted Tailwind+Lucide + Strict CSP, Atomic JSON Concurrency, SMTP SSRF/TLS Lockdown, Key Decoupling & GAS Fail-Closed)
+**Dokumen Terkait:** [README.md](./README.md) &bull; [DESIGN.md (Spesifikasi UI/UX & Frontend)](./DESIGN.md) &bull; [SECURITY.md (Audit Keamanan & SOP Red Team)](./SECURITY.md) &bull; [LOGS.md](./LOGS.md) &bull; [../AGENTS.md](../AGENTS.md)
 
 > Dokumen ini berfungsi sebagai acuan resmi pengembangan, dokumentasi *thought process*, serta bahan pertanggungjawaban teknis dan bisnis selama program magang. Setiap perubahan arsitektur, hak akses, atau struktur menu wajib dicatat di sini dan dilogkan di `LOGS.md`.
 
@@ -31,7 +31,7 @@ Pengembangan portal ini diselaraskan langsung dengan kebutuhan operasional PT Te
 ```mermaid
 flowchart LR
     subgraph Client["Browser Desktop & Mobile (2–5 User Aktif)"]
-        UI["index.php + login.php\nTailwind CDN + Vanilla JS"]
+        UI["index.php + login.php\nTailwind Lokal + Lucide UMD + Vanilla JS\nStrict CSP (No Inline Scripts)"]
     end
 
     subgraph Server["cPanel / LiteSpeed — PHP 8.3.37 (ea-php83)"]
@@ -496,3 +496,22 @@ Mengatasi kasus nyata seperti *"Kabelmetal Indonesia Dukung Pembangunan Infrastr
 ### Checklist Penerimaan Terpadu (`Backend Bagian 7` + `Frontend DESIGN.md`) untuk Rilis `v8.0` — **IMPLEMENTED & TERVERIFIKASI (13 Des 2026)**
 - [x] **Frontend & Ergonomi UI/UX ([DESIGN.md](./DESIGN.md)):** Pola 2-Mode `Cari Target Klien` (*Sticky Master-Detail* tanpa kolom kiri kosong + Zona Kontak di atas), aturan ketat *1 Primary CTA*, *Freshness Timestamp* & *Inline Button Progress*, chip `Prospek Saya` + *Stage Jump Bar* Kanban (`flex-wrap`), serta `0px` overflow/clipping pada `360×640`, `400×738`, `768×1024`, `1024×768`, dan `1440×900` (`test_v8_ui_e2e.mjs` & `test_v6_ui_e2e.mjs` lulus penuh).
 - [x] **Backend Multi-Source & Anti-Duplikat (Bagian 7):** Active Prospector (6 sektor × 8 wilayah × 3 intent via Tavily/Serper + cache 24h `prospector_cache.json` + meter kuota `search_quota.json` + fallback Google tanpa key), Parallel RSS 10 sumber (`tkt_mkt_fetch_rss_batch_parallel` `curl_multi` SSRF-safe), 2-Stage Entity Extractor (Stage 1B Brand Pattern + Negative Lexicon + Stage 2 Micro-Batch AI), `ignored_companies.json` anti-muncul-ulang, deduplikasi 4-lapis (`tkt_mkt_check_prospect_collision`), serta Auto-Refresh Harian **Opsi A** di `mailer_notifier.php` lulus penuh pada PHP `8.3.37` (`ea-php83`) dan `7.2+` (`test_v8_prospecting.php`: 48/48 PASS).
+
+---
+
+## 9. Arsitektur Keamanan & Pertahanan Red-Team (`v8.1` — 14 Des 2026)
+
+Seluruh inventaris celah, pemetaan standar (`OWASP ASVS v5.0 Level 2`, `OWASP Top 10:2025`, `NIST SP 800-63B`), serta SOP pentest terdokumentasi di **[SECURITY.md](./SECURITY.md)**. Keputusan arsitektural kunci (*ADR*) yang diambil pada `v8.1`:
+
+1. **ADR-SEC-01 — Self-Hosted Tailwind (`tailwind.min.css`) & Lucide (`vendor/lucide.min.js`) + Script Eksternal (`gtm-init.js`, `login.js`):**
+   - *Masalah:* Mengandalkan `cdn.tailwindcss.com` dan `unpkg.com/lucide@latest` memaksa `'unsafe-inline'`/`'unsafe-eval'` di `Content-Security-Policy` dan membuka risiko *supply-chain* `@latest`.
+   - *Keputusan:* Build `marketing/assets/tailwind.min.css` secara deterministik via Tailwind CLI (`v3.4.17`) dan host `lucide.min.js` (`v0.468.0`) secara lokal. Memungkinkan header `Content-Security-Policy` ketat (`script-src 'self' https://www.googletagmanager.com`, tanpa `'unsafe-inline'`/`'unsafe-eval'`) tanpa mengorbankan tema crimson `#d9141d` maupun ikon UI.
+2. **ADR-SEC-02 — Pemisahan Kunci Enkripsi Aplikasi (`data/.app_key`) & Recovery Key (`marketing_recovery_key`):**
+   - *Masalah:* Sebelumnya `cms_admin_key` dipakai ganda untuk CMS testimoni root, fallback reset password, dan derivasi kunci enkripsi `AES-256-GCM` portal marketing — pelanggaran prinsip pemisahan kunci, apalagi `cms_admin_key` belum di-throttle pada endpoint delete root.
+   - *Keputusan:* Pisahkan enkripsi `v2:` memakai seed 256-bit lokal `data/.app_key` (`0600`) dengan kompatibilitas baca mundur `v1:`, prioritaskan `marketing_recovery_key` untuk pemulihan akun, dan kunci `teknotama_api.php` agar `REMOTE_ADDR` & rate-limit `cms_admin_fail` (`429`) melindungi seluruh aksi CMS root.
+3. **ADR-SEC-03 — Transaksi JSON Atomik Ber-`flock` (`tkt_mkt_mutate_json()`) & Non-Lockout NAT Kantor:**
+   - *Masalah:* Pola *read-modify-write* terpisah di mutasi JSON dan jendela sinkronisasi `teknotama_api.php` berisiko *lost update* / *file wipe* saat dipindai paralel, sedangkan rate-limit login sebelumnya menghitung juga login yang berhasil (berisiko mengunci 1 IP Wi-Fi kantor).
+   - *Keputusan:* Seluruh mutasi data memakai `LOCK_EX` pada `data/.locks/*.lock` + penulisan atomik `tempnam`/`rename`, dan limiter login memisahkan pengecekan (`allowed`) vs pencatatan (`record` saat gagal saja) ditambah dummy `password_verify` *constant-time*.
+4. **ADR-SEC-04 — Pencabutan Sesi Instan (`session_nonce`) & Lockdown Jaringan Outbound (`SMTP TLS` + `inet_pton` SSRF + GAS *Fail-Closed*):**
+   - *Masalah:* Sesi aktif lama bertahan pasca reset password, `auto_tick` me-refresh idle window, SMTP kustom dapat diarahkan ke port internal atau plaintext, serta webhook `Code.gs` *fail-open* bila `SHARED_SECRET` kosong.
+   - *Keputusan:* Pasang `session_nonce` per user + cek `password_updated_at > _auth_issued_at`, kecualikan `auto_tick` dari refresh `_last_activity`, tambah batas sesi absolut 16 jam (`57600`s), kunci SSRF biner `inet_pton` IPv4/IPv6/NAT64 (`CURL_IPRESOLVE_V4`), wajibkan SMTP TLS/SSL port `465`/`587` dengan wajib input ulang password bila host/port/user berubah, kunci `gas/Code.gs` fail-closed (`timingSafeEqual_`), dan bungkus input eksternal dengan sanitasi formula sel serta `<untrusted_data>` untuk LLM.

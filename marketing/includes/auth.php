@@ -23,7 +23,12 @@ function tkt_mkt_send_session_cookie_header($isHttps)
 
 function tkt_mkt_session_lifetime()
 {
-    return 28800; // 8 jam sliding session lifetime
+    return 28800; // 8 jam idle sliding session lifetime
+}
+
+function tkt_mkt_session_absolute_lifetime()
+{
+    return 57600; // 16 jam batas maksimum sesi absolut
 }
 
 function tkt_mkt_start_session()
@@ -33,25 +38,22 @@ function tkt_mkt_start_session()
     }
 
     $ttl = tkt_mkt_session_lifetime();
+    $absTtl = tkt_mkt_session_absolute_lifetime();
     $isHttps = tkt_mkt_is_https();
     session_name('TKT_MKT_SESS');
     @ini_set('session.use_strict_mode', '1');
     @ini_set('session.use_only_cookies', '1');
     @ini_set('session.gc_maxlifetime', (string) $ttl);
+    @ini_set('session.gc_probability', '1');
+    @ini_set('session.gc_divisor', '50');
 
     $sessDir = dirname(__DIR__) . '/data/sessions';
-    if (!is_dir($sessDir)) {
+    if (function_exists('tkt_mkt_ensure_deny_htaccess')) {
+        tkt_mkt_ensure_deny_htaccess($sessDir, 0700);
+    } elseif (!is_dir($sessDir)) {
         @mkdir($sessDir, 0700, true);
     }
     if (is_dir($sessDir) && is_writable($sessDir)) {
-        $htFile = $sessDir . '/.htaccess';
-        if (!is_file($htFile)) {
-            @file_put_contents(
-                $htFile,
-                "<IfModule mod_authz_core.c>\n  Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n  Order allow,deny\n  Deny from all\n</IfModule>\n",
-                LOCK_EX
-            );
-        }
         @session_save_path($sessDir);
     }
 
@@ -72,15 +74,17 @@ function tkt_mkt_start_session()
     }
 
     $now = time();
+    $isAutoTick = (isset($_GET['action']) && $_GET['action'] === 'auto_tick');
     if (!empty($_SESSION['tkt_mkt_user'])) {
         $lastActivity = isset($_SESSION['_last_activity']) ? (int) $_SESSION['_last_activity'] : $now;
-        if (($now - $lastActivity) > $ttl) {
+        $issuedAt = isset($_SESSION['_auth_issued_at']) ? (int) $_SESSION['_auth_issued_at'] : $now;
+        if (($now - $lastActivity) > $ttl || ($now - $issuedAt) > $absTtl) {
             $_SESSION = array();
             @session_regenerate_id(true);
             if (PHP_VERSION_ID < 70300) {
                 tkt_mkt_send_session_cookie_header($isHttps);
             }
-        } elseif (($now - $lastActivity) >= 30 || !isset($_SESSION['_last_activity'])) {
+        } elseif (!$isAutoTick && (($now - $lastActivity) >= 30 || !isset($_SESSION['_last_activity']))) {
             $_SESSION['_last_activity'] = $now;
         }
     }
@@ -153,15 +157,41 @@ function tkt_mkt_role_label($role)
     return isset($labels[$r]) ? $labels[$r] : 'Marketing';
 }
 
+function tkt_mkt_validate_password_strength($password, $username = '')
+{
+    $pw = (string) $password;
+    $len = strlen($pw);
+    if ($len < 8 || $len > 128) {
+        return array('ok' => false, 'error' => 'Password harus terdiri dari 8 hingga 128 karakter.');
+    }
+    $pwLow = strtolower(trim($pw));
+    $weakList = array(
+        '12345678', '123456789', '1234567890', 'password', 'password123',
+        'qwerty123', 'admin123', 'teknotama', 'teknotama123', 'marketing123',
+    );
+    if (in_array($pwLow, $weakList, true)) {
+        return array('ok' => false, 'error' => 'Password terlalu umum dan mudah ditebak. Gunakan kombinasi yang lebih kuat.');
+    }
+    $cleanUser = strtolower(trim((string) $username));
+    if ($cleanUser !== '' && $pwLow === $cleanUser) {
+        return array('ok' => false, 'error' => 'Password tidak boleh sama dengan username Anda.');
+    }
+    return array('ok' => true);
+}
+
 function tkt_mkt_verify_server_key($config, $providedKey)
 {
     $provided = trim((string) $providedKey);
     if ($provided === '') {
         return false;
     }
-    $validCms = !empty($config['cms_admin_key']) && hash_equals((string) $config['cms_admin_key'], $provided);
-    $validSetup = !empty($config['setup_secret_key']) && hash_equals((string) $config['setup_secret_key'], $provided);
-    return $validCms || $validSetup;
+    $hasDedicatedKey = !empty($config['marketing_recovery_key']) || !empty($config['setup_secret_key']);
+    if ($hasDedicatedKey) {
+        $validMkt = !empty($config['marketing_recovery_key']) && hash_equals((string) $config['marketing_recovery_key'], $provided);
+        $validSetup = !empty($config['setup_secret_key']) && hash_equals((string) $config['setup_secret_key'], $provided);
+        return $validMkt || $validSetup;
+    }
+    return !empty($config['cms_admin_key']) && hash_equals((string) $config['cms_admin_key'], $provided);
 }
 
 /**
@@ -219,7 +249,7 @@ function tkt_mkt_extract_safe_user_profile($record, $loginAt = '')
         $port = 587;
     }
     $enc = isset($record['smtp_encryption']) ? strtolower(trim((string) $record['smtp_encryption'])) : 'tls';
-    if (!in_array($enc, array('tls', 'ssl', 'none'), true)) {
+    if (!in_array($enc, array('tls', 'ssl'), true)) {
         $enc = 'tls';
     }
     $mode = isset($record['smtp_mode']) && $record['smtp_mode'] === 'custom' ? 'custom' : 'system';
@@ -261,7 +291,7 @@ function tkt_mkt_setup_status($config)
     if (tkt_mkt_has_any_user($config)) {
         return 'ready';
     }
-    $hasKey = !empty($config['cms_admin_key']) || !empty($config['setup_secret_key']);
+    $hasKey = !empty($config['marketing_recovery_key']) || !empty($config['cms_admin_key']) || !empty($config['setup_secret_key']);
     if ($hasKey) {
         return 'needs_setup_with_key';
     }
@@ -273,17 +303,23 @@ function tkt_mkt_setup_status($config)
 
 function tkt_mkt_create_first_admin($config, $username, $fullName, $password, $setupKey)
 {
+    if (!tkt_mkt_rate_limit_allowed('setup_admin_fail', 6, 900)) {
+        return array('ok' => false, 'error' => 'Terlalu banyak percobaan aktivasi gagal. Silakan tunggu 15 menit.');
+    }
+
     $status = tkt_mkt_setup_status($config);
     if ($status === 'ready') {
         return array('ok' => false, 'error' => 'Portal sudah diinisialisasi. Silakan login.');
     }
     if ($status === 'blocked_missing_secret') {
-        return array('ok' => false, 'error' => 'Setup diblokir: teknotama_secrets.php (cms_admin_key) atau config/portal_config.php belum tersedia di server.');
+        return array('ok' => false, 'error' => 'Setup diblokir: teknotama_secrets.php atau config/portal_config.php belum tersedia di server.');
     }
 
     if ($status === 'needs_setup_with_key') {
         if (!tkt_mkt_verify_server_key($config, $setupKey)) {
-            return array('ok' => false, 'error' => 'Kode Verifikasi Server (cms_admin_key / setup_secret_key) tidak valid.');
+            tkt_mkt_record_rate_limit_hit('setup_admin_fail', 900);
+            tkt_mkt_log('auth', 'SECURITY', 'Percobaan aktivasi admin gagal dengan kode verifikasi salah', 'security', $config);
+            return array('ok' => false, 'error' => 'Kode Verifikasi Server (marketing_recovery_key / cms_admin_key / setup_secret_key) tidak valid.');
         }
     }
 
@@ -292,8 +328,9 @@ function tkt_mkt_create_first_admin($config, $username, $fullName, $password, $s
     if (strlen($cleanUser) < 3 || strlen($cleanUser) > 32) {
         return array('ok' => false, 'error' => 'Username minimal 3 karakter (huruf, angka, titik, atau strip).');
     }
-    if (strlen((string) $password) < 8) {
-        return array('ok' => false, 'error' => 'Password minimal 8 karakter.');
+    $pwCheck = tkt_mkt_validate_password_strength($password, $cleanUser);
+    if (empty($pwCheck['ok'])) {
+        return $pwCheck;
     }
 
     $record = array(
@@ -302,6 +339,7 @@ function tkt_mkt_create_first_admin($config, $username, $fullName, $password, $s
         'full_name'     => $cleanName !== '' ? $cleanName : 'Admin Marketing',
         'role'          => 'admin',
         'password_hash' => password_hash((string) $password, PASSWORD_BCRYPT),
+        'session_nonce' => bin2hex(random_bytes(16)),
         'active'        => true,
         'created_at'    => date('Y-m-d H:i:s'),
         'last_login_at' => '',
@@ -317,12 +355,15 @@ function tkt_mkt_create_first_admin($config, $username, $fullName, $password, $s
 
 function tkt_mkt_attempt_login($config, $username, $password)
 {
-    if (!tkt_mkt_check_rate_limit('login_fail', 8, 600)) {
-        return array('ok' => false, 'error' => 'Terlalu banyak percobaan login. Silakan tunggu 10 menit.');
-    }
-
     $cleanUser = strtolower(trim((string) $username));
     $rawPass = (string) $password;
+    $acctBucket = 'login_acct_' . hash('sha256', $cleanUser !== '' ? $cleanUser : '_empty');
+
+    if (!tkt_mkt_rate_limit_allowed('login_fail', 8, 600) || !tkt_mkt_rate_limit_allowed($acctBucket, 8, 600, 'global')) {
+        tkt_mkt_log('auth', 'SECURITY', 'Rate limit login tercapai untuk target: ' . ($cleanUser !== '' ? $cleanUser : '-') . ' dari IP ' . tkt_mkt_get_client_ip(), 'security', $config);
+        return array('ok' => false, 'error' => 'Terlalu banyak percobaan login gagal. Silakan tunggu 10 menit.');
+    }
+
     if ($cleanUser === '' || $rawPass === '') {
         return array('ok' => false, 'error' => 'Username dan password wajib diisi.');
     }
@@ -350,10 +391,19 @@ function tkt_mkt_attempt_login($config, $username, $password)
         }
     }
 
-    if ($matchedUser === null || empty($matchedUser['active']) || !password_verify($rawPass, (string) $matchedUser['password_hash'])) {
-        tkt_mkt_log('auth', 'WARN', 'Percobaan login gagal untuk username: ' . $cleanUser . ' dari IP ' . tkt_mkt_get_client_ip(), 'security', $config);
+    // Constant-time timing protection: selalu jalankan password_verify termasuk saat akun tidak ada / nonaktif
+    $dummyHash = '$2y$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234';
+    $hashToCheck = ($matchedUser !== null && !empty($matchedUser['password_hash'])) ? (string) $matchedUser['password_hash'] : $dummyHash;
+    $passOk = password_verify($rawPass, $hashToCheck);
+
+    if ($matchedUser === null || empty($matchedUser['active']) || !$passOk) {
+        tkt_mkt_record_rate_limit_hit('login_fail', 600);
+        tkt_mkt_record_rate_limit_hit($acctBucket, 600, 'global');
+        tkt_mkt_log('auth', 'SECURITY', 'Percobaan login gagal untuk username: ' . $cleanUser . ' dari IP ' . tkt_mkt_get_client_ip(), 'security', $config);
         return array('ok' => false, 'error' => 'Username atau password salah.');
     }
+
+    tkt_mkt_clear_rate_limit($acctBucket, 'global');
 
     tkt_mkt_start_session();
     session_regenerate_id(true);
@@ -361,14 +411,41 @@ function tkt_mkt_attempt_login($config, $username, $password)
         tkt_mkt_send_session_cookie_header(tkt_mkt_is_https());
     }
 
-    $_SESSION['tkt_mkt_user'] = tkt_mkt_extract_safe_user_profile($matchedUser, date('Y-m-d H:i:s'));
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-    $_SESSION['_last_activity'] = time();
-
-    if ($matchedIdx >= 0) {
-        $users[$matchedIdx]['last_login_at'] = date('Y-m-d H:i:s');
-        tkt_mkt_write_json('users', $users);
+    $sessionNonce = !empty($matchedUser['session_nonce']) ? (string) $matchedUser['session_nonce'] : '';
+    if ($matchedIdx >= 0 && isset($matchedUser['user_id'])) {
+        $targetUid = (string) $matchedUser['user_id'];
+        $generatedNonce = $sessionNonce !== '' ? $sessionNonce : bin2hex(random_bytes(16));
+        $mutated = tkt_mkt_mutate_json('users', array(), function ($curUsers) use ($targetUid, $generatedNonce) {
+            if (!is_array($curUsers)) {
+                return array('data' => $curUsers, 'write' => false, 'result' => null);
+            }
+            $changed = false;
+            $updatedRec = null;
+            foreach ($curUsers as $idx => $cu) {
+                if (isset($cu['user_id']) && (string) $cu['user_id'] === $targetUid) {
+                    $curUsers[$idx]['last_login_at'] = date('Y-m-d H:i:s');
+                    if (empty($curUsers[$idx]['session_nonce'])) {
+                        $curUsers[$idx]['session_nonce'] = $generatedNonce;
+                    }
+                    $updatedRec = $curUsers[$idx];
+                    $changed = true;
+                    break;
+                }
+            }
+            return array('data' => $curUsers, 'write' => $changed, 'result' => $updatedRec);
+        });
+        if (is_array($mutated)) {
+            $matchedUser = $mutated;
+            $sessionNonce = isset($mutated['session_nonce']) ? (string) $mutated['session_nonce'] : $generatedNonce;
+        }
     }
+
+    $nowTs = time();
+    $_SESSION['tkt_mkt_user'] = tkt_mkt_extract_safe_user_profile($matchedUser, date('Y-m-d H:i:s', $nowTs));
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    $_SESSION['_last_activity'] = $nowTs;
+    $_SESSION['_auth_issued_at'] = $nowTs;
+    $_SESSION['_auth_nonce'] = $sessionNonce;
 
     tkt_mkt_log('auth', 'INFO', 'Login berhasil ke Tekno AI Marketing', $matchedUser['username'], $config);
     return array('ok' => true, 'user' => $_SESSION['tkt_mkt_user']);
@@ -391,8 +468,25 @@ function tkt_mkt_current_user()
                     }
                 }
                 if ($found === null || empty($found['active'])) {
-                    $_SESSION['tkt_mkt_user'] = null;
+                    $_SESSION = array();
+                    @session_regenerate_id(true);
                     return null;
+                }
+                // Invalidasi seketika bila password diubah/direset (session_nonce berubah atau password_updated_at > _auth_issued_at)
+                $dbNonce = isset($found['session_nonce']) ? (string) $found['session_nonce'] : '';
+                $sessNonce = isset($_SESSION['_auth_nonce']) ? (string) $_SESSION['_auth_nonce'] : '';
+                if ($dbNonce !== '' && ($sessNonce === '' || !hash_equals($dbNonce, $sessNonce))) {
+                    $_SESSION = array();
+                    @session_regenerate_id(true);
+                    return null;
+                }
+                if (!empty($found['password_updated_at']) && isset($_SESSION['_auth_issued_at'])) {
+                    $pwdTs = strtotime((string) $found['password_updated_at']);
+                    if ($pwdTs !== false && $pwdTs > (int) $_SESSION['_auth_issued_at']) {
+                        $_SESSION = array();
+                        @session_regenerate_id(true);
+                        return null;
+                    }
                 }
                 $loginAt = isset($sessUser['login_at']) ? (string) $sessUser['login_at'] : date('Y-m-d H:i:s');
                 $sessUser = tkt_mkt_extract_safe_user_profile($found, $loginAt);
@@ -424,28 +518,29 @@ function tkt_mkt_require_auth($isApi)
 function tkt_mkt_clear_user_reset_tokens($username)
 {
     $cleanUser = strtolower(trim((string) $username));
-    $resets = tkt_mkt_read_json('password_resets', array());
-    if (!is_array($resets)) {
-        return;
-    }
-    $now = time();
-    $filtered = array();
-    foreach ($resets as $r) {
-        if (!is_array($r) || empty($r['expires_at']) || (int) $r['expires_at'] < $now) {
-            continue;
+    tkt_mkt_mutate_json('password_resets', array(), function ($resets) use ($cleanUser) {
+        if (!is_array($resets)) {
+            return array('data' => array(), 'write' => false, 'result' => true);
         }
-        if (isset($r['username']) && strtolower((string) $r['username']) === $cleanUser) {
-            continue;
+        $now = time();
+        $filtered = array();
+        foreach ($resets as $r) {
+            if (!is_array($r) || empty($r['expires_at']) || (int) $r['expires_at'] < $now) {
+                continue;
+            }
+            if (isset($r['username']) && strtolower((string) $r['username']) === $cleanUser) {
+                continue;
+            }
+            $filtered[] = $r;
         }
-        $filtered[] = $r;
-    }
-    tkt_mkt_write_json('password_resets', $filtered);
+        return array('data' => $filtered, 'write' => true, 'result' => true);
+    });
 }
 
 function tkt_mkt_reset_password_with_server_key($config, $username, $serverKey, $newPassword, $confirmPassword)
 {
-    if (!tkt_mkt_check_rate_limit('pw_reset_key', 6, 900)) {
-        return array('ok' => false, 'error' => 'Terlalu banyak percobaan reset password. Silakan tunggu 15 menit.');
+    if (!tkt_mkt_rate_limit_allowed('pw_reset_key_fail', 6, 900)) {
+        return array('ok' => false, 'error' => 'Terlalu banyak percobaan reset password gagal. Silakan tunggu 15 menit.');
     }
 
     $cleanUser = strtolower(trim((string) $username));
@@ -456,42 +551,54 @@ function tkt_mkt_reset_password_with_server_key($config, $username, $serverKey, 
     if ($cleanUser === '' || $providedKey === '' || $newPass === '') {
         return array('ok' => false, 'error' => 'Username / Email Akun, Kode Verifikasi Server, dan Password Baru wajib diisi.');
     }
-    if (strlen($newPass) < 8 || strlen($newPass) > 128) {
-        return array('ok' => false, 'error' => 'Password baru harus minimal 8 karakter.');
-    }
     if (!hash_equals($newPass, $confirmPass)) {
         return array('ok' => false, 'error' => 'Konfirmasi password baru tidak cocok.');
     }
 
     if (!tkt_mkt_verify_server_key($config, $providedKey)) {
-        tkt_mkt_log('auth', 'WARN', 'Percobaan reset password gagal: Kode Verifikasi Server tidak valid untuk ' . $cleanUser . ' dari IP ' . tkt_mkt_get_client_ip(), 'security', $config);
-        return array('ok' => false, 'error' => 'Kode Verifikasi Server (cms_admin_key / setup_secret_key) tidak valid atau belum dikonfigurasi.');
+        tkt_mkt_record_rate_limit_hit('pw_reset_key_fail', 900);
+        tkt_mkt_log('auth', 'SECURITY', 'Percobaan reset password gagal: Kode Verifikasi Server tidak valid untuk ' . $cleanUser . ' dari IP ' . tkt_mkt_get_client_ip(), 'security', $config);
+        return array('ok' => false, 'error' => 'Kode Verifikasi Server tidak valid atau belum dikonfigurasi.');
     }
 
-    $users = tkt_mkt_load_users();
-    $matchedIdx = tkt_mkt_find_user_index($users, $cleanUser);
-    if ($matchedIdx === -2) {
-        return array('ok' => false, 'error' => 'Email tersebut terhubung ke beberapa akun. Masukkan username spesifik Anda.');
-    }
+    $newNonce = bin2hex(random_bytes(16));
+    $mutRes = tkt_mkt_mutate_json('users', array(), function ($users) use ($cleanUser, $newPass, $newNonce) {
+        if (!is_array($users)) {
+            $users = array();
+        }
+        $matchedIdx = tkt_mkt_find_user_index($users, $cleanUser);
+        if ($matchedIdx === -2) {
+            return array('data' => $users, 'write' => false, 'result' => array('ok' => false, 'error' => 'Email tersebut terhubung ke beberapa akun. Masukkan username spesifik Anda.'));
+        }
+        if ($matchedIdx < 0 || empty($users[$matchedIdx]['active'])) {
+            return array('data' => $users, 'write' => false, 'result' => array('ok' => false, 'error' => 'Akun dengan username/email tersebut tidak ditemukan atau sedang nonaktif.'));
+        }
+        $canonicalUser = strtolower((string) $users[$matchedIdx]['username']);
+        $pwCheck = tkt_mkt_validate_password_strength($newPass, $canonicalUser);
+        if (empty($pwCheck['ok'])) {
+            return array('data' => $users, 'write' => false, 'result' => $pwCheck);
+        }
+        $users[$matchedIdx]['password_hash'] = password_hash($newPass, PASSWORD_BCRYPT);
+        $users[$matchedIdx]['password_updated_at'] = date('Y-m-d H:i:s');
+        $users[$matchedIdx]['session_nonce'] = $newNonce;
+        return array('data' => $users, 'write' => true, 'result' => array('ok' => true, 'canonical' => $canonicalUser, 'username' => $users[$matchedIdx]['username']));
+    });
 
-    if ($matchedIdx < 0 || empty($users[$matchedIdx]['active'])) {
-        return array('ok' => false, 'error' => 'Akun dengan username/email tersebut tidak ditemukan atau sedang nonaktif.');
-    }
-
-    $canonicalUser = strtolower((string) $users[$matchedIdx]['username']);
-    $users[$matchedIdx]['password_hash'] = password_hash($newPass, PASSWORD_BCRYPT);
-    $users[$matchedIdx]['password_updated_at'] = date('Y-m-d H:i:s');
-    if (!tkt_mkt_write_json('users', $users)) {
+    if (!is_array($mutRes)) {
         return array('ok' => false, 'error' => 'Gagal menyimpan password baru ke penyimpanan server.');
     }
+    if (empty($mutRes['ok'])) {
+        return $mutRes;
+    }
 
+    $canonicalUser = $mutRes['canonical'];
     tkt_mkt_clear_user_reset_tokens($canonicalUser);
     tkt_mkt_log('auth', 'INFO', 'Password direset menggunakan Kode Verifikasi Server untuk @' . $canonicalUser, $canonicalUser, $config);
     if (function_exists('tkt_mkt_send_telegram')) {
-        tkt_mkt_send_telegram($config, "[Keamanan Akun] Password akun @" . $canonicalUser . " baru saja direset menggunakan Kode Verifikasi Server pada " . date('d M Y H:i') . " WIB.");
+        tkt_mkt_send_telegram($config, "[Keamanan Akun] Password akun @" . $canonicalUser . " baru saja direset menggunakan Kode Verifikasi Server dari IP " . tkt_mkt_get_client_ip() . " pada " . date('d M Y H:i') . " WIB. Semua sesi lama dicabut.");
     }
 
-    return array('ok' => true, 'username' => $users[$matchedIdx]['username']);
+    return array('ok' => true, 'username' => $mutRes['username']);
 }
 
 function tkt_mkt_request_password_reset_otp($config, $business, $username)
@@ -512,48 +619,50 @@ function tkt_mkt_request_password_reset_otp($config, $business, $username)
     }
     $matchedUser = ($matchedIdx >= 0) ? $users[$matchedIdx] : null;
 
-    $genericOkMsg = 'Jika akun aktif terdaftar dan saluran notifikasi (Email / Telegram) tersedia di server, kode reset 8 karakter (berlaku 15 menit) telah dikirim.';
+    // Respons seragam (Anti-Enumeration + Isolasi OTP pribadi: tidak pernah fallback ke email/Telegram grup)
+    $genericOkMsg = 'Jika akun aktif tersebut memiliki email pemulihan pribadi yang terdaftar, kode reset 8 karakter (berlaku 15 menit) telah dikirim ke inbox pribadi Anda.';
 
     if ($matchedUser === null || empty($matchedUser['active'])) {
-        tkt_mkt_log('auth', 'WARN', 'Permintaan OTP reset password untuk akun tidak ditemukan/nonaktif: ' . $cleanInput, 'security', $config);
+        tkt_mkt_log('auth', 'SECURITY', 'Permintaan OTP reset password untuk akun tidak ditemukan/nonaktif: ' . $cleanInput, 'security', $config);
         return array('ok' => true, 'delivered' => false, 'message' => $genericOkMsg);
     }
 
     $cleanUser = strtolower((string) $matchedUser['username']);
+    $userEmail = isset($matchedUser['email']) ? trim((string) $matchedUser['email']) : '';
+    if ($userEmail === '' || !filter_var($userEmail, FILTER_VALIDATE_EMAIL)) {
+        tkt_mkt_log('auth', 'WARN', 'Permintaan OTP reset ditolak (tanpa mengirim kode): akun @' . $cleanUser . ' belum memiliki email pemulihan pribadi.', 'security', $config);
+        return array('ok' => true, 'delivered' => false, 'message' => $genericOkMsg);
+    }
 
     $rawOtp = strtoupper(bin2hex(random_bytes(4)));
     $now = time();
     $expiresAt = $now + 900;
+    $otpHash = hash('sha256', $rawOtp);
 
-    $resets = tkt_mkt_read_json('password_resets', array());
-    if (!is_array($resets)) {
-        $resets = array();
-    }
-    $cleanResets = array();
-    foreach ($resets as $r) {
-        if (!is_array($r) || empty($r['expires_at']) || (int) $r['expires_at'] < $now) {
-            continue;
+    tkt_mkt_mutate_json('password_resets', array(), function ($resets) use ($cleanUser, $otpHash, $expiresAt, $now) {
+        if (!is_array($resets)) {
+            $resets = array();
         }
-        if (isset($r['username']) && strtolower((string) $r['username']) === $cleanUser) {
-            continue;
+        $cleanResets = array();
+        foreach ($resets as $r) {
+            if (!is_array($r) || empty($r['expires_at']) || (int) $r['expires_at'] < $now) {
+                continue;
+            }
+            if (isset($r['username']) && strtolower((string) $r['username']) === $cleanUser) {
+                continue;
+            }
+            $cleanResets[] = $r;
         }
-        $cleanResets[] = $r;
-    }
-    $cleanResets[] = array(
-        'username'   => $cleanUser,
-        'code_hash'  => hash('sha256', $rawOtp),
-        'expires_at' => $expiresAt,
-        'attempts'   => 0,
-        'created_at' => date('Y-m-d H:i:s'),
-    );
-    tkt_mkt_write_json('password_resets', $cleanResets);
+        $cleanResets[] = array(
+            'username'   => $cleanUser,
+            'code_hash'  => $otpHash,
+            'expires_at' => $expiresAt,
+            'attempts'   => 0,
+            'created_at' => date('Y-m-d H:i:s'),
+        );
+        return array('data' => $cleanResets, 'write' => true, 'result' => true);
+    });
 
-    $userEmail = isset($matchedUser['email']) ? trim((string) $matchedUser['email']) : '';
-    $targetEmail = ($userEmail !== '' && filter_var($userEmail, FILTER_VALIDATE_EMAIL))
-        ? $userEmail
-        : (isset($config['alert_email_to']) ? trim((string) $config['alert_email_to']) : '');
-
-    $sentChannels = array();
     $bodyText = "Halo {$matchedUser['full_name']} (@{$cleanUser}),\n\n"
         . "Ada permintaan reset password untuk akun portal Tekno AI Marketing.\n"
         . "Kode Reset Sekali Pakai Anda: {$rawOtp}\n"
@@ -561,38 +670,32 @@ function tkt_mkt_request_password_reset_otp($config, $business, $username)
         . "Masukkan kode di atas pada halaman Lupa Password -> tab Kode OTP.\n"
         . "Jika Anda tidak merasa meminta reset ini, abaikan pesan ini.";
 
-    if ($targetEmail !== '' && function_exists('tkt_mkt_send_email')) {
-        $mailRes = tkt_mkt_send_email($config, $business, $targetEmail, $matchedUser['full_name'], 'Kode Reset Password Tekno AI Marketing (@' . $cleanUser . ')', $bodyText);
-        if (!empty($mailRes['ok'])) {
-            $sentChannels[] = 'Email';
-        }
+    $emailSent = false;
+    if (function_exists('tkt_mkt_send_email')) {
+        $mailRes = tkt_mkt_send_email($config, $business, $userEmail, $matchedUser['full_name'], 'Kode Reset Password Tekno AI Marketing (@' . $cleanUser . ')', $bodyText);
+        $emailSent = !empty($mailRes['ok']);
     }
 
-    if (function_exists('tkt_mkt_send_telegram')) {
-        $tgMsg = "[Reset Password Tekno AI Marketing]\nAkun: {$matchedUser['full_name']} (@{$cleanUser})\nKode OTP Reset: {$rawOtp}\nBerlaku 15 menit (hingga " . date('H:i', $expiresAt) . " WIB).";
-        $tgRes = tkt_mkt_send_telegram($config, $tgMsg);
-        if (!empty($tgRes['ok'])) {
-            $sentChannels[] = 'Telegram';
-        }
+    // SEC-01: Telegram HANYA menerima notifikasi keamanan TANPA kode OTP!
+    if (function_exists('tkt_mkt_send_telegram') && tkt_mkt_check_rate_limit('tg_otp_notice_' . $cleanUser, 2, 600)) {
+        $tgNotice = "[Keamanan Akun] Permintaan OTP reset password diterima untuk @{$cleanUser} dari IP " . tkt_mkt_get_client_ip() . ". Kode OTP HANYA dikirim ke email pribadi pemilik akun.";
+        tkt_mkt_send_telegram($config, $tgNotice);
     }
 
-    if (empty($sentChannels)) {
+    if (!$emailSent) {
         tkt_mkt_clear_user_reset_tokens($cleanUser);
-        tkt_mkt_log('auth', 'WARN', 'Permintaan OTP reset password gagal kirim (mail & Telegram belum siap) untuk @' . $cleanUser, 'auth', $config);
-        return array(
-            'ok'    => false,
-            'error' => 'Pengiriman Email / Telegram belum aktif di server ini. Gunakan opsi "Pakai Kode Verifikasi Server (cms_admin_key)" atau minta Admin / CEO mereset dari menu Manajemen Anggota.',
-        );
+        tkt_mkt_log('auth', 'WARN', 'Permintaan OTP reset password gagal kirim via email untuk @' . $cleanUser, 'auth', $config);
+        return array('ok' => true, 'delivered' => false, 'message' => $genericOkMsg);
     }
 
-    tkt_mkt_log('auth', 'INFO', 'Kode OTP reset password dikirim via ' . implode(' & ', $sentChannels) . ' untuk @' . $cleanUser, $cleanUser, $config);
-    return array('ok' => true, 'delivered' => true, 'channels' => $sentChannels, 'message' => $genericOkMsg);
+    tkt_mkt_log('auth', 'INFO', 'Kode OTP reset password dikirim eksklusif ke email pribadi @' . $cleanUser, $cleanUser, $config);
+    return array('ok' => true, 'delivered' => true, 'channels' => array('Email'), 'message' => $genericOkMsg);
 }
 
 function tkt_mkt_confirm_password_reset_otp($config, $username, $otpCode, $newPassword, $confirmPassword)
 {
-    if (!tkt_mkt_check_rate_limit('pw_reset_confirm', 8, 900)) {
-        return array('ok' => false, 'error' => 'Terlalu banyak percobaan kode reset. Silakan tunggu 15 menit.');
+    if (!tkt_mkt_rate_limit_allowed('pw_reset_confirm_fail', 8, 900)) {
+        return array('ok' => false, 'error' => 'Terlalu banyak percobaan kode reset gagal. Silakan tunggu 15 menit.');
     }
 
     $cleanInput = strtolower(trim((string) $username));
@@ -602,9 +705,6 @@ function tkt_mkt_confirm_password_reset_otp($config, $username, $otpCode, $newPa
 
     if ($cleanInput === '' || $cleanOtp === '' || $newPass === '') {
         return array('ok' => false, 'error' => 'Username / Email Akun, Kode OTP, dan Password Baru wajib diisi.');
-    }
-    if (strlen($newPass) < 8 || strlen($newPass) > 128) {
-        return array('ok' => false, 'error' => 'Password baru harus minimal 8 karakter.');
     }
     if (!hash_equals($newPass, $confirmPass)) {
         return array('ok' => false, 'error' => 'Konfirmasi password baru tidak cocok.');
@@ -617,51 +717,75 @@ function tkt_mkt_confirm_password_reset_otp($config, $username, $otpCode, $newPa
     }
     $cleanUser = ($matchedIdx >= 0) ? strtolower((string) $users[$matchedIdx]['username']) : $cleanInput;
 
-    $resets = tkt_mkt_read_json('password_resets', array());
-    if (!is_array($resets)) {
-        $resets = array();
-    }
-    $now = time();
-    $foundIdx = -1;
-    foreach ($resets as $idx => $r) {
-        if (isset($r['username']) && strtolower((string) $r['username']) === $cleanUser) {
-            $foundIdx = $idx;
-            break;
-        }
-    }
-
-    if ($foundIdx < 0 || empty($resets[$foundIdx]['expires_at']) || (int) $resets[$foundIdx]['expires_at'] < $now) {
-        if ($foundIdx >= 0) {
-            tkt_mkt_clear_user_reset_tokens($cleanUser);
-        }
-        return array('ok' => false, 'error' => 'Kode OTP tidak ditemukan atau sudah kedaluwarsa. Minta kode reset baru.');
-    }
-
-    $attempts = isset($resets[$foundIdx]['attempts']) ? (int) $resets[$foundIdx]['attempts'] : 0;
-    if ($attempts >= 5) {
-        tkt_mkt_clear_user_reset_tokens($cleanUser);
-        return array('ok' => false, 'error' => 'Batas kesalahan kode OTP (5x) tercapai. Minta kode reset baru.');
+    $pwCheck = tkt_mkt_validate_password_strength($newPass, $cleanUser);
+    if (empty($pwCheck['ok'])) {
+        return $pwCheck;
     }
 
     $inputHash = hash('sha256', $cleanOtp);
-    if (!hash_equals((string) $resets[$foundIdx]['code_hash'], $inputHash)) {
-        $resets[$foundIdx]['attempts'] = $attempts + 1;
-        tkt_mkt_write_json('password_resets', $resets);
-        return array('ok' => false, 'error' => 'Kode OTP tidak cocok.');
+    $otpVerify = tkt_mkt_mutate_json('password_resets', array(), function ($resets) use ($cleanUser, $inputHash) {
+        if (!is_array($resets)) {
+            $resets = array();
+        }
+        $now = time();
+        $foundIdx = -1;
+        foreach ($resets as $idx => $r) {
+            if (isset($r['username']) && strtolower((string) $r['username']) === $cleanUser) {
+                $foundIdx = $idx;
+                break;
+            }
+        }
+        if ($foundIdx < 0 || empty($resets[$foundIdx]['expires_at']) || (int) $resets[$foundIdx]['expires_at'] < $now) {
+            if ($foundIdx >= 0) {
+                array_splice($resets, $foundIdx, 1);
+                return array('data' => array_values($resets), 'write' => true, 'result' => array('ok' => false, 'error' => 'Kode OTP tidak ditemukan atau sudah kedaluwarsa. Minta kode reset baru.'));
+            }
+            return array('data' => $resets, 'write' => false, 'result' => array('ok' => false, 'error' => 'Kode OTP tidak ditemukan atau sudah kedaluwarsa. Minta kode reset baru.'));
+        }
+        $attempts = isset($resets[$foundIdx]['attempts']) ? (int) $resets[$foundIdx]['attempts'] : 0;
+        if ($attempts >= 5) {
+            array_splice($resets, $foundIdx, 1);
+            return array('data' => array_values($resets), 'write' => true, 'result' => array('ok' => false, 'error' => 'Batas kesalahan kode OTP (5x) tercapai. Minta kode reset baru.'));
+        }
+        if (!hash_equals((string) $resets[$foundIdx]['code_hash'], $inputHash)) {
+            $resets[$foundIdx]['attempts'] = $attempts + 1;
+            return array('data' => $resets, 'write' => true, 'result' => array('ok' => false, 'bad_otp' => true, 'error' => 'Kode OTP tidak cocok.'));
+        }
+        return array('data' => $resets, 'write' => false, 'result' => array('ok' => true));
+    });
+
+    if (!is_array($otpVerify) || empty($otpVerify['ok'])) {
+        tkt_mkt_record_rate_limit_hit('pw_reset_confirm_fail', 900);
+        if (!empty($otpVerify['bad_otp'])) {
+            tkt_mkt_log('auth', 'SECURITY', 'Percobaan kode OTP salah untuk @' . $cleanUser . ' dari IP ' . tkt_mkt_get_client_ip(), 'security', $config);
+        }
+        return is_array($otpVerify) ? $otpVerify : array('ok' => false, 'error' => 'Verifikasi kode OTP gagal.');
     }
 
-    if ($matchedIdx < 0 || empty($users[$matchedIdx]['active'])) {
+    $newNonce = bin2hex(random_bytes(16));
+    $userMut = tkt_mkt_mutate_json('users', array(), function ($curUsers) use ($cleanUser, $newPass, $newNonce) {
+        if (!is_array($curUsers)) {
+            $curUsers = array();
+        }
+        $uIdx = tkt_mkt_find_user_index($curUsers, $cleanUser);
+        if ($uIdx < 0 || empty($curUsers[$uIdx]['active'])) {
+            return array('data' => $curUsers, 'write' => false, 'result' => array('ok' => false, 'error' => 'Akun tidak aktif atau tidak ditemukan.'));
+        }
+        $curUsers[$uIdx]['password_hash'] = password_hash($newPass, PASSWORD_BCRYPT);
+        $curUsers[$uIdx]['password_updated_at'] = date('Y-m-d H:i:s');
+        $curUsers[$uIdx]['session_nonce'] = $newNonce;
+        return array('data' => $curUsers, 'write' => true, 'result' => array('ok' => true, 'username' => $curUsers[$uIdx]['username']));
+    });
+
+    if (!is_array($userMut) || empty($userMut['ok'])) {
         tkt_mkt_clear_user_reset_tokens($cleanUser);
-        return array('ok' => false, 'error' => 'Akun tidak aktif atau tidak ditemukan.');
+        return is_array($userMut) ? $userMut : array('ok' => false, 'error' => 'Akun tidak aktif atau tidak ditemukan.');
     }
 
-    $users[$matchedIdx]['password_hash'] = password_hash($newPass, PASSWORD_BCRYPT);
-    $users[$matchedIdx]['password_updated_at'] = date('Y-m-d H:i:s');
-    tkt_mkt_write_json('users', $users);
     tkt_mkt_clear_user_reset_tokens($cleanUser);
     tkt_mkt_log('auth', 'INFO', 'Password berhasil direset via Kode OTP untuk @' . $cleanUser, $cleanUser, $config);
 
-    return array('ok' => true, 'username' => $users[$matchedIdx]['username']);
+    return array('ok' => true, 'username' => $userMut['username']);
 }
 
 function tkt_mkt_logout()

@@ -29,13 +29,22 @@ if ($action === 'doc_view' && $_SERVER['REQUEST_METHOD'] === 'GET') {
 tkt_mkt_send_security_headers(true);
 
 if ($action === 'health' && $_SERVER['REQUEST_METHOD'] === 'GET') {
-    $setupStatus = tkt_mkt_setup_status($config);
+    $curUser = tkt_mkt_current_user();
+    $isAdmHealth = ($curUser !== null && tkt_mkt_is_admin_only(isset($curUser['role']) ? $curUser['role'] : 'staff'));
+    if ($isAdmHealth) {
+        tkt_mkt_send_json(array(
+            'ok'                => true,
+            'portal'            => 'Tekno AI Marketing',
+            'status'            => 'ok',
+            'php_version'       => PHP_VERSION,
+            'setup_status'      => tkt_mkt_setup_status($config),
+            'data_dir_writable' => is_writable(dirname(__FILE__) . '/data') || is_writable(__DIR__),
+        ), 200);
+    }
     tkt_mkt_send_json(array(
-        'ok'                 => true,
-        'portal'             => 'Tekno AI Marketing',
-        'php_version'        => PHP_VERSION,
-        'setup_status'       => $setupStatus,
-        'data_dir_writable'  => is_writable(dirname(__FILE__) . '/data') || is_writable(__DIR__),
+        'ok'     => true,
+        'portal' => 'Tekno AI Marketing',
+        'status' => 'ok',
     ), 200);
 }
 
@@ -176,10 +185,11 @@ if ($action === 'bootstrap' && $_SERVER['REQUEST_METHOD'] === 'GET') {
         'ok'                => true,
         'user'              => $userOut,
         'permissions'       => array(
-            'can_manage_users'   => $canManageUsers,
-            'can_manage_system'  => $isAdminOnly,
-            'can_manage_pricing' => $canSupervisor,
-            'can_purge_trash'    => $canSupervisor,
+            'can_manage_users'            => $canManageUsers,
+            'can_manage_system'           => $isAdminOnly,
+            'can_manage_pricing'          => $canSupervisor,
+            'can_purge_trash'             => $canSupervisor,
+            'can_manage_workspace_config' => $canSupervisor,
         ),
         'csrf_token'        => tkt_mkt_get_csrf_token(),
         'business'          => $business,
@@ -200,7 +210,7 @@ if ($action === 'bootstrap' && $_SERVER['REQUEST_METHOD'] === 'GET') {
         'prospector_catalog'=> tkt_mkt_prospector_catalog(),
         'funnel_stats'      => $funnelStats,
         'funnel_coach'      => isset($funnelTraffic['last_coach']) && is_array($funnelTraffic['last_coach']) ? $funnelTraffic['last_coach'] : null,
-        'logs'              => $isAdminOnly ? array_slice(tkt_mkt_read_json('logs', array()), 0, 60) : array(),
+        'logs'              => $isAdminOnly ? array_slice(tkt_mkt_read_json('logs', array()), 0, 80) : array(),
         'quota'             => tkt_mkt_get_outbound_quota($config),
         'team_members'      => $teamMembers,
         'users'             => $safeUsers,
@@ -281,8 +291,14 @@ if ($action === 'doc_upload') {
     tkt_mkt_send_json(array('ok' => true, 'attachment' => $att, 'item' => $lead), 200);
 }
 
-$raw = file_get_contents('php://input');
-$input = json_decode((string) $raw, true);
+$raw = file_get_contents('php://input', false, null, 0, 524289);
+if (!is_string($raw)) {
+    $raw = '';
+}
+if (strlen($raw) > 524288) {
+    tkt_mkt_send_json(array('ok' => false, 'error' => 'Ukuran payload JSON melebihi batas maksimum (512 KB).'), 413);
+}
+$input = json_decode($raw, true);
 if (!is_array($input)) {
     tkt_mkt_send_json(array('ok' => false, 'error' => 'Payload JSON tidak valid.'), 400);
 }
@@ -290,35 +306,42 @@ if (!is_array($input)) {
 $csrfHeader = isset($_SERVER['HTTP_X_CSRF_TOKEN']) ? (string) $_SERVER['HTTP_X_CSRF_TOKEN'] : '';
 $csrfBody = isset($input['csrf_token']) ? (string) $input['csrf_token'] : '';
 if (!tkt_mkt_verify_csrf($csrfHeader !== '' ? $csrfHeader : $csrfBody)) {
+    tkt_mkt_log('auth', 'SECURITY', 'CSRF verification failed on action ' . $action . ' by @' . $user['username'], $user['username'], $config);
     tkt_mkt_send_json(array('ok' => false, 'error' => 'Token keamanan CSRF tidak valid. Muat ulang halaman.'), 403);
 }
 
 /* ============================================================================
- * HELPER PENYIMPANAN UMUM
+ * HELPER PENYIMPANAN ATOMIK UMUM
  * ============================================================================ */
 
 function tkt_mkt_upsert_item($storeKey, $idField, $record, $prepend)
 {
-    $items = tkt_mkt_read_json($storeKey, array());
-    if (!is_array($items)) {
-        $items = array();
-    }
-    $found = -1;
-    foreach ($items as $idx => $existing) {
-        if (isset($existing[$idField]) && $existing[$idField] === $record[$idField]) {
-            $found = $idx;
-            break;
+    $res = tkt_mkt_mutate_json($storeKey, array(), function ($items) use ($idField, $record, $prepend) {
+        if (!is_array($items)) {
+            $items = array();
         }
-    }
-    if ($found >= 0) {
-        $items[$found] = $record;
-    } elseif ($prepend) {
-        array_unshift($items, $record);
-    } else {
-        $items[] = $record;
-    }
-    tkt_mkt_write_json($storeKey, array_values($items));
-    return array('items' => array_values($items), 'mode' => ($found >= 0 ? 'updated' : 'created'));
+        $found = -1;
+        foreach ($items as $idx => $existing) {
+            if (isset($existing[$idField]) && $existing[$idField] === $record[$idField]) {
+                $found = $idx;
+                break;
+            }
+        }
+        if ($found >= 0) {
+            $items[$found] = $record;
+        } elseif ($prepend) {
+            array_unshift($items, $record);
+        } else {
+            $items[] = $record;
+        }
+        $norm = array_values($items);
+        return array(
+            'data'   => $norm,
+            'write'  => true,
+            'result' => array('items' => $norm, 'mode' => ($found >= 0 ? 'updated' : 'created')),
+        );
+    });
+    return is_array($res) ? $res : array('items' => array(), 'mode' => 'created');
 }
 
 function tkt_mkt_find_item($storeKey, $idField, $idValue)
@@ -334,24 +357,33 @@ function tkt_mkt_find_item($storeKey, $idField, $idValue)
 
 function tkt_mkt_delete_item($storeKey, $idField, $idValue)
 {
-    $items = tkt_mkt_read_json($storeKey, array());
-    $filtered = array();
-    $deleted = false;
-    foreach ($items as $item) {
-        if (isset($item[$idField]) && $item[$idField] === $idValue) {
-            $deleted = true;
-            continue;
+    $res = tkt_mkt_mutate_json($storeKey, array(), function ($items) use ($idField, $idValue) {
+        if (!is_array($items)) {
+            $items = array();
         }
-        $filtered[] = $item;
-    }
-    tkt_mkt_write_json($storeKey, $filtered);
-    return array('items' => $filtered, 'deleted' => $deleted);
+        $filtered = array();
+        $deleted = false;
+        foreach ($items as $item) {
+            if (isset($item[$idField]) && $item[$idField] === $idValue) {
+                $deleted = true;
+                continue;
+            }
+            $filtered[] = $item;
+        }
+        return array(
+            'data'   => $filtered,
+            'write'  => $deleted,
+            'result' => array('items' => $filtered, 'deleted' => $deleted),
+        );
+    });
+    return is_array($res) ? $res : array('items' => array(), 'deleted' => false);
 }
 
 function tkt_mkt_require_admin_role($user)
 {
     $role = isset($user['role']) ? $user['role'] : 'staff';
     if (!tkt_mkt_is_privileged_role($role)) {
+        tkt_mkt_log('auth', 'SECURITY', 'Akses admin/CEO ditolak (403) untuk @' . (isset($user['username']) ? $user['username'] : '?'), isset($user['username']) ? $user['username'] : 'system', null);
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Akses ditolak. Fitur manajemen tim ini khusus CEO / Direksi atau Admin IT.'), 403);
     }
 }
@@ -360,6 +392,7 @@ function tkt_mkt_require_admin_only($user)
 {
     $role = isset($user['role']) ? $user['role'] : 'staff';
     if (!tkt_mkt_is_admin_only($role)) {
+        tkt_mkt_log('auth', 'SECURITY', 'Akses Admin IT ditolak (403) untuk @' . (isset($user['username']) ? $user['username'] : '?'), isset($user['username']) ? $user['username'] : 'system', null);
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Akses ditolak. Pengaturan teknis ini khusus Admin IT.'), 403);
     }
 }
@@ -368,18 +401,20 @@ function tkt_mkt_require_supervisor_role($user)
 {
     $role = isset($user['role']) ? $user['role'] : 'staff';
     if (!tkt_mkt_is_supervisor_role($role)) {
+        tkt_mkt_log('auth', 'SECURITY', 'Akses supervisor ditolak (403) untuk @' . (isset($user['username']) ? $user['username'] : '?'), isset($user['username']) ? $user['username'] : 'system', null);
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Akses ditolak. Tindakan ini khusus Ketua Marketing, CEO / Direksi, atau Admin IT.'), 403);
     }
 }
 
 function tkt_mkt_trash_push($entry)
 {
-    $items = tkt_mkt_read_json('trash', array());
-    if (!is_array($items)) {
-        $items = array();
-    }
-    array_unshift($items, $entry);
-    tkt_mkt_write_json('trash', $items);
+    tkt_mkt_mutate_json('trash', array(), function ($items) use ($entry) {
+        if (!is_array($items)) {
+            $items = array();
+        }
+        array_unshift($items, $entry);
+        return array('data' => $items, 'write' => true, 'result' => true);
+    });
 }
 
 function tkt_mkt_is_upload_referenced($leadId, $filename, $leads, $trashItems)
@@ -1159,6 +1194,18 @@ if ($action === 'lead_quick_contact_save') {
 }
 
 if ($action === 'lead_send_email') {
+    if (!tkt_mkt_check_rate_limit('lead_mail_' . $user['username'], 10, 600)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Terlalu banyak pengiriman email dalam 10 menit. Tunggu sebentar sebelum mengirim lagi.'), 429);
+    }
+    $quotaBefore = tkt_mkt_get_outbound_quota($config);
+    if ($quotaBefore['remaining'] <= 0) {
+        tkt_mkt_send_json(array(
+            'ok'    => false,
+            'error' => 'Batas aman pengiriman email harian (' . $quotaBefore['daily_limit'] . ' email/hari) sudah tercapai untuk menjaga reputasi domain.',
+            'quota' => $quotaBefore,
+        ), 429);
+    }
+
     $leadId = tkt_mkt_clean_text(isset($input['lead_id']) ? $input['lead_id'] : '', 40);
     $subject = tkt_mkt_clean_text(isset($input['subject']) ? $input['subject'] : '', 180);
     $body = tkt_mkt_clean_multiline(isset($input['body']) ? $input['body'] : '', 4000);
@@ -1190,6 +1237,7 @@ if ($action === 'lead_send_email') {
         tkt_mkt_log('mailer', 'ERROR', 'Gagal mengirim email ke lead ' . $leadId . ': ' . $mailRes['error'], $user['username'], $config);
         tkt_mkt_send_json(array('ok' => false, 'error' => $mailRes['error']), 500);
     }
+    $quotaCheck = tkt_mkt_consume_outbound_quota($config);
     $transportUsed = isset($mailRes['transport']) ? $mailRes['transport'] : 'system_mail';
 
     $lead = tkt_mkt_normalize_lead($lead);
@@ -1208,7 +1256,7 @@ if ($action === 'lead_send_email') {
     tkt_mkt_append_timeline($lead, tkt_mkt_make_timeline_entry($actor, 'followup', $lead['status'], 'Email penawaran/follow-up terkirim (' . $transportUsed . '): ' . $subject, 'Jadwal follow-up berikutnya: ' . $lead['next_followup_at']));
     tkt_mkt_upsert_item('leads', 'lead_id', $lead, false);
     tkt_mkt_log('mailer', 'INFO', 'Email human-approved terkirim ke lead ' . $leadId . ' via ' . $transportUsed, $user['username'], $config);
-    tkt_mkt_send_json(array('ok' => true, 'item' => $lead, 'transport' => $transportUsed), 200);
+    tkt_mkt_send_json(array('ok' => true, 'item' => $lead, 'transport' => $transportUsed, 'quota' => isset($quotaCheck['quota']) ? $quotaCheck['quota'] : $quotaBefore), 200);
 }
 
 if ($action === 'pricing_save') {
@@ -1542,6 +1590,15 @@ if ($action === 'integrations_save') {
     $current = tkt_mkt_read_json('integrations', array());
     $newToken = trim((string) (isset($input['telegram_bot_token']) ? $input['telegram_bot_token'] : ''));
     $newSecret = trim((string) (isset($input['gas_shared_secret']) ? $input['gas_shared_secret'] : ''));
+    $gasUrlRaw = trim((string) (isset($input['gas_webhook_url']) ? $input['gas_webhook_url'] : ''));
+    $gasUrl = '';
+    if ($gasUrlRaw !== '') {
+        if (!filter_var($gasUrlRaw, FILTER_VALIDATE_URL) || stripos($gasUrlRaw, 'https://script.google.com/macros/s/') !== 0) {
+            tkt_mkt_log('settings', 'SECURITY', 'URL Webhook GAS tidak valid ditolak: ' . tkt_mkt_clean_text($gasUrlRaw, 120), $user['username'], $config);
+            tkt_mkt_send_json(array('ok' => false, 'error' => 'GAS Webhook URL harus diawali https://script.google.com/macros/s/...'), 422);
+        }
+        $gasUrl = tkt_mkt_clean_text($gasUrlRaw, 260);
+    }
 
     $gdriveUrlRaw = trim((string) (isset($input['gdrive_folder_url']) ? $input['gdrive_folder_url'] : ''));
     $gsheetUrlRaw = trim((string) (isset($input['gsheet_url']) ? $input['gsheet_url'] : ''));
@@ -1564,22 +1621,39 @@ if ($action === 'integrations_save') {
     $newSerper = trim((string) (isset($input['serper_api_key']) ? $input['serper_api_key'] : ''));
     $newCronSecret = trim((string) (isset($input['cron_secret']) ? $input['cron_secret'] : ''));
 
+    $sealSecretField = function ($plainInput, $fieldName) use ($current, $config) {
+        if ($plainInput !== '') {
+            return tkt_mkt_encrypt_secret($plainInput, $config);
+        }
+        if (!empty($current[$fieldName . '_enc'])) {
+            $oldPlain = tkt_mkt_decrypt_secret($current[$fieldName . '_enc'], $config);
+            if ($oldPlain !== '' && strpos($current[$fieldName . '_enc'], 'v1:') === 0) {
+                return tkt_mkt_encrypt_secret($oldPlain, $config);
+            }
+            return $current[$fieldName . '_enc'];
+        }
+        if (!empty($current[$fieldName])) {
+            return tkt_mkt_encrypt_secret((string) $current[$fieldName], $config);
+        }
+        return '';
+    };
+
     $updated = array(
-        'telegram_bot_token'   => $newToken !== '' ? $newToken : (isset($current['telegram_bot_token']) ? $current['telegram_bot_token'] : ''),
-        'telegram_chat_id'     => tkt_mkt_clean_text(isset($input['telegram_chat_id']) ? $input['telegram_chat_id'] : '', 60),
-        'gas_webhook_url'      => tkt_mkt_clean_text(isset($input['gas_webhook_url']) ? $input['gas_webhook_url'] : '', 260),
-        'gas_shared_secret'    => $newSecret !== '' ? $newSecret : (isset($current['gas_shared_secret']) ? $current['gas_shared_secret'] : ''),
-        'gdrive_folder_url'    => $gdriveUrl,
-        'gsheet_url'           => $gsheetUrl,
-        'outbound_daily_limit' => max(1, min(200, (int) (isset($input['outbound_daily_limit']) ? $input['outbound_daily_limit'] : 25))),
-        'email_reply_to'       => tkt_mkt_clean_text(isset($input['email_reply_to']) ? $input['email_reply_to'] : $config['email_reply_to'], 120),
-        'alert_email_to'       => tkt_mkt_clean_text(isset($input['alert_email_to']) ? $input['alert_email_to'] : $config['alert_email_to'], 120),
-        'tavily_api_key'       => $newTavily !== '' ? $newTavily : (isset($current['tavily_api_key']) ? $current['tavily_api_key'] : ''),
-        'serper_api_key'       => $newSerper !== '' ? $newSerper : (isset($current['serper_api_key']) ? $current['serper_api_key'] : ''),
-        'cron_secret'          => $newCronSecret !== '' ? $newCronSecret : (isset($current['cron_secret']) ? $current['cron_secret'] : ''),
+        'telegram_bot_token_enc' => $sealSecretField($newToken, 'telegram_bot_token'),
+        'telegram_chat_id'       => tkt_mkt_clean_text(isset($input['telegram_chat_id']) ? $input['telegram_chat_id'] : '', 60),
+        'gas_webhook_url'        => $gasUrl,
+        'gas_shared_secret_enc'  => $sealSecretField($newSecret, 'gas_shared_secret'),
+        'gdrive_folder_url'      => $gdriveUrl,
+        'gsheet_url'             => $gsheetUrl,
+        'outbound_daily_limit'   => max(1, min(200, (int) (isset($input['outbound_daily_limit']) ? $input['outbound_daily_limit'] : 25))),
+        'email_reply_to'         => tkt_mkt_clean_text(isset($input['email_reply_to']) ? $input['email_reply_to'] : $config['email_reply_to'], 120),
+        'alert_email_to'         => tkt_mkt_clean_text(isset($input['alert_email_to']) ? $input['alert_email_to'] : $config['alert_email_to'], 120),
+        'tavily_api_key_enc'     => $sealSecretField($newTavily, 'tavily_api_key'),
+        'serper_api_key_enc'     => $sealSecretField($newSerper, 'serper_api_key'),
+        'cron_secret_enc'        => $sealSecretField($newCronSecret, 'cron_secret'),
     );
     tkt_mkt_write_json('integrations', $updated);
-    tkt_mkt_log('settings', 'INFO', 'Pengaturan integrasi Telegram/GAS/Search/Kuota diperbarui', $user['username'], $config);
+    tkt_mkt_log('settings', 'INFO', 'Pengaturan integrasi Telegram/GAS/Search/Kuota diperbarui (terenkripsi AES-256-GCM)', $user['username'], $config);
     tkt_mkt_send_json(array('ok' => true), 200);
 }
 
@@ -1609,6 +1683,10 @@ if ($action === 'test_telegram') {
 }
 
 if ($action === 'sync_gas') {
+    tkt_mkt_require_supervisor_role($user);
+    if (!tkt_mkt_check_rate_limit('sync_gas_' . $user['username'], 6, 600)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Terlalu sering memicu sinkronisasi penuh. Tunggu beberapa menit.'), 429);
+    }
     $res = tkt_mkt_push_gas_webhook($config, 'full_snapshot', array(
         'leads'             => tkt_mkt_read_json('leads', array()),
         'pricing'           => tkt_mkt_read_json('pricing', array()),
@@ -1796,8 +1874,8 @@ if ($action === 'research_analyze') {
     $crawl = array('ok' => false, 'pages_checked' => 0, 'emails' => array(), 'emails_primary' => array(), 'emails_affiliated' => array(), 'phones' => array(), 'locations' => array(), 'title' => '', 'text_excerpt' => '', 'error' => '');
     if ($websiteUrl !== '') {
         $crawl = tkt_mkt_fetch_company_public_pages($websiteUrl);
-        if (empty($crawl['ok']) && strpos((string) $crawl['error'], 'SSRF') !== false) {
-            tkt_mkt_log('research', 'WARN', 'Percobaan URL terlarang diblokir: ' . $websiteUrl, $user['username'], $config);
+        if (empty($crawl['ok']) && stripos((string) $crawl['error'], 'SSRF') !== false) {
+            tkt_mkt_log('research', 'SECURITY', 'Percobaan URL terlarang diblokir: ' . $websiteUrl, $user['username'], $config);
             tkt_mkt_send_json(array('ok' => false, 'error' => $crawl['error']), 422);
         }
         if (($companyName === '' || $autoNameFromTitle) && !empty($crawl['title'])) {
@@ -2298,12 +2376,14 @@ if ($action === 'research_promote_lead') {
 }
 
 if ($action === 'rss_feed_save') {
+    tkt_mkt_require_supervisor_role($user);
     $label = tkt_mkt_clean_text(isset($input['label']) ? $input['label'] : '', 60);
     $feedUrl = tkt_mkt_clean_text(isset($input['feed_url']) ? $input['feed_url'] : '', 300);
     $keywords = tkt_mkt_clean_text(isset($input['keywords']) ? $input['keywords'] : tkt_mkt_default_signal_keywords(), 300);
 
     $check = tkt_mkt_validate_public_url($feedUrl);
     if (empty($check['ok'])) {
+        tkt_mkt_log('rss', 'SECURITY', 'Percobaan RSS URL terlarang ditolak: ' . $feedUrl, $user['username'], $config);
         tkt_mkt_send_json(array('ok' => false, 'error' => $check['error']), 422);
     }
 
@@ -2321,49 +2401,64 @@ if ($action === 'rss_feed_save') {
 }
 
 if ($action === 'rss_feed_delete') {
+    tkt_mkt_require_supervisor_role($user);
     $fid = tkt_mkt_clean_text(isset($input['feed_id']) ? $input['feed_id'] : '', 40);
     $res = tkt_mkt_delete_item('rss_feeds', 'feed_id', $fid);
     tkt_mkt_send_json(array('ok' => true, 'deleted' => $res['deleted']), 200);
 }
 
 if ($action === 'rss_feed_toggle') {
+    tkt_mkt_require_supervisor_role($user);
     $fid = tkt_mkt_clean_text(isset($input['feed_id']) ? $input['feed_id'] : '', 40);
-    $feeds = tkt_mkt_read_json('rss_feeds', array());
-    $updated = null;
-    foreach ($feeds as $idx => $f) {
-        if (isset($f['feed_id']) && $f['feed_id'] === $fid) {
-            $feeds[$idx]['active'] = array_key_exists('active', $input) ? (bool) $input['active'] : empty($f['active']);
-            $updated = $feeds[$idx];
-            break;
+    $activeProvided = array_key_exists('active', $input);
+    $activeVal = $activeProvided ? (bool) $input['active'] : false;
+    $updated = tkt_mkt_mutate_json('rss_feeds', array(), function ($feeds) use ($fid, $activeProvided, $activeVal) {
+        if (!is_array($feeds)) {
+            $feeds = array();
         }
-    }
-    if ($updated === null) {
+        $hit = null;
+        foreach ($feeds as $idx => $f) {
+            if (isset($f['feed_id']) && $f['feed_id'] === $fid) {
+                $feeds[$idx]['active'] = $activeProvided ? $activeVal : empty($f['active']);
+                $hit = $feeds[$idx];
+                break;
+            }
+        }
+        return array('data' => $feeds, 'write' => ($hit !== null), 'result' => $hit);
+    });
+    if ($updated === null || $updated === false) {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Sumber berita RSS tidak ditemukan.'), 404);
     }
-    tkt_mkt_write_json('rss_feeds', $feeds);
     tkt_mkt_log('rss', 'INFO', 'Status sumber RSS ' . $updated['label'] . ' -> ' . (!empty($updated['active']) ? 'Aktif' : 'Nonaktif'), $user['username'], $config);
     tkt_mkt_send_json(array('ok' => true, 'item' => $updated), 200);
 }
 
 if ($action === 'rss_load_presets') {
-    $existing = tkt_mkt_read_json('rss_feeds', array());
-    $byUrl = array();
-    foreach ($existing as $f) {
-        if (!empty($f['feed_url'])) {
-            $byUrl[$f['feed_url']] = true;
+    tkt_mkt_require_supervisor_role($user);
+    $resPreset = tkt_mkt_mutate_json('rss_feeds', array(), function ($existing) {
+        if (!is_array($existing)) {
+            $existing = array();
         }
-    }
-    $added = 0;
-    foreach (tkt_mkt_preset_b2b_feeds() as $preset) {
-        if (!isset($byUrl[$preset['feed_url']])) {
-            $existing[] = $preset;
-            $byUrl[$preset['feed_url']] = true;
-            $added++;
+        $byUrl = array();
+        foreach ($existing as $f) {
+            if (!empty($f['feed_url'])) {
+                $byUrl[$f['feed_url']] = true;
+            }
         }
-    }
-    tkt_mkt_write_json('rss_feeds', $existing);
+        $added = 0;
+        foreach (tkt_mkt_preset_b2b_feeds() as $preset) {
+            if (!isset($byUrl[$preset['feed_url']])) {
+                $existing[] = $preset;
+                $byUrl[$preset['feed_url']] = true;
+                $added++;
+            }
+        }
+        return array('data' => $existing, 'write' => ($added > 0), 'result' => array('added' => $added, 'total' => count($existing)));
+    });
+    $added = is_array($resPreset) ? (int) $resPreset['added'] : 0;
+    $totalFeeds = is_array($resPreset) ? (int) $resPreset['total'] : 0;
     tkt_mkt_log('rss', 'INFO', 'Preset Radar B2B Indonesia dimuat (' . $added . ' feed ditambahkan)', $user['username'], $config);
-    tkt_mkt_send_json(array('ok' => true, 'added' => $added, 'total_feeds' => count($existing)), 200);
+    tkt_mkt_send_json(array('ok' => true, 'added' => $added, 'total_feeds' => $totalFeeds), 200);
 }
 
 if ($action === 'rss_scan_now' || $action === 'rss_auto_discover') {
@@ -2384,16 +2479,21 @@ if ($action === 'signal_delete') {
 }
 
 if ($action === 'funnel_traffic_save') {
-    $existingTraffic = tkt_mkt_read_json('funnel_traffic', array());
-    $traffic = array(
-        'web_visits'          => max(0, (int) (isset($input['web_visits']) ? $input['web_visits'] : 0)),
-        'boq_calculator_uses' => max(0, (int) (isset($input['boq_calculator_uses']) ? $input['boq_calculator_uses'] : 0)),
-        'period_label'        => tkt_mkt_clean_text(isset($input['period_label']) ? $input['period_label'] : 'Bulan Berjalan', 50),
-        'updated_at'          => date('Y-m-d H:i:s'),
-        'last_coach'          => (is_array($existingTraffic) && isset($existingTraffic['last_coach'])) ? $existingTraffic['last_coach'] : null,
-    );
-    tkt_mkt_write_json('funnel_traffic', $traffic);
-    tkt_mkt_log('funnel', 'INFO', 'Metrik traffic TOFU diperbarui (' . $traffic['period_label'] . ')', $user['username'], $config);
+    tkt_mkt_require_supervisor_role($user);
+    $webVisits = max(0, (int) (isset($input['web_visits']) ? $input['web_visits'] : 0));
+    $boqUses = max(0, (int) (isset($input['boq_calculator_uses']) ? $input['boq_calculator_uses'] : 0));
+    $periodLabel = tkt_mkt_clean_text(isset($input['period_label']) ? $input['period_label'] : 'Bulan Berjalan', 50);
+    $traffic = tkt_mkt_mutate_json('funnel_traffic', array(), function ($existingTraffic) use ($webVisits, $boqUses, $periodLabel) {
+        $rec = array(
+            'web_visits'          => $webVisits,
+            'boq_calculator_uses' => $boqUses,
+            'period_label'        => $periodLabel,
+            'updated_at'          => date('Y-m-d H:i:s'),
+            'last_coach'          => (is_array($existingTraffic) && isset($existingTraffic['last_coach'])) ? $existingTraffic['last_coach'] : null,
+        );
+        return array('data' => $rec, 'write' => true, 'result' => $rec);
+    });
+    tkt_mkt_log('funnel', 'INFO', 'Metrik traffic TOFU diperbarui (' . $periodLabel . ')', $user['username'], $config);
     tkt_mkt_send_json(array('ok' => true, 'traffic' => $traffic), 200);
 }
 
@@ -2440,19 +2540,15 @@ if ($action === 'user_save') {
     if ($role === 'admin' && !tkt_mkt_is_admin_only(isset($user['role']) ? $user['role'] : 'staff')) {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Hanya Admin IT yang dapat membuat akun dengan peran Admin IT.'), 403);
     }
-
-    if (strlen($username) < 3 || strlen($password) < 8) {
-        tkt_mkt_send_json(array('ok' => false, 'error' => 'Username minimal 3 karakter dan password minimal 8 karakter.'), 422);
+    if (strlen($username) < 3 || strlen($username) > 32) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Username harus 3 hingga 32 karakter.'), 422);
+    }
+    $pwCheck = tkt_mkt_validate_password_strength($password, $username);
+    if (empty($pwCheck['ok'])) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => $pwCheck['error']), 422);
     }
     if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Format email anggota tidak valid.'), 422);
-    }
-
-    $users = tkt_mkt_load_users();
-    foreach ($users as $u) {
-        if (isset($u['username']) && $u['username'] === $username) {
-            tkt_mkt_send_json(array('ok' => false, 'error' => 'Username sudah terdaftar.'), 409);
-        }
     }
 
     $record = array(
@@ -2462,12 +2558,26 @@ if ($action === 'user_save') {
         'email'         => $email,
         'role'          => $role,
         'password_hash' => password_hash($password, PASSWORD_BCRYPT),
+        'session_nonce' => bin2hex(random_bytes(16)),
         'active'        => true,
         'created_at'    => date('Y-m-d H:i:s'),
         'last_login_at' => '',
     );
-    $users[] = $record;
-    tkt_mkt_write_json('users', $users);
+    $saveRes = tkt_mkt_mutate_json('users', array(), function ($users) use ($username, $record) {
+        if (!is_array($users)) {
+            $users = array();
+        }
+        foreach ($users as $u) {
+            if (isset($u['username']) && strtolower((string) $u['username']) === $username) {
+                return array('data' => $users, 'write' => false, 'result' => array('ok' => false, 'status' => 409, 'error' => 'Username sudah terdaftar.'));
+            }
+        }
+        $users[] = $record;
+        return array('data' => $users, 'write' => true, 'result' => array('ok' => true));
+    });
+    if (!is_array($saveRes) || empty($saveRes['ok'])) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => isset($saveRes['error']) ? $saveRes['error'] : 'Gagal menyimpan user.'), isset($saveRes['status']) ? $saveRes['status'] : 500);
+    }
     tkt_mkt_log('users', 'INFO', 'Akun anggota baru dibuat: ' . $username . ' (' . $role . ')', $user['username'], $config);
     tkt_mkt_send_json(array('ok' => true), 200);
 }
@@ -2476,29 +2586,46 @@ if ($action === 'user_reset_password') {
     tkt_mkt_require_admin_role($user);
     $uid = tkt_mkt_clean_text(isset($input['user_id']) ? $input['user_id'] : '', 40);
     $newPass = isset($input['new_password']) ? (string) $input['new_password'] : '';
-    if (strlen($newPass) < 8 || strlen($newPass) > 128) {
-        tkt_mkt_send_json(array('ok' => false, 'error' => 'Password baru minimal 8 karakter.'), 422);
-    }
-    $users = tkt_mkt_load_users();
-    $targetIdx = -1;
-    foreach ($users as $idx => $u) {
-        if (isset($u['user_id']) && $u['user_id'] === $uid) {
-            $targetIdx = $idx;
-            break;
+    $actorIsAdminOnly = tkt_mkt_is_admin_only(isset($user['role']) ? $user['role'] : 'staff');
+    $newNonce = bin2hex(random_bytes(16));
+
+    $resetRes = tkt_mkt_mutate_json('users', array(), function ($users) use ($uid, $newPass, $actorIsAdminOnly, $newNonce) {
+        if (!is_array($users)) {
+            $users = array();
         }
+        $targetIdx = -1;
+        foreach ($users as $idx => $u) {
+            if (isset($u['user_id']) && $u['user_id'] === $uid) {
+                $targetIdx = $idx;
+                break;
+            }
+        }
+        if ($targetIdx < 0) {
+            return array('data' => $users, 'write' => false, 'result' => array('ok' => false, 'status' => 404, 'error' => 'Pengguna tidak ditemukan.'));
+        }
+        $targetRole = tkt_mkt_normalize_role(isset($users[$targetIdx]['role']) ? $users[$targetIdx]['role'] : 'staff');
+        if ($targetRole === 'admin' && !$actorIsAdminOnly) {
+            return array('data' => $users, 'write' => false, 'result' => array('ok' => false, 'status' => 403, 'error' => 'Hanya Admin IT yang dapat mereset password akun Admin IT.'));
+        }
+        $pwCheck = tkt_mkt_validate_password_strength($newPass, isset($users[$targetIdx]['username']) ? $users[$targetIdx]['username'] : '');
+        if (empty($pwCheck['ok'])) {
+            return array('data' => $users, 'write' => false, 'result' => array('ok' => false, 'status' => 422, 'error' => $pwCheck['error']));
+        }
+        $users[$targetIdx]['password_hash'] = password_hash($newPass, PASSWORD_BCRYPT);
+        $users[$targetIdx]['password_updated_at'] = date('Y-m-d H:i:s');
+        $users[$targetIdx]['session_nonce'] = $newNonce;
+        return array('data' => $users, 'write' => true, 'result' => array('ok' => true, 'username' => $users[$targetIdx]['username']));
+    });
+
+    if (!is_array($resetRes) || empty($resetRes['ok'])) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => isset($resetRes['error']) ? $resetRes['error'] : 'Gagal mereset password.'), isset($resetRes['status']) ? $resetRes['status'] : 500);
     }
-    if ($targetIdx < 0) {
-        tkt_mkt_send_json(array('ok' => false, 'error' => 'Pengguna tidak ditemukan.'), 404);
+    if ($uid === $user['user_id']) {
+        $_SESSION['_auth_nonce'] = $newNonce;
+        $_SESSION['_auth_issued_at'] = time();
     }
-    $targetRole = tkt_mkt_normalize_role(isset($users[$targetIdx]['role']) ? $users[$targetIdx]['role'] : 'staff');
-    if ($targetRole === 'admin' && !tkt_mkt_is_admin_only(isset($user['role']) ? $user['role'] : 'staff')) {
-        tkt_mkt_send_json(array('ok' => false, 'error' => 'Hanya Admin IT yang dapat mereset password akun Admin IT.'), 403);
-    }
-    $users[$targetIdx]['password_hash'] = password_hash($newPass, PASSWORD_BCRYPT);
-    $users[$targetIdx]['password_updated_at'] = date('Y-m-d H:i:s');
-    tkt_mkt_write_json('users', $users);
-    tkt_mkt_clear_user_reset_tokens($users[$targetIdx]['username']);
-    tkt_mkt_log('users', 'INFO', 'Password anggota direset oleh ' . $user['username'] . ' untuk @' . $users[$targetIdx]['username'], $user['username'], $config);
+    tkt_mkt_clear_user_reset_tokens($resetRes['username']);
+    tkt_mkt_log('users', 'INFO', 'Password anggota direset oleh ' . $user['username'] . ' untuk @' . $resetRes['username'], $user['username'], $config);
     tkt_mkt_send_json(array('ok' => true), 200);
 }
 
@@ -2509,27 +2636,35 @@ if ($action === 'user_update_email') {
     if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Format email pemulihan tidak valid.'), 422);
     }
-    $users = tkt_mkt_load_users();
-    $targetIdx = -1;
-    foreach ($users as $idx => $u) {
-        if (isset($u['user_id']) && $u['user_id'] === $uid) {
-            $targetIdx = $idx;
-            break;
+    $actorIsAdminOnly = tkt_mkt_is_admin_only(isset($user['role']) ? $user['role'] : 'staff');
+    $emRes = tkt_mkt_mutate_json('users', array(), function ($users) use ($uid, $email, $actorIsAdminOnly) {
+        if (!is_array($users)) {
+            $users = array();
         }
+        $targetIdx = -1;
+        foreach ($users as $idx => $u) {
+            if (isset($u['user_id']) && $u['user_id'] === $uid) {
+                $targetIdx = $idx;
+                break;
+            }
+        }
+        if ($targetIdx < 0) {
+            return array('data' => $users, 'write' => false, 'result' => array('ok' => false, 'status' => 404, 'error' => 'Pengguna tidak ditemukan.'));
+        }
+        $targetRole = tkt_mkt_normalize_role(isset($users[$targetIdx]['role']) ? $users[$targetIdx]['role'] : 'staff');
+        if ($targetRole === 'admin' && !$actorIsAdminOnly) {
+            return array('data' => $users, 'write' => false, 'result' => array('ok' => false, 'status' => 403, 'error' => 'Hanya Admin IT yang dapat mengubah email akun Admin IT.'));
+        }
+        $users[$targetIdx]['email'] = $email;
+        return array('data' => $users, 'write' => true, 'result' => array('ok' => true, 'username' => $users[$targetIdx]['username']));
+    });
+    if (!is_array($emRes) || empty($emRes['ok'])) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => isset($emRes['error']) ? $emRes['error'] : 'Gagal mengubah email.'), isset($emRes['status']) ? $emRes['status'] : 500);
     }
-    if ($targetIdx < 0) {
-        tkt_mkt_send_json(array('ok' => false, 'error' => 'Pengguna tidak ditemukan.'), 404);
-    }
-    $targetRole = tkt_mkt_normalize_role(isset($users[$targetIdx]['role']) ? $users[$targetIdx]['role'] : 'staff');
-    if ($targetRole === 'admin' && !tkt_mkt_is_admin_only(isset($user['role']) ? $user['role'] : 'staff')) {
-        tkt_mkt_send_json(array('ok' => false, 'error' => 'Hanya Admin IT yang dapat mengubah email akun Admin IT.'), 403);
-    }
-    $users[$targetIdx]['email'] = $email;
-    tkt_mkt_write_json('users', $users);
     if ($uid === $user['user_id']) {
         $_SESSION['tkt_mkt_user']['email'] = $email;
     }
-    tkt_mkt_log('users', 'INFO', 'Email pemulihan anggota @' . $users[$targetIdx]['username'] . ' diperbarui oleh ' . $user['username'], $user['username'], $config);
+    tkt_mkt_log('users', 'INFO', 'Email pemulihan anggota @' . $emRes['username'] . ' diperbarui oleh ' . $user['username'], $user['username'], $config);
     tkt_mkt_send_json(array('ok' => true, 'email' => $email), 200);
 }
 
@@ -2541,78 +2676,148 @@ if ($action === 'account_security_save') {
     if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Format email pemulihan tidak valid.'), 422);
     }
-
-    $users = tkt_mkt_load_users();
-    $targetIdx = -1;
-    foreach ($users as $idx => $u) {
-        if (isset($u['user_id']) && $u['user_id'] === $user['user_id']) {
-            $targetIdx = $idx;
-            break;
+    if ($newPass !== '') {
+        if (!tkt_mkt_rate_limit_allowed('acct_pw_fail_' . $user['username'], 6, 900)) {
+            tkt_mkt_send_json(array('ok' => false, 'error' => 'Terlalu banyak percobaan ubah password gagal. Tunggu 15 menit.'), 429);
+        }
+        $pwCheck = tkt_mkt_validate_password_strength($newPass, $user['username']);
+        if (empty($pwCheck['ok'])) {
+            tkt_mkt_send_json(array('ok' => false, 'error' => $pwCheck['error']), 422);
         }
     }
-    if ($targetIdx < 0) {
-        tkt_mkt_send_json(array('ok' => false, 'error' => 'Akun bootstrap tidak dapat diubah dari sini. Gunakan portal_config.php.'), 422);
+
+    // Validasi awal konfigurasi SMTP kustom sebelum mutasi file users.json
+    $reqSmtpMode = array_key_exists('smtp_mode', $input) ? ($input['smtp_mode'] === 'custom' ? 'custom' : 'system') : null;
+    if ($reqSmtpMode === 'custom') {
+        $candHost = array_key_exists('smtp_host', $input) ? trim((string) $input['smtp_host']) : (isset($user['smtp_host']) ? $user['smtp_host'] : '');
+        $candPort = array_key_exists('smtp_port', $input) ? (int) $input['smtp_port'] : (isset($user['smtp_port']) ? (int) $user['smtp_port'] : 587);
+        $candEnc = array_key_exists('smtp_encryption', $input) ? strtolower(trim((string) $input['smtp_encryption'])) : (isset($user['smtp_encryption']) ? $user['smtp_encryption'] : 'tls');
+        $smtpNetCheck = tkt_mkt_smtp_validate_host($candHost, $candPort, $candEnc);
+        if (empty($smtpNetCheck['ok'])) {
+            tkt_mkt_log('mailer', 'SECURITY', 'Konfigurasi SMTP kustom ditolak untuk @' . $user['username'] . ': ' . $smtpNetCheck['error'], $user['username'], $config);
+            tkt_mkt_send_json(array('ok' => false, 'error' => $smtpNetCheck['error']), 422);
+        }
+    }
+
+    $newNonce = $newPass !== '' ? bin2hex(random_bytes(16)) : '';
+    $mutRes = tkt_mkt_mutate_json('users', array(), function ($users) use ($user, $input, $email, $currentPass, $newPass, $newNonce, $config) {
+        if (!is_array($users)) {
+            $users = array();
+        }
+        $targetIdx = -1;
+        foreach ($users as $idx => $u) {
+            if (isset($u['user_id']) && $u['user_id'] === $user['user_id']) {
+                $targetIdx = $idx;
+                break;
+            }
+        }
+        if ($targetIdx < 0) {
+            return array('data' => $users, 'write' => false, 'result' => array('ok' => false, 'status' => 422, 'error' => 'Akun bootstrap tidak dapat diubah dari sini. Gunakan portal_config.php.'));
+        }
+
+        if ($newPass !== '') {
+            if ($currentPass === '' || !password_verify($currentPass, (string) $users[$targetIdx]['password_hash'])) {
+                return array('data' => $users, 'write' => false, 'result' => array('ok' => false, 'bad_pw' => true, 'status' => 422, 'error' => 'Password saat ini salah.'));
+            }
+            $users[$targetIdx]['password_hash'] = password_hash($newPass, PASSWORD_BCRYPT);
+            $users[$targetIdx]['password_updated_at'] = date('Y-m-d H:i:s');
+            $users[$targetIdx]['session_nonce'] = $newNonce;
+        }
+
+        $prevHost = isset($users[$targetIdx]['smtp_host']) ? (string) $users[$targetIdx]['smtp_host'] : '';
+        $prevPort = isset($users[$targetIdx]['smtp_port']) ? (int) $users[$targetIdx]['smtp_port'] : 587;
+        $prevUser = isset($users[$targetIdx]['smtp_user']) ? (string) $users[$targetIdx]['smtp_user'] : '';
+
+        $users[$targetIdx]['email'] = $email;
+        if (array_key_exists('phone_wa', $input)) {
+            $users[$targetIdx]['phone_wa'] = tkt_mkt_clean_text($input['phone_wa'], 32);
+        }
+        if (array_key_exists('job_title', $input)) {
+            $users[$targetIdx]['job_title'] = tkt_mkt_clean_text($input['job_title'], 80);
+        }
+        if (array_key_exists('email_signature', $input)) {
+            $users[$targetIdx]['email_signature'] = tkt_mkt_clean_multiline($input['email_signature'], 600);
+        }
+        if (array_key_exists('smtp_mode', $input)) {
+            $users[$targetIdx]['smtp_mode'] = ($input['smtp_mode'] === 'custom') ? 'custom' : 'system';
+        }
+        if (array_key_exists('smtp_host', $input)) {
+            $users[$targetIdx]['smtp_host'] = strtolower(trim(preg_replace('/[^a-zA-Z0-9.\-]/', '', trim((string) $input['smtp_host'])), '.'));
+        }
+        if (array_key_exists('smtp_port', $input)) {
+            $sp = (int) $input['smtp_port'];
+            $users[$targetIdx]['smtp_port'] = ($sp === 465 || $sp === 587) ? $sp : 587;
+        }
+        if (array_key_exists('smtp_encryption', $input)) {
+            $senc = strtolower(trim((string) $input['smtp_encryption']));
+            if ($senc === 'none' || ($senc !== 'tls' && $senc !== 'ssl')) {
+                return array('data' => $users, 'write' => false, 'result' => array('ok' => false, 'status' => 422, 'error' => 'Koneksi SMTP wajib menggunakan enkripsi TLS atau SSL.'));
+            }
+            $users[$targetIdx]['smtp_encryption'] = $senc;
+        }
+        if (array_key_exists('smtp_user', $input)) {
+            $users[$targetIdx]['smtp_user'] = tkt_mkt_clean_text($input['smtp_user'], 120);
+        }
+
+        $newSmtpHost = isset($users[$targetIdx]['smtp_host']) ? (string) $users[$targetIdx]['smtp_host'] : '';
+        $newSmtpPort = isset($users[$targetIdx]['smtp_port']) ? (int) $users[$targetIdx]['smtp_port'] : 587;
+        $newSmtpUser = isset($users[$targetIdx]['smtp_user']) ? (string) $users[$targetIdx]['smtp_user'] : '';
+        $endpointChanged = ($newSmtpHost !== $prevHost || $newSmtpPort !== $prevPort || $newSmtpUser !== $prevUser);
+        $hasNewPassInput = isset($input['smtp_password']) && trim((string) $input['smtp_password']) !== '';
+
+        if (!empty($input['clear_smtp_password'])) {
+            $users[$targetIdx]['smtp_pass_enc'] = '';
+        } elseif ($hasNewPassInput) {
+            $users[$targetIdx]['smtp_pass_enc'] = tkt_mkt_encrypt_secret((string) $input['smtp_password'], $config);
+        } elseif ($endpointChanged) {
+            // SEC-03: cegah pencurian password tersimpan dengan mengganti host/user tanpa memasukkan ulang password
+            $users[$targetIdx]['smtp_pass_enc'] = '';
+            if (isset($users[$targetIdx]['smtp_mode']) && $users[$targetIdx]['smtp_mode'] === 'custom') {
+                return array('data' => $users, 'write' => false, 'result' => array('ok' => false, 'status' => 422, 'error' => 'Masukkan ulang Password / App Password SMTP setiap kali mengubah Host, Port, atau Username SMTP.'));
+            }
+        }
+
+        if (isset($users[$targetIdx]['smtp_mode']) && $users[$targetIdx]['smtp_mode'] === 'custom') {
+            $finalCheck = tkt_mkt_smtp_validate_host($newSmtpHost, $newSmtpPort, isset($users[$targetIdx]['smtp_encryption']) ? $users[$targetIdx]['smtp_encryption'] : 'tls');
+            if (empty($finalCheck['ok'])) {
+                return array('data' => $users, 'write' => false, 'result' => array('ok' => false, 'status' => 422, 'error' => $finalCheck['error']));
+            }
+            if (empty($users[$targetIdx]['smtp_host']) || empty($users[$targetIdx]['smtp_user']) || empty($users[$targetIdx]['smtp_pass_enc'])) {
+                return array('data' => $users, 'write' => false, 'result' => array('ok' => false, 'status' => 422, 'error' => 'Untuk mode SMTP Pribadi/Kantor, isi Host SMTP, Email/Username SMTP, dan Password / App Password.'));
+            }
+        }
+
+        return array('data' => $users, 'write' => true, 'result' => array('ok' => true, 'record' => $users[$targetIdx]));
+    });
+
+    if (!is_array($mutRes) || empty($mutRes['ok'])) {
+        if (!empty($mutRes['bad_pw'])) {
+            tkt_mkt_record_rate_limit_hit('acct_pw_fail_' . $user['username'], 900);
+            tkt_mkt_log('auth', 'SECURITY', 'Percobaan ubah password gagal (password lama salah) untuk @' . $user['username'], $user['username'], $config);
+        }
+        tkt_mkt_send_json(array('ok' => false, 'error' => isset($mutRes['error']) ? $mutRes['error'] : 'Gagal memperbarui pengaturan akun.'), isset($mutRes['status']) ? $mutRes['status'] : 422);
     }
 
     if ($newPass !== '') {
-        if (strlen($newPass) < 8 || strlen($newPass) > 128) {
-            tkt_mkt_send_json(array('ok' => false, 'error' => 'Password baru minimal 8 karakter.'), 422);
+        tkt_mkt_clear_user_reset_tokens($user['username']);
+        session_regenerate_id(true);
+        if (PHP_VERSION_ID < 70300) {
+            tkt_mkt_send_session_cookie_header(tkt_mkt_is_https());
         }
-        if ($currentPass === '' || !password_verify($currentPass, (string) $users[$targetIdx]['password_hash'])) {
-            tkt_mkt_send_json(array('ok' => false, 'error' => 'Password saat ini salah.'), 422);
-        }
-        $users[$targetIdx]['password_hash'] = password_hash($newPass, PASSWORD_BCRYPT);
-        $users[$targetIdx]['password_updated_at'] = date('Y-m-d H:i:s');
-        tkt_mkt_clear_user_reset_tokens($users[$targetIdx]['username']);
+        $_SESSION['_auth_nonce'] = $newNonce;
+        $_SESSION['_auth_issued_at'] = time();
     }
 
-    $users[$targetIdx]['email'] = $email;
-    if (array_key_exists('phone_wa', $input)) {
-        $users[$targetIdx]['phone_wa'] = tkt_mkt_clean_text($input['phone_wa'], 32);
-    }
-    if (array_key_exists('job_title', $input)) {
-        $users[$targetIdx]['job_title'] = tkt_mkt_clean_text($input['job_title'], 80);
-    }
-    if (array_key_exists('email_signature', $input)) {
-        $users[$targetIdx]['email_signature'] = tkt_mkt_clean_multiline($input['email_signature'], 600);
-    }
-    if (array_key_exists('smtp_mode', $input)) {
-        $users[$targetIdx]['smtp_mode'] = ($input['smtp_mode'] === 'custom') ? 'custom' : 'system';
-    }
-    if (array_key_exists('smtp_host', $input)) {
-        $users[$targetIdx]['smtp_host'] = preg_replace('/[^a-zA-Z0-9.\-]/', '', trim((string) $input['smtp_host']));
-    }
-    if (array_key_exists('smtp_port', $input)) {
-        $sp = (int) $input['smtp_port'];
-        $users[$targetIdx]['smtp_port'] = ($sp > 0 && $sp <= 65535) ? $sp : 587;
-    }
-    if (array_key_exists('smtp_encryption', $input)) {
-        $senc = strtolower(trim((string) $input['smtp_encryption']));
-        $users[$targetIdx]['smtp_encryption'] = in_array($senc, array('tls', 'ssl', 'none'), true) ? $senc : 'tls';
-    }
-    if (array_key_exists('smtp_user', $input)) {
-        $users[$targetIdx]['smtp_user'] = tkt_mkt_clean_text($input['smtp_user'], 120);
-    }
-    if (!empty($input['clear_smtp_password'])) {
-        $users[$targetIdx]['smtp_pass_enc'] = '';
-    } elseif (isset($input['smtp_password']) && trim((string) $input['smtp_password']) !== '') {
-        $users[$targetIdx]['smtp_pass_enc'] = tkt_mkt_encrypt_secret((string) $input['smtp_password'], $config);
-    }
-
-    if (isset($users[$targetIdx]['smtp_mode']) && $users[$targetIdx]['smtp_mode'] === 'custom') {
-        if (empty($users[$targetIdx]['smtp_host']) || empty($users[$targetIdx]['smtp_user']) || empty($users[$targetIdx]['smtp_pass_enc'])) {
-            tkt_mkt_send_json(array('ok' => false, 'error' => 'Untuk mode SMTP Pribadi/Kantor, isi Host SMTP, Email/Username SMTP, dan Password / App Password.'), 422);
-        }
-    }
-
-    tkt_mkt_write_json('users', $users);
     $loginAt = isset($_SESSION['tkt_mkt_user']['login_at']) ? (string) $_SESSION['tkt_mkt_user']['login_at'] : date('Y-m-d H:i:s');
-    $_SESSION['tkt_mkt_user'] = tkt_mkt_extract_safe_user_profile($users[$targetIdx], $loginAt);
-    tkt_mkt_log('auth', 'INFO', 'Pengaturan akun & profil pengiriman diperbarui oleh @' . $user['username'] . ($newPass !== '' ? ' (password diganti)' : ''), $user['username'], $config);
+    $_SESSION['tkt_mkt_user'] = tkt_mkt_extract_safe_user_profile($mutRes['record'], $loginAt);
+    tkt_mkt_log('auth', 'INFO', 'Pengaturan akun & profil pengiriman diperbarui oleh @' . $user['username'] . ($newPass !== '' ? ' (password & session nonce diganti)' : ''), $user['username'], $config);
     tkt_mkt_send_json(array('ok' => true, 'email' => $email, 'password_changed' => ($newPass !== ''), 'user' => $_SESSION['tkt_mkt_user']), 200);
 }
 
 if ($action === 'account_smtp_test') {
+    if (!tkt_mkt_check_rate_limit('smtp_test_' . $user['username'], 5, 600)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Batas pengujian SMTP sementara tercapai (maks 5x per 10 menit).'), 429);
+    }
     $toEmail = tkt_mkt_clean_text(isset($input['to_email']) ? $input['to_email'] : (isset($user['email']) ? $user['email'] : ''), 120);
     if ($toEmail === '' || !filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Isi alamat email pemulihan/tujuan tes yang valid terlebih dahulu.'), 422);
@@ -2631,29 +2836,35 @@ if ($action === 'user_update_role') {
     tkt_mkt_require_admin_role($user);
     $uid = tkt_mkt_clean_text(isset($input['user_id']) ? $input['user_id'] : '', 40);
     $newRole = tkt_mkt_normalize_role(isset($input['role']) ? $input['role'] : 'staff');
-    $users = tkt_mkt_load_users();
-    $targetIdx = -1;
-
-    foreach ($users as $idx => $u) {
-        if (isset($u['user_id']) && $u['user_id'] === $uid) {
-            $targetIdx = $idx;
-            break;
+    $actorIsAdminOnly = tkt_mkt_is_admin_only(isset($user['role']) ? $user['role'] : 'staff');
+    $resRole = tkt_mkt_mutate_json('users', array(), function ($users) use ($uid, $newRole, $actorIsAdminOnly) {
+        if (!is_array($users)) {
+            $users = array();
         }
+        $targetIdx = -1;
+        foreach ($users as $idx => $u) {
+            if (isset($u['user_id']) && $u['user_id'] === $uid) {
+                $targetIdx = $idx;
+                break;
+            }
+        }
+        if ($targetIdx < 0) {
+            return array('data' => $users, 'write' => false, 'result' => array('ok' => false, 'status' => 404, 'error' => 'Pengguna tidak ditemukan.'));
+        }
+        $oldRole = tkt_mkt_normalize_role(isset($users[$targetIdx]['role']) ? $users[$targetIdx]['role'] : 'staff');
+        if (($oldRole === 'admin' || $newRole === 'admin') && !$actorIsAdminOnly) {
+            return array('data' => $users, 'write' => false, 'result' => array('ok' => false, 'status' => 403, 'error' => 'Hanya Admin IT yang dapat menetapkan atau mengubah peran Admin IT.'));
+        }
+        if (!tkt_mkt_is_privileged_role($newRole) && tkt_mkt_count_active_privileged($users, $uid) < 1) {
+            return array('data' => $users, 'write' => false, 'result' => array('ok' => false, 'status' => 422, 'error' => 'Portal harus memiliki minimal 1 akun Admin atau CEO aktif.'));
+        }
+        $users[$targetIdx]['role'] = $newRole;
+        return array('data' => $users, 'write' => true, 'result' => array('ok' => true, 'username' => $users[$targetIdx]['username'], 'old' => $oldRole));
+    });
+    if (!is_array($resRole) || empty($resRole['ok'])) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => isset($resRole['error']) ? $resRole['error'] : 'Gagal mengubah peran.'), isset($resRole['status']) ? $resRole['status'] : 500);
     }
-    if ($targetIdx < 0) {
-        tkt_mkt_send_json(array('ok' => false, 'error' => 'Pengguna tidak ditemukan.'), 404);
-    }
-    $oldRole = tkt_mkt_normalize_role(isset($users[$targetIdx]['role']) ? $users[$targetIdx]['role'] : 'staff');
-    if (($oldRole === 'admin' || $newRole === 'admin') && !tkt_mkt_is_admin_only(isset($user['role']) ? $user['role'] : 'staff')) {
-        tkt_mkt_send_json(array('ok' => false, 'error' => 'Hanya Admin IT yang dapat menetapkan atau mengubah peran Admin IT.'), 403);
-    }
-    if (!tkt_mkt_is_privileged_role($newRole) && tkt_mkt_count_active_privileged($users, $uid) < 1) {
-        tkt_mkt_send_json(array('ok' => false, 'error' => 'Portal harus memiliki minimal 1 akun Admin atau CEO aktif.'), 422);
-    }
-
-    $users[$targetIdx]['role'] = $newRole;
-    tkt_mkt_write_json('users', $users);
-    tkt_mkt_log('users', 'INFO', 'Peran anggota ' . $users[$targetIdx]['username'] . ' diubah: ' . $oldRole . ' -> ' . $newRole, $user['username'], $config);
+    tkt_mkt_log('users', 'INFO', 'Peran anggota ' . $resRole['username'] . ' diubah: ' . $resRole['old'] . ' -> ' . $newRole, $user['username'], $config);
     tkt_mkt_send_json(array('ok' => true), 200);
 }
 
@@ -2663,27 +2874,30 @@ if ($action === 'user_toggle') {
     if ($uid === $user['user_id']) {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Anda tidak dapat menonaktifkan akun Anda sendiri yang sedang login.'), 422);
     }
-    $users = tkt_mkt_load_users();
-    $found = false;
-    foreach ($users as $idx => $u) {
-        if (isset($u['user_id']) && $u['user_id'] === $uid) {
-            $tRole = tkt_mkt_normalize_role(isset($u['role']) ? $u['role'] : 'staff');
-            if ($tRole === 'admin' && !tkt_mkt_is_admin_only(isset($user['role']) ? $user['role'] : 'staff')) {
-                tkt_mkt_send_json(array('ok' => false, 'error' => 'Hanya Admin IT yang dapat menonaktifkan/mengaktifkan akun Admin IT.'), 403);
-            }
-            $willDeactivate = !empty($u['active']);
-            if ($willDeactivate && tkt_mkt_count_active_privileged($users, $uid) < 1) {
-                tkt_mkt_send_json(array('ok' => false, 'error' => 'Portal harus memiliki minimal 1 akun Admin atau CEO aktif.'), 422);
-            }
-            $users[$idx]['active'] = !$willDeactivate;
-            $found = true;
-            break;
+    $actorIsAdminOnly = tkt_mkt_is_admin_only(isset($user['role']) ? $user['role'] : 'staff');
+    $resTog = tkt_mkt_mutate_json('users', array(), function ($users) use ($uid, $actorIsAdminOnly) {
+        if (!is_array($users)) {
+            $users = array();
         }
+        foreach ($users as $idx => $u) {
+            if (isset($u['user_id']) && $u['user_id'] === $uid) {
+                $tRole = tkt_mkt_normalize_role(isset($u['role']) ? $u['role'] : 'staff');
+                if ($tRole === 'admin' && !$actorIsAdminOnly) {
+                    return array('data' => $users, 'write' => false, 'result' => array('ok' => false, 'status' => 403, 'error' => 'Hanya Admin IT yang dapat menonaktifkan/mengaktifkan akun Admin IT.'));
+                }
+                $willDeactivate = !empty($u['active']);
+                if ($willDeactivate && tkt_mkt_count_active_privileged($users, $uid) < 1) {
+                    return array('data' => $users, 'write' => false, 'result' => array('ok' => false, 'status' => 422, 'error' => 'Portal harus memiliki minimal 1 akun Admin atau CEO aktif.'));
+                }
+                $users[$idx]['active'] = !$willDeactivate;
+                return array('data' => $users, 'write' => true, 'result' => array('ok' => true));
+            }
+        }
+        return array('data' => $users, 'write' => false, 'result' => array('ok' => false, 'status' => 404, 'error' => 'Pengguna tidak ditemukan.'));
+    });
+    if (!is_array($resTog) || empty($resTog['ok'])) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => isset($resTog['error']) ? $resTog['error'] : 'Gagal mengubah status user.'), isset($resTog['status']) ? $resTog['status'] : 500);
     }
-    if (!$found) {
-        tkt_mkt_send_json(array('ok' => false, 'error' => 'Pengguna tidak ditemukan.'), 404);
-    }
-    tkt_mkt_write_json('users', $users);
     tkt_mkt_log('users', 'INFO', 'Status pengguna diubah: ' . $uid, $user['username'], $config);
     tkt_mkt_send_json(array('ok' => true), 200);
 }
@@ -2694,28 +2908,36 @@ if ($action === 'user_delete') {
     if ($uid === '' || $uid === $user['user_id']) {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Anda tidak dapat menghapus akun Anda sendiri yang sedang login.'), 422);
     }
-    $users = tkt_mkt_load_users();
-    $targetUser = null;
-    $remaining = array();
-    foreach ($users as $u) {
-        if (isset($u['user_id']) && $u['user_id'] === $uid) {
-            $targetUser = $u;
-            continue;
+    $actorIsAdminOnly = tkt_mkt_is_admin_only(isset($user['role']) ? $user['role'] : 'staff');
+    $resDel = tkt_mkt_mutate_json('users', array(), function ($users) use ($uid, $actorIsAdminOnly) {
+        if (!is_array($users)) {
+            $users = array();
         }
-        $remaining[] = $u;
+        $targetUser = null;
+        $remaining = array();
+        foreach ($users as $u) {
+            if (isset($u['user_id']) && $u['user_id'] === $uid) {
+                $targetUser = $u;
+                continue;
+            }
+            $remaining[] = $u;
+        }
+        if ($targetUser === null) {
+            return array('data' => $users, 'write' => false, 'result' => array('ok' => false, 'status' => 404, 'error' => 'Pengguna tidak ditemukan.'));
+        }
+        $targetRole = tkt_mkt_normalize_role(isset($targetUser['role']) ? $targetUser['role'] : 'staff');
+        if ($targetRole === 'admin' && !$actorIsAdminOnly) {
+            return array('data' => $users, 'write' => false, 'result' => array('ok' => false, 'status' => 403, 'error' => 'Hanya Admin IT yang dapat menghapus akun Admin IT.'));
+        }
+        if (tkt_mkt_count_active_privileged($remaining, '') < 1) {
+            return array('data' => $users, 'write' => false, 'result' => array('ok' => false, 'status' => 422, 'error' => 'Tidak dapat menghapus: portal harus menyisakan minimal 1 akun Admin atau CEO aktif.'));
+        }
+        return array('data' => $remaining, 'write' => true, 'result' => array('ok' => true, 'username' => $targetUser['username']));
+    });
+    if (!is_array($resDel) || empty($resDel['ok'])) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => isset($resDel['error']) ? $resDel['error'] : 'Gagal menghapus user.'), isset($resDel['status']) ? $resDel['status'] : 500);
     }
-    if ($targetUser === null) {
-        tkt_mkt_send_json(array('ok' => false, 'error' => 'Pengguna tidak ditemukan.'), 404);
-    }
-    $targetRole = tkt_mkt_normalize_role(isset($targetUser['role']) ? $targetUser['role'] : 'staff');
-    if ($targetRole === 'admin' && !tkt_mkt_is_admin_only(isset($user['role']) ? $user['role'] : 'staff')) {
-        tkt_mkt_send_json(array('ok' => false, 'error' => 'Hanya Admin IT yang dapat menghapus akun Admin IT.'), 403);
-    }
-    if (tkt_mkt_count_active_privileged($remaining, '') < 1) {
-        tkt_mkt_send_json(array('ok' => false, 'error' => 'Tidak dapat menghapus: portal harus menyisakan minimal 1 akun Admin atau CEO aktif.'), 422);
-    }
-    tkt_mkt_write_json('users', $remaining);
-    tkt_mkt_log('users', 'INFO', 'Akun anggota dihapus: ' . $targetUser['username'] . ' (' . $uid . ')', $user['username'], $config);
+    tkt_mkt_log('users', 'INFO', 'Akun anggota dihapus: ' . $resDel['username'] . ' (' . $uid . ')', $user['username'], $config);
     tkt_mkt_send_json(array('ok' => true), 200);
 }
 
@@ -2759,6 +2981,10 @@ function tkt_mkt_handle_doc_view($user)
 
 function tkt_mkt_handle_export_csv($user)
 {
+    if (!tkt_mkt_check_rate_limit('export_csv_' . $user['username'], 20, 600)) {
+        tkt_mkt_send_security_headers(true);
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Batas ekspor CSV sementara tercapai. Tunggu beberapa menit.'), 429);
+    }
     $module = isset($_GET['module']) ? trim((string) $_GET['module']) : 'leads';
     $period = isset($_GET['period']) ? preg_replace('/[^0-9\-]/', '', trim((string) $_GET['period'])) : '';
     $clientTypeFilter = isset($_GET['client_type']) ? trim((string) $_GET['client_type']) : '';
@@ -2844,6 +3070,11 @@ function tkt_mkt_handle_export_csv($user)
     $filename = 'teknotama_' . $module . $suffix . '_' . date('Ymd_His') . '.csv';
 
     header('X-Robots-Tag: noindex, nofollow, noarchive');
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: DENY');
+    header('Referrer-Policy: no-referrer');
+    header('Cross-Origin-Resource-Policy: same-origin');
+    header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
     header('Content-Type: text/csv; charset=UTF-8');
     header('Content-Disposition: attachment; filename="' . $filename . '"');
     header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');

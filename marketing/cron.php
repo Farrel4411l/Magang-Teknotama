@@ -35,10 +35,18 @@ if ($isCli) {
     }
 } else {
     tkt_mkt_send_security_headers(true);
+    if (!tkt_mkt_rate_limit_allowed('cron_fail', 10, 900)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Too Many Requests'), 429);
+    }
     $expected = isset($config['cron_secret']) ? trim((string) $config['cron_secret']) : '';
     $provided = isset($_GET['key']) ? trim((string) $_GET['key']) : (isset($_SERVER['HTTP_X_CRON_SECRET']) ? trim((string) $_SERVER['HTTP_X_CRON_SECRET']) : '');
     if ($expected === '' || $provided === '' || !hash_equals($expected, $provided)) {
+        tkt_mkt_record_rate_limit_hit('cron_fail', 900);
+        tkt_mkt_log('cron', 'SECURITY', 'Akses HTTP cron.php ditolak (secret tidak valid) dari IP ' . tkt_mkt_get_client_ip(), 'security', $config);
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Forbidden'), 403);
+    }
+    if (!tkt_mkt_check_rate_limit('cron_exec', 10, 600)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Rate limit eksekusi cron tercapai.'), 429);
     }
     $task = isset($_GET['task']) ? trim((string) $_GET['task']) : 'all';
     $forceReminder = !empty($_GET['force']);

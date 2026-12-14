@@ -53,18 +53,48 @@ function tkt_mkt_get_outbound_quota($config)
 
 function tkt_mkt_consume_outbound_quota($config)
 {
-    $quota = tkt_mkt_get_outbound_quota($config);
-    if ($quota['remaining'] <= 0) {
-        return array('ok' => false, 'quota' => $quota);
+    $today = date('Y-m-d');
+    $limit = isset($config['outbound_daily_limit']) ? (int) $config['outbound_daily_limit'] : 25;
+    $res = tkt_mkt_mutate_json('outbound_quota', array('date' => $today, 'sent_count' => 0), function ($quota) use ($today, $limit) {
+        if (!is_array($quota) || !isset($quota['date']) || $quota['date'] !== $today) {
+            $quota = array('date' => $today, 'sent_count' => 0);
+        }
+        $sent = isset($quota['sent_count']) ? (int) $quota['sent_count'] : 0;
+        if ($sent >= $limit) {
+            return array(
+                'data'   => $quota,
+                'write'  => false,
+                'result' => array(
+                    'ok'    => false,
+                    'quota' => array(
+                        'date'        => $today,
+                        'sent_count'  => $sent,
+                        'daily_limit' => $limit,
+                        'remaining'   => 0,
+                    ),
+                ),
+            );
+        }
+        $quota['sent_count'] = $sent + 1;
+        return array(
+            'data'   => $quota,
+            'write'  => true,
+            'result' => array(
+                'ok'    => true,
+                'quota' => array(
+                    'date'        => $today,
+                    'sent_count'  => $quota['sent_count'],
+                    'daily_limit' => $limit,
+                    'remaining'   => max(0, $limit - $quota['sent_count']),
+                ),
+            ),
+        );
+    });
+    if (!is_array($res)) {
+        $q = tkt_mkt_get_outbound_quota($config);
+        return array('ok' => false, 'quota' => $q);
     }
-    $updated = array(
-        'date'       => $quota['date'],
-        'sent_count' => $quota['sent_count'] + 1,
-    );
-    tkt_mkt_write_json('outbound_quota', $updated);
-    $quota['sent_count'] = $updated['sent_count'];
-    $quota['remaining'] = max(0, $quota['daily_limit'] - $quota['sent_count']);
-    return array('ok' => true, 'quota' => $quota);
+    return $res;
 }
 
 function tkt_mkt_render_email_html($business, $bodyText)
@@ -90,31 +120,33 @@ function tkt_mkt_render_email_html($business, $bodyText)
 
 function tkt_mkt_send_email($config, $business, $toEmail, $toName, $subject, $bodyText, $overrideFromName = '', $overrideReplyTo = '')
 {
-    $safeTo = str_replace(array("\r", "\n"), '', trim((string) $toEmail));
-    if (!filter_var($safeTo, FILTER_VALIDATE_EMAIL)) {
+    $safeTo = tkt_mkt_smtp_safe_envelope_email($toEmail);
+    if ($safeTo === '') {
         return array('ok' => false, 'error' => 'Alamat email tujuan tidak valid.');
     }
 
-    $safeSubject = str_replace(array("\r", "\n"), ' ', trim((string) $subject));
-    $safeFrom = str_replace(array("\r", "\n"), '', (string) $config['email_from']);
-    $rawReplyTo = ($overrideReplyTo !== '' && filter_var(trim($overrideReplyTo), FILTER_VALIDATE_EMAIL))
-        ? trim($overrideReplyTo)
-        : (string) $config['email_reply_to'];
-    $safeReplyTo = str_replace(array("\r", "\n"), '', $rawReplyTo);
-    $companyName = preg_replace('/["<>]/', '', str_replace(array("\r", "\n"), ' ', (string) $business['company_name']));
+    $safeSubject = trim(preg_replace('/[\x00-\x1F\x7F]+/', ' ', (string) $subject));
+    $safeFrom = tkt_mkt_smtp_safe_envelope_email((string) $config['email_from']);
+    if ($safeFrom === '') {
+        $safeFrom = 'noreply@teknotama.com';
+    }
+    $rawReplyTo = ($overrideReplyTo !== '' && tkt_mkt_smtp_safe_envelope_email($overrideReplyTo) !== '')
+        ? tkt_mkt_smtp_safe_envelope_email($overrideReplyTo)
+        : tkt_mkt_smtp_safe_envelope_email((string) $config['email_reply_to']);
+    $safeReplyTo = $rawReplyTo !== '' ? $rawReplyTo : $safeFrom;
+    $companyName = preg_replace('/[\x00-\x1F\x7F"<>\\\\,;]+/', '', (string) $business['company_name']);
     $fromLabel = $overrideFromName !== ''
-        ? preg_replace('/["<>]/', '', str_replace(array("\r", "\n"), ' ', (string) $overrideFromName))
+        ? preg_replace('/[\x00-\x1F\x7F"<>\\\\,;]+/', '', (string) $overrideFromName)
         : $companyName;
-    $safeToName = preg_replace('/["<>]/', '', str_replace(array("\r", "\n"), ' ', trim((string) $toName)));
+    $safeToName = preg_replace('/[\x00-\x1F\x7F"<>\\\\,;]+/', '', trim((string) $toName));
 
     $htmlBody = tkt_mkt_render_email_html($business, $bodyText);
 
     $headers = array(
         'MIME-Version: 1.0',
         'Content-Type: text/html; charset=UTF-8',
-        'From: ' . $fromLabel . ' <' . $safeFrom . '>',
-        'Reply-To: ' . $fromLabel . ' <' . $safeReplyTo . '>',
-        'X-Mailer: PHP/' . PHP_VERSION,
+        'From: ' . ($fromLabel !== '' ? ($fromLabel . ' ') : '') . '<' . $safeFrom . '>',
+        'Reply-To: ' . ($fromLabel !== '' ? ($fromLabel . ' ') : '') . '<' . $safeReplyTo . '>',
     );
 
     $recipientHeader = $safeToName !== '' ? ($safeToName . ' <' . $safeTo . '>') : $safeTo;
@@ -230,8 +262,8 @@ function tkt_mkt_send_email_as_user($config, $business, $userOrRef, $toEmail, $t
 
 function tkt_mkt_process_outbound_queue($config, $business, $triggeredBy = 'cron', $maxBatch = 5)
 {
-    $outbound = tkt_mkt_read_json('outbound', array());
-    if (!is_array($outbound) || empty($outbound)) {
+    $snapshot = tkt_mkt_read_json('outbound', array());
+    if (!is_array($snapshot) || empty($snapshot)) {
         return array('ok' => true, 'processed' => 0, 'sent' => 0, 'failed' => 0, 'quota_reached' => false, 'errors' => array());
     }
 
@@ -241,26 +273,34 @@ function tkt_mkt_process_outbound_queue($config, $business, $triggeredBy = 'cron
     $failed = 0;
     $quotaReached = false;
     $errors = array();
-    $leadsUpdated = false;
-    $leads = tkt_mkt_read_json('leads', array());
-    if (!is_array($leads)) {
-        $leads = array();
-    }
 
-    foreach ($outbound as $idx => $item) {
+    foreach ($snapshot as $item) {
         if ($processed >= $maxBatch) {
             break;
         }
-        if (!is_array($item) || !isset($item['approval_status']) || $item['approval_status'] !== 'Scheduled') {
+        if (!is_array($item) || !isset($item['approval_status']) || $item['approval_status'] !== 'Scheduled' || empty($item['prospect_id'])) {
             continue;
         }
+        $pid = (string) $item['prospect_id'];
         $schedAt = isset($item['scheduled_at']) ? trim((string) $item['scheduled_at']) : '';
         if ($schedAt !== '' && strtotime($schedAt) !== false && strtotime($schedAt) > $nowTs) {
             continue;
         }
+
         if (empty($item['ai_draft_subject']) || empty($item['ai_draft_body']) || empty($item['email'])) {
-            $outbound[$idx]['approval_status'] = 'Failed';
-            $outbound[$idx]['last_error'] = 'Email, subject, atau isi draf kosong.';
+            tkt_mkt_mutate_json('outbound', array(), function ($curOut) use ($pid) {
+                if (!is_array($curOut)) {
+                    return array('data' => array(), 'write' => false);
+                }
+                foreach ($curOut as $i => $row) {
+                    if (isset($row['prospect_id']) && $row['prospect_id'] === $pid && isset($row['approval_status']) && $row['approval_status'] === 'Scheduled') {
+                        $curOut[$i]['approval_status'] = 'Failed';
+                        $curOut[$i]['last_error'] = 'Email, subject, atau isi draf kosong.';
+                        return array('data' => $curOut, 'write' => true);
+                    }
+                }
+                return array('data' => $curOut, 'write' => false);
+            });
             $failed++;
             $processed++;
             continue;
@@ -276,47 +316,72 @@ function tkt_mkt_process_outbound_queue($config, $business, $triggeredBy = 'cron
         $res = tkt_mkt_send_email_as_user($config, $business, $queuedBy, $item['email'], isset($item['pic_name']) ? $item['pic_name'] : '', $item['ai_draft_subject'], $item['ai_draft_body']);
         $processed++;
         if (empty($res['ok'])) {
-            $outbound[$idx]['approval_status'] = 'Failed';
-            $outbound[$idx]['last_error'] = isset($res['error']) ? (string) $res['error'] : 'Gagal mengirim email.';
+            $errText = isset($res['error']) ? (string) $res['error'] : 'Gagal mengirim email.';
+            tkt_mkt_mutate_json('outbound', array(), function ($curOut) use ($pid, $errText) {
+                if (!is_array($curOut)) {
+                    return array('data' => array(), 'write' => false);
+                }
+                foreach ($curOut as $i => $row) {
+                    if (isset($row['prospect_id']) && $row['prospect_id'] === $pid && isset($row['approval_status']) && $row['approval_status'] === 'Scheduled') {
+                        $curOut[$i]['approval_status'] = 'Failed';
+                        $curOut[$i]['last_error'] = $errText;
+                        return array('data' => $curOut, 'write' => true);
+                    }
+                }
+                return array('data' => $curOut, 'write' => false);
+            });
             $failed++;
-            $errors[] = (isset($item['company_name']) ? $item['company_name'] : $item['prospect_id']) . ': ' . $outbound[$idx]['last_error'];
-            tkt_mkt_log('outbound', 'ERROR', 'Antrean gagal kirim ' . $item['prospect_id'] . ': ' . $outbound[$idx]['last_error'], $triggeredBy, $config);
+            $errors[] = (isset($item['company_name']) ? $item['company_name'] : $pid) . ': ' . $errText;
+            tkt_mkt_log('outbound', 'ERROR', 'Antrean gagal kirim ' . $pid . ': ' . $errText, $triggeredBy, $config);
             continue;
         }
 
         tkt_mkt_consume_outbound_quota($config);
-        $outbound[$idx]['approval_status'] = 'Sent';
-        $outbound[$idx]['sent_at'] = date('Y-m-d H:i:s');
-        $outbound[$idx]['last_error'] = '';
-        $outbound[$idx]['transport_used'] = isset($res['transport']) ? $res['transport'] : 'system_mail';
-        $sent++;
-        tkt_mkt_log('outbound', 'INFO', 'Email antrean terkirim ke ' . $item['prospect_id'] . ' via ' . $outbound[$idx]['transport_used'], $queuedBy !== '' ? $queuedBy : $triggeredBy, $config);
-
-        if (!empty($item['source_lead_id']) && function_exists('tkt_mkt_normalize_lead')) {
-            foreach ($leads as $lIdx => $ld) {
-                if (isset($ld['lead_id']) && $ld['lead_id'] === $item['source_lead_id']) {
-                    $norm = tkt_mkt_normalize_lead($ld);
-                    $norm['last_contact_at'] = date('Y-m-d H:i:s');
-                    $norm['checklist']['followed_up'] = true;
-                    if ($norm['status'] === 'New Lead') {
-                        $norm['status'] = 'Contacted';
-                    }
-                    $norm['next_followup_at'] = date('Y-m-d', strtotime('+3 days'));
-                    $actorName = $queuedBy !== '' ? $queuedBy : $triggeredBy;
-                    tkt_mkt_append_timeline($norm, tkt_mkt_make_timeline_entry($actorName, 'followup', $norm['status'], 'Email antrean Outbox terkirim: ' . $item['ai_draft_subject'], 'Follow-up berikutnya: ' . $norm['next_followup_at']));
-                    $leads[$lIdx] = $norm;
-                    $leadsUpdated = true;
-                    break;
+        $transportUsed = isset($res['transport']) ? $res['transport'] : 'system_mail';
+        $sentAt = date('Y-m-d H:i:s');
+        tkt_mkt_mutate_json('outbound', array(), function ($curOut) use ($pid, $sentAt, $transportUsed) {
+            if (!is_array($curOut)) {
+                return array('data' => array(), 'write' => false);
+            }
+            foreach ($curOut as $i => $row) {
+                if (isset($row['prospect_id']) && $row['prospect_id'] === $pid) {
+                    $curOut[$i]['approval_status'] = 'Sent';
+                    $curOut[$i]['sent_at'] = $sentAt;
+                    $curOut[$i]['last_error'] = '';
+                    $curOut[$i]['transport_used'] = $transportUsed;
+                    return array('data' => $curOut, 'write' => true);
                 }
             }
-        }
-    }
+            return array('data' => $curOut, 'write' => false);
+        });
+        $sent++;
+        tkt_mkt_log('outbound', 'INFO', 'Email antrean terkirim ke ' . $pid . ' via ' . $transportUsed, $queuedBy !== '' ? $queuedBy : $triggeredBy, $config);
 
-    if ($processed > 0) {
-        tkt_mkt_write_json('outbound', $outbound);
-    }
-    if ($leadsUpdated) {
-        tkt_mkt_write_json('leads', $leads);
+        if (!empty($item['source_lead_id']) && function_exists('tkt_mkt_normalize_lead')) {
+            $srcLeadId = (string) $item['source_lead_id'];
+            $subjLine = (string) $item['ai_draft_subject'];
+            $actorName = $queuedBy !== '' ? $queuedBy : $triggeredBy;
+            tkt_mkt_mutate_json('leads', array(), function ($curLeads) use ($srcLeadId, $actorName, $subjLine) {
+                if (!is_array($curLeads)) {
+                    return array('data' => array(), 'write' => false);
+                }
+                foreach ($curLeads as $lIdx => $ld) {
+                    if (isset($ld['lead_id']) && $ld['lead_id'] === $srcLeadId) {
+                        $norm = tkt_mkt_normalize_lead($ld);
+                        $norm['last_contact_at'] = date('Y-m-d H:i:s');
+                        $norm['checklist']['followed_up'] = true;
+                        if ($norm['status'] === 'New Lead') {
+                            $norm['status'] = 'Contacted';
+                        }
+                        $norm['next_followup_at'] = date('Y-m-d', strtotime('+3 days'));
+                        tkt_mkt_append_timeline($norm, tkt_mkt_make_timeline_entry($actorName, 'followup', $norm['status'], 'Email antrean Outbox terkirim: ' . $subjLine, 'Follow-up berikutnya: ' . $norm['next_followup_at']));
+                        $curLeads[$lIdx] = $norm;
+                        return array('data' => $curLeads, 'write' => true);
+                    }
+                }
+                return array('data' => $curLeads, 'write' => false);
+            });
+        }
     }
 
     return array(
@@ -455,14 +520,29 @@ function tkt_mkt_send_telegram($config, $messageText)
     return array('ok' => true);
 }
 
+function tkt_mkt_sanitize_gas_value($value)
+{
+    if (is_array($value)) {
+        $out = array();
+        foreach ($value as $k => $v) {
+            $out[$k] = tkt_mkt_sanitize_gas_value($v);
+        }
+        return $out;
+    }
+    if (!is_string($value)) {
+        return $value;
+    }
+    return tkt_mkt_csv_safe_cell($value);
+}
+
 function tkt_mkt_push_gas_webhook($config, $eventType, $payload)
 {
     $url = isset($config['gas_webhook_url']) ? trim((string) $config['gas_webhook_url']) : '';
     if ($url === '') {
         return array('ok' => false, 'skipped' => true, 'error' => 'Google Apps Script Webhook URL belum diisi.');
     }
-    if (stripos($url, 'https://script.google.com/') !== 0) {
-        return array('ok' => false, 'error' => 'URL Webhook harus mengarah ke https://script.google.com/...');
+    if (stripos($url, 'https://script.google.com/macros/s/') !== 0) {
+        return array('ok' => false, 'error' => 'URL Webhook harus mengarah ke https://script.google.com/macros/s/...');
     }
     if (!function_exists('curl_init')) {
         return array('ok' => false, 'error' => 'cURL tidak tersedia.');
@@ -472,20 +552,29 @@ function tkt_mkt_push_gas_webhook($config, $eventType, $payload)
         'event'         => $eventType,
         'shared_secret' => isset($config['gas_shared_secret']) ? (string) $config['gas_shared_secret'] : '',
         'timestamp'     => date('c'),
-        'payload'       => $payload,
+        'payload'       => tkt_mkt_sanitize_gas_value($payload),
     );
 
     $ch = curl_init($url);
-    curl_setopt_array($ch, array(
+    $opts = array(
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_MAXREDIRS      => 3,
         CURLOPT_POST           => true,
         CURLOPT_HTTPHEADER     => array('Content-Type: application/json'),
         CURLOPT_POSTFIELDS     => json_encode($envelope, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
         CURLOPT_CONNECTTIMEOUT => 3,
         CURLOPT_TIMEOUT        => 6,
         CURLOPT_SSL_VERIFYPEER => true,
-    ));
+        CURLOPT_SSL_VERIFYHOST => 2,
+    );
+    if (defined('CURLOPT_PROTOCOLS') && defined('CURLPROTO_HTTPS')) {
+        $opts[CURLOPT_PROTOCOLS] = CURLPROTO_HTTPS;
+    }
+    if (defined('CURLOPT_REDIR_PROTOCOLS') && defined('CURLPROTO_HTTPS')) {
+        $opts[CURLOPT_REDIR_PROTOCOLS] = CURLPROTO_HTTPS;
+    }
+    curl_setopt_array($ch, $opts);
     $body = curl_exec($ch);
     $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $err = curl_error($ch);

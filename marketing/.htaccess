@@ -4,6 +4,12 @@ Options -Indexes
   RewriteEngine On
   RewriteBase /marketing/
 
+  # Paksa HTTPS secara mandiri di subfolder /marketing/ (kebal jika .htaccess root ter-revert cPanel)
+  RewriteCond %{HTTP_HOST} !^(?:localhost|127\.0\.0\.1)(?::\d+)?$ [NC]
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
+  RewriteRule ^ https://%{HTTP_HOST}/marketing/%{REQUEST_URI} [L,R=301,NE]
+
   # Blokir akses langsung HTTP ke direktori sensitif & skrip internal
   RewriteRule ^(config|data|includes|gas)(/|$) - [F,L]
 
@@ -14,7 +20,7 @@ Options -Indexes
   RewriteRule ^(.+?)/?$ /marketing/$1.php [L]
 </IfModule>
 
-<FilesMatch "^(\.htaccess|.*config(\.example)?\.php|.*\.md|.*\.json|.*\.log|.*\.gs)$">
+<FilesMatch "^(\..*|.*config(\.example)?\.php|.*secret.*\.php|.*\.md|.*\.json|.*\.log|.*\.gs|.*\.bak|.*\.old|.*\.orig|.*\.swp|.*~|.*\.lock|.*\.sql|.*\.sqlite.*)$">
   <IfModule mod_authz_core.c>
     Require all denied
   </IfModule>
@@ -26,7 +32,16 @@ Options -Indexes
 
 <IfModule mod_headers.c>
   Header set X-Robots-Tag "noindex, nofollow, noarchive"
-  Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
+  Header set X-Content-Type-Options "nosniff"
+  Header setifempty X-Frame-Options "DENY"
+  Header set Referrer-Policy "strict-origin-when-cross-origin"
+  Header set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+  Header set Cross-Origin-Opener-Policy "same-origin"
+  Header set Cross-Origin-Resource-Policy "same-origin"
+  Header setifempty Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
+  <FilesMatch "\.(css|js|svg|woff2?)$">
+    Header set Cache-Control "public, max-age=604800"
+  </FilesMatch>
 </IfModule>
 
 <IfModule mime_module>
