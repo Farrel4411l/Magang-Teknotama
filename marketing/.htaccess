@@ -8,7 +8,7 @@ Options -Indexes
   RewriteCond %{HTTP_HOST} !^(?:localhost|127\.0\.0\.1)(?::\d+)?$ [NC]
   RewriteCond %{HTTPS} !=on
   RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
-  RewriteRule ^ https://%{HTTP_HOST}/marketing/%{REQUEST_URI} [L,R=301,NE]
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301,NE]
 
   # Blokir akses langsung HTTP ke direktori sensitif & skrip internal
   RewriteRule ^(config|data|includes|gas)(/|$) - [F,L]
