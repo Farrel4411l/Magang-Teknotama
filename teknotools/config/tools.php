@@ -545,4 +545,53 @@ return [
             ],
         ],
     ],
+    'ship-booking-queue' => [
+        'id'              => 'ship-booking-queue',
+        'category'        => 'marketing-qr',
+        'icon'            => 'globe',
+        'execution_mode'  => 'hybrid_api',
+        'badge_type'      => 'api',
+        'featured'        => false,
+        'popular_rank'    => 12,
+        'slugs'           => [
+            'id' => 'antrean-booking-kapal',
+            'en' => 'ship-booking-queue',
+        ],
+        'js_module'       => 'assets/js/tools/ship-booking-queue.js',
+        'vendor_scripts'  => [],
+        'view_partial'    => 'views/tools/ship-booking-queue.php',
+        'content_file'    => 'config/content/ship-booking-queue.php',
+        'related_tools'   => ['coworking-seat-queue', 'event-group-queue', 'qr-whatsapp-generator'],
+        'workflow_next'   => [
+            [
+                'tool_id' => 'qr-whatsapp-generator',
+                'label'   => [
+                    'id' => 'Buat QR Code & tautan konfirmasi WhatsApp untuk penumpang kapal',
+                    'en' => 'Create a QR Code & WhatsApp confirmation link for ship passengers',
+                ],
+            ],
+            [
+                'tool_id' => 'coworking-seat-queue',
+                'label'   => [
+                    'id' => 'Bandingkan dengan antrean pemilihan meja coworking (maks 3 aktif)',
+                    'en' => 'Compare with the 10-desk coworking queue (max 3 active selectors)',
+                ],
+            ],
+        ],
+        'cta_teknotama'   => null,
+        'date_published'  => '2026-12-15',
+        'date_modified'   => '2026-12-15',
+        'card'            => [
+            'id' => [
+                'name'     => 'Antrean Booking Kapal (2 Slot + Admin)',
+                'tagline'  => 'Simulasi antrean booking tiket kapal maks 2 slot aktif dengan approval admin & proteksi privasi.',
+                'keywords' => ['antrean kapal', 'booking tiket kapal', 'admin approval', 'antrean 2 slot'],
+            ],
+            'en' => [
+                'name'     => 'Ship Booking Queue (2 Slots + Admin)',
+                'tagline'  => 'Ship ticket booking queue capped at 2 active slots with admin approval and privacy redaction.',
+                'keywords' => ['ship booking queue', 'ferry ticket queue', 'admin approval queue', '2 slot queue'],
+            ],
+        ],
+    ],
 ];

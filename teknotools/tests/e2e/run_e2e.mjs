@@ -104,6 +104,7 @@ const liveDbFile = path.join(liveDataDir, 'teknotools.sqlite3');
 const liveQueueFile = path.join(liveDataDir, 'queue_state.json');
 const liveCwFile = path.join(liveDataDir, 'coworking_queue.json');
 const liveGrpFile = path.join(liveDataDir, 'group_queue.json');
+const liveShipFile = path.join(liveDataDir, 'ship_queue_state.json');
 let hadDbBefore = false;
 let hadQueueBefore = false;
 let hadCwBefore = false;
@@ -227,6 +228,8 @@ async function main() {
     '/teknotools/en/coworking-desk-booking-queue/',
     '/teknotools/id/antrean-tiket-kelompok/',
     '/teknotools/en/group-ticket-queue/',
+    '/teknotools/id/antrean-booking-kapal/',
+    '/teknotools/en/ship-booking-queue/',
     '/teknotools/id/request-tool/',
     '/teknotools/id/kebijakan-privasi/',
     '/teknotools/en/about/'
@@ -479,6 +482,30 @@ async function main() {
   })()`);
   assert(grpOk === true, 'Tool #11 rejects 4-person group & issues GRP-001 for valid 3-person group');
 
+  // 15. Tool #12 Ship Booking Queue (submits booking, unlocks admin PIN 102938 & approves)
+  await navigateAndWait(`${baseUrl}/teknotools/id/antrean-booking-kapal/`);
+  await new Promise((r) => setTimeout(r, 400));
+  const shipOk = await cdp.eval(`(async function(){
+    var root = document.getElementById('tkt-ship-queue-tool');
+    if (!root) return false;
+    document.getElementById('ship-buyer-name').value = 'Penumpang E2E';
+    document.getElementById('ship-passengers').value = '2';
+    document.getElementById('ship-submit-btn').click();
+    await new Promise(r => setTimeout(r, 450));
+    var statusCard = document.getElementById('ship-status-card');
+    if (!statusCard || statusCard.classList.contains('hidden')) return false;
+    document.getElementById('ship-tab-admin').click();
+    document.getElementById('ship-adm-pin').value = '102938';
+    document.getElementById('ship-adm-login-btn').click();
+    await new Promise(r => setTimeout(r, 450));
+    var approveBtn = document.querySelector('#ship-adm-active-list button');
+    if (!approveBtn) return false;
+    approveBtn.click();
+    await new Promise(r => setTimeout(r, 450));
+    return document.getElementById('ship-adm-active-list').textContent.indexOf('Penumpang E2E') === -1;
+  })()`);
+  assert(shipOk === true, 'Tool #12 submits ship booking and approves via Admin PIN 102938');
+
   // 15. Request & Voting Board (loads seeds, toggles upvote, enforces XSS rejection, allows valid submit after 2.2s)
   await navigateAndWait(`${baseUrl}/teknotools/id/request-tool/`);
   await new Promise((r) => setTimeout(r, 2200));
@@ -537,6 +564,9 @@ main().catch((err) => {
       fs.unlinkSync(grpBackupPath);
     } else if (fs.existsSync(liveGrpFile)) {
       fs.unlinkSync(liveGrpFile);
+    }
+    if (fs.existsSync(liveShipFile)) {
+      fs.unlinkSync(liveShipFile);
     }
   } catch {}
 });

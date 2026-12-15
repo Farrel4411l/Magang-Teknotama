@@ -16,6 +16,7 @@ require_once dirname(__DIR__, 2) . '/api/pr-kol-dss.php';
 require_once dirname(__DIR__, 2) . '/api/queue.php';
 require_once dirname(__DIR__, 2) . '/api/coworking-queue.php';
 require_once dirname(__DIR__, 2) . '/api/group-queue.php';
+require_once dirname(__DIR__, 2) . '/api/ship-queue.php';
 
 $passed = 0;
 $failed = 0;
@@ -288,6 +289,35 @@ tkt_assert(
     'Group queue issues GRP-001 for valid 3-person group'
 );
 @unlink($tmpGrpFile);
+
+// 9. Tool #12 Ship Booking Queue (2 active slots max + Admin PIN 102938 approval)
+$tmpShipFile = sys_get_temp_dir() . '/tkt_ship_' . bin2hex(random_bytes(4)) . '.json';
+$s1 = tkt_ship_handle_api('POST', ['action' => 'enqueue'], ['client_id' => 'usr_s1', 'buyer_name' => 'Budi Kapal', 'ship_id' => 'km-nusantara-express', 'passengers' => 2], $freshTok, $pdo, $ipHashA, true, $tmpShipFile, 4000);
+$s2 = tkt_ship_handle_api('POST', ['action' => 'enqueue'], ['client_id' => 'usr_s2', 'buyer_name' => 'Siti Kapal', 'ship_id' => 'km-nusantara-express', 'passengers' => 1], $freshTok, $pdo, $ipHashA, true, $tmpShipFile, 4001);
+$s3 = tkt_ship_handle_api('POST', ['action' => 'enqueue'], ['client_id' => 'usr_s3', 'buyer_name' => 'Andi Kapal', 'ship_id' => 'km-nusantara-express', 'passengers' => 1], $freshTok, $pdo, $ipHashA, true, $tmpShipFile, 4002);
+tkt_assert(
+    ($s1['body']['data']['my_status'] ?? '') === 'active'
+    && ($s2['body']['data']['my_status'] ?? '') === 'active'
+    && ($s3['body']['data']['my_status'] ?? '') === 'waiting'
+    && ($s3['body']['data']['slots_busy'] ?? false) === true,
+    'Ship queue allows 2 active slots and places 3rd user in waiting with slots_busy=true'
+);
+
+$sBadPin = tkt_ship_handle_api('POST', ['action' => 'admin_login'], ['pin' => '000000'], $freshTok, $pdo, $ipHashA, true, $tmpShipFile, 4003);
+tkt_assert($sBadPin['status_code'] === 401, 'Ship queue rejects invalid Admin PIN (401)');
+
+$sGoodPin = tkt_ship_handle_api('POST', ['action' => 'admin_login'], ['pin' => '102938'], $freshTok, $pdo, $ipHashA, true, $tmpShipFile, 4004);
+$admTok = (string) ($sGoodPin['body']['admin_token'] ?? '');
+tkt_assert($sGoodPin['status_code'] === 200 && $admTok !== '', 'Ship queue issues HMAC admin token for valid PIN 102938');
+
+$sApprove = tkt_ship_handle_api('POST', ['action' => 'admin_approve'], ['target_client_id' => 'usr_s1'], $freshTok, $pdo, $ipHashA, true, $tmpShipFile, 4005, $admTok);
+$s3After = tkt_ship_handle_api('GET', ['action' => 'status', 'client_id' => 'usr_s3'], [], '', $pdo, $ipHashA, true, $tmpShipFile, 4006);
+tkt_assert(
+    $sApprove['status_code'] === 200
+    && ($s3After['body']['data']['my_status'] ?? '') === 'active',
+    'Ship queue admin approve releases slot and promotes 3rd user to active'
+);
+@unlink($tmpShipFile);
 
 // Clean up temp sqlite
 $pdo = null;
