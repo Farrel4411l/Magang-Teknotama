@@ -3,31 +3,50 @@ declare(strict_types=1);
 
 $isId = ($lang ?? 'id') === 'id';
 $t = $isId ? [
+    'wave_title'   => 'Status Gelombang Antrean (3-3)',
     'reg_title'    => 'Ambil Nomor Antrean Pasien',
     'name_label'   => 'Nama Pasien',
     'poli_label'   => 'Pilih Poliklinik',
     'reg_btn'      => 'Ambil Tiket Antrean',
+    'waitlist_btn' => 'Masuk Daftar Tunggu Gelombang Berikutnya',
     'disp_title'   => 'Layar Pemanggilan & Loket Poli',
     'wait_title'   => 'Daftar Tunggu Pasien',
     'call_btn'     => 'Panggil Berikutnya',
     'notice_title' => 'Live API Notice:',
-    'notice_body'  => 'Data demo antrean poliklinik dikirim ke /teknotools/api/hospital-queue.php tanpa rekam medis.',
+    'notice_body'  => 'Data demo antrean poliklinik dikirim ke /teknotools/api/hospital-queue.php (timer aktif 01:00, loading 3/3 01:30).',
     'privacy_link' => 'Kebijakan Privasi',
 ] : [
+    'wave_title'   => '3-by-3 Wave Queue Status',
     'reg_title'    => 'Get Patient Queue Ticket',
     'name_label'   => 'Patient Name',
     'poli_label'   => 'Select Polyclinic',
     'reg_btn'      => 'Issue Queue Ticket',
+    'waitlist_btn' => 'Join Next Wave Waitlist',
     'disp_title'   => 'Polyclinic Counter Display',
     'wait_title'   => 'Waiting Patients',
     'call_btn'     => 'Call Next',
     'notice_title' => 'Live API Notice:',
-    'notice_body'  => 'Demo polyclinic queue entries are sent to /teknotools/api/hospital-queue.php with no medical records.',
+    'notice_body'  => 'Demo polyclinic queue entries are sent to /teknotools/api/hospital-queue.php (01:00 active timer, 01:30 3/3 gate).',
     'privacy_link' => 'Privacy Policy',
 ];
 ?>
 <div id="tkt-hosp-queue-tool" data-lang="<?php echo tkt_e($lang ?? 'id'); ?>" class="space-y-6">
     <div id="hosp-alert" role="alert" class="hidden rounded-xl border px-4 py-3 text-xs sm:text-sm font-semibold"></div>
+
+    <!-- Wave 3-3 Timer & Loading Gate -->
+    <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-tech-dark/70 p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400"><?php echo tkt_e($t['wave_title']); ?></span>
+            <span id="hosp-wave-badge" class="px-3 py-1 rounded-full text-xs font-mono font-extrabold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">0 / 3</span>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+            <span id="hosp-wave-status" class="font-semibold text-slate-700 dark:text-slate-200"></span>
+            <span id="hosp-wave-timer" class="font-mono font-extrabold text-brand-600 dark:text-brand-400">01:00</span>
+        </div>
+        <div id="hosp-loading-bar-wrap" class="hidden w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+            <div id="hosp-loading-bar" class="h-full bg-amber-500 transition-all duration-500" style="width: 100%;"></div>
+        </div>
+    </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div class="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-tech-dark/70 p-5 space-y-4">
@@ -46,6 +65,7 @@ $t = $isId ? [
                     </select>
                 </div>
                 <button type="submit" id="hosp-reg-btn" class="tkt-btn-primary w-full"><?php echo tkt_e($t['reg_btn']); ?></button>
+                <button type="button" id="hosp-waitlist-btn" class="hidden w-full py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-bold"><?php echo tkt_e($t['waitlist_btn']); ?></button>
             </form>
         </div>
 
