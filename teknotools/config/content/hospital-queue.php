@@ -4,7 +4,7 @@ declare(strict_types=1);
 return [
     'id' => [
         'seo_title'       => 'Simulasi Antrean Rumah Sakit & Poli | TeknoTools',
-        'seo_description' => 'Simulasi antrean poliklinik rumah sakit (Poli Umum, Gigi, Anak) dengan tiket A/B/C dan pemanggilan loket.',
+        'seo_description' => 'Simulasi antrean poliklinik rumah sakit (Poli Umum, Gigi, & Anak) dengan tiket atomik A/B/C, pemanggilan loket, dan tampilan real-time.',
         'h1'              => 'Simulasi Antrean Poliklinik Rumah Sakit',
         'subtitle'        => 'Ambil nomor antrean Poli Umum, Gigi, atau Anak dan pantau layar pemanggilan loket secara real-time.',
         'how_it_works'    => [
@@ -34,7 +34,7 @@ return [
     ],
     'en' => [
         'seo_title'       => 'Hospital Polyclinic Queue Simulator | TeknoTools',
-        'seo_description' => 'Simulate a hospital polyclinic queue (General, Dental, Pediatric) with A/B/C tickets and counter calling.',
+        'seo_description' => 'Simulate a hospital polyclinic queue (General, Dental, & Pediatric) with atomic A/B/C tickets, counter calling, and live display board.',
         'h1'              => 'Hospital Polyclinic Queue Simulator',
         'subtitle'        => 'Issue polyclinic queue tickets (General, Dental, Pediatric) and monitor counter calls in real time.',
         'how_it_works'    => [

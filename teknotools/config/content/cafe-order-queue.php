@@ -4,7 +4,7 @@ declare(strict_types=1);
 return [
     'id' => [
         'seo_title'       => 'Simulasi Antrean Kafe & Timer Slot | TeknoTools',
-        'seo_description' => 'Simulasi antrean pemesanan kafe maks 3 slot aktif berdurasi 60 detik dengan promosi otomatis dari daftar tunggu.',
+        'seo_description' => 'Simulasi antrean pemesanan kafe real-time maks 3 slot aktif berdurasi 60 detik dengan promosi otomatis dari daftar tunggu dan timer server.',
         'h1'              => 'Simulasi Antrean Pemesanan Kafe (Timer 60 Detik)',
         'subtitle'        => 'Uji antrean pemesanan kafe real-time dengan 3 slot konfirmasi aktif berdurasi 60 detik dan promosi otomatis.',
         'how_it_works'    => [
@@ -34,7 +34,7 @@ return [
     ],
     'en' => [
         'seo_title'       => 'Cafe Order Queue & 60s Slot Simulator | TeknoTools',
-        'seo_description' => 'Simulate a cafe order queue with 3 active 60-second confirmed slots and automatic waiting-list promotion.',
+        'seo_description' => 'Simulate a real-time cafe order queue capped at 3 active 60-second confirmed slots with automatic server waiting-list promotion.',
         'h1'              => 'Cafe Order Queue Simulator (60s Slot Timer)',
         'subtitle'        => 'Test a real-time cafe order queue with 3 active 60-second confirmed slots and automatic promotion.',
         'how_it_works'    => [

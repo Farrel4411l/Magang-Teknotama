@@ -548,6 +548,7 @@ return [
     'ship-booking-queue' => [
         'id'              => 'ship-booking-queue',
         'category'        => 'marketing-qr',
+        'status'          => 'active',
         'icon'            => 'globe',
         'execution_mode'  => 'hybrid_api',
         'badge_type'      => 'api',
@@ -561,7 +562,7 @@ return [
         'vendor_scripts'  => [],
         'view_partial'    => 'views/tools/ship-booking-queue.php',
         'content_file'    => 'config/content/ship-booking-queue.php',
-        'related_tools'   => ['coworking-seat-queue', 'event-group-queue', 'qr-whatsapp-generator'],
+        'related_tools'   => ['coworking-seat-queue', 'group-ticket-queue', 'qr-whatsapp-generator'],
         'workflow_next'   => [
             [
                 'tool_id' => 'qr-whatsapp-generator',
@@ -597,6 +598,7 @@ return [
     'cafe-order-queue' => [
         'id'              => 'cafe-order-queue',
         'category'        => 'marketing-qr',
+        'status'          => 'active',
         'icon'            => 'qr',
         'execution_mode'  => 'hybrid_api',
         'badge_type'      => 'api',
@@ -631,6 +633,7 @@ return [
     'clothing-store-queue' => [
         'id'              => 'clothing-store-queue',
         'category'        => 'marketing-qr',
+        'status'          => 'active',
         'icon'            => 'globe',
         'execution_mode'  => 'hybrid_api',
         'badge_type'      => 'api',
@@ -665,6 +668,7 @@ return [
     'hospital-queue' => [
         'id'              => 'hospital-queue',
         'category'        => 'developer-text',
+        'status'          => 'active',
         'icon'            => 'globe',
         'execution_mode'  => 'hybrid_api',
         'badge_type'      => 'api',
@@ -678,7 +682,7 @@ return [
         'vendor_scripts'  => [],
         'view_partial'    => 'views/tools/hospital-queue.php',
         'content_file'    => 'config/content/hospital-queue.php',
-        'related_tools'   => ['workshop-queue', 'event-group-queue', 'transaction-queue-simulator'],
+        'related_tools'   => ['workshop-queue', 'group-ticket-queue', 'transaction-queue-simulator'],
         'workflow_next'   => [],
         'cta_teknotama'   => null,
         'date_published'  => '2026-12-15',
@@ -699,6 +703,7 @@ return [
     'workshop-queue' => [
         'id'              => 'workshop-queue',
         'category'        => 'developer-text',
+        'status'          => 'active',
         'icon'            => 'globe',
         'execution_mode'  => 'hybrid_api',
         'badge_type'      => 'api',
@@ -733,6 +738,7 @@ return [
     'reservation-queue' => [
         'id'              => 'reservation-queue',
         'category'        => 'marketing-qr',
+        'status'          => 'active',
         'icon'            => 'globe',
         'execution_mode'  => 'hybrid_api',
         'badge_type'      => 'api',
@@ -767,6 +773,7 @@ return [
     'krs-queue' => [
         'id'              => 'krs-queue',
         'category'        => 'developer-text',
+        'status'          => 'active',
         'icon'            => 'globe',
         'execution_mode'  => 'hybrid_api',
         'badge_type'      => 'api',
@@ -801,6 +808,7 @@ return [
     'carwash-queue' => [
         'id'              => 'carwash-queue',
         'category'        => 'marketing-qr',
+        'status'          => 'active',
         'icon'            => 'globe',
         'execution_mode'  => 'hybrid_api',
         'badge_type'      => 'api',
@@ -835,6 +843,7 @@ return [
     'vip-room-queue' => [
         'id'              => 'vip-room-queue',
         'category'        => 'marketing-qr',
+        'status'          => 'active',
         'icon'            => 'globe',
         'execution_mode'  => 'hybrid_api',
         'badge_type'      => 'api',

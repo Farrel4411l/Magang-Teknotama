@@ -34,7 +34,7 @@ return [
     ],
     'en' => [
         'seo_title'       => 'AutoClean Car Wash Queue Simulator | TeknoTools',
-        'seo_description' => 'Simulate an AutoClean vehicle wash queue with atomic AC-001 tickets and Waiting, Washing, Done status tracking.',
+        'seo_description' => 'Simulate an AutoClean car and motorcycle wash queue with sequential AC-001 tickets and Waiting, Washing, Done live status tracking.',
         'h1'              => 'AutoClean Car Wash Queue Simulator',
         'subtitle'        => 'Issue vehicle wash queue tickets (AC-001) and track service progress in real time.',
         'how_it_works'    => [

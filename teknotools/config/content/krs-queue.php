@@ -4,7 +4,7 @@ declare(strict_types=1);
 return [
     'id' => [
         'seo_title'       => 'Simulasi Antrean War KRS Kampus | TeknoTools',
-        'seo_description' => 'Simulasi antrean War KRS kampus maks 3 mahasiswa aktif bersamaan dengan batas waktu 30 detik dan waiting list.',
+        'seo_description' => 'Simulasi antrean War KRS kampus maks 3 kursi mahasiswa aktif bersamaan dengan timer 30 detik dan promosi otomatis dari WAITING_LIST.',
         'h1'              => 'Simulasi Antrean War KRS (Maks. 3 Kursi Aktif)',
         'subtitle'        => 'Uji antrean War KRS dengan kuota 3 mahasiswa aktif bersamaan, timer 30 detik, dan promosi otomatis.',
         'how_it_works'    => [
@@ -34,7 +34,7 @@ return [
     ],
     'en' => [
         'seo_title'       => 'Course Registration (War KRS) Queue Simulator | TeknoTools',
-        'seo_description' => 'Simulate a university course registration queue capped at 3 active students with 30s timeout and waiting list.',
+        'seo_description' => 'Simulate a university War KRS course registration queue capped at 3 active student seats with a 30-second timer and auto waiting-list.',
         'h1'              => 'Course Registration (War KRS) Queue Simulator',
         'subtitle'        => 'Test a concurrent course registration queue capped at 3 active seats with a 30-second timer.',
         'how_it_works'    => [

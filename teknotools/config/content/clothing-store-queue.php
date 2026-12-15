@@ -4,7 +4,7 @@ declare(strict_types=1);
 return [
     'id' => [
         'seo_title'       => 'Simulasi Gatekeeper Antrean Toko Baju | TeknoTools',
-        'seo_description' => 'Simulasi gatekeeper antrean toko online maks 2 pengunjung aktif bersamaan dengan timeout idle 120 detik.',
+        'seo_description' => 'Simulasi gatekeeper antrean toko baju online maks 2 pengunjung aktif bersamaan dengan timeout idle 120 detik dan promosi ruang tunggu.',
         'h1'              => 'Simulasi Gatekeeper Antrean Toko Baju (Maks. 2 Aktif)',
         'subtitle'        => 'Batasi trafik masuk katalog toko hingga 2 pengunjung aktif bersamaan dengan promosi otomatis dari ruang tunggu.',
         'how_it_works'    => [
@@ -34,7 +34,7 @@ return [
     ],
     'en' => [
         'seo_title'       => 'Clothing Store Gatekeeper Queue Simulator | TeknoTools',
-        'seo_description' => 'Simulate a store traffic gatekeeper capped at 2 active shoppers with 120s idle timeout and auto-promotion.',
+        'seo_description' => 'Simulate an online store traffic gatekeeper capped at 2 active shoppers with 120-second idle timeout and waiting-room auto-promotion.',
         'h1'              => 'Clothing Store Gatekeeper Queue (Max 2 Active)',
         'subtitle'        => 'Cap concurrent store access at 2 active shoppers with automatic waiting-room promotion.',
         'how_it_works'    => [

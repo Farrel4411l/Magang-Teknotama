@@ -22,8 +22,12 @@ $t = $tktI18n[$lang];
                         <?php echo (int) ($idx + 1); ?>
                     </span>
                     <div>
-                        <h3 class="text-sm font-bold text-slate-900 dark:text-white"><?php echo tkt_e($step['title']); ?></h3>
-                        <p class="text-sm text-slate-600 dark:text-slate-300 mt-1 leading-relaxed"><?php echo tkt_e($step['body']); ?></p>
+                        <?php if (is_array($step)): ?>
+                        <h3 class="text-sm font-bold text-slate-900 dark:text-white"><?php echo tkt_e((string) ($step['title'] ?? '')); ?></h3>
+                        <p class="text-sm text-slate-600 dark:text-slate-300 mt-1 leading-relaxed"><?php echo tkt_e((string) ($step['body'] ?? '')); ?></p>
+                        <?php else: ?>
+                        <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed"><?php echo tkt_e((string) $step); ?></p>
+                        <?php endif; ?>
                     </div>
                 </li>
                 <?php endforeach; ?>
@@ -52,8 +56,12 @@ $t = $tktI18n[$lang];
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <?php foreach ($toolContent['use_cases'] as $uc): ?>
             <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-tech-dark/60 p-4 space-y-1.5">
-                <h3 class="text-sm font-bold text-slate-900 dark:text-white"><?php echo tkt_e($uc['title']); ?></h3>
-                <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed"><?php echo tkt_e($uc['body']); ?></p>
+                <?php if (is_array($uc)): ?>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white"><?php echo tkt_e((string) ($uc['title'] ?? '')); ?></h3>
+                <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed"><?php echo tkt_e((string) ($uc['body'] ?? '')); ?></p>
+                <?php else: ?>
+                <p class="text-sm font-semibold text-slate-700 dark:text-slate-200 leading-relaxed"><?php echo tkt_e((string) $uc); ?></p>
+                <?php endif; ?>
             </div>
             <?php endforeach; ?>
         </div>

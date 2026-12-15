@@ -34,7 +34,7 @@ return [
     ],
     'en' => [
         'seo_title'       => 'Table & Guest Reservation Queue Simulator | TeknoTools',
-        'seo_description' => 'Simulate a table and guest reservation queue with atomic RSV-001 codes, 100-entry cap, and instant cancellation.',
+        'seo_description' => 'Simulate a restaurant table and guest reservation queue with atomic RSV-001 codes, 100-entry capacity, and instant board cancellation.',
         'h1'              => 'Table & Guest Reservation Queue Simulator',
         'subtitle'        => 'Manage guest reservations with atomic sequential RSV-001 codes and instant status updates.',
         'how_it_works'    => [

@@ -4,7 +4,7 @@ declare(strict_types=1);
 return [
     'id' => [
         'seo_title'       => 'Simulasi Antrean VIP Rooms (5 Ruangan) | TeknoTools',
-        'seo_description' => 'Simulasi antrean 5 VIP Rooms (kapasitas 5 peserta per ruangan) dengan promosi otomatis dari daftar tunggu.',
+        'seo_description' => 'Simulasi antrean 5 VIP Rooms berkapasitas 5 peserta per ruangan dengan penguncian PHP flock() dan promosi otomatis dari daftar tunggu.',
         'h1'              => 'Simulasi Antrean VIP Rooms (5 Ruangan, Kapasitas 5)',
         'subtitle'        => 'Pilih salah satu dari 5 ruangan VIP berkapasitas 5 orang dengan antrean tunggu dan promosi otomatis.',
         'how_it_works'    => [
@@ -34,7 +34,7 @@ return [
     ],
     'en' => [
         'seo_title'       => 'VIP Rooms Queue Simulator (5 Rooms) | TeknoTools',
-        'seo_description' => 'Simulate a 5-room VIP queue (5 active seats per room) with automatic waiting-list promotion.',
+        'seo_description' => 'Simulate a 5-room VIP queue capped at 5 active guests per room with atomic PHP flock() locks and automatic waiting-list promotion.',
         'h1'              => 'VIP Rooms Queue Simulator (5 Rooms, Cap 5)',
         'subtitle'        => 'Join any of the 5 VIP rooms capped at 5 active guests each with automatic waiting-list promotion.',
         'how_it_works'    => [

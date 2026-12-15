@@ -4,7 +4,7 @@ declare(strict_types=1);
 return [
     'id' => [
         'seo_title'       => 'Simulasi Antrean Bengkel Express & Reguler | TeknoTools',
-        'seo_description' => 'Simulasi antrean servis bengkel dengan pemisahan Jalur Express (EX) dan Reguler (RG) serta kontrol 1 bay aktif.',
+        'seo_description' => 'Simulasi antrean servis bengkel dengan pemisahan Jalur Express (EX) dan Reguler (RG) serta penguncian 1 bay servis aktif secara atomik.',
         'h1'              => 'Simulasi Antrean Servis Bengkel (Express & Reguler)',
         'subtitle'        => 'Kelola antrean pelanggan bengkel dengan pemisahan otomatis Jalur Express (EX) dan Jalur Reguler (RG).',
         'how_it_works'    => [
@@ -34,7 +34,7 @@ return [
     ],
     'en' => [
         'seo_title'       => 'Workshop Service Queue (Express & Regular) | TeknoTools',
-        'seo_description' => 'Simulate a vehicle workshop queue with Express (EX) and Regular (RG) lane routing and single-bay locking.',
+        'seo_description' => 'Simulate an automotive workshop service queue with automatic Express (EX) and Regular (RG) lane routing plus single-bay server locking.',
         'h1'              => 'Workshop Service Queue (Express & Regular)',
         'subtitle'        => 'Manage vehicle service queues with automatic Express (EX) and Regular (RG) lane routing.',
         'how_it_works'    => [
