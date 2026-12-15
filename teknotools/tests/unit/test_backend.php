@@ -207,24 +207,29 @@ tkt_assert(
     'Queue fills 3 active slots and places 4th user into FIFO waiting #1'
 );
 
-// Public snapshot must not leak other client_ids
-$activeList = $q4['body']['data']['active_list'] ?? [];
-tkt_assert(!array_key_exists('client_id', $activeList[0] ?? []), 'Queue public snapshot does not expose raw client_id');
+// Public snapshot must not leak other client_ids (visitor snapshot hides active_list)
+tkt_assert(!isset($q4['body']['data']['active_list']), 'Queue visitor snapshot does not expose other client_ids');
 
 // Waiting user #4 must be blocked from completing before promotion
-$qWaitBlock = tkt_queue_handle_api('POST', ['action' => 'complete'], ['client_id' => 'tab_user4', 'item' => 'VIP', 'qty' => 1], $freshTok, $pdo, $ipHashA, true, $tmpQueueFile, 1001);
+$qWaitBlock = tkt_queue_handle_api('POST', ['action' => 'complete'], ['client_id' => 'tab_user4', 'ticket_id' => 'vip', 'qty' => 1, 'email' => 'u4@example.com'], $freshTok, $pdo, $ipHashA, true, $tmpQueueFile, 1001);
 tkt_assert($qWaitBlock['status_code'] === 409, 'Queue blocks waiting user from completing transaction prematurely');
 
-// User 1 completes -> User 4 immediately promoted FIFO to active slot
-$qDone1 = tkt_queue_handle_api('POST', ['action' => 'complete'], ['client_id' => 'tab_user1', 'item' => 'Tiket Reguler', 'qty' => 2], $freshTok, $pdo, $ipHashA, true, $tmpQueueFile, 1002);
+// User 1 purchases 2 VIP tickets -> E-Ticket issued, VIP remaining drops 10->8, & User 4 promoted FIFO
+$qDone1 = tkt_queue_handle_api('POST', ['action' => 'complete'], ['client_id' => 'tab_user1', 'ticket_id' => 'vip', 'qty' => 2, 'email' => 'u1@example.com'], $freshTok, $pdo, $ipHashA, true, $tmpQueueFile, 1002);
 $qStatus4 = tkt_queue_handle_api('POST', ['action' => 'status'], ['client_id' => 'tab_user4'], $freshTok, $pdo, $ipHashA, true, $tmpQueueFile, 1002);
 tkt_assert(
     $qDone1['status_code'] === 200
-    && count($qDone1['body']['data']['recent_completed'] ?? []) === 1
+    && str_starts_with((string) ($qDone1['body']['order']['booking_code'] ?? ''), 'SYNK-')
     && ($qStatus4['body']['data']['my_status'] ?? '') === 'active'
-    && ($qStatus4['body']['data']['active_count'] ?? 0) === 3,
-    'Queue promotes waiting user #1 to active slot immediately upon completion'
+    && ($qStatus4['body']['data']['tickets'][0]['remaining'] ?? 0) === 8,
+    'Queue issues SYNK E-Ticket, decrements VIP stock atomically, and promotes waiting #1 FIFO'
 );
+
+// Admin login + quota update
+$admLogin = tkt_queue_handle_api('POST', ['action' => 'admin_login'], ['password' => TKT_QUEUE_ADMIN_PASS], $freshTok, $pdo, $ipHashA, true, $tmpQueueFile, 1003);
+$admTok = (string) ($admLogin['body']['admin_token'] ?? '');
+$admQuota = tkt_queue_handle_api('POST', ['action' => 'admin_update_quota'], ['ticket_id' => 'vip', 'quota' => 15], $freshTok, $pdo, $ipHashA, true, $tmpQueueFile, 1004, $admTok);
+tkt_assert($admLogin['status_code'] === 200 && $admQuota['status_code'] === 200 && ($admQuota['body']['data']['tickets'][0]['quota'] ?? 0) === 15, 'Admin HMAC login and quota update succeed');
 
 @unlink($tmpQueueFile);
 

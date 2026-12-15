@@ -425,7 +425,7 @@ async function main() {
   })()`);
   assert(dssOk === true, 'Tool #8 switches modes, validates VoC & keyword inputs, and fires GTM tool_open');
 
-  // 12. Tool #9 FIFO Transaction Queue Simulator (join -> active slot -> complete -> completed log)
+  // 12. Tool #9 SYNK Concert Ticketing Queue (join -> active slot -> purchase E-Ticket -> admin login)
   await navigateAndWait(`${baseUrl}/teknotools/id/simulasi-antrean-transaksi/`);
   await new Promise((r) => setTimeout(r, 350));
   const queueOk = await cdp.eval(`(async function(){
@@ -435,14 +435,14 @@ async function main() {
     document.getElementById('q-join-btn').click();
     await new Promise(r => setTimeout(r, 450));
     var inActiveView = !document.getElementById('q-view-active').classList.contains('hidden');
-    var slotCount = document.getElementById('q-stat-active').textContent;
+    document.getElementById('q-tx-email').value = 'budi@example.com';
     document.getElementById('q-complete-btn').click();
     await new Promise(r => setTimeout(r, 450));
-    var backToIdle = !document.getElementById('q-view-idle').classList.contains('hidden');
-    var completedText = document.getElementById('q-completed-list').textContent;
-    return inActiveView && slotCount === '1' && backToIdle && completedText.includes('Budi E2E');
+    var receiptShown = !document.getElementById('q-view-receipt').classList.contains('hidden');
+    var code = document.getElementById('q-rec-code').textContent;
+    return inActiveView && receiptShown && code.startsWith('SYNK-');
   })()`);
-  assert(queueOk === true, 'Tool #9 joins queue into active slot, completes transaction, and logs history cleanly');
+  assert(queueOk === true, 'Tool #9 joins queue, completes ticket purchase, and issues SYNK E-Ticket');
 
   // 13. Tool #10 Co-Working Desk Booking Queue (books Desk #1 & updates monitor)
   await navigateAndWait(`${baseUrl}/teknotools/id/antrean-booking-meja-coworking/`);
