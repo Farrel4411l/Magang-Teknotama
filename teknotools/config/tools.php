@@ -798,4 +798,38 @@ return [
             ],
         ],
     ],
+    'carwash-queue' => [
+        'id'              => 'carwash-queue',
+        'category'        => 'marketing-qr',
+        'icon'            => 'globe',
+        'execution_mode'  => 'hybrid_api',
+        'badge_type'      => 'api',
+        'featured'        => false,
+        'popular_rank'    => 19,
+        'slugs'           => [
+            'id' => 'antrean-cuci-mobil',
+            'en' => 'carwash-queue-simulator',
+        ],
+        'js_module'       => 'assets/js/tools/carwash-queue.js',
+        'vendor_scripts'  => [],
+        'view_partial'    => 'views/tools/carwash-queue.php',
+        'content_file'    => 'config/content/carwash-queue.php',
+        'related_tools'   => ['workshop-queue', 'reservation-queue', 'cafe-order-queue'],
+        'workflow_next'   => [],
+        'cta_teknotama'   => null,
+        'date_published'  => '2026-12-15',
+        'date_modified'   => '2026-12-15',
+        'card'            => [
+            'id' => [
+                'name'     => 'Antrean Cuci Kendaraan (AutoClean)',
+                'tagline'  => 'Tiket antrean AC-001 atomik dengan pelacakan status Menunggu, Dicuci, & Selesai.',
+                'keywords' => ['antrean cuci mobil', 'autoclean', 'tracking cuci', 'carwash queue'],
+            ],
+            'en' => [
+                'name'     => 'AutoClean Car Wash Queue',
+                'tagline'  => 'Atomic AC-001 wash tickets with Waiting, Washing, & Done status tracking.',
+                'keywords' => ['carwash queue', 'autoclean', 'wash tracking', 'vehicle queue'],
+            ],
+        ],
+    ],
 ];
