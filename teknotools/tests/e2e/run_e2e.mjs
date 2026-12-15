@@ -97,11 +97,17 @@ let browserProc = null;
 let userDataDir = '';
 const dbBackupPath = path.join(os.tmpdir(), `tkt_bak_${Date.now()}.sqlite3`);
 const queueBackupPath = path.join(os.tmpdir(), `tkt_qbak_${Date.now()}.json`);
+const cwBackupPath = path.join(os.tmpdir(), `tkt_cwbak_${Date.now()}.json`);
+const grpBackupPath = path.join(os.tmpdir(), `tkt_grpbak_${Date.now()}.json`);
 const liveDataDir = path.join(teknotoolsRoot, 'data');
 const liveDbFile = path.join(liveDataDir, 'teknotools.sqlite3');
 const liveQueueFile = path.join(liveDataDir, 'queue_state.json');
+const liveCwFile = path.join(liveDataDir, 'coworking_queue.json');
+const liveGrpFile = path.join(liveDataDir, 'group_queue.json');
 let hadDbBefore = false;
 let hadQueueBefore = false;
+let hadCwBefore = false;
+let hadGrpBefore = false;
 
 async function main() {
   if (!fs.existsSync(browserBin)) {
@@ -115,6 +121,14 @@ async function main() {
   if (fs.existsSync(liveQueueFile)) {
     hadQueueBefore = true;
     fs.copyFileSync(liveQueueFile, queueBackupPath);
+  }
+  if (fs.existsSync(liveCwFile)) {
+    hadCwBefore = true;
+    fs.copyFileSync(liveCwFile, cwBackupPath);
+  }
+  if (fs.existsSync(liveGrpFile)) {
+    hadGrpBefore = true;
+    fs.copyFileSync(liveGrpFile, grpBackupPath);
   }
 
   const phpPort = await getFreePort();
@@ -209,6 +223,10 @@ async function main() {
     '/teknotools/en/ai-pr-kol-strategist/',
     '/teknotools/id/simulasi-antrean-transaksi/',
     '/teknotools/en/transaction-queue-simulator/',
+    '/teknotools/id/antrean-booking-meja-coworking/',
+    '/teknotools/en/coworking-desk-booking-queue/',
+    '/teknotools/id/antrean-tiket-kelompok/',
+    '/teknotools/en/group-ticket-queue/',
     '/teknotools/id/request-tool/',
     '/teknotools/id/kebijakan-privasi/',
     '/teknotools/en/about/'
@@ -426,7 +444,42 @@ async function main() {
   })()`);
   assert(queueOk === true, 'Tool #9 joins queue into active slot, completes transaction, and logs history cleanly');
 
-  // 13. Request & Voting Board (loads seeds, toggles upvote, enforces XSS rejection, allows valid submit after 2.2s)
+  // 13. Tool #10 Co-Working Desk Booking Queue (books Desk #1 & updates monitor)
+  await navigateAndWait(`${baseUrl}/teknotools/id/antrean-booking-meja-coworking/`);
+  await new Promise((r) => setTimeout(r, 400));
+  const cwOk = await cdp.eval(`(async function(){
+    var root = document.getElementById('tkt-cw-tool');
+    if (!root) return false;
+    var btn = document.querySelector('[data-cw-book="1"]');
+    if (!btn || btn.disabled) return false;
+    btn.click();
+    await new Promise(r => setTimeout(r, 450));
+    var btnAfter = document.querySelector('[data-cw-book="1"]');
+    var fbText = document.getElementById('cw-feedback-box').textContent;
+    return btnAfter && btnAfter.disabled && fbText.includes('Meja Fokus #1');
+  })()`);
+  assert(cwOk === true, 'Tool #10 locks Desk #1 upon booking and updates status cleanly');
+
+  // 14. Tool #11 Group Ticket Queue (blocks 4 people, allows 3 people & renders GRP-001)
+  await navigateAndWait(`${baseUrl}/teknotools/id/antrean-tiket-kelompok/`);
+  await new Promise((r) => setTimeout(r, 350));
+  const grpOk = await cdp.eval(`(async function(){
+    var root = document.getElementById('tkt-group-queue-tool');
+    if (!root) return false;
+    document.getElementById('gq-leader-name').value = 'Rina E2E';
+    document.getElementById('gq-group-size').value = '4';
+    document.getElementById('gq-submit-btn').click();
+    await new Promise(r => setTimeout(r, 200));
+    var errVisible = !document.getElementById('gq-alert').classList.contains('hidden');
+    document.getElementById('gq-group-size').value = '3';
+    document.getElementById('gq-submit-btn').click();
+    await new Promise(r => setTimeout(r, 450));
+    var tbodyText = document.getElementById('gq-tbody').textContent;
+    return errVisible && tbodyText.includes('GRP-001') && tbodyText.includes('Rina E2E');
+  })()`);
+  assert(grpOk === true, 'Tool #11 rejects 4-person group & issues GRP-001 for valid 3-person group');
+
+  // 15. Request & Voting Board (loads seeds, toggles upvote, enforces XSS rejection, allows valid submit after 2.2s)
   await navigateAndWait(`${baseUrl}/teknotools/id/request-tool/`);
   await new Promise((r) => setTimeout(r, 2200));
   const reqOk = await cdp.eval(`(async function(){
@@ -472,6 +525,18 @@ main().catch((err) => {
       fs.unlinkSync(queueBackupPath);
     } else if (fs.existsSync(liveQueueFile)) {
       fs.unlinkSync(liveQueueFile);
+    }
+    if (hadCwBefore && fs.existsSync(cwBackupPath)) {
+      fs.copyFileSync(cwBackupPath, liveCwFile);
+      fs.unlinkSync(cwBackupPath);
+    } else if (fs.existsSync(liveCwFile)) {
+      fs.unlinkSync(liveCwFile);
+    }
+    if (hadGrpBefore && fs.existsSync(grpBackupPath)) {
+      fs.copyFileSync(grpBackupPath, liveGrpFile);
+      fs.unlinkSync(grpBackupPath);
+    } else if (fs.existsSync(liveGrpFile)) {
+      fs.unlinkSync(liveGrpFile);
     }
   } catch {}
 });

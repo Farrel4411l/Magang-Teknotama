@@ -447,4 +447,102 @@ return [
             ],
         ],
     ],
+
+    'coworking-seat-queue' => [
+        'id'              => 'coworking-seat-queue',
+        'category'        => 'developer-text',
+        'status'          => 'active',
+        'featured'        => false,
+        'icon'            => 'sliders',
+        'execution_mode'  => 'hybrid_api',
+        'slugs'           => [
+            'id' => 'antrean-booking-meja-coworking',
+            'en' => 'coworking-desk-booking-queue',
+        ],
+        'schema_category' => 'DeveloperApplication',
+        'js_module'       => 'assets/js/tools/coworking-seat-queue.js',
+        'vendor_scripts'  => [],
+        'view_partial'    => 'views/tools/coworking-seat-queue.php',
+        'related_tools'   => ['transaction-queue-simulator', 'group-ticket-queue', 'json-formatter'],
+        'workflow_next'   => [
+            [
+                'tool_id' => 'transaction-queue-simulator',
+                'label'   => [
+                    'id' => 'Bandingkan dengan Simulasi Antrean Transaksi FIFO (120s timer)',
+                    'en' => 'Compare with the FIFO Transaction Queue Simulator (120s session)',
+                ],
+            ],
+            [
+                'tool_id' => 'group-ticket-queue',
+                'label'   => [
+                    'id' => 'Uji validasi kuota antrean kelompok maks 3 peserta/transaksi',
+                    'en' => 'Test the 3-person per-transaction Group Queue Validator',
+                ],
+            ],
+        ],
+        'cta_teknotama'   => null,
+        'date_published'  => '2026-12-15',
+        'date_modified'   => '2026-12-15',
+        'card'            => [
+            'id' => [
+                'name'     => 'Antrean Booking Meja Co-Working',
+                'tagline'  => 'Simulasi booking 10 meja fokus dengan batas 3 pemilih bersamaan & timer 30 detik.',
+                'keywords' => ['booking meja', 'coworking queue', 'antrean fifo', 'anti double booking'],
+            ],
+            'en' => [
+                'name'     => 'Co-Working Desk Booking Queue',
+                'tagline'  => 'Reserve 10 focus desks with 3 concurrent selector slots, 30s turn timers & FIFO locks.',
+                'keywords' => ['desk booking queue', 'coworking reservation', 'fifo lock', 'race condition demo'],
+            ],
+        ],
+    ],
+
+    'group-ticket-queue' => [
+        'id'              => 'group-ticket-queue',
+        'category'        => 'marketing-qr',
+        'status'          => 'active',
+        'featured'        => false,
+        'icon'            => 'check',
+        'execution_mode'  => 'hybrid_api',
+        'slugs'           => [
+            'id' => 'antrean-tiket-kelompok',
+            'en' => 'group-ticket-queue',
+        ],
+        'schema_category' => 'BusinessApplication',
+        'js_module'       => 'assets/js/tools/group-ticket-queue.js',
+        'vendor_scripts'  => [],
+        'view_partial'    => 'views/tools/group-ticket-queue.php',
+        'related_tools'   => ['transaction-queue-simulator', 'coworking-seat-queue', 'qr-whatsapp-generator'],
+        'workflow_next'   => [
+            [
+                'tool_id' => 'qr-whatsapp-generator',
+                'label'   => [
+                    'id' => 'Buat QR Code & tautan konfirmasi WhatsApp untuk pendaftar',
+                    'en' => 'Create a QR Code & WhatsApp confirmation link for registrants',
+                ],
+            ],
+            [
+                'tool_id' => 'coworking-seat-queue',
+                'label'   => [
+                    'id' => 'Lanjut uji antrean pemilihan meja fokus maks 3 orang bersamaan',
+                    'en' => 'Test concurrent 10-desk reservation queue (3 active selectors)',
+                ],
+            ],
+        ],
+        'cta_teknotama'   => null,
+        'date_published'  => '2026-12-15',
+        'date_modified'   => '2026-12-15',
+        'card'            => [
+            'id' => [
+                'name'     => 'Antrean Pendaftaran Kelompok (Maks. 3)',
+                'tagline'  => 'Validasi kuota maks 3 peserta per transaksi dengan kode tiket berurut GRP-001 atomik.',
+                'keywords' => ['antrean tiket', 'antrean beasiswa', 'maks 3 orang', 'validasi kuota antrean'],
+            ],
+            'en' => [
+                'name'     => 'Group Registration Queue (Max 3/Tx)',
+                'tagline'  => 'Server-enforced 3-person cap per group registration with atomic GRP-001+ ticket numbers.',
+                'keywords' => ['group ticket queue', 'registration cap', 'sequential ticket php', 'flock api'],
+            ],
+        ],
+    ],
 ];

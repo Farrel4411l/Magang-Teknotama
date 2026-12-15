@@ -12,7 +12,7 @@ Pusat utilitas web gratis, cepat, dan ramah privasi (*Lokal Browser & Live API T
 
 ---
 
-## Katalog Tool Aktif (`v1.2.0`)
+## Katalog Tool Aktif (`v1.3.0`)
 
 | # | Tool | URL Indonesia (`/id/`) | URL Inggris (`/en/`) | Mode Eksekusi |
 | :-: | :--- | :--- | :--- | :--- |
@@ -25,6 +25,8 @@ Pusat utilitas web gratis, cepat, dan ramah privasi (*Lokal Browser & Live API T
 | 7 | **Simple Invoice Generator** | `/teknotools/id/buat-invoice-online/` | `/teknotools/en/invoice-generator/` | 100% Client-Side (`jspdf.umd.min.js`) |
 | 8 | **AI PR & KOL Strategist** | `/teknotools/id/strategi-pr-kol-ai/` | `/teknotools/en/ai-pr-kol-strategist/` | Hybrid Micro-API PHP 8.3 → Cloud Run AI |
 | 9 | **Simulasi Antrean Transaksi FIFO** | `/teknotools/id/simulasi-antrean-transaksi/` | `/teknotools/en/transaction-queue-simulator/` | Hybrid Micro-API PHP 8.3 (`flock` JSON) |
+| 10 | **Antrean Booking Meja Co-Working** | `/teknotools/id/antrean-booking-meja-coworking/` | `/teknotools/en/coworking-desk-booking-queue/` | Hybrid Micro-API PHP 8.3 (`flock` 10 meja) |
+| 11 | **Antrean Pendaftaran Kelompok (Maks. 3)** | `/teknotools/id/antrean-tiket-kelompok/` | `/teknotools/en/group-ticket-queue/` | Hybrid Micro-API PHP 8.3 (`flock` kuota 3/tx) |
 
 **Fitur Pendukung Tanpa Login:**
 - Pencarian Cepat Global (`Ctrl+K`) & filter kategori instan
@@ -42,7 +44,7 @@ Pusat utilitas web gratis, cepat, dan ramah privasi (*Lokal Browser & Live API T
 # 1. Kompilasi Tailwind CSS ter-minify (hanya aset hasil build yang diupload)
 npm run build:css
 
-# 2. Regenerasi sitemap.xml bilingual (40 URL + xhtml:link hreflang)
+# 2. Regenerasi sitemap.xml bilingual (44 URL + xhtml:link hreflang)
 php scripts/build-sitemap.php
 
 # 3. Verifikasi sintaks PHP & kompatibilitas ketat PHP 8.3 (ea-php83)

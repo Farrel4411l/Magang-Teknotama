@@ -14,6 +14,8 @@ require_once dirname(__DIR__, 2) . '/api/dns-ssl.php';
 require_once dirname(__DIR__, 2) . '/api/requests.php';
 require_once dirname(__DIR__, 2) . '/api/pr-kol-dss.php';
 require_once dirname(__DIR__, 2) . '/api/queue.php';
+require_once dirname(__DIR__, 2) . '/api/coworking-queue.php';
+require_once dirname(__DIR__, 2) . '/api/group-queue.php';
 
 $passed = 0;
 $failed = 0;
@@ -225,6 +227,62 @@ tkt_assert(
 );
 
 @unlink($tmpQueueFile);
+
+// 7. Tool #10 Co-Working Desk Booking Queue (Temp JSON flock)
+$tmpCwFile = sys_get_temp_dir() . '/tkt_cw_' . bin2hex(random_bytes(4)) . '.json';
+$cwBadTok = tkt_cw_handle_api('POST', ['action' => 'heartbeat'], ['user_id' => 'cw_u1', 'name' => 'A'], 'bad.token', $pdo, $ipHashA, true, $tmpCwFile, 2000);
+tkt_assert($cwBadTok['status_code'] === 403, 'Coworking queue rejects invalid HMAC token');
+
+$cwXss = tkt_cw_handle_api('POST', ['action' => 'heartbeat'], ['user_id' => 'cw_u1', 'name' => '<img src=x onerror=alert(1)>'], $freshTok, $pdo, $ipHashA, true, $tmpCwFile, 2000);
+tkt_assert($cwXss['status_code'] === 422, 'Coworking queue rejects HTML/XSS in participant name');
+
+$c1 = tkt_cw_handle_api('POST', ['action' => 'heartbeat'], ['user_id' => 'cw_u1', 'name' => 'Clau 1'], $freshTok, $pdo, $ipHashA, true, $tmpCwFile, 2000);
+$c2 = tkt_cw_handle_api('POST', ['action' => 'heartbeat'], ['user_id' => 'cw_u2', 'name' => 'Clau 2'], $freshTok, $pdo, $ipHashA, true, $tmpCwFile, 2000);
+$c3 = tkt_cw_handle_api('POST', ['action' => 'heartbeat'], ['user_id' => 'cw_u3', 'name' => 'Clau 3'], $freshTok, $pdo, $ipHashA, true, $tmpCwFile, 2000);
+$c4 = tkt_cw_handle_api('POST', ['action' => 'heartbeat'], ['user_id' => 'cw_u4', 'name' => 'Clau 4'], $freshTok, $pdo, $ipHashA, true, $tmpCwFile, 2000);
+tkt_assert(
+    ($c1['body']['data']['status'] ?? '') === 'active'
+    && ($c3['body']['data']['active_count'] ?? 0) === 3
+    && ($c4['body']['data']['status'] ?? '') === 'waiting'
+    && ($c4['body']['data']['queue_position'] ?? 0) === 1,
+    'Coworking queue allows 3 concurrent desk selectors and puts 4th user at waiting #1'
+);
+
+$cwBlockBook = tkt_cw_handle_api('POST', ['action' => 'book'], ['user_id' => 'cw_u4', 'name' => 'Clau 4', 'table_id' => 1], $freshTok, $pdo, $ipHashA, true, $tmpCwFile, 2001);
+tkt_assert($cwBlockBook['status_code'] === 409, 'Coworking queue blocks waiting user from booking desk');
+
+$cwBook1 = tkt_cw_handle_api('POST', ['action' => 'book'], ['user_id' => 'cw_u1', 'name' => 'Clau 1', 'table_id' => 1], $freshTok, $pdo, $ipHashA, true, $tmpCwFile, 2002);
+$cwHb4 = tkt_cw_handle_api('POST', ['action' => 'heartbeat'], ['user_id' => 'cw_u4', 'name' => 'Clau 4'], $freshTok, $pdo, $ipHashA, true, $tmpCwFile, 2002);
+tkt_assert(
+    $cwBook1['status_code'] === 200
+    && ($cwBook1['body']['data']['tables'][0]['booked_by'] ?? '') === 'Clau 1'
+    && ($cwHb4['body']['data']['status'] ?? '') === 'active',
+    'Coworking desk book claims Desk #1 cleanly and promotes 4th user to active'
+);
+@unlink($tmpCwFile);
+
+// 8. Tool #11 Group Registration Queue (Max 3 People per Transaction)
+$tmpGrpFile = sys_get_temp_dir() . '/tkt_grp_' . bin2hex(random_bytes(4)) . '.json';
+$gBadTok = tkt_group_handle_api('POST', ['action' => 'register'], ['leader_name' => 'Rina', 'group_size' => 2], 'bad.token', $pdo, $ipHashA, true, $tmpGrpFile, 3000);
+tkt_assert($gBadTok['status_code'] === 403, 'Group queue rejects invalid HMAC token');
+
+$gOver = tkt_group_handle_api('POST', ['action' => 'register'], ['leader_name' => 'Rina', 'group_size' => 4], $freshTok, $pdo, $ipHashA, true, $tmpGrpFile, 3000);
+tkt_assert($gOver['status_code'] === 422, 'Group queue rejects >3 people per transaction (422)');
+
+$gZero = tkt_group_handle_api('POST', ['action' => 'register'], ['leader_name' => 'Rina', 'group_size' => 0], $freshTok, $pdo, $ipHashA, true, $tmpGrpFile, 3000);
+tkt_assert($gZero['status_code'] === 422, 'Group queue rejects 0 people per transaction (422)');
+
+$gXss = tkt_group_handle_api('POST', ['action' => 'register'], ['leader_name' => '<script>bad</script>', 'group_size' => 2], $freshTok, $pdo, $ipHashA, true, $tmpGrpFile, 3000);
+tkt_assert($gXss['status_code'] === 422, 'Group queue rejects HTML tags in registrant name');
+
+$gOk = tkt_group_handle_api('POST', ['action' => 'register'], ['leader_name' => 'Ivandi Team', 'group_size' => 3], $freshTok, $pdo, $ipHashA, true, $tmpGrpFile, 3000);
+tkt_assert(
+    $gOk['status_code'] === 200
+    && ($gOk['body']['ticket']['kode_antrean'] ?? '') === 'GRP-001'
+    && ($gOk['body']['ticket']['jumlah_orang'] ?? 0) === 3,
+    'Group queue issues GRP-001 for valid 3-person group'
+);
+@unlink($tmpGrpFile);
 
 // Clean up temp sqlite
 $pdo = null;
