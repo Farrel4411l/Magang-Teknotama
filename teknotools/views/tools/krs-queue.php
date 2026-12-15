@@ -6,7 +6,6 @@ $t = $isId ? [
     'form_title'   => 'Masuk Antrean War KRS',
     'name_label'   => 'Nama Mahasiswa',
     'join_btn'     => 'Ikut War KRS',
-    'reset_btn'    => 'Reset Simulasi',
     'active_title' => 'Sedang Memilih KRS (Maks. 3 — Timer 30s)',
     'wait_title'   => 'Daftar Tunggu (WAITING_LIST)',
     'notice_title' => 'Live API Notice:',
@@ -16,7 +15,6 @@ $t = $isId ? [
     'form_title'   => 'Join Course Registration Queue',
     'name_label'   => 'Student Name',
     'join_btn'     => 'Join War KRS',
-    'reset_btn'    => 'Reset Simulation',
     'active_title' => 'Active Seats (Max 3 — 30s Timer)',
     'wait_title'   => 'Waiting List',
     'notice_title' => 'Live API Notice:',
@@ -33,7 +31,6 @@ $t = $isId ? [
             <input id="krs-student-name" type="text" maxlength="45" placeholder="<?php echo tkt_e($isId ? 'Contoh: Faiz' : 'e.g. Faiz'); ?>" class="tkt-input min-h-[44px]">
         </div>
         <button type="button" id="krs-join-btn" class="tkt-btn-primary w-full sm:w-auto px-6"><?php echo tkt_e($t['join_btn']); ?></button>
-        <button type="button" id="krs-reset-btn" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold"><?php echo tkt_e($t['reset_btn']); ?></button>
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-5">

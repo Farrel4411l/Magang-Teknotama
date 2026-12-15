@@ -43,7 +43,6 @@
   var nameForm = document.getElementById('cw-name-form');
   var nameInput = document.getElementById('cw-name-input');
   var leaveBtn = document.getElementById('cw-leave-btn');
-  var resetBtn = document.getElementById('cw-reset-btn');
   var statusBanner = document.getElementById('cw-status-banner');
   var feedbackBox = document.getElementById('cw-feedback-box');
   var freeCountEl = document.getElementById('cw-free-count');
@@ -259,16 +258,6 @@
   if (leaveBtn) {
     leaveBtn.addEventListener('click', function () {
       syncQueue('leave');
-    });
-  }
-
-  if (resetBtn) {
-    resetBtn.addEventListener('click', function () {
-      var msg = isId
-        ? 'Reset status seluruh 10 Meja Fokus dan daftar antrean?'
-        : 'Reset all 10 focus desks and active queue slots?';
-      if (!window.confirm(msg)) return;
-      syncQueue('reset');
     });
   }
 

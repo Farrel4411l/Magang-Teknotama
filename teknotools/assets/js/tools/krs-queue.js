@@ -16,7 +16,6 @@
   var alertBox = document.getElementById('krs-alert');
   var nameInput = document.getElementById('krs-student-name');
   var joinBtn = document.getElementById('krs-join-btn');
-  var resetBtn = document.getElementById('krs-reset-btn');
   var activeList = document.getElementById('krs-active-list');
   var waitList = document.getElementById('krs-waiting-list');
 
@@ -120,23 +119,6 @@
       })
       .catch(function () { showAlert(isId ? 'Gagal terhubung ke server.' : 'Connection failed.', true); })
       .finally(function () { joinBtn.disabled = false; });
-  });
-
-  resetBtn.addEventListener('click', function () {
-    fetch(API_URL + '?action=reset', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', 'X-TKT-Token': actionToken },
-      body: JSON.stringify({ action: 'reset' })
-    })
-      .then(function (r) { return r.json(); })
-      .then(function (res) {
-        if (res && res.token) actionToken = res.token;
-        if (res && res.ok && res.data) {
-          lastData = res.data;
-          render();
-        }
-      });
   });
 
   fetchList();

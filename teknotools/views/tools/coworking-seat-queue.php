@@ -35,9 +35,6 @@ $isId = ($lang === 'id');
             <button type="button" id="cw-leave-btn" class="tkt-btn-secondary min-h-[40px] py-1.5 px-3 text-xs">
                 <?php echo tkt_e($isId ? 'Keluar / Ulang Giliran' : 'Leave / Rejoin'); ?>
             </button>
-            <button type="button" id="cw-reset-btn" class="inline-flex items-center justify-center min-h-[40px] px-3.5 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors">
-                <?php echo tkt_e($isId ? 'Reset Semua Meja' : 'Reset All Desks'); ?>
-            </button>
         </div>
     </div>
 
