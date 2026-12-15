@@ -43,6 +43,11 @@
   var nameForm = document.getElementById('cw-name-form');
   var nameInput = document.getElementById('cw-name-input');
   var leaveBtn = document.getElementById('cw-leave-btn');
+  var admLoginForm = document.getElementById('cw-adm-login-form');
+  var admPinInput = document.getElementById('cw-adm-pin');
+  var admPanel = document.getElementById('cw-adm-panel');
+  var resetBtn = document.getElementById('cw-reset-btn');
+  var adminToken = sessionStorage.getItem('tkt_cw_adm_tok') || '';
   var statusBanner = document.getElementById('cw-status-banner');
   var feedbackBox = document.getElementById('cw-feedback-box');
   var freeCountEl = document.getElementById('cw-free-count');
@@ -107,7 +112,8 @@
         credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          'X-TKT-TOKEN': state.token
+          'X-TKT-TOKEN': state.token,
+          'X-TKT-ADMIN-TOKEN': adminToken
         },
         body: JSON.stringify(payload)
       }).then(function (resp) {
@@ -258,6 +264,53 @@
   if (leaveBtn) {
     leaveBtn.addEventListener('click', function () {
       syncQueue('leave');
+    });
+  }
+
+  if (adminToken && admLoginForm && admPanel) {
+    admLoginForm.classList.add('hidden');
+    admPanel.classList.remove('hidden');
+  }
+
+  if (admLoginForm) {
+    admLoginForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var pinVal = admPinInput ? admPinInput.value : '';
+      fetch(API_URL + '?action=admin_login', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-TKT-TOKEN': state.token
+        },
+        body: JSON.stringify({ action: 'admin_login', pin: pinVal })
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          if (res && res.token) state.token = res.token;
+          if (res && res.ok && res.admin_token) {
+            adminToken = res.admin_token;
+            sessionStorage.setItem('tkt_cw_adm_tok', adminToken);
+            admLoginForm.classList.add('hidden');
+            if (admPanel) admPanel.classList.remove('hidden');
+            showFeedback(isId ? 'Akses admin aktif.' : 'Admin access unlocked.', false);
+          } else {
+            showFeedback((res && res.message) || 'Invalid PIN', true);
+          }
+        })
+        .catch(function () {
+          showFeedback(isId ? 'Gagal memverifikasi PIN admin.' : 'Admin PIN check failed.', true);
+        });
+    });
+  }
+
+  if (resetBtn) {
+    resetBtn.addEventListener('click', function () {
+      var msg = isId
+        ? 'Hapus seluruh data booking & antrean ke 0?'
+        : 'Reset all desk bookings & queue data to 0?';
+      if (!window.confirm(msg)) return;
+      syncQueue('reset');
     });
   }
 

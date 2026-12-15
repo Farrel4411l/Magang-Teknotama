@@ -101,6 +101,24 @@ $isId = ($lang === 'id');
                     ? 'Buka halaman ini di 4 tab sekaligus. Tab 1–3 bisa langsung booking meja, sedangkan tab ke-4 masuk antrean hingga salah satu selesai atau timeout 30 detik.'
                     : 'Open 4 tabs simultaneously: tabs 1–3 receive booking access while tab #4 waits until a user books or reaches the 30s turn timeout.'); ?>
             </div>
+
+            <!-- Admin Reset Panel (PIN 123) -->
+            <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-tech-card/60 p-3.5 space-y-2.5">
+                <p class="text-xs font-extrabold text-slate-900 dark:text-white">
+                    <?php echo tkt_e($isId ? 'Akses Admin (Reset ke 0)' : 'Admin Access (Reset to 0)'); ?>
+                </p>
+                <form id="cw-adm-login-form" class="flex gap-2">
+                    <input id="cw-adm-pin" type="password" required placeholder="<?php echo tkt_e($isId ? 'PIN Admin (123)' : 'Admin PIN (123)'); ?>" class="tkt-input min-h-[38px] py-1 text-xs font-mono flex-1">
+                    <button type="submit" id="cw-adm-login-btn" class="tkt-btn-secondary min-h-[38px] px-3 py-1 text-xs font-bold">
+                        <?php echo tkt_e($isId ? 'Masuk' : 'Unlock'); ?>
+                    </button>
+                </form>
+                <div id="cw-adm-panel" class="hidden space-y-2">
+                    <button type="button" id="cw-reset-btn" class="w-full inline-flex items-center justify-center min-h-[38px] px-3.5 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors">
+                        <?php echo tkt_e($isId ? 'Hapus Data ke 0 (Reset Sistem)' : 'Reset Data to 0'); ?>
+                    </button>
+                </div>
+            </div>
         </aside>
     </div>
 </div>

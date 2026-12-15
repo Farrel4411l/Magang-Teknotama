@@ -28,6 +28,39 @@ if (!defined('TKT_CW_HEARTBEAT_SEC')) {
 if (!defined('TKT_CW_MAX_QUEUE')) {
     define('TKT_CW_MAX_QUEUE', 80);
 }
+if (!defined('TKT_CW_ADMIN_PIN')) {
+    define('TKT_CW_ADMIN_PIN', '123');
+}
+
+function tkt_cw_issue_admin_token(): string
+{
+    $payload = 'cwadm|' . time() . '|' . bin2hex(random_bytes(8));
+    $sig = hash_hmac('sha256', $payload, tkt_get_app_key(), true);
+    return tkt_b64url_encode($payload) . '.' . tkt_b64url_encode($sig);
+}
+
+function tkt_cw_verify_admin_token(string $token, int $maxAgeSeconds = 7200): bool
+{
+    $parts = explode('.', trim($token), 2);
+    if (count($parts) !== 2) {
+        return false;
+    }
+    $payloadRaw = tkt_b64url_decode($parts[0]);
+    $sigRaw = tkt_b64url_decode($parts[1]);
+    if ($payloadRaw === false || $sigRaw === false) {
+        return false;
+    }
+    $expectedSig = hash_hmac('sha256', $payloadRaw, tkt_get_app_key(), true);
+    if (!hash_equals($expectedSig, $sigRaw)) {
+        return false;
+    }
+    $seg = explode('|', $payloadRaw);
+    if (count($seg) !== 3 || $seg[0] !== 'cwadm') {
+        return false;
+    }
+    $age = time() - (int) $seg[1];
+    return $age >= 0 && $age <= $maxAgeSeconds;
+}
 
 function tkt_cw_utf8_substr(string $str, int $start, int $length): string
 {
@@ -214,7 +247,8 @@ function tkt_cw_handle_api(
     string $ipHash,
     bool $bypassOriginCheck = false,
     ?string $stateFile = null,
-    ?int $nowOverride = null
+    ?int $nowOverride = null,
+    string $adminToken = ''
 ): array {
     if (!$bypassOriginCheck && !tkt_is_same_origin_request()) {
         return ['status_code' => 403, 'body' => ['ok' => false, 'message' => 'Cross-origin access is denied.']];
@@ -256,11 +290,35 @@ function tkt_cw_handle_api(
         return ['status_code' => 403, 'body' => ['ok' => false, 'message' => 'Security token invalid or expired. Please reload the page.']];
     }
 
+    if ($action === 'admin_login') {
+        $rlLogin = tkt_rate_limit_consume($pdo, 'cw_adm_login', $ipHash, 300, 15);
+        if (!$rlLogin['allowed']) {
+            return ['status_code' => 429, 'retry_after' => $rlLogin['retry_after'], 'body' => ['ok' => false, 'message' => 'Too many login attempts. Wait 5 minutes.']];
+        }
+        $pin = (string) ($body['pin'] ?? '');
+        if (hash_equals(TKT_CW_ADMIN_PIN, $pin)) {
+            return [
+                'status_code' => 200,
+                'body'        => [
+                    'ok'          => true,
+                    'token'       => tkt_issue_action_token(),
+                    'admin_token' => tkt_cw_issue_admin_token(),
+                    'message'     => 'Admin PIN verified.',
+                ],
+            ];
+        }
+        return ['status_code' => 401, 'body' => ['ok' => false, 'token' => tkt_issue_action_token(), 'message' => 'Invalid Admin PIN.']];
+    }
+
     if ($action !== 'reset' && strlen($userId) < 4) {
         return ['status_code' => 400, 'body' => ['ok' => false, 'message' => 'Invalid user_id parameter.']];
     }
 
     if ($action === 'reset') {
+        if (!tkt_cw_verify_admin_token($adminToken)) {
+            return ['status_code' => 401, 'body' => ['ok' => false, 'token' => tkt_issue_action_token(), 'message' => 'Admin PIN required to reset data.']];
+        }
+
         $rlReset = tkt_rate_limit_consume($pdo, 'cw_reset_min', $ipHash, 60, 12);
         if (!$rlReset['allowed']) {
             return ['status_code' => 429, 'retry_after' => $rlReset['retry_after'], 'body' => ['ok' => false, 'message' => 'Reset cooldown active.']];
@@ -440,10 +498,11 @@ if (PHP_SAPI !== 'cli' && realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? ''))
     $decodedBody = $rawInput !== '' ? json_decode($rawInput, true) : [];
     $body = is_array($decodedBody) ? $decodedBody : [];
     $token = (string) ($_SERVER['HTTP_X_TKT_TOKEN'] ?? ($body['token'] ?? ''));
+    $adminToken = (string) ($_SERVER['HTTP_X_TKT_ADMIN_TOKEN'] ?? ($body['admin_token'] ?? ''));
 
     try {
         $pdo = tkt_pdo();
-        $res = tkt_cw_handle_api($method, $_GET, $body, $token, $pdo, tkt_get_ip_hash(), false);
+        $res = tkt_cw_handle_api($method, $_GET, $body, $token, $pdo, tkt_get_ip_hash(), false, null, null, $adminToken);
         if (!empty($res['retry_after'])) {
             header('Retry-After: ' . (int) $res['retry_after']);
         }
