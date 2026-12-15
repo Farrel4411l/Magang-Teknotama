@@ -832,4 +832,38 @@ return [
             ],
         ],
     ],
+    'vip-room-queue' => [
+        'id'              => 'vip-room-queue',
+        'category'        => 'marketing-qr',
+        'icon'            => 'globe',
+        'execution_mode'  => 'hybrid_api',
+        'badge_type'      => 'api',
+        'featured'        => false,
+        'popular_rank'    => 20,
+        'slugs'           => [
+            'id' => 'antrean-vip-rooms',
+            'en' => 'vip-rooms-queue-simulator',
+        ],
+        'js_module'       => 'assets/js/tools/vip-room-queue.js',
+        'vendor_scripts'  => [],
+        'view_partial'    => 'views/tools/vip-room-queue.php',
+        'content_file'    => 'config/content/vip-room-queue.php',
+        'related_tools'   => ['coworking-seat-queue', 'reservation-queue', 'ship-booking-queue'],
+        'workflow_next'   => [],
+        'cta_teknotama'   => null,
+        'date_published'  => '2026-12-15',
+        'date_modified'   => '2026-12-15',
+        'card'            => [
+            'id' => [
+                'name'     => 'Antrean VIP Rooms (5 Ruangan)',
+                'tagline'  => '5 ruangan VIP berkapasitas 5 peserta per room dengan promosi otomatis dari daftar tunggu.',
+                'keywords' => ['vip rooms', 'antrean ruangan', 'kapasitas 5', 'waiting list'],
+            ],
+            'en' => [
+                'name'     => 'VIP Rooms Queue (5 Rooms)',
+                'tagline'  => '5 VIP rooms capped at 5 active guests each with automatic waitlist promotion.',
+                'keywords' => ['vip rooms', 'room queue', '5 seats', 'waitlist'],
+            ],
+        ],
+    ],
 ];
