@@ -398,4 +398,53 @@ return [
             ],
         ],
     ],
+
+    'transaction-queue-simulator' => [
+        'id'              => 'transaction-queue-simulator',
+        'category'        => 'developer-text',
+        'status'          => 'active',
+        'featured'        => false,
+        'icon'            => 'clock',
+        'execution_mode'  => 'hybrid_api',
+        'slugs'           => [
+            'id' => 'simulasi-antrean-transaksi',
+            'en' => 'transaction-queue-simulator',
+        ],
+        'schema_category' => 'DeveloperApplication',
+        'js_module'       => 'assets/js/tools/transaction-queue-simulator.js',
+        'vendor_scripts'  => [],
+        'view_partial'    => 'views/tools/transaction-queue-simulator.php',
+        'related_tools'   => ['json-formatter', 'simple-invoice-generator', 'qr-whatsapp-generator'],
+        'workflow_next'   => [
+            [
+                'tool_id' => 'json-formatter',
+                'label'   => [
+                    'id' => 'Format & validasi payload JSON API antrean di browser',
+                    'en' => 'Inspect and format queue API JSON payloads locally',
+                ],
+            ],
+            [
+                'tool_id' => 'simple-invoice-generator',
+                'label'   => [
+                    'id' => 'Lanjut buat bukti invoice PDF untuk transaksi yang selesai',
+                    'en' => 'Generate a printable PDF invoice for your completed order',
+                ],
+            ],
+        ],
+        'cta_teknotama'   => null,
+        'date_published'  => '2026-12-15',
+        'date_modified'   => '2026-12-15',
+        'card'            => [
+            'id' => [
+                'name'     => 'Simulasi Antrean Transaksi FIFO',
+                'tagline'  => 'Demo sistem ruang tunggu virtual maks 3 slot aktif bersamaan dengan lock atomik flock() PHP 8.3.',
+                'keywords' => ['antrean transaksi', 'waiting room fifo', 'flock php', 'simulasi antrean'],
+            ],
+            'en' => [
+                'name'     => 'FIFO Transaction Queue Simulator',
+                'tagline'  => 'Live virtual waiting room demo capped at 3 concurrent checkout slots via atomic PHP flock().',
+                'keywords' => ['transaction queue', 'fifo waiting room', 'php flock demo', 'concurrency limiter'],
+            ],
+        ],
+    ],
 ];

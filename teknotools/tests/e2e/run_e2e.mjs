@@ -96,9 +96,12 @@ let phpProc = null;
 let browserProc = null;
 let userDataDir = '';
 const dbBackupPath = path.join(os.tmpdir(), `tkt_bak_${Date.now()}.sqlite3`);
+const queueBackupPath = path.join(os.tmpdir(), `tkt_qbak_${Date.now()}.json`);
 const liveDataDir = path.join(teknotoolsRoot, 'data');
 const liveDbFile = path.join(liveDataDir, 'teknotools.sqlite3');
+const liveQueueFile = path.join(liveDataDir, 'queue_state.json');
 let hadDbBefore = false;
+let hadQueueBefore = false;
 
 async function main() {
   if (!fs.existsSync(browserBin)) {
@@ -108,6 +111,10 @@ async function main() {
   if (fs.existsSync(liveDbFile)) {
     hadDbBefore = true;
     fs.copyFileSync(liveDbFile, dbBackupPath);
+  }
+  if (fs.existsSync(liveQueueFile)) {
+    hadQueueBefore = true;
+    fs.copyFileSync(liveQueueFile, queueBackupPath);
   }
 
   const phpPort = await getFreePort();
@@ -200,6 +207,8 @@ async function main() {
     '/teknotools/id/buat-invoice-online/',
     '/teknotools/id/strategi-pr-kol-ai/',
     '/teknotools/en/ai-pr-kol-strategist/',
+    '/teknotools/id/simulasi-antrean-transaksi/',
+    '/teknotools/en/transaction-queue-simulator/',
     '/teknotools/id/request-tool/',
     '/teknotools/id/kebijakan-privasi/',
     '/teknotools/en/about/'
@@ -398,7 +407,26 @@ async function main() {
   })()`);
   assert(dssOk === true, 'Tool #8 switches modes, validates VoC & keyword inputs, and fires GTM tool_open');
 
-  // 12. Request & Voting Board (loads seeds, toggles upvote, enforces XSS rejection, allows valid submit after 2.2s)
+  // 12. Tool #9 FIFO Transaction Queue Simulator (join -> active slot -> complete -> completed log)
+  await navigateAndWait(`${baseUrl}/teknotools/id/simulasi-antrean-transaksi/`);
+  await new Promise((r) => setTimeout(r, 350));
+  const queueOk = await cdp.eval(`(async function(){
+    var root = document.getElementById('tkt-queue-tool');
+    if (!root) return false;
+    document.getElementById('q-user-name').value = 'Budi E2E';
+    document.getElementById('q-join-btn').click();
+    await new Promise(r => setTimeout(r, 450));
+    var inActiveView = !document.getElementById('q-view-active').classList.contains('hidden');
+    var slotCount = document.getElementById('q-stat-active').textContent;
+    document.getElementById('q-complete-btn').click();
+    await new Promise(r => setTimeout(r, 450));
+    var backToIdle = !document.getElementById('q-view-idle').classList.contains('hidden');
+    var completedText = document.getElementById('q-completed-list').textContent;
+    return inActiveView && slotCount === '1' && backToIdle && completedText.includes('Budi E2E');
+  })()`);
+  assert(queueOk === true, 'Tool #9 joins queue into active slot, completes transaction, and logs history cleanly');
+
+  // 13. Request & Voting Board (loads seeds, toggles upvote, enforces XSS rejection, allows valid submit after 2.2s)
   await navigateAndWait(`${baseUrl}/teknotools/id/request-tool/`);
   await new Promise((r) => setTimeout(r, 2200));
   const reqOk = await cdp.eval(`(async function(){
@@ -438,6 +466,12 @@ main().catch((err) => {
       fs.unlinkSync(dbBackupPath);
     } else if (fs.existsSync(liveDbFile)) {
       fs.unlinkSync(liveDbFile);
+    }
+    if (hadQueueBefore && fs.existsSync(queueBackupPath)) {
+      fs.copyFileSync(queueBackupPath, liveQueueFile);
+      fs.unlinkSync(queueBackupPath);
+    } else if (fs.existsSync(liveQueueFile)) {
+      fs.unlinkSync(liveQueueFile);
     }
   } catch {}
 });

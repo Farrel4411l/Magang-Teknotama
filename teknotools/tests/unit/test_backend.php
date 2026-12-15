@@ -13,6 +13,7 @@ require_once dirname(__DIR__, 2) . '/includes/request_repository.php';
 require_once dirname(__DIR__, 2) . '/api/dns-ssl.php';
 require_once dirname(__DIR__, 2) . '/api/requests.php';
 require_once dirname(__DIR__, 2) . '/api/pr-kol-dss.php';
+require_once dirname(__DIR__, 2) . '/api/queue.php';
 
 $passed = 0;
 $failed = 0;
@@ -183,6 +184,47 @@ for ($i = 0; $i < 7; $i++) {
 }
 $dss9th = tkt_dss_handle_api('POST', ['action' => 'audit'], ['mode' => 'live', 'keyword' => 'BrandValid'], $freshTok, $pdo, $ipHashA, true, $mockTransport);
 tkt_assert($dssBurstOk === true && $dss9th['status_code'] === 429, 'DSS enforces 8 audits/15m rate limit and returns 429 on 9th request');
+
+// 6. Tool #9 FIFO Transaction Queue Simulator Security & Concurrency Rules (Temp JSON flock)
+$tmpQueueFile = sys_get_temp_dir() . '/tkt_queue_' . bin2hex(random_bytes(4)) . '.json';
+$qBadTok = tkt_queue_handle_api('POST', ['action' => 'join'], ['client_id' => 'tab_1111', 'name' => 'Andi'], 'bad.token', $pdo, $ipHashA, true, $tmpQueueFile, 1000);
+tkt_assert($qBadTok['status_code'] === 403, 'Queue rejects invalid HMAC token');
+
+$qXss = tkt_queue_handle_api('POST', ['action' => 'join'], ['client_id' => 'tab_1111', 'name' => '<script>alert(1)</script>'], $freshTok, $pdo, $ipHashA, true, $tmpQueueFile, 1000);
+tkt_assert($qXss['status_code'] === 422, 'Queue rejects HTML tags in participant name');
+
+$q1 = tkt_queue_handle_api('POST', ['action' => 'join'], ['client_id' => 'tab_user1', 'name' => 'User Satu'], $freshTok, $pdo, $ipHashA, true, $tmpQueueFile, 1000);
+$q2 = tkt_queue_handle_api('POST', ['action' => 'join'], ['client_id' => 'tab_user2', 'name' => 'User Dua'], $freshTok, $pdo, $ipHashA, true, $tmpQueueFile, 1000);
+$q3 = tkt_queue_handle_api('POST', ['action' => 'join'], ['client_id' => 'tab_user3', 'name' => 'User Tiga'], $freshTok, $pdo, $ipHashA, true, $tmpQueueFile, 1000);
+$q4 = tkt_queue_handle_api('POST', ['action' => 'join'], ['client_id' => 'tab_user4', 'name' => 'User Empat'], $freshTok, $pdo, $ipHashA, true, $tmpQueueFile, 1000);
+tkt_assert(
+    ($q1['body']['data']['my_status'] ?? '') === 'active'
+    && ($q3['body']['data']['active_count'] ?? 0) === 3
+    && ($q4['body']['data']['my_status'] ?? '') === 'waiting'
+    && ($q4['body']['data']['my_data']['queue_position'] ?? 0) === 1,
+    'Queue fills 3 active slots and places 4th user into FIFO waiting #1'
+);
+
+// Public snapshot must not leak other client_ids
+$activeList = $q4['body']['data']['active_list'] ?? [];
+tkt_assert(!array_key_exists('client_id', $activeList[0] ?? []), 'Queue public snapshot does not expose raw client_id');
+
+// Waiting user #4 must be blocked from completing before promotion
+$qWaitBlock = tkt_queue_handle_api('POST', ['action' => 'complete'], ['client_id' => 'tab_user4', 'item' => 'VIP', 'qty' => 1], $freshTok, $pdo, $ipHashA, true, $tmpQueueFile, 1001);
+tkt_assert($qWaitBlock['status_code'] === 409, 'Queue blocks waiting user from completing transaction prematurely');
+
+// User 1 completes -> User 4 immediately promoted FIFO to active slot
+$qDone1 = tkt_queue_handle_api('POST', ['action' => 'complete'], ['client_id' => 'tab_user1', 'item' => 'Tiket Reguler', 'qty' => 2], $freshTok, $pdo, $ipHashA, true, $tmpQueueFile, 1002);
+$qStatus4 = tkt_queue_handle_api('POST', ['action' => 'status'], ['client_id' => 'tab_user4'], $freshTok, $pdo, $ipHashA, true, $tmpQueueFile, 1002);
+tkt_assert(
+    $qDone1['status_code'] === 200
+    && count($qDone1['body']['data']['recent_completed'] ?? []) === 1
+    && ($qStatus4['body']['data']['my_status'] ?? '') === 'active'
+    && ($qStatus4['body']['data']['active_count'] ?? 0) === 3,
+    'Queue promotes waiting user #1 to active slot immediately upon completion'
+);
+
+@unlink($tmpQueueFile);
 
 // Clean up temp sqlite
 $pdo = null;
