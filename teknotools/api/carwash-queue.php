@@ -2,8 +2,10 @@
 /**
  * TeknoTools — Hardened AutoClean Car Wash Queue Micro-API (PHP 8.3-strict)
  *
- * Ported & hardened from autocleanpunyaeyga:
- * - Antrean cuci kendaraan AutoClean (Cuci Reguler, Cuci + Wax, Cuci Detailing)
+ * Ported & updated from autocleanpunyaeyga:
+ * - JUMLAH_SLOT = 3 (Slot 1, 2, 3 dicuci bersamaan; selebihnya 'menunggu')
+ * - Tiket A-001, A-002, ... + validasi format plat nomor Indonesia
+ * - Otomatis mempromosikan antrean terdepan ke slot kosong saat 'selesai' atau 'batal'
  * - Atomic flock(LOCK_EX) JSON state di data/carwash_queue_state.json (403 protected)
  * - Same-Origin guard, HMAC action token, XSS sanitize, & SQLite3 rate limiting
  */
@@ -15,6 +17,10 @@ require_once __DIR__ . '/../includes/storage.php';
 require_once __DIR__ . '/../includes/rate_limit.php';
 require_once __DIR__ . '/../includes/csrf_token.php';
 
+if (!defined('TKT_CW2_SLOTS')) {
+    define('TKT_CW2_SLOTS', 3);
+}
+
 function tkt_cw2_utf8_substr(string $str, int $start, int $length): string
 {
     if (function_exists('mb_substr')) {
@@ -25,12 +31,49 @@ function tkt_cw2_utf8_substr(string $str, int $start, int $length): string
 
 function tkt_cw2_packages(): array
 {
-    return ['Cuci Reguler', 'Cuci + Wax', 'Cuci Detailing'];
+    return [
+        1 => ['name' => 'Cuci Reguler',   'price' => 45000,  'minutes' => 20],
+        2 => ['name' => 'Cuci + Wax',     'price' => 85000,  'minutes' => 35],
+        3 => ['name' => 'Cuci Detailing', 'price' => 150000, 'minutes' => 60],
+    ];
+}
+
+function tkt_cw2_clean_plate(string $plat): ?string
+{
+    $clean = strtoupper((string) preg_replace('/[^a-z0-9]/i', '', $plat));
+    if (!preg_match('/^([A-Z]{1,2})([1-9][0-9]{0,3})([A-Z]{0,3})$/', $clean, $m)) {
+        return null;
+    }
+    return trim($m[1] . ' ' . $m[2] . ' ' . $m[3]);
 }
 
 function tkt_cw2_default_state(): array
 {
     return ['counter' => 0, 'items' => []];
+}
+
+function tkt_cw2_fill_slots(array &$state): void
+{
+    $used = [];
+    foreach ($state['items'] as $it) {
+        if (($it['status'] ?? '') === 'dicuci' && isset($it['slot'])) {
+            $used[] = (int) $it['slot'];
+        }
+    }
+    $freeSlots = array_values(array_diff(range(1, TKT_CW2_SLOTS), $used));
+    if (!$freeSlots) {
+        return;
+    }
+    foreach ($state['items'] as &$it) {
+        if (!$freeSlots) {
+            break;
+        }
+        if (($it['status'] ?? '') === 'menunggu') {
+            $it['status'] = 'dicuci';
+            $it['slot'] = array_shift($freeSlots);
+        }
+    }
+    unset($it);
 }
 
 function tkt_cw2_with_lock(callable $callback, ?string $stateFile = null): array
@@ -59,7 +102,9 @@ function tkt_cw2_with_lock(callable $callback, ?string $stateFile = null): array
             $state = tkt_cw2_default_state();
         }
 
+        tkt_cw2_fill_slots($state);
         $result = $callback($state);
+        tkt_cw2_fill_slots($state);
 
         if (count($state['items']) > 80) {
             $state['items'] = array_slice($state['items'], -80);
@@ -104,7 +149,7 @@ function tkt_cw2_handle_api(
             return array_values($state['items']);
         }, $stateFile);
 
-        return ['status_code' => 200, 'body' => ['ok' => true, 'token' => tkt_issue_action_token(), 'items' => $items]];
+        return ['status_code' => 200, 'body' => ['ok' => true, 'token' => tkt_issue_action_token(), 'max_slots' => TKT_CW2_SLOTS, 'items' => $items]];
     }
 
     if ($method !== 'POST') {
@@ -116,7 +161,7 @@ function tkt_cw2_handle_api(
         return ['status_code' => 403, 'body' => ['ok' => false, 'message' => 'Security token invalid or expired. Please reload the page.']];
     }
 
-    if ($action === 'enqueue') {
+    if ($action === 'daftar' || $action === 'enqueue') {
         $rlWrite = tkt_rate_limit_consume($pdo, 'cw2_enq_min', $ipHash, 60, 30);
         if (!$rlWrite['allowed']) {
             return ['status_code' => 429, 'retry_after' => $rlWrite['retry_after'], 'body' => ['ok' => false, 'message' => 'Too many requests.']];
@@ -128,46 +173,71 @@ function tkt_cw2_handle_api(
         }
         $customerName = tkt_cw2_utf8_substr(trim((string) preg_replace('/\s+/', ' ', $rawName)), 0, 45);
         if ($customerName === '') {
-            return ['status_code' => 422, 'body' => ['ok' => false, 'token' => tkt_issue_action_token(), 'message' => 'Customer name is required.']];
+            return ['status_code' => 422, 'body' => ['ok' => false, 'token' => tkt_issue_action_token(), 'message' => 'Nama pelanggan wajib diisi.']];
         }
 
-        $package = trim((string) ($body['package'] ?? 'Cuci Reguler'));
-        if (!in_array($package, tkt_cw2_packages(), true)) {
-            return ['status_code' => 422, 'body' => ['ok' => false, 'token' => tkt_issue_action_token(), 'message' => 'Invalid wash package.']];
+        $plate = tkt_cw2_clean_plate((string) ($body['plate_number'] ?? ''));
+        if ($plate === null) {
+            return ['status_code' => 422, 'body' => ['ok' => false, 'token' => tkt_issue_action_token(), 'message' => 'Format plat nomor tidak valid (contoh: B 1234 XYZ).']];
         }
 
-        $res = tkt_cw2_with_lock(static function (array &$state) use ($customerName, $package): array {
+        $pkgs = tkt_cw2_packages();
+        $pkgId = (int) ($body['package_id'] ?? 1);
+        if (!isset($pkgs[$pkgId])) {
+            return ['status_code' => 422, 'body' => ['ok' => false, 'token' => tkt_issue_action_token(), 'message' => 'Paket layanan tidak valid.']];
+        }
+        $pkg = $pkgs[$pkgId];
+
+        $res = tkt_cw2_with_lock(static function (array &$state) use ($customerName, $plate, $pkg): array {
             $state['counter']++;
             $id = (int) $state['counter'];
             $entry = [
                 'id'            => $id,
-                'ticket'        => 'AC-' . str_pad((string) $id, 3, '0', STR_PAD_LEFT),
+                'ticket'        => sprintf('A-%03d', $id),
                 'customer_name' => $customerName,
-                'package'       => $package,
-                'status'        => 'Menunggu',
+                'plate_number'  => $plate,
+                'package'       => $pkg['name'],
+                'price_idr'     => $pkg['price'],
+                'minutes'       => $pkg['minutes'],
+                'status'        => 'menunggu',
+                'slot'          => null,
             ];
             $state['items'][] = $entry;
+            tkt_cw2_fill_slots($state);
+            foreach ($state['items'] as $it) {
+                if ((int) ($it['id'] ?? 0) === $id) {
+                    $entry = $it;
+                    break;
+                }
+            }
             return ['entry' => $entry, 'items' => array_values($state['items'])];
         }, $stateFile);
 
         return ['status_code' => 200, 'body' => ['ok' => true, 'token' => tkt_issue_action_token(), 'entry' => $res['entry'], 'items' => $res['items']]];
     }
 
-    if ($action === 'advance') {
+    if ($action === 'selesai' || $action === 'batal') {
         $id = (int) ($body['id'] ?? 0);
-        $items = tkt_cw2_with_lock(static function (array &$state) use ($id): array {
+        $newStatus = $action === 'selesai' ? 'selesai' : 'batal';
+        $items = tkt_cw2_with_lock(static function (array &$state) use ($id, $newStatus): array {
             foreach ($state['items'] as &$it) {
                 if ((int) ($it['id'] ?? 0) === $id) {
-                    if (($it['status'] ?? '') === 'Menunggu') {
-                        $it['status'] = 'Dicuci';
-                    } elseif (($it['status'] ?? '') === 'Dicuci') {
-                        $it['status'] = 'Selesai';
-                    }
+                    $it['status'] = $newStatus;
+                    $it['slot'] = null;
                     break;
                 }
             }
             unset($it);
+            tkt_cw2_fill_slots($state);
             return array_values($state['items']);
+        }, $stateFile);
+        return ['status_code' => 200, 'body' => ['ok' => true, 'token' => tkt_issue_action_token(), 'items' => $items]];
+    }
+
+    if ($action === 'reset') {
+        $items = tkt_cw2_with_lock(static function (array &$state): array {
+            $state = tkt_cw2_default_state();
+            return [];
         }, $stateFile);
         return ['status_code' => 200, 'body' => ['ok' => true, 'token' => tkt_issue_action_token(), 'items' => $items]];
     }

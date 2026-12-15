@@ -1,5 +1,5 @@
 /**
- * TeknoTools — AutoClean Car Wash Queue Simulator (textContent-strict ES6)
+ * TeknoTools — AutoClean Car Wash Queue Simulator (3 Slots, textContent-strict ES6)
  */
 (function () {
   'use strict';
@@ -14,8 +14,10 @@
   var alertBox = document.getElementById('cw2-alert');
   var form = document.getElementById('cw2-form');
   var nameInput = document.getElementById('cw2-customer-name');
+  var plateInput = document.getElementById('cw2-plate-number');
   var pkgInput = document.getElementById('cw2-package');
   var submitBtn = document.getElementById('cw2-submit-btn');
+  var resetBtn = document.getElementById('cw2-reset-btn');
   var tbody = document.getElementById('cw2-tbody');
 
   function showAlert(msg, isErr) {
@@ -23,6 +25,15 @@
     alertBox.className = isErr
       ? 'rounded-xl border border-red-500/40 bg-red-50 dark:bg-red-950/30 px-4 py-3 text-xs sm:text-sm font-semibold text-red-700 dark:text-red-300'
       : 'rounded-xl border border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/30 px-4 py-3 text-xs sm:text-sm font-semibold text-emerald-700 dark:text-emerald-300';
+  }
+
+  function postAction(action, payload) {
+    return fetch(API_URL + '?action=' + encodeURIComponent(action), {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-TKT-Token': actionToken },
+      body: JSON.stringify(Object.assign({ action: action }, payload || {}))
+    }).then(function (r) { return r.json(); });
   }
 
   function render(items) {
@@ -47,7 +58,7 @@
 
       var tdName = document.createElement('td');
       tdName.className = 'py-2.5 pr-3 font-semibold text-slate-800 dark:text-slate-200';
-      tdName.textContent = String(it.customer_name || '');
+      tdName.textContent = String(it.customer_name || '') + ' (' + String(it.plate_number || '-') + ')';
 
       var tdPkg = document.createElement('td');
       tdPkg.className = 'py-2.5 pr-3 text-slate-600 dark:text-slate-300';
@@ -56,38 +67,48 @@
       var tdSt = document.createElement('td');
       tdSt.className = 'py-2.5 pr-3';
       var badge = document.createElement('span');
-      var st = String(it.status || 'Menunggu');
-      if (st === 'Dicuci') {
+      var st = String(it.status || 'menunggu');
+      if (st === 'dicuci') {
         badge.className = 'inline-block px-2 py-0.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300';
-      } else if (st === 'Selesai') {
+        badge.textContent = 'DICUCI (Slot ' + String(it.slot || 1) + ')';
+      } else if (st === 'selesai') {
         badge.className = 'inline-block px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300';
+        badge.textContent = 'SELESAI';
+      } else if (st === 'batal') {
+        badge.className = 'inline-block px-2 py-0.5 rounded-full text-xs font-bold bg-red-500/15 text-red-700 dark:text-red-300';
+        badge.textContent = 'BATAL';
       } else {
         badge.className = 'inline-block px-2 py-0.5 rounded-full text-xs font-bold bg-slate-500/15 text-slate-600 dark:text-slate-300';
+        badge.textContent = 'MENUNGGU';
       }
-      badge.textContent = st;
       tdSt.appendChild(badge);
 
       var tdAct = document.createElement('td');
-      tdAct.className = 'py-2.5';
-      if (st !== 'Selesai') {
-        var btnAdv = document.createElement('button');
-        btnAdv.type = 'button';
-        btnAdv.className = 'px-2.5 py-1 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold';
-        btnAdv.textContent = st === 'Menunggu' ? (isId ? 'Cuci' : 'Wash') : (isId ? 'Selesai' : 'Done');
-        btnAdv.addEventListener('click', function () {
-          fetch(API_URL + '?action=advance', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json', 'X-TKT-Token': actionToken },
-            body: JSON.stringify({ action: 'advance', id: it.id })
-          })
-            .then(function (r) { return r.json(); })
-            .then(function (res) {
-              if (res && res.token) actionToken = res.token;
-              if (res && res.ok) render(res.items);
-            });
+      tdAct.className = 'py-2.5 flex flex-wrap gap-1.5';
+      if (st === 'dicuci') {
+        var btnDone = document.createElement('button');
+        btnDone.type = 'button';
+        btnDone.className = 'px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold';
+        btnDone.textContent = isId ? 'Selesai' : 'Done';
+        btnDone.addEventListener('click', function () {
+          postAction('selesai', { id: it.id }).then(function (res) {
+            if (res && res.token) actionToken = res.token;
+            if (res && res.ok) render(res.items);
+          });
         });
-        tdAct.appendChild(btnAdv);
+        tdAct.appendChild(btnDone);
+      } else if (st === 'menunggu') {
+        var btnBatal = document.createElement('button');
+        btnBatal.type = 'button';
+        btnBatal.className = 'px-2.5 py-1 rounded-lg bg-red-600 text-white text-xs font-bold';
+        btnBatal.textContent = isId ? 'Batal' : 'Cancel';
+        btnBatal.addEventListener('click', function () {
+          postAction('batal', { id: it.id }).then(function (res) {
+            if (res && res.token) actionToken = res.token;
+            if (res && res.ok) render(res.items);
+          });
+        });
+        tdAct.appendChild(btnBatal);
       } else {
         tdAct.textContent = '-';
       }
@@ -114,18 +135,17 @@
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     submitBtn.disabled = true;
-    fetch(API_URL + '?action=enqueue', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', 'X-TKT-Token': actionToken },
-      body: JSON.stringify({ action: 'enqueue', customer_name: nameInput.value, package: pkgInput.value })
+    postAction('daftar', {
+      customer_name: nameInput.value,
+      plate_number: plateInput.value,
+      package_id: Number(pkgInput.value || 1)
     })
-      .then(function (r) { return r.json(); })
       .then(function (res) {
         if (res && res.token) actionToken = res.token;
         if (res && res.ok) {
           render(res.items);
           nameInput.value = '';
+          plateInput.value = '';
           showAlert((isId ? 'Tiket diterbitkan: ' : 'Ticket issued: ') + String(res.entry.ticket || ''), false);
         } else {
           showAlert((res && res.message) || 'Error', true);
@@ -134,6 +154,15 @@
       .catch(function () { showAlert(isId ? 'Gagal terhubung ke server.' : 'Connection failed.', true); })
       .finally(function () { submitBtn.disabled = false; });
   });
+
+  if (resetBtn) {
+    resetBtn.addEventListener('click', function () {
+      postAction('reset', {}).then(function (res) {
+        if (res && res.token) actionToken = res.token;
+        if (res && res.ok) render(res.items);
+      });
+    });
+  }
 
   fetchList();
   setInterval(fetchList, 3000);
