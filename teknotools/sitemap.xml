@@ -379,6 +379,24 @@
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://teknotama.com/teknotools/id/ruang-tunggu-flash-sale/</loc>
+    <xhtml:link rel="alternate" hreflang="id" href="https://teknotama.com/teknotools/id/ruang-tunggu-flash-sale/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://teknotama.com/teknotools/en/flash-sale-waiting-room/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://teknotama.com/teknotools/en/flash-sale-waiting-room/"/>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://teknotama.com/teknotools/en/flash-sale-waiting-room/</loc>
+    <xhtml:link rel="alternate" hreflang="id" href="https://teknotama.com/teknotools/id/ruang-tunggu-flash-sale/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://teknotama.com/teknotools/en/flash-sale-waiting-room/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://teknotama.com/teknotools/en/flash-sale-waiting-room/"/>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
     <loc>https://teknotama.com/teknotools/id/kategori/gambar-media/</loc>
     <xhtml:link rel="alternate" hreflang="id" href="https://teknotama.com/teknotools/id/kategori/gambar-media/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://teknotama.com/teknotools/en/category/image-media/"/>
