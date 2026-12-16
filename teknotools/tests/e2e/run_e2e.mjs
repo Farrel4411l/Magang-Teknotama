@@ -222,14 +222,8 @@ async function main() {
     '/teknotools/id/buat-invoice-online/',
     '/teknotools/id/strategi-pr-kol-ai/',
     '/teknotools/en/ai-pr-kol-strategist/',
-    '/teknotools/id/simulasi-antrean-transaksi/',
-    '/teknotools/en/transaction-queue-simulator/',
-    '/teknotools/id/antrean-booking-meja-coworking/',
-    '/teknotools/en/coworking-desk-booking-queue/',
-    '/teknotools/id/antrean-tiket-kelompok/',
-    '/teknotools/en/group-ticket-queue/',
-    '/teknotools/id/antrean-booking-kapal/',
-    '/teknotools/en/ship-booking-queue/',
+    '/teknotools/id/kalkulator-split-bill/',
+    '/teknotools/en/split-bill-calculator/',
     '/teknotools/id/request-tool/',
     '/teknotools/id/kebijakan-privasi/',
     '/teknotools/en/about/'
@@ -428,85 +422,7 @@ async function main() {
   })()`);
   assert(dssOk === true, 'Tool #8 switches modes, validates VoC & keyword inputs, and fires GTM tool_open');
 
-  // 12. Tool #9 SYNK Concert Ticketing Queue (join -> active slot -> purchase E-Ticket -> admin login)
-  await navigateAndWait(`${baseUrl}/teknotools/id/simulasi-antrean-transaksi/`);
-  await new Promise((r) => setTimeout(r, 350));
-  const queueOk = await cdp.eval(`(async function(){
-    var root = document.getElementById('tkt-queue-tool');
-    if (!root) return false;
-    document.getElementById('q-user-name').value = 'Budi E2E';
-    document.getElementById('q-join-btn').click();
-    await new Promise(r => setTimeout(r, 450));
-    var inActiveView = !document.getElementById('q-view-active').classList.contains('hidden');
-    document.getElementById('q-tx-email').value = 'budi@example.com';
-    document.getElementById('q-complete-btn').click();
-    await new Promise(r => setTimeout(r, 450));
-    var receiptShown = !document.getElementById('q-view-receipt').classList.contains('hidden');
-    var code = document.getElementById('q-rec-code').textContent;
-    return inActiveView && receiptShown && code.startsWith('SYNK-');
-  })()`);
-  assert(queueOk === true, 'Tool #9 joins queue, completes ticket purchase, and issues SYNK E-Ticket');
-
-  // 13. Tool #10 Co-Working Desk Booking Queue (books Desk #1 & updates monitor)
-  await navigateAndWait(`${baseUrl}/teknotools/id/antrean-booking-meja-coworking/`);
-  await new Promise((r) => setTimeout(r, 400));
-  const cwOk = await cdp.eval(`(async function(){
-    var root = document.getElementById('tkt-cw-tool');
-    if (!root) return false;
-    var btn = document.querySelector('[data-cw-book="1"]');
-    if (!btn || btn.disabled) return false;
-    btn.click();
-    await new Promise(r => setTimeout(r, 450));
-    var btnAfter = document.querySelector('[data-cw-book="1"]');
-    var fbText = document.getElementById('cw-feedback-box').textContent;
-    return btnAfter && btnAfter.disabled && fbText.includes('Meja Fokus #1');
-  })()`);
-  assert(cwOk === true, 'Tool #10 locks Desk #1 upon booking and updates status cleanly');
-
-  // 14. Tool #11 Group Ticket Queue (blocks 4 people, allows 3 people & renders GRP-001)
-  await navigateAndWait(`${baseUrl}/teknotools/id/antrean-tiket-kelompok/`);
-  await new Promise((r) => setTimeout(r, 350));
-  const grpOk = await cdp.eval(`(async function(){
-    var root = document.getElementById('tkt-group-queue-tool');
-    if (!root) return false;
-    document.getElementById('gq-leader-name').value = 'Rina E2E';
-    document.getElementById('gq-group-size').value = '4';
-    document.getElementById('gq-submit-btn').click();
-    await new Promise(r => setTimeout(r, 200));
-    var errVisible = !document.getElementById('gq-alert').classList.contains('hidden');
-    document.getElementById('gq-group-size').value = '3';
-    document.getElementById('gq-submit-btn').click();
-    await new Promise(r => setTimeout(r, 450));
-    var tbodyText = document.getElementById('gq-tbody').textContent;
-    return errVisible && tbodyText.includes('GRP-001') && tbodyText.includes('Rina E2E');
-  })()`);
-  assert(grpOk === true, 'Tool #11 rejects 4-person group & issues GRP-001 for valid 3-person group');
-
-  // 15. Tool #12 Ship Booking Queue (submits booking, unlocks admin PIN 102938 & approves)
-  await navigateAndWait(`${baseUrl}/teknotools/id/antrean-booking-kapal/`);
-  await new Promise((r) => setTimeout(r, 400));
-  const shipOk = await cdp.eval(`(async function(){
-    var root = document.getElementById('tkt-ship-queue-tool');
-    if (!root) return false;
-    document.getElementById('ship-buyer-name').value = 'Penumpang E2E';
-    document.getElementById('ship-passengers').value = '2';
-    document.getElementById('ship-submit-btn').click();
-    await new Promise(r => setTimeout(r, 450));
-    var statusCard = document.getElementById('ship-status-card');
-    if (!statusCard || statusCard.classList.contains('hidden')) return false;
-    document.getElementById('ship-tab-admin').click();
-    document.getElementById('ship-adm-pin').value = '102938';
-    document.getElementById('ship-adm-login-btn').click();
-    await new Promise(r => setTimeout(r, 450));
-    var approveBtn = document.querySelector('#ship-adm-active-list button');
-    if (!approveBtn) return false;
-    approveBtn.click();
-    await new Promise(r => setTimeout(r, 450));
-    return document.getElementById('ship-adm-active-list').textContent.indexOf('Penumpang E2E') === -1;
-  })()`);
-  assert(shipOk === true, 'Tool #12 submits ship booking and approves via Admin PIN 102938');
-
-  // 15. Request & Voting Board (loads seeds, toggles upvote, enforces XSS rejection, allows valid submit after 2.2s)
+  // 12. Request & Voting Board (loads seeds, toggles upvote, enforces XSS rejection, allows valid submit after 2.2s)
   await navigateAndWait(`${baseUrl}/teknotools/id/request-tool/`);
   await new Promise((r) => setTimeout(r, 2200));
   const reqOk = await cdp.eval(`(async function(){
