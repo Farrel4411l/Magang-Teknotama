@@ -11,6 +11,16 @@
   <meta name="google-adsense-account" content="ca-pub-2185327779136938">
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2185327779136938"
        crossorigin="anonymous"></script>
+<style id="tg-mobile-viewport-fix">
+html, body { overscroll-behavior: none; touch-action: manipulation; }
+@media (max-height: 500px) {
+  [class*="overlay"], [class*="modal"], [class*="menu"], [class*="screen"], .panel, #startScreen, #gameOverScreen, #pauseScreen {
+    max-height: 100dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+</style>
 </head>
 <body>
   <div id="gameApp">
@@ -506,5 +516,23 @@
   <script src="./offline-engine.js"></script>
   <script src="./online-supabase.js"></script>
   <script src="./app.js"></script>
+<script id="tg-orientation-resize">
+(function(){
+  var t1, t2, lw = window.innerWidth, lh = window.innerHeight;
+  function kick(force){
+    var w = window.innerWidth, h = window.innerHeight;
+    if (!force && w === lw && h === lh) return;
+    lw = w; lh = h;
+    clearTimeout(t1); clearTimeout(t2);
+    window.dispatchEvent(new Event('resize'));
+    t1 = setTimeout(function(){ window.dispatchEvent(new Event('resize')); }, 120);
+    t2 = setTimeout(function(){ window.dispatchEvent(new Event('resize')); }, 320);
+  }
+  window.addEventListener('orientationchange', function(){ kick(true); }, { passive: true });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', function(){ kick(false); }, { passive: true });
+  }
+})();
+</script>
 </body>
 </html>

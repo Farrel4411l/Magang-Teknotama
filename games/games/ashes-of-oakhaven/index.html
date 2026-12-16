@@ -2,11 +2,21 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="robots" content="noindex, follow" />
   <link rel="canonical" href="https://teknotama.com/games/play/ashes-of-oakhaven" />
   <title>Ashes of Oakhaven: The Hollow Crown</title>
   <link rel="stylesheet" href="css/style.css" />
+<style id="tg-mobile-viewport-fix">
+html, body { overscroll-behavior: none; touch-action: manipulation; }
+@media (max-height: 500px) {
+  [class*="overlay"], [class*="modal"], [class*="menu"], [class*="screen"], .panel, #startScreen, #gameOverScreen, #pauseScreen {
+    max-height: 100dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+</style>
 </head>
 <body>
   <canvas id="game-canvas" width="1280" height="720"></canvas>
@@ -35,5 +45,23 @@
   <script defer src="js/ui.js"></script>
   <script defer src="js/scenes.js"></script>
   <script defer src="js/main.js"></script>
+<script id="tg-orientation-resize">
+(function(){
+  var t1, t2, lw = window.innerWidth, lh = window.innerHeight;
+  function kick(force){
+    var w = window.innerWidth, h = window.innerHeight;
+    if (!force && w === lw && h === lh) return;
+    lw = w; lh = h;
+    clearTimeout(t1); clearTimeout(t2);
+    window.dispatchEvent(new Event('resize'));
+    t1 = setTimeout(function(){ window.dispatchEvent(new Event('resize')); }, 120);
+    t2 = setTimeout(function(){ window.dispatchEvent(new Event('resize')); }, 320);
+  }
+  window.addEventListener('orientationchange', function(){ kick(true); }, { passive: true });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', function(){ kick(false); }, { passive: true });
+  }
+})();
+</script>
 </body>
 </html>

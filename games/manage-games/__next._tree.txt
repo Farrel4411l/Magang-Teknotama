@@ -1,4 +1,4 @@
-:HL["/games/_next/static/css/35d2197ad49aaaed.css","style"]
+:HL["/games/_next/static/css/c01fcdb6af07c77a.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"manage-games","h":96,"c":"$Q2"}]]
-0:{"b":"72B7U4Zb4F_QUtA6gHBqJ","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"YSMugNEuf6SUlQ-VAixYV","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

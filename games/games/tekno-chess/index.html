@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="robots" content="noindex, follow">
+  <link rel="canonical" href="https://teknotama.com/games/play/tekno-chess">
+  <link rel="icon" href="data:,">
+  <title>Tekno Chess - Teknogames</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <meta name="google-adsense-account" content="ca-pub-2185327779136938">
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2185327779136938" crossorigin="anonymous"></script>
+<style id="tg-mobile-viewport-fix">
+html, body { overscroll-behavior: none; touch-action: manipulation; }
+@media (max-height: 500px) {
+  [class*="overlay"], [class*="modal"], [class*="menu"], [class*="screen"], .panel, #startScreen, #gameOverScreen, #pauseScreen {
+    max-height: 100dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+</style>
+</head>
+<body>
+  <div id="chessApp" class="chess-app">
+    <!-- Top HUD -->
+    <header class="top-hud">
+      <div class="hud-brand">
+        <span class="brand-mark" id="brandIcon"></span>
+        <div class="brand-text">
+          <strong class="brand-title">TEKNO CHESS</strong>
+          <span class="brand-sub" id="hudModeLabel">Tactical Board</span>
+        </div>
+      </div>
+      <div class="hud-actions">
+        <button type="button" id="btnChatToggle" class="icon-btn hidden" title="Room Chat" aria-label="Room Chat">
+          <span data-icon="chat"></span>
+          <span id="chatBadge" class="badge-dot hidden">0</span>
+        </button>
+        <button type="button" id="btnSoundToggle" class="icon-btn" title="Suara" aria-label="Toggle Sound">
+          <span id="soundIconWrap"></span>
+        </button>
+        <button type="button" id="btnBackMenu" class="icon-btn hidden" title="Keluar ke Menu" aria-label="Exit to Menu">
+          <span data-icon="exit"></span>
+        </button>
+      </div>
+    </header>
+
+    <!-- VIEW 1: MENU UTAMA -->
+    <main id="menuView" class="menu-view">
+      <section class="menu-hero">
+        <h1 class="menu-title">Tekno Chess</h1>
+        <p class="menu-desc" id="menuDesc">Catur taktis klasik: lawan AI 3 level, duel 2 pemain lokal, atau tanding online dengan kode room 6 digit.</p>
+        <div class="stats-strip" id="aiStatsStrip">
+          <div class="stat-pill"><span class="stat-lbl" data-i18n="statWin">Menang AI</span><strong id="statWins">0</strong></div>
+          <div class="stat-pill"><span class="stat-lbl" data-i18n="statDraw">Seri</span><strong id="statDraws">0</strong></div>
+          <div class="stat-pill"><span class="stat-lbl" data-i18n="statLose">Kalah</span><strong id="statLosses">0</strong></div>
+        </div>
+      </section>
+
+      <section class="mode-tabs" role="tablist">
+        <button type="button" class="mode-tab active" data-mode="ai">
+          <span data-icon="cpu"></span>
+          <span data-i18n="modeAi">Vs AI</span>
+        </button>
+        <button type="button" class="mode-tab" data-mode="local">
+          <span data-icon="users"></span>
+          <span data-i18n="modeLocal">2P Lokal</span>
+        </button>
+        <button type="button" class="mode-tab" data-mode="online">
+          <span data-icon="globe"></span>
+          <span data-i18n="modeOnline">Online 6 Digit</span>
+        </button>
+      </section>
+
+      <!-- Panel Konfigurasi Vs AI -->
+      <section id="panelAi" class="config-card">
+        <div class="field-group">
+          <label class="field-label" data-i18n="lblDiff">Tingkat Kesulitan</label>
+          <div class="seg-group" id="aiDiffGroup">
+            <button type="button" class="seg-btn" data-val="easy" data-i18n="diffEasy">Easy</button>
+            <button type="button" class="seg-btn active" data-val="medium" data-i18n="diffMed">Tactical</button>
+            <button type="button" class="seg-btn" data-val="hard" data-i18n="diffHard">Master</button>
+          </div>
+        </div>
+        <div class="field-group">
+          <label class="field-label" data-i18n="lblColor">Pilih Warna</label>
+          <div class="seg-group" id="aiColorGroup">
+            <button type="button" class="seg-btn active" data-val="w" data-i18n="colorWhite">Putih</button>
+            <button type="button" class="seg-btn" data-val="b" data-i18n="colorBlack">Hitam</button>
+            <button type="button" class="seg-btn" data-val="random" data-i18n="colorRandom">Acak</button>
+          </div>
+        </div>
+        <div class="field-group">
+          <label class="field-label" data-i18n="lblTime">Kontrol Waktu</label>
+          <div class="seg-group" id="aiTimeGroup">
+            <button type="button" class="seg-btn active" data-val="0" data-i18n="timeNone">Tanpa Timer</button>
+            <button type="button" class="seg-btn" data-val="180">Blitz 3m</button>
+            <button type="button" class="seg-btn" data-val="600">Rapid 10m</button>
+          </div>
+        </div>
+        <button type="button" id="btnStartAi" class="btn-primary btn-full" data-i18n="btnStartAi">Mulai Lawan AI</button>
+      </section>
+
+      <!-- Panel Konfigurasi 2P Lokal -->
+      <section id="panelLocal" class="config-card hidden">
+        <div class="field-group">
+          <label class="field-label" data-i18n="lblTime">Kontrol Waktu</label>
+          <div class="seg-group" id="localTimeGroup">
+            <button type="button" class="seg-btn active" data-val="0" data-i18n="timeNone">Tanpa Timer</button>
+            <button type="button" class="seg-btn" data-val="180">Blitz 3m</button>
+            <button type="button" class="seg-btn" data-val="600">Rapid 10m</button>
+          </div>
+        </div>
+        <label class="toggle-row">
+          <span data-i18n="lblAutoFlip">Auto-Flip Papan (Putar 180 derajat tiap giliran)</span>
+          <input type="checkbox" id="chkAutoFlip" checked>
+        </label>
+        <button type="button" id="btnStartLocal" class="btn-primary btn-full" data-i18n="btnStartLocal">Mulai 2 Pemain Lokal</button>
+      </section>
+
+      <!-- Panel Konfigurasi Online -->
+      <section id="panelOnline" class="config-card hidden">
+        <div class="field-group">
+          <label class="field-label" for="inputPlayerName" data-i18n="lblName">Nama Pemain</label>
+          <input type="text" id="inputPlayerName" class="text-input" maxlength="18" placeholder="Contoh: Grandmaster">
+        </div>
+        <div class="online-split">
+          <div class="online-box">
+            <h2 class="sub-heading" data-i18n="createRoomTitle">Buat Room Baru</h2>
+            <div class="field-group">
+              <label class="field-label" data-i18n="lblColor">Warna Host</label>
+              <div class="seg-group" id="onlineColorGroup">
+                <button type="button" class="seg-btn active" data-val="w" data-i18n="colorWhite">Putih</button>
+                <button type="button" class="seg-btn" data-val="b" data-i18n="colorBlack">Hitam</button>
+                <button type="button" class="seg-btn" data-val="random" data-i18n="colorRandom">Acak</button>
+              </div>
+            </div>
+            <div class="field-group">
+              <label class="field-label" data-i18n="lblTime">Kontrol Waktu</label>
+              <div class="seg-group" id="onlineTimeGroup">
+                <button type="button" class="seg-btn active" data-val="0" data-i18n="timeNone">Tanpa Timer</button>
+                <button type="button" class="seg-btn" data-val="180">Blitz 3m</button>
+                <button type="button" class="seg-btn" data-val="600">Rapid 10m</button>
+              </div>
+            </div>
+            <button type="button" id="btnCreateRoom" class="btn-primary btn-full" data-i18n="btnCreateRoom">Buat Kode 6 Digit</button>
+          </div>
+          <div class="online-box">
+            <h2 class="sub-heading" data-i18n="joinRoomTitle">Gabung Room</h2>
+            <div class="field-group">
+              <label class="field-label" for="inputRoomCode" data-i18n="lblRoomCode">Kode Room (6 Angka)</label>
+              <input type="text" id="inputRoomCode" class="text-input code-input" inputmode="numeric" maxlength="6" placeholder="123456">
+            </div>
+            <button type="button" id="btnJoinRoom" class="btn-secondary btn-full" data-i18n="btnJoinRoom">Gabung Pertandingan</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- VIEW 2: LOBI ONLINE (MENUNGGU LAWAN) -->
+    <section id="lobbyView" class="lobby-view hidden">
+      <div class="lobby-card">
+        <span class="lobby-badge" data-i18n="waitingOpponent">MENUNGGU LAWAN</span>
+        <h2 class="lobby-title" data-i18n="shareRoomCode">Bagikan Kode Room 6 Digit</h2>
+        <div class="room-code-box">
+          <span id="lobbyRoomCode" class="room-code-digits">------</span>
+          <button type="button" id="btnCopyCode" class="btn-secondary btn-sm">
+            <span data-icon="copy"></span>
+            <span data-i18n="btnCopy">Salin</span>
+          </button>
+        </div>
+        <p id="lobbyInfoText" class="lobby-info"></p>
+        <button type="button" id="btnCancelLobby" class="btn-danger" data-i18n="btnCancelRoom">Batalkan Room</button>
+      </div>
+    </section>
+
+    <!-- VIEW 3: ARENA PERMAINAN -->
+    <main id="gameView" class="game-view hidden">
+      <div class="board-column">
+        <!-- Draw Offer Banner (Online) -->
+        <div id="drawOfferBanner" class="draw-banner hidden">
+          <span id="drawOfferText">Lawan menawarkan seri.</span>
+          <div class="draw-banner-btns">
+            <button type="button" id="btnAcceptDraw" class="btn-primary btn-sm" data-i18n="btnAccept">Terima</button>
+            <button type="button" id="btnDeclineDraw" class="btn-secondary btn-sm" data-i18n="btnDecline">Tolak</button>
+          </div>
+        </div>
+
+        <!-- Bar Pemain Atas -->
+        <div class="player-bar" id="topPlayerBar">
+          <div class="player-meta">
+            <span class="color-dot" id="topColorDot"></span>
+            <strong id="topPlayerName" class="player-name">Hitam</strong>
+            <span id="topMaterialAdv" class="mat-adv"></span>
+          </div>
+          <div class="captured-row" id="topCaptured"></div>
+          <div class="clock-pill" id="topClock">
+            <span data-icon="clock"></span>
+            <span id="topClockText">--:--</span>
+          </div>
+        </div>
+
+        <!-- Papan Catur 8x8 -->
+        <div class="board-shell">
+          <div id="chessBoard" class="chess-board" role="grid" aria-label="Papan Catur 8x8"></div>
+          <div id="aiThinkingPill" class="thinking-pill hidden" data-i18n="aiThinking">AI berpikir...</div>
+        </div>
+
+        <!-- Bar Pemain Bawah -->
+        <div class="player-bar" id="bottomPlayerBar">
+          <div class="player-meta">
+            <span class="color-dot" id="bottomColorDot"></span>
+            <strong id="bottomPlayerName" class="player-name">Putih</strong>
+            <span id="bottomMaterialAdv" class="mat-adv"></span>
+          </div>
+          <div class="captured-row" id="bottomCaptured"></div>
+          <div class="clock-pill" id="bottomClock">
+            <span data-icon="clock"></span>
+            <span id="bottomClockText">--:--</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel Samping Taktis -->
+      <aside class="side-column">
+        <div class="status-card">
+          <div class="status-row">
+            <span class="status-label" data-i18n="lblTurn">Giliran</span>
+            <strong id="turnStatusText" class="status-val">Putih Melangkah</strong>
+          </div>
+          <div id="onlineRoomMeta" class="room-meta hidden">
+            <span>Room: <strong id="activeRoomCode">------</strong></span>
+            <button type="button" id="btnCopyActiveCode" class="btn-link" data-i18n="btnCopy">Salin</button>
+          </div>
+        </div>
+
+        <!-- Tombol Kontrol Pertandingan -->
+        <div class="control-grid">
+          <button type="button" id="btnUndo" class="ctrl-btn">
+            <span data-icon="undo"></span>
+            <span data-i18n="btnUndo">Undo</span>
+          </button>
+          <button type="button" id="btnFlipBoard" class="ctrl-btn">
+            <span data-icon="flip"></span>
+            <span data-i18n="btnFlip">Putar</span>
+          </button>
+          <button type="button" id="btnOfferDraw" class="ctrl-btn hidden">
+            <span data-icon="draw"></span>
+            <span data-i18n="btnOfferDraw">Tawar Seri</span>
+          </button>
+          <button type="button" id="btnResign" class="ctrl-btn ctrl-danger">
+            <span data-icon="flag"></span>
+            <span data-i18n="btnResign">Menyerah</span>
+          </button>
+        </div>
+
+        <!-- Riwayat Langkah SAN -->
+        <div class="history-card">
+          <div class="card-head" data-i18n="lblMoveHistory">Riwayat Langkah</div>
+          <div id="moveHistoryList" class="move-history-list"></div>
+        </div>
+
+        <!-- Panel Chat Online -->
+        <div id="chatPanel" class="chat-card hidden">
+          <div class="card-head">
+            <span data-i18n="lblRoomChat">Room Chat</span>
+            <button type="button" id="btnCloseChat" class="icon-btn-sm" aria-label="Tutup Chat">
+              <span data-icon="close"></span>
+            </button>
+          </div>
+          <div id="chatMessages" class="chat-messages"></div>
+          <form id="chatForm" class="chat-form">
+            <input type="text" id="chatInput" class="text-input" maxlength="160" placeholder="Ketik pesan...">
+            <button type="submit" class="btn-primary btn-sm" aria-label="Kirim">
+              <span data-icon="send"></span>
+            </button>
+          </form>
+        </div>
+      </aside>
+    </main>
+
+    <!-- MODAL PROMOSI PION (SVG) -->
+    <div id="promoModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-box">
+        <h3 class="modal-title" data-i18n="promoTitle">Pilih Promosi Pion</h3>
+        <div id="promoChoices" class="promo-grid"></div>
+      </div>
+    </div>
+
+    <!-- MODAL KONFIRMASI INTERNAL (ANTI window.confirm) -->
+    <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-box">
+        <h3 id="confirmTitle" class="modal-title">Konfirmasi</h3>
+        <p id="confirmMessage" class="modal-msg"></p>
+        <div class="modal-btns">
+          <button type="button" id="btnConfirmCancel" class="btn-secondary" data-i18n="btnCancel">Batal</button>
+          <button type="button" id="btnConfirmOk" class="btn-danger" data-i18n="btnConfirm">Ya, Lanjutkan</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL HASIL PERMAINAN -->
+    <div id="resultModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-box result-box">
+        <div class="result-icon" id="resultIcon"></div>
+        <h3 id="resultTitle" class="modal-title">Permainan Selesai</h3>
+        <p id="resultSub" class="modal-msg"></p>
+        <div class="modal-btns">
+          <button type="button" id="btnResultRematch" class="btn-primary" data-i18n="btnPlayAgain">Main Lagi</button>
+          <button type="button" id="btnResultMenu" class="btn-secondary" data-i18n="btnMainMenu">Menu Utama</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOAST NOTIFIKASI -->
+    <div id="toastBox" class="toast-box hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="./config.js"></script>
+  <script src="./svg-pieces.js"></script>
+  <script src="./audio.js"></script>
+  <script src="./chess-engine.js"></script>
+  <script src="./ai-engine.js"></script>
+  <script src="./online-supabase.js"></script>
+  <script src="./app.js"></script>
+<script id="tg-orientation-resize">
+(function(){
+  var t1, t2, lw = window.innerWidth, lh = window.innerHeight;
+  function kick(force){
+    var w = window.innerWidth, h = window.innerHeight;
+    if (!force && w === lw && h === lh) return;
+    lw = w; lh = h;
+    clearTimeout(t1); clearTimeout(t2);
+    window.dispatchEvent(new Event('resize'));
+    t1 = setTimeout(function(){ window.dispatchEvent(new Event('resize')); }, 120);
+    t2 = setTimeout(function(){ window.dispatchEvent(new Event('resize')); }, 320);
+  }
+  window.addEventListener('orientationchange', function(){ kick(true); }, { passive: true });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', function(){ kick(false); }, { passive: true });
+  }
+})();
+</script>
+</body>
+</html>
