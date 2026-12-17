@@ -2286,7 +2286,47 @@
         });
     }
 
+    function initThemeToggle() {
+        const root = document.documentElement;
+        const themeMeta = document.querySelector('meta[name="theme-color"]');
+
+        function applyTheme(isDark, persist) {
+            root.classList.toggle('dark', isDark);
+            if (themeMeta) {
+                themeMeta.setAttribute('content', isDark ? '#090d16' : '#ffffff');
+            }
+            document.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
+                btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+            });
+            if (persist) {
+                try {
+                    localStorage.setItem('tkt_theme', isDark ? 'dark' : 'light');
+                } catch (e) {
+                    // ignore storage errors
+                }
+            }
+        }
+
+        let initialDark = root.classList.contains('dark');
+        try {
+            if (localStorage.getItem('tkt_theme') === 'dark') {
+                initialDark = true;
+            }
+        } catch (e) {
+            // ignore storage errors
+        }
+        applyTheme(initialDark, false);
+
+        document.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const nextDark = !root.classList.contains('dark');
+                applyTheme(nextDark, true);
+            });
+        });
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
+        initThemeToggle();
         ensureFloatingWidgetDom();
         initNavigationAndStaticSections();
         initCrossPortalReferralTracking();
