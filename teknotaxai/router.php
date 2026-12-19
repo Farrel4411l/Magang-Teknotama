@@ -24,7 +24,7 @@ if (
 require_once __DIR__ . '/includes/bootstrap.php';
 require_once __DIR__ . '/includes/i18n.php';
 
-use TeknoTaxAI\Ai\OpenAICompatibleClient;
+use TeknoTaxAI\Ai\FailoverLLMClient;
 use TeknoTaxAI\Engine\DeductibleChecker;
 use TeknoTaxAI\Rag\LocalJsonRetriever;
 use TeknoTaxAI\Security\CsrfGuard;
@@ -119,7 +119,7 @@ if ($routeKey === 'sim_deductible') {
 }
 if ($routeKey === 'planner') {
     $turnstile = new TurnstileVerifier();
-    $viewData['ai_configured'] = (new OpenAICompatibleClient())->isConfigured();
+    $viewData['ai_configured'] = FailoverLLMClient::fromSecrets()->isConfigured();
     $viewData['turnstile_site_key'] = $turnstile->isRequired() ? ttx_secret('TURNSTILE_SITE_KEY', '') : '';
     $viewData['hitl_webhook_enabled'] = trim(ttx_secret('HITL_WEBHOOK_URL', '')) !== '';
 }

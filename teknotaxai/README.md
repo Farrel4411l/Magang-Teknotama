@@ -2,7 +2,7 @@
 
 Platform web asisten simulasi & perencanaan pajak legal berbasis aturan deterministik untuk pengusaha Indonesia (UMKM naik kelas hingga perusahaan menengah) milik **PT Teknotama Prakarsa Mulia**.
 
-> **Status Pengembangan:** **Fase 1–3 Selesai (`v1.0.0` Siap Audit Ops Agent & Rilis)**
+> **Status Pengembangan:** **Fase 1–4 Selesai (`v1.1.0` — Multi-Provider Failover Siap Audit & Delta Deploy ke Ops Agent)**
 > **Panduan Server & Keamanan:** Baca **[AGENTS.md](./AGENTS.md)**, **[../AGENTS.md](../AGENTS.md)**, **[TAX_RULES_UPDATE_GUIDE.md](./TAX_RULES_UPDATE_GUIDE.md)**, dan **[LEGAL_AND_SECURITY_CHECKLIST.md](./LEGAL_AND_SECURITY_CHECKLIST.md)**.
 
 ---
@@ -19,7 +19,7 @@ Platform web asisten simulasi & perencanaan pajak legal berbasis aturan determin
 3. **Time-Aware Curated Legal Corpus & Grounded AI Gateway (`knowledge/`, `includes/Rag/`, `includes/Ai/`):**
    - `knowledge/regulations.json` (20 regulasi aktif + 2 regulasi dicabut berfield `superseded_by`) dan `knowledge/deductible_items.json` (18 pos biaya).
    - `LocalJsonRetriever` melakukan filter tanggal berlaku & status, pencarian token + sinonim bilingual ID/EN, dan peringatan penggantian aturan usang.
-   - `OpenAICompatibleClient` (hard cURL timeout `5s`/`20s`, strip ```` ```json ````, fallback hitung token konservatif) + `ResponseVerifier` (JSON Schema & Citation ID Whitelist) + `TaxChatService` (jujur masuk *Deterministic Reference Mode* saat API key kosong atau vendor gagal, tanpa data dummy) + `TurnstileVerifier`.
+   - `FailoverLLMClient` (`v1.1.0` *stateless ordered failover*: `Groq qwen/qwen3.8-27b` -> `Gemini gemini-3.5-flash` -> `OpenRouter openrouter/free`, plus legacy Tier 0 `LLM_*` opsional, total wall-clock budget `<= 18s`, & *verifier-triggered failover*) membungkus `OpenAICompatibleClient` (hard cURL timeout, ekstraktor `<think>` + ```` ```json ```` + objek `{...}` seimbang, penanganan `content=null`, `supports_json_mode` per-provider, fallback hitung token konservatif) + `ResponseVerifier` (JSON Schema & Citation ID Whitelist) + `TaxChatService` (jujur masuk *Deterministic Reference Mode* saat API key kosong atau vendor gagal, tanpa data dummy) + `TurnstileVerifier`.
 
 ---
 
@@ -52,7 +52,7 @@ teknotaxai/
 │   └── deploy-ftp.example.yml         # Template opsional FTPS GitHub Actions (HTTP 403 & excluded saat deploy)
 ├── includes/
 │   ├── bootstrap.php / i18n.php       # Autoloader PSR-4, loader secrets, i18n, ttx_route_url, ttx_asset
-│   ├── Ai/                            # LLMClientInterface, OpenAICompatibleClient, ResponseVerifier, TaxChatService
+│   ├── Ai/                            # LLMClientInterface, FailoverLLMClient, OpenAICompatibleClient, ResponseVerifier, TaxChatService
 │   ├── Engine/                        # 8 kelas mesin kalkulasi pajak deterministik
 │   ├── Rag/                           # LegalRetrieverInterface & LocalJsonRetriever
 │   ├── Security/                      # ClientIpResolver, CsrfGuard, RateLimiter, PiiMasker, AntiEvasionGuardrail, TurnstileVerifier
@@ -109,7 +109,13 @@ Secara default, produksi berjalan aman pada **Mode Referensi Deterministik** tan
 
 1. Di cPanel File Manager / Ops Agent, salin `/public_html/teknotaxai/config/secrets.example.php` menjadi **`/public_html/teknotaxai/config/secrets.php`** (izin file `0640`/`0600`, **JANGAN pernah commit ke Git**).
 2. Isi variabel sesuai kebutuhan produksi:
-   - **LLM OpenAI-Compatible (ZDR Tier):** `LLM_BASE_URL` (mis. endpoint OpenRouter ZDR / OpenAI / Gemini OpenAI-compatible `https://...`), `LLM_API_KEY`, `LLM_MODEL`, & `LLM_TIMEOUT_SECONDS` (`5`–`20` detik; di-clamp keras maksimal `20s`).
+   - **LLM Failover 3-Provider (`ADR-006`, *disarankan memakai kunci yang sudah dirotasi*):**
+     - `GROQ_API_KEY` (default model `qwen/qwen3.8-27b`, `GROQ_JSON_MODE => 'true'`),
+     - `GEMINI_API_KEY` (default model `gemini-3.5-flash` via endpoint OpenAI-compatible AI Studio, `GEMINI_JSON_MODE => 'true'`),
+     - `OPENROUTER_API_KEY` (default model `openrouter/free`, `OPENROUTER_JSON_MODE => 'false'`, sertakan batas limit `$0.000` di dashboard vendor),
+     - `LLM_TOTAL_BUDGET_SECONDS => '18'` (batas aman kumulatif LSAPI `< 20s`).
+     - *(Kompatibel mundur `v1.0.0`: apabila `LLM_BASE_URL`, `LLM_API_KEY`, dan `LLM_MODEL` diisi, dieksekusi terlebih dahulu sebagai Tier 0 `custom`).*
+     - **Catatan ZDR (UU PDP):** Meski `PiiMasker` menyensor PII sebelum keluar ke API dan server menyimpan `0%` teks chat, akun *free-tier* publik eksternal dapat memproses prompt sesuai kebijakan penyedia; paket API berbayar **Zero Data Retention (ZDR)** disarankan untuk skala komersial penuh.
    - **Cloudflare Proxy & Turnstile:** setel `TRUST_CLOUDFLARE_PROXY => 'true'` bila domain diproksikan Cloudflare (IP terverifikasi statis lewat `config/cloudflare_ips.php`), lalu isi `TURNSTILE_SITE_KEY` & `TURNSTILE_SECRET_KEY`.
    - **Kanal HITL Konsultan Pajak (BKP):** isi `CONSULTANT_WHATSAPP` (format `628...`), `CONSULTANT_EMAIL`, dan/atau `HITL_WEBHOOK_URL` (`https://` publik saja; dilindungi anti-SSRF).
 3. **Verifikasi Pasca-Aktivasi:** buka `https://teknotama.com/teknotaxai/planner/`, pastikan badge berubah ke `AI Bersitasi Aktif`, centang persetujuan UU PDP, kirim uji pesan berisi NPWP contoh untuk memastikan sensor `[NPWP_REDACTED]` + jawaban ber-JSON lolos `ResponseVerifier`, dan pastikan `/teknotaxai/config/secrets.php` mengembalikan **HTTP `403`**.

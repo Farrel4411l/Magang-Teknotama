@@ -7,8 +7,8 @@
  * 2. PII Masking pada prompt terbaru & riwayat history (UU PDP)
  * 3. Time-Aware Legal Retrieval (hanya regulasi aktif + deteksi aturan dicabut)
  * 4. Jika LLM tidak terkonfigurasi -> Deterministic Reference Mode (0 panggilan keluar, 0 data dummy)
- * 5. Jika LLM terkonfigurasi -> panggil OpenAICompatibleClient + verifikasi via ResponseVerifier
- * 6. Jika vendor gagal / timeout / mengarang sitasi -> fallback bersih ke Deterministic Reference Mode
+ * 5. Jika LLM terkonfigurasi -> panggil LLMClientInterface / FailoverLLMClient + verifikasi via ResponseVerifier
+ * 6. Jika vendor gagal / timeout / budget habis / mengarang sitasi -> fallback bersih ke Deterministic Reference Mode
  */
 
 declare(strict_types=1);
@@ -72,6 +72,8 @@ final class TaxChatService
                 'cited_regulations' => $citedDocs,
                 'revoked_notices'   => [],
                 'abstained'         => false,
+                'provider_used'     => null,
+                'attempts_count'    => 0,
                 'tokens_used'       => 0,
                 'token_source'      => 'none',
             ];
@@ -144,49 +146,96 @@ final class TaxChatService
             );
         }
 
-        // 5. Bangun System Prompt & Context Paket Terstruktur, lalu panggil LLM
+        // 5–6. Bangun System Prompt & panggil LLM (dengan Failover + Verifier-Triggered Failover bila FailoverLLMClient)
         $systemPrompt = $this->buildSystemPrompt($code, $activeDocs, $allowedIds, $scenarioContext);
         $messages = array_merge($maskedHistory, [
             ['role' => 'user', 'content' => $maskedMessage],
         ]);
 
-        $llmRes = $this->llmClient->chatJson($systemPrompt, $messages, $maxOutputTokens);
-        $tokensUsed = (int) ($llmRes['tokens_used'] ?? 0);
-        $tokenSource = (string) ($llmRes['token_source'] ?? 'none');
-
-        if (!($llmRes['ok'] ?? false) || !isset($llmRes['decoded']) || !is_array($llmRes['decoded'])) {
-            $reason = ($llmRes['error_code'] ?? '') === 'invalid_llm_json' ? 'verification_failed' : 'provider_unavailable';
-            $fb = $this->buildFallbackResponse(
-                $reason,
-                $code,
-                $anyPiiRedacted,
-                $piiCategories,
-                $formattedDocs,
-                $revokedNotices
+        if ($this->llmClient instanceof FailoverLLMClient) {
+            $llmRes = $this->llmClient->chatJsonWithVerifier(
+                $systemPrompt,
+                $messages,
+                $maxOutputTokens,
+                fn (array $decoded): array => $this->verifier->verify($decoded, $allowedIds)
             );
-            $fb['tokens_used'] = $tokensUsed;
-            $fb['token_source'] = $tokenSource;
-            return $fb;
+            $tokensUsed = (int) ($llmRes['tokens_used'] ?? 0);
+            $tokenSource = (string) ($llmRes['token_source'] ?? 'none');
+            $attemptsCount = (int) ($llmRes['attempts_count'] ?? 0);
+
+            if (!($llmRes['ok'] ?? false) || !isset($llmRes['verified_data']) || !is_array($llmRes['verified_data'])) {
+                $errCode = (string) ($llmRes['error_code'] ?? '');
+                $reason = match ($errCode) {
+                    'invalid_llm_json', 'verification_failed' => 'verification_failed',
+                    'budget_exhausted' => 'budget_exhausted',
+                    default => 'provider_unavailable',
+                };
+                $fb = $this->buildFallbackResponse(
+                    $reason,
+                    $code,
+                    $anyPiiRedacted,
+                    $piiCategories,
+                    $formattedDocs,
+                    $revokedNotices
+                );
+                if (!empty($llmRes['verifier_reason'])) {
+                    $fb['verifier_reason'] = (string) $llmRes['verifier_reason'];
+                }
+                $fb['tokens_used'] = $tokensUsed;
+                $fb['token_source'] = $tokenSource;
+                $fb['attempts_count'] = $attemptsCount;
+                return $fb;
+            }
+
+            $verifiedData = $llmRes['verified_data'];
+            $providerUsed = isset($llmRes['provider_used']) && is_string($llmRes['provider_used'])
+                ? $llmRes['provider_used']
+                : null;
+        } else {
+            $llmRes = $this->llmClient->chatJson($systemPrompt, $messages, $maxOutputTokens);
+            $tokensUsed = (int) ($llmRes['tokens_used'] ?? 0);
+            $tokenSource = (string) ($llmRes['token_source'] ?? 'none');
+            $attemptsCount = 1;
+
+            if (!($llmRes['ok'] ?? false) || !isset($llmRes['decoded']) || !is_array($llmRes['decoded'])) {
+                $reason = ($llmRes['error_code'] ?? '') === 'invalid_llm_json' ? 'verification_failed' : 'provider_unavailable';
+                $fb = $this->buildFallbackResponse(
+                    $reason,
+                    $code,
+                    $anyPiiRedacted,
+                    $piiCategories,
+                    $formattedDocs,
+                    $revokedNotices
+                );
+                $fb['tokens_used'] = $tokensUsed;
+                $fb['token_source'] = $tokenSource;
+                $fb['attempts_count'] = $attemptsCount;
+                return $fb;
+            }
+
+            $ver = $this->verifier->verify($llmRes['decoded'], $allowedIds);
+            if (!$ver['ok'] || !isset($ver['data'])) {
+                $fb = $this->buildFallbackResponse(
+                    'verification_failed',
+                    $code,
+                    $anyPiiRedacted,
+                    $piiCategories,
+                    $formattedDocs,
+                    $revokedNotices
+                );
+                $fb['verifier_reason'] = $ver['reason'];
+                $fb['tokens_used'] = $tokensUsed;
+                $fb['token_source'] = $tokenSource;
+                $fb['attempts_count'] = $attemptsCount;
+                return $fb;
+            }
+
+            $verifiedData = $ver['data'];
+            $providerUsed = isset($llmRes['provider_used']) && is_string($llmRes['provider_used'])
+                ? $llmRes['provider_used']
+                : null;
         }
 
-        // 6. Gate-1 Citation ID Whitelist & JSON Schema Verification
-        $ver = $this->verifier->verify($llmRes['decoded'], $allowedIds);
-        if (!$ver['ok'] || !isset($ver['data'])) {
-            $fb = $this->buildFallbackResponse(
-                'verification_failed',
-                $code,
-                $anyPiiRedacted,
-                $piiCategories,
-                $formattedDocs,
-                $revokedNotices
-            );
-            $fb['verifier_reason'] = $ver['reason'];
-            $fb['tokens_used'] = $tokensUsed;
-            $fb['token_source'] = $tokenSource;
-            return $fb;
-        }
-
-        $verifiedData = $ver['data'];
         $citedIdMap = array_flip($verifiedData['cited_regulation_ids']);
         $citedCards = [];
         foreach ($formattedDocs as $card) {
@@ -208,6 +257,8 @@ final class TaxChatService
             'cited_regulations' => $citedCards,
             'revoked_notices'   => $revokedNotices,
             'abstained'         => $verifiedData['abstained'],
+            'provider_used'     => $providerUsed,
+            'attempts_count'    => $attemptsCount,
             'tokens_used'       => $tokensUsed,
             'token_source'      => $tokenSource,
         ];
@@ -279,7 +330,8 @@ final class TaxChatService
             $reasonMsg = match ($reason) {
                 'ai_not_configured' => 'Deterministic Reference Mode is active (AI LLM API key is not configured on this server). Below are verified active Indonesian tax regulations matched to your question and current scenario.',
                 'verification_failed' => 'The AI draft response was discarded by our automated Citation & Schema Guardrail, so TeknoTaxAI switched safely to Deterministic Reference Mode using verified statutes below.',
-                default => 'The external AI provider is temporarily unavailable or timed out. Below are the verified active statutes matched to your scenario.',
+                'budget_exhausted' => 'Combined response time budget across external AI providers expired safely (<=18s), so TeknoTaxAI switched to Deterministic Reference Mode below.',
+                default => 'External AI providers are temporarily unavailable or timed out. Below are the verified active statutes matched to your scenario.',
             };
             $options = array_map(
                 static fn (array $d): string => $d['regulation_id'] . ' (' . $d['article'] . '): ' . $d['summary'],
@@ -293,6 +345,7 @@ final class TaxChatService
             $reasonMsg = match ($reason) {
                 'ai_not_configured' => 'Mode Referensi Deterministik aktif (kunci API LLM AI belum dipasang di server ini). Berikut pasal-pasal hukum positif terverifikasi yang relevan langsung dengan pertanyaan dan skenario Panel 2 Anda.',
                 'verification_failed' => 'Draf jawaban AI dihentikan oleh Guardrail Verifikasi Sitasi/Skema otomatis sehingga sistem beralih aman ke Mode Referensi Deterministik berbasis aturan resmi di bawah ini.',
+                'budget_exhausted' => 'Batas aman waktu respons gabungan penyedia AI eksternal terlampaui (<=18 detik), sehingga sistem beralih aman ke Mode Referensi Deterministik di bawah ini.',
                 default => 'Layanan penyedia AI eksternal sedang tidak tersedia atau melebihi batas waktu aman. Berikut referensi pasal resmi terverifikasi untuk skenario Anda.',
             };
             $options = array_map(
@@ -316,6 +369,8 @@ final class TaxChatService
             'cited_regulations' => array_slice($formattedDocs, 0, 5),
             'revoked_notices'   => $revokedNotices,
             'abstained'         => false,
+            'provider_used'     => null,
+            'attempts_count'    => 0,
             'tokens_used'       => 0,
             'token_source'      => 'none',
         ];

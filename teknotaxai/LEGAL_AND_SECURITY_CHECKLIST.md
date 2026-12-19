@@ -21,8 +21,10 @@ Daftar audit wajib sebelum rilis publik penuh **TeknoTaxAI (`https://teknotama.c
 
 - [ ] **Nol Penyimpanan Data Keuangan & Chat Mentah:**
   - Verifikasi `teknotaxai/data/teknotaxai.sqlite3` hanya berisi tabel `rate_limits` (hash HMAC IP), `daily_ai_usage`, dan `telemetry_daily` (agregat).
-- [ ] **Konfigurasi LLM Zero Data Retention (ZDR):**
-  - Sebelum mengisi `LLM_API_KEY` dan `LLM_BASE_URL` di `/public_html/teknotaxai/config/secrets.php`, pastikan akun/endpoint LLM memakai paket API non-training / *Zero Data Retention*.
+- [ ] **Rotasi Kunci, Batas Biaya Vendor, & Tier Zero Data Retention (ZDR):**
+  - Rotasi seluruh kunci API yang pernah dibagikan selama fase pengembangan/perencanaan sebelum menulis `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` (atau legacy `LLM_API_KEY`) ke `/public_html/teknotaxai/config/secrets.php`.
+  - Pertahankan batas belanja vendor di konsol (mis. limit OpenRouter `$0.000` untuk `openrouter/free`, kuota ketat di Groq & AI Studio).
+  - Meskipun `PiiMasker` menyensor NPWP/NIK/rekening/telepon/email/nama entitas sebelum panggilan API dan server menyimpan `0%` teks chat, akun *free-tier* penyedia eksternal dapat mencatat/memproses prompt sesuai ketentuan masing-masing penyedia — rencanakan peningkatan ke paket berbayar *Zero Data Retention* (ZDR) saat komersialisasi penuh.
 - [ ] **PII Masking & Anti-Evasion:**
   - Pastikan uji otomatis `PiiMasker` (NPWP, NIK, rekening, email, telepon, nama entitas spesifik; dengan *allowlist* `PT Perorangan`/`PT PMA` dan pelindung angka Rupiah) serta `AntiEvasionGuardrail` tetap lulus 100%.
 - [ ] **Plafon Anggaran Harian & Rate Limit (`config/app.php`):**

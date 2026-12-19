@@ -477,9 +477,14 @@
                 piiBanner.classList.remove('hidden');
               }
             }
-            if (modeBadge && resp.data.mode === 'deterministic_fallback') {
-              modeBadge.className = 'ttx-badge-warn';
-              modeBadge.textContent = lang === 'en' ? 'Deterministic Reference Mode' : 'Mode Referensi Deterministik';
+            if (modeBadge) {
+              if (resp.data.mode === 'deterministic_fallback') {
+                modeBadge.className = 'ttx-badge-warn';
+                modeBadge.textContent = lang === 'en' ? 'Deterministic Reference Mode' : 'Mode Referensi Deterministik';
+              } else if (resp.data.mode === 'grounded_ai') {
+                modeBadge.className = 'ttx-badge-verified';
+                modeBadge.textContent = lang === 'en' ? 'Grounded AI Ready' : 'AI Bersitasi Aktif';
+              }
             }
             appendAssistantResponse(resp.data);
 

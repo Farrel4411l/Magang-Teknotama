@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/includes/bootstrap.php';
 
+use TeknoTaxAI\Ai\FailoverLLMClient;
 use TeknoTaxAI\Ai\LLMClientInterface;
 use TeknoTaxAI\Ai\OpenAICompatibleClient;
 use TeknoTaxAI\Ai\ResponseVerifier;
@@ -599,6 +600,319 @@ $tsProdMissing = new TurnstileVerifier('site-key', 'secret-key', false);
 ttx_assert_eq(false, $tsProdMissing->verify('', '203.0.113.5')['ok'], 'Turnstile rejects empty token in production');
 $tsProdPass = new TurnstileVerifier('site-key', 'secret-key', false, static fn () => ['http_status' => 200, 'body' => '{"success":true}', 'error' => '']);
 ttx_assert_true($tsProdPass->verify('dummy-token', '203.0.113.5')['ok'], 'Turnstile accepts valid siteverify mock');
+
+// =========================================================================
+// 11. PHASE 4 v1.1.0 MULTI-PROVIDER FAILOVER & REAL-LLM HARDENING (MOCKED)
+// =========================================================================
+// 11a. <think> strip + preamble/postscript + Markdown fence extraction
+$rawWithThink = "<think>\nAnalyzing PP 20/2026 rules...\n</think>\nBerikut ringkasan singkat:\n```json\n{\"answer\":\"CV baru tidak bisa memakai tarif 0,5% sejak 22 April 2026.\",\"legal_options\":[\"Pasal 31E\"],\"next_steps\":[\"Siapkan pembukuan\"],\"cited_regulation_ids\":[\"PP-55-2022-JO-PP-20-2026-UMKM\"],\"abstained\":false}\n```\nSemoga membantu.";
+$extractedThink = OpenAICompatibleClient::extractJsonString($rawWithThink);
+$decodedThink = json_decode($extractedThink, true);
+ttx_assert_true(is_array($decodedThink) && str_contains((string) ($decodedThink['answer'] ?? ''), 'CV baru'), 'extractJsonString strips <think> block, preamble text, and markdown fence cleanly');
+
+// 11b. String-aware balanced {...} extractor skips prose braces and unclosed braces
+$rawProseBraces = "Catatan {x} dan {unclosed brace sebelum JSON -> {\"answer\":\"Valid {tanpa error}\",\"legal_options\":[],\"next_steps\":[],\"cited_regulation_ids\":[],\"abstained\":true} selesai.";
+$extractedBraces = OpenAICompatibleClient::extractJsonString($rawProseBraces);
+$decodedBraces = json_decode($extractedBraces, true);
+ttx_assert_true(is_array($decodedBraces) && ($decodedBraces['answer'] ?? '') === 'Valid {tanpa error}', 'extractJsonString extracts valid balanced JSON skipping earlier prose braces');
+
+// 11c. OpenAICompatibleClient supportsJsonMode=false omits response_format & sends extra headers
+$capturedOrReq = [];
+$mockOpenRouterTransport = static function (string $endpoint, string $jsonBody, int $connTimeout, int $timeout, array $headers) use (&$capturedOrReq): array {
+    $capturedOrReq = [
+        'endpoint' => $endpoint,
+        'body'     => json_decode($jsonBody, true),
+        'headers'  => $headers,
+    ];
+    return [
+        'http_status' => 200,
+        'error'       => '',
+        'body'        => json_encode([
+            'choices' => [[
+                'message' => [
+                    'content' => '{"answer":"Gunakan pembukuan Pasal 31E.","legal_options":["Tarif umum"],"next_steps":["Konsultasi BKP"],"cited_regulation_ids":["PP-55-2022-JO-PP-20-2026-UMKM"],"abstained":false}',
+                ],
+            ]],
+            'usage' => ['total_tokens' => 310],
+        ]),
+    ];
+};
+$orDirect = new OpenAICompatibleClient(
+    'https://openrouter.ai/api/v1',
+    'sk-or-mock-key',
+    'openrouter/free',
+    10,
+    $mockOpenRouterTransport,
+    'openrouter',
+    false,
+    ['HTTP-Referer' => 'https://teknotama.com/teknotaxai/', 'X-Title' => 'TeknoTaxAI'],
+    4
+);
+$orDirectRes = $orDirect->chatJson('Sys', [['role' => 'user', 'content' => 'Tes']], 800);
+ttx_assert_true($orDirectRes['ok'] && ($orDirectRes['provider_used'] ?? '') === 'openrouter', 'OpenAICompatibleClient succeeds with supportsJsonMode=false and tracks provider_used');
+ttx_assert_eq(false, array_key_exists('response_format', $capturedOrReq['body'] ?? []), 'Omits response_format when supportsJsonMode is false');
+ttx_assert_true(in_array('HTTP-Referer: https://teknotama.com/teknotaxai/', $capturedOrReq['headers'] ?? [], true), 'Sends HTTP-Referer attribution header');
+ttx_assert_true(in_array('X-Title: TeknoTaxAI', $capturedOrReq['headers'] ?? [], true), 'Sends X-Title attribution header');
+
+// 11d. message.content=null returns empty_llm_content while preserving usage.total_tokens & HTTP 400/429 mapping
+$nullClient = new OpenAICompatibleClient(
+    'https://api.example.test/v1',
+    'key-null',
+    'reasoning-model',
+    10,
+    static fn (): array => [
+        'http_status' => 200,
+        'error'       => '',
+        'body'        => json_encode([
+            'choices' => [['message' => ['content' => null]]],
+            'usage'   => ['total_tokens' => 778],
+        ]),
+    ],
+    'openrouter'
+);
+$nullRes = $nullClient->chatJson('Sys', [['role' => 'user', 'content' => 'Tes']]);
+ttx_assert_eq(false, $nullRes['ok'], 'message.content=null fails cleanly');
+ttx_assert_eq('empty_llm_content', $nullRes['error_code'], 'Maps message.content=null to empty_llm_content');
+ttx_assert_eq(778, $nullRes['tokens_used'], 'Preserves provider tokens_used on empty_llm_content');
+
+$badReqClient = new OpenAICompatibleClient(
+    'https://api.example.test/v1',
+    'key-400',
+    'model-400',
+    10,
+    static fn (): array => ['http_status' => 400, 'error' => '', 'body' => '{"error":"bad response_format"}'],
+    'groq'
+);
+ttx_assert_eq('provider_bad_request', $badReqClient->chatJson('Sys', [['role' => 'user', 'content' => 'Tes']])['error_code'], 'Maps HTTP 400 to provider_bad_request');
+
+// 11e. FailoverLLMClient: Primary 429 (groq) -> Secondary 200 (gemini) with cumulative token accounting
+$chain429 = new FailoverLLMClient([
+    [
+        'name'   => 'groq',
+        'client' => new OpenAICompatibleClient(
+            'https://api.groq.com/openai/v1',
+            'mock-groq',
+            'qwen/qwen3.8-27b',
+            8,
+            static fn (): array => ['http_status' => 429, 'error' => '', 'body' => '{"error":"rate_limit"}'],
+            'groq'
+        ),
+    ],
+    [
+        'name'   => 'gemini',
+        'client' => new OpenAICompatibleClient(
+            'https://generativelanguage.googleapis.com/v1beta/openai',
+            'mock-gemini',
+            'gemini-3.5-flash',
+            10,
+            static fn (): array => [
+                'http_status' => 200,
+                'error'       => '',
+                'body'        => json_encode([
+                    'choices' => [['message' => ['content' => '{"answer":"Gemini menjawab akurat.","legal_options":["Ps. 31E"],"next_steps":["BKP"],"cited_regulation_ids":["PP-55-2022-JO-PP-20-2026-UMKM"],"abstained":false}']]],
+                    'usage'   => ['total_tokens' => 410],
+                ]),
+            ],
+            'gemini'
+        ),
+    ],
+]);
+$res429 = $chain429->chatJson('Sys', [['role' => 'user', 'content' => 'Tes']]);
+ttx_assert_true($res429['ok'], 'FailoverLLMClient recovers from Primary 429 via Secondary');
+ttx_assert_eq('gemini', $res429['provider_used'], 'Records gemini as winning provider after groq 429');
+ttx_assert_eq(2, $res429['attempts_count'], 'Tracks 2 attempts on Primary->Secondary failover');
+ttx_assert_true(($res429['tokens_used'] ?? 0) > 410, 'Sums failed attempt conservative tokens with Secondary provider tokens');
+
+// 11f. FailoverLLMClient: Primary 400 (groq) + Secondary content=null (gemini, 778t) -> Tertiary 200 (openrouter, 222t)
+$chain3Tier = new FailoverLLMClient([
+    ['name' => 'groq', 'client' => $badReqClient],
+    [
+        'name'   => 'gemini',
+        'client' => new OpenAICompatibleClient(
+            'https://generativelanguage.googleapis.com/v1beta/openai',
+            'mock-gemini',
+            'gemini-3.5-flash',
+            10,
+            static fn (): array => [
+                'http_status' => 200,
+                'error'       => '',
+                'body'        => json_encode([
+                    'choices' => [['message' => ['content' => null]]],
+                    'usage'   => ['total_tokens' => 778],
+                ]),
+            ],
+            'gemini'
+        ),
+    ],
+    [
+        'name'   => 'openrouter',
+        'client' => new OpenAICompatibleClient(
+            'https://openrouter.ai/api/v1',
+            'mock-or',
+            'openrouter/free',
+            10,
+            static fn (string $ep, string $jb): array => [
+                'http_status' => 200,
+                'error'       => '',
+                'body'        => json_encode([
+                    'choices' => [['message' => ['content' => '{"answer":"OpenRouter cadangan menjawab.","legal_options":["Opsi legal"],"next_steps":["BKP"],"cited_regulation_ids":["PP-55-2022-JO-PP-20-2026-UMKM"],"abstained":false}']]],
+                    'usage'   => ['total_tokens' => 222],
+                ]),
+            ],
+            'openrouter',
+            false,
+            ['HTTP-Referer' => 'https://teknotama.com/teknotaxai/', 'X-Title' => 'TeknoTaxAI']
+        ),
+    ],
+]);
+$res3Tier = $chain3Tier->chatJson('Sys', [['role' => 'user', 'content' => 'Tes']]);
+ttx_assert_true($res3Tier['ok'], 'FailoverLLMClient cascades through 3 tiers (400 + content=null -> 200)');
+ttx_assert_eq('openrouter', $res3Tier['provider_used'], 'Records openrouter as winning Tertiary provider');
+ttx_assert_eq(3, $res3Tier['attempts_count'], 'Tracks 3 attempts across Groq->Gemini->OpenRouter');
+ttx_assert_true(($res3Tier['tokens_used'] ?? 0) >= 1000, 'Accumulates 778 + 222 + 400-attempt tokens across all 3 tiers');
+
+// 11g. Verifier-Triggered Failover via TaxChatService: Primary cites fake PMK-999-2026 -> tries Secondary -> passes!
+$verifierChain = new FailoverLLMClient([
+    [
+        'name'   => 'groq',
+        'client' => new class implements LLMClientInterface {
+            public function isConfigured(): bool { return true; }
+            public function chatJson(string $systemPrompt, array $messages, int $maxTokens = 1000): array {
+                return [
+                    'ok'           => true,
+                    'tokens_used'  => 120,
+                    'token_source' => 'provider',
+                    'decoded'      => [
+                        'answer'               => 'Pakai aturan palsu PMK-999-2026.',
+                        'legal_options'        => ['Palsu'],
+                        'next_steps'           => [],
+                        'cited_regulation_ids' => ['PMK-999-2026'],
+                        'abstained'            => false,
+                    ],
+                ];
+            }
+        },
+    ],
+    [
+        'name'   => 'gemini',
+        'client' => new class implements LLMClientInterface {
+            public function isConfigured(): bool { return true; }
+            public function chatJson(string $systemPrompt, array $messages, int $maxTokens = 1000): array {
+                return [
+                    'ok'           => true,
+                    'tokens_used'  => 280,
+                    'token_source' => 'provider',
+                    'decoded'      => [
+                        'answer'               => 'CV baru pasca 22 April 2026 mengikuti tarif umum Pasal 17/31E sesuai PP 20/2026.',
+                        'legal_options'        => ['Tarif umum badan Pasal 31E'],
+                        'next_steps'           => ['Siapkan laporan keuangan'],
+                        'cited_regulation_ids' => ['PP-55-2022-JO-PP-20-2026-UMKM'],
+                        'abstained'            => false,
+                    ],
+                ];
+            }
+        },
+    ],
+]);
+$chatSvcVerifierFailover = new TaxChatService($guardrail, $masker, $retriever, $verifierChain, $verifier);
+$vfRes = $chatSvcVerifierFailover->handle(
+    'Apakah CV baru bisa memakai 0,5% menurut PP 20/2026?',
+    'id',
+    [],
+    ['cited_regulations' => ['PP-55-2022-JO-PP-20-2026-UMKM']]
+);
+ttx_assert_eq('grounded_ai', $vfRes['mode'], 'Verifier-Triggered Failover recovers via Secondary after Primary cites fake PMK-999-2026');
+ttx_assert_eq('gemini', $vfRes['provider_used'], 'Attributes grounded_ai response to Secondary provider (gemini)');
+ttx_assert_eq(2, $vfRes['attempts_count'], 'Records 2 attempts on Verifier-Triggered Failover');
+ttx_assert_eq(400, $vfRes['tokens_used'], 'Sums 120 + 280 = 400 tokens across failed verifier attempt and passing attempt');
+
+// 11h. All providers fail verification -> honest deterministic_fallback
+$allBadChain = new FailoverLLMClient([
+    ['name' => 'groq', 'client' => $mockBadCitationLlm],
+    ['name' => 'gemini', 'client' => $mockBadCitationLlm],
+]);
+$chatSvcAllBad = new TaxChatService($guardrail, $masker, $retriever, $allBadChain, $verifier);
+$allBadRes = $chatSvcAllBad->handle('Apakah CV baru bisa memakai 0,5%?', 'id', [], ['cited_regulations' => ['PP-55-2022-JO-PP-20-2026-UMKM']]);
+ttx_assert_eq('deterministic_fallback', $allBadRes['mode'], 'Falls back cleanly when every provider fails Gate-1 verification');
+ttx_assert_eq('verification_failed', $allBadRes['fallback_reason'], 'Flags verification_failed when all providers fail whitelist check');
+ttx_assert_eq(null, $allBadRes['provider_used'], 'provider_used is null on deterministic_fallback');
+ttx_assert_eq(2, $allBadRes['attempts_count'], 'Reports attempts_count=2 when both providers attempted');
+
+// 11i. Hard 18s cumulative wall-clock budget exhaustion via fake clock (0ms real sleep)
+$fakeNow = 1000.0;
+$secondaryInvoked = false;
+$budgetChain = new FailoverLLMClient(
+    [
+        [
+            'name'        => 'groq',
+            'max_timeout' => 8,
+            'client'      => new class($fakeNow) implements LLMClientInterface {
+                private float $clockRef;
+                public function __construct(float &$clockRef) { $this->clockRef = &$clockRef; }
+                public function isConfigured(): bool { return true; }
+                public function chatJson(string $systemPrompt, array $messages, int $maxTokens = 1000): array {
+                    $this->clockRef += 15.5; // Leaves only 2.5s < 4s min remaining
+                    return ['ok' => false, 'error_code' => 'transport_error', 'tokens_used' => 50, 'token_source' => 'estimated'];
+                }
+            },
+        ],
+        [
+            'name'        => 'gemini',
+            'max_timeout' => 10,
+            'client'      => new class($secondaryInvoked) implements LLMClientInterface {
+                private bool $flag;
+                public function __construct(bool &$flag) { $this->flag = &$flag; }
+                public function isConfigured(): bool { return true; }
+                public function chatJson(string $systemPrompt, array $messages, int $maxTokens = 1000): array {
+                    $this->flag = true;
+                    return ['ok' => true, 'tokens_used' => 100, 'token_source' => 'provider', 'decoded' => []];
+                }
+            },
+        ],
+    ],
+    18,
+    4,
+    static function () use (&$fakeNow): float {
+        return $fakeNow;
+    }
+);
+$chatSvcBudget = new TaxChatService($guardrail, $masker, $retriever, $budgetChain, $verifier);
+$budgetRes = $chatSvcBudget->handle('Bagaimana aturan PP 20/2026?', 'id');
+ttx_assert_eq(false, $secondaryInvoked, 'Stops failover chain immediately when remaining budget < 4s (never calls Secondary)');
+ttx_assert_eq('deterministic_fallback', $budgetRes['mode'], 'Falls back to deterministic_fallback on budget_exhausted');
+ttx_assert_eq('budget_exhausted', $budgetRes['fallback_reason'], 'Explicit budget_exhausted fallback reason');
+ttx_assert_eq(1, $budgetRes['attempts_count'], 'Only 1 provider attempted before budget cutoff');
+
+// 11j. FailoverLLMClient::fromConfig() ordering, defaults, & legacy backward compatibility
+$fcEmpty = FailoverLLMClient::fromConfig([]);
+ttx_assert_eq(false, $fcEmpty->isConfigured(), 'fromConfig([]) leaves FailoverLLMClient unconfigured');
+ttx_assert_eq([], $fcEmpty->getConfiguredProviders(), 'fromConfig([]) returns empty provider list');
+
+$fcLegacy = FailoverLLMClient::fromConfig([
+    'LLM_BASE_URL' => 'https://api.example.test/v1',
+    'LLM_API_KEY'  => 'mock-legacy-key',
+    'LLM_MODEL'    => 'legacy-model',
+]);
+ttx_assert_eq(['custom'], $fcLegacy->getConfiguredProviders(), 'fromConfig with legacy LLM_* registers custom Tier 0 cleanly');
+
+$fcAll3 = FailoverLLMClient::fromConfig([
+    'GROQ_API_KEY'       => 'mock-g',
+    'GEMINI_API_KEY'     => 'mock-m',
+    'OPENROUTER_API_KEY' => 'mock-o',
+]);
+ttx_assert_eq(['groq', 'gemini', 'openrouter'], $fcAll3->getConfiguredProviders(), 'fromConfig orders 3 providers as groq -> gemini -> openrouter');
+$descAll3 = $fcAll3->describeChain();
+ttx_assert_eq(true, $descAll3[0]['supports_json_mode'], 'Groq defaults supports_json_mode = true');
+ttx_assert_eq(true, $descAll3[1]['supports_json_mode'], 'Gemini defaults supports_json_mode = true');
+ttx_assert_eq(false, $descAll3[2]['supports_json_mode'], 'OpenRouter defaults supports_json_mode = false');
+
+$fcLegacyPlusGroq = FailoverLLMClient::fromConfig([
+    'LLM_BASE_URL' => 'https://api.example.test/v1',
+    'LLM_API_KEY'  => 'mock-legacy-key',
+    'LLM_MODEL'    => 'legacy-model',
+    'GROQ_API_KEY' => 'mock-g',
+]);
+ttx_assert_eq(['custom', 'groq'], $fcLegacyPlusGroq->getConfiguredProviders(), 'fromConfig puts legacy Tier 0 before Groq when both set');
 
 echo PHP_EOL . "========================================" . PHP_EOL;
 echo "TeknoTaxAI Full CLI Test Suite: {$passed} passed, {$failed} failed." . PHP_EOL;

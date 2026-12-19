@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/includes/bootstrap.php';
 
+use TeknoTaxAI\Ai\FailoverLLMClient;
 use TeknoTaxAI\Ai\OpenAICompatibleClient;
 use TeknoTaxAI\Ai\ResponseVerifier;
 use TeknoTaxAI\Ai\TaxChatService;
@@ -196,7 +197,7 @@ $safeScenario = [
 // 6. Rate limiting & FinOps kill-switch
 $guardrail = new AntiEvasionGuardrail();
 $retriever = new LocalJsonRetriever();
-$llmClient = new OpenAICompatibleClient();
+$llmClient = FailoverLLMClient::fromSecrets();
 $chatService = new TaxChatService($guardrail, new PiiMasker(), $retriever, $llmClient, new ResponseVerifier());
 
 $limiter = new RateLimiter($store, $cfg['rate_limits'] ?? []);
@@ -280,9 +281,12 @@ if ($shouldReserveAiQuota && ($chatRes['tokens_used'] ?? 0) > $reservedTokens) {
 }
 
 $latencyMs = (int) round((microtime(true) - $startedAt) * 1000.0);
+$providerTag = isset($chatRes['provider_used']) && is_string($chatRes['provider_used'])
+    ? (string) preg_replace('/[^a-z0-9_]/', '', strtolower($chatRes['provider_used']))
+    : '';
 $telemetryEvent = match ($chatRes['mode'] ?? '') {
     'evasion_refused' => 'chat_evasion',
-    'grounded_ai'     => 'chat_ai',
+    'grounded_ai'     => $providerTag !== '' ? ('chat_ai_' . $providerTag) : 'chat_ai',
     default           => 'chat_fallback',
 };
 try {
@@ -298,6 +302,8 @@ ttx_send_json([
     'quota'              => $quotaRemaining,
     'mode'               => $chatRes['mode'],
     'fallback_reason'    => $chatRes['fallback_reason'] ?? null,
+    'provider_used'      => $chatRes['provider_used'] ?? null,
+    'attempts_count'     => (int) ($chatRes['attempts_count'] ?? 0),
     'evasion_category'   => $chatRes['evasion_category'] ?? null,
     'pii_redacted'       => (bool) ($chatRes['pii_redacted'] ?? false),
     'pii_categories'     => $chatRes['pii_categories'] ?? [],

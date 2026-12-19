@@ -86,3 +86,43 @@
   - **Redirect 301:** `/teknotaxai/en/regulasi` -> `/teknotaxai/en/regulations/` (`301` -> `200`) dan `/teknotaxai/id/` -> `/teknotaxai/` (`301` -> `200`).
   - **Blokir HTTP `403 Forbidden`:** `/teknotaxai/config/`, `/teknotaxai/data/`, `/teknotaxai/includes/`, `/teknotaxai/knowledge/`, `/teknotaxai/router.php`, dan `/teknotaxai/.htaccess`.
   - **API & Runtime SQLite3:** `GET /teknotaxai/api/csrf.php` (same-origin) `200 JSON` (`ttl_seconds: 86400`, `Cache-Control: no-store, private`); Planner `POST /api/simulate.php` & `POST /api/chat.php` `200` (`mode: "deterministic_fallback"`, `0` console error); dan `SqliteStore` otomatis menginisialisasi `/public_html/teknotaxai/data/` berisi `.htaccess` (`137 B`), `.app_key` (`64 B`), serta `teknotaxai.sqlite3` (`28.672 B`).
+
+---
+
+## 2026-12-15 — Perencanaan v1.1.0 (Fase 4): Audit Empiris 3 Provider LLM & Blueprint ADR-006
+- **Status:** **PERENCANAAN & DOKUMENTASI SELESAI (`0` baris kode diubah — menunggu persetujuan coding pengguna).**
+- **Ringkasan Temuan Uji Kompatibilitas *In-Memory* (0 Kunci Disimpan ke Disk/Git):**
+  1. **Groq (`api.groq.com/openai/v1`):** `qwen/qwen3.8-27b` lulus prompt penuh `TaxChatService` dengan `response_format: json_object` pada `HTTP 200` (`~1.397 ms`, `1.318` token) dan menjawab tepat aturan pengecualian CV baru `PP 20/2026`. Sebaliknya, `llama-3.3-70b-versatile` mengembalikan `HTTP 404` (sudah tidak tersedia/usang) dan `openai/gpt-oss-120b` mengembalikan `HTTP 400` bila dikirim `response_format: json_object`.
+  2. **Google AI Studio Gemini (`generativelanguage.googleapis.com/v1beta/openai`):** Kunci AI Studio baru autentikasi bersih memakai `Authorization: Bearer`; `gemini-3.5-flash` lulus prompt penuh `TaxChatService` dengan `response_format: json_object` pada `HTTP 200` (`~6.918 ms`, `1.980` token) dan menjawab akurat `PP 20/2026`, sedangkan `gemini-2.5-flash` mengembalikan `HTTP 404` (pensiun untuk kunci baru).
+  3. **OpenRouter (`openrouter.ai/api/v1`):** `openrouter/free` merespons `HTTP 200` tanpa `response_format`, namun ketika dipaksa `response_format: json_object` (`max_tokens: 600`) rute terpilih jatuh ke model reasoning (`nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free`) yang menghabiskan kuota pada reasoning hingga `message.content = null` (`778` token). Membutuhkan `OPENROUTER_JSON_MODE = false` serta header `HTTP-Referer` & `X-Title`.
+  4. **Uji Kontrol RAG:** Tanpa konteks `VERIFIED_REGULATIONS`, kedua model aktif (`qwen/qwen3.8-27b` dan `gemini-3.5-flash`) berhalusinasi menyetujui CV baru Juni 2026 memakai tarif 0,5%; dengan konteks `regulations.json`, keduanya menjawab tepat.
+  5. **Catatan Lingkungan Windows Lokal:** PHP `8.5.5` CLI lokal memiliki `curl.cainfo` kosong sehingga `curl_exec()` gagal verifikasi CA lokal (berbeda dengan CloudLinux produksi yang membawa CA sistem). Direncanakan dukungan opsional `CURL_CA_BUNDLE` khusus `ttx_is_local_dev()` dengan tetap menjaga `CURLOPT_SSL_VERIFYPEER = true`.
+- **Dokumen Diperbarui:**
+  - `IMPLEMENTATION_PLAN.md`: menambahkan **`ADR-006`** (*FailoverLLMClient* terurut `Groq -> Gemini -> OpenRouter`, total budget `<= 18s`, JSON/`<think>`/`content=null` hardening, *verifier-aware failover*, akumulasi token FinOps, telemetri aman, catatan higienitas kunci & `free-tier` vs `ZDR`) serta `Fase 4 (v1.1.0)` di peta jalan.
+  - `LOGS.md`: mencatat hasil audit empiris pra-implementasi `v1.1.0`.
+- **Kebijakan Keamanan:** `0` API key mentah disimpan di file mana pun dalam repo; rotasi 3 kunci API wajib dilakukan sebelum pengisian `/public_html/teknotaxai/config/secrets.php` di server produksi.
+
+---
+
+## 2026-12-15 — Phase 4 (v1.1.0): Implementasi Failover LLM 3-Provider & Hardening Respons Nyata
+- **Status:** **SELESAI (`v1.1.0` siap audit & Delta Deployment Manifest ke Ops Agent; `0` API key ditulis ke disk/Git).**
+- **File Baru & Diperbarui:**
+  - **File Produksi Delta (`7` berkas):**
+    1. `includes/Ai/FailoverLLMClient.php` *(baru)*: rantai terurut *stateless* (`Tier 0 custom` opsional -> `Tier 1 Groq qwen/qwen3.8-27b` -> `Tier 2 Gemini gemini-3.5-flash` -> `Tier 3 OpenRouter openrouter/free`), hard wall-clock budget kumulatif (`LLM_TOTAL_BUDGET_SECONDS = 18s`, clamp `8–20s`, stop bila sisa `< 4s`), *Verifier-Triggered Failover* via `chatJsonWithVerifier()`, dan penjumlahan `tokens_used` lintas percobaan.
+    2. `includes/Ai/OpenAICompatibleClient.php`: `extractJsonString()` (strip `<think>...</think>`, pagar ```` ```json ```` dengan preamble/postscript, & *string-aware balanced `{...}` scanner*), penanganan eksplisit `message.content = null` (`empty_llm_content` sambil mempertahankan `usage.total_tokens`), pemetaan HTTP `400`/`429`/`401`/`403`/`404`, `supportsJsonMode` per-provider (`OPENROUTER_JSON_MODE = false`), header attribution (`HTTP-Referer` & `X-Title`), serta opsi `CURL_CA_BUNDLE` khusus `ttx_is_local_dev()`.
+    3. `includes/Ai/TaxChatService.php`: integrasi `FailoverLLMClient::chatJsonWithVerifier()`, pemetaan `budget_exhausted`, dan metadata non-PII `provider_used` & `attempts_count`.
+    4. `api/chat.php`: beralih ke `FailoverLLMClient::fromSecrets()`, telemetri non-PII `chat_ai_<provider>`, serta ekspos `provider_used` & `attempts_count` (tanpa URL/key/error mentah vendor).
+    5. `router.php`: menggunakan `FailoverLLMClient::fromSecrets()->isConfigured()` untuk sinkronisasi badge `/planner/`.
+    6. `config/secrets.example.php`: menambahkan template `LLM_TOTAL_BUDGET_SECONDS`, `GROQ_*`, `GEMINI_*`, & `OPENROUTER_*` (seluruh `*_API_KEY` kosong).
+    7. `assets/js/planner.js`: memperbarui `modeBadge` agar dapat pulih ke `ttx-badge-verified` (`AI Bersitasi Aktif` / `Grounded AI Ready`) saat giliran berikutnya kembali `grounded_ai` (`0%` `innerHTML`).
+  - **Lingkungan Dev, Uji Offline, & Dokumentasi (`[EXCLUDED_FILES]`):**
+    - `.env.example`, `tests/run_tests.php`, `tests/verify_http.php`, `IMPLEMENTATION_PLAN.md`, `README.md`, `LEGAL_AND_SECURITY_CHECKLIST.md`, & `LOGS.md`.
+- **Hasil Quality Gate `v1.1.0` (Seluruh uji AI 100% Mock Offline — menunggu rotasi 3 API key oleh pengguna):**
+  1. `php -l` seluruh **55 file `.php`** di `teknotaxai/`: **`0` error**.
+  2. `php teknotaxai/scripts/check-php83-compat.php`: `54 PHP files` -> **`[PASS] Zero PHP 8.4/8.5 incompatibilities detected.`**
+  3. `php teknotaxai/scripts/validate-knowledge.php`: **`[PASS]`** (`20` regulasi aktif, `2` dicabut, `18` pos deductible).
+  4. `node --check` (`app.js`, `planner.js`, `regulations.js`, `simulators.js`): **`4/4` JS OK**.
+  5. `php -d extension=pdo_sqlite -d extension=sqlite3 teknotaxai/scripts/audit-seo.php`: **`16/16` halaman bilingual PASS**.
+  6. `php -d extension=pdo_sqlite -d extension=sqlite3 teknotaxai/tests/run_tests.php`: **`411 passed, 0 failed`** (`38` asersi baru mencakup `<think>` + JSON, braced prose extraction, `supportsJsonMode=false` + header OpenRouter, `content=null` + `778` token, HTTP `400`/`429` failover, failover 3-tier, *Verifier-Triggered Failover*, all-fail fallback, fake-clock `18s` `budget_exhausted`, & `fromConfig()` ordering).
+  7. `php teknotaxai/tests/verify_http.php` (`127.0.0.1:8088`): **`59 passed, 0 failed`** (termasuk metadata `provider_used: null` & `attempts_count: 0`, nol kebocoran key, & `0` DOM sink `.innerHTML`).
+  8. Isolasi & kebersihan: `teknotaxai/data/` bersih (`.gitkeep` saja), `0` file di luar `teknotaxai/` berubah, `0` kecocokan pola rahasia API key.

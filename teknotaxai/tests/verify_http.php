@@ -270,9 +270,12 @@ $fbJson = json_decode($chatFallback['body'], true);
 ttx_http_check(
     $chatFallback['status'] === 200
     && ($fbJson['mode'] ?? '') === 'deterministic_fallback'
+    && array_key_exists('provider_used', $fbJson) && $fbJson['provider_used'] === null
+    && ($fbJson['attempts_count'] ?? -1) === 0
+    && !str_contains(strtolower($chatFallback['body']), 'api_key')
     && ($fbJson['pii_redacted'] ?? false) === true
     && count($fbJson['cited_regulations'] ?? []) > 0,
-    'POST /api/chat.php handles oversized history clamp + PII masking + honest fallback (0% dummy)'
+    'POST /api/chat.php handles oversized history clamp + PII masking + v1.1.0 metadata + honest fallback (0% dummy)'
 );
 
 // 9. POST /api/consultation.php (Cross-site block + Clean 503 webhook_not_configured when empty)
