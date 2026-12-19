@@ -2291,6 +2291,9 @@
         const themeMeta = document.querySelector('meta[name="theme-color"]');
 
         function applyTheme(isDark, persist) {
+            if (persist) {
+                root.classList.add('tkt-theme-switching');
+            }
             root.classList.toggle('dark', isDark);
             if (themeMeta) {
                 themeMeta.setAttribute('content', isDark ? '#090d16' : '#ffffff');
@@ -2299,6 +2302,12 @@
                 btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
             });
             if (persist) {
+                void root.offsetWidth;
+                requestAnimationFrame(function () {
+                    requestAnimationFrame(function () {
+                        root.classList.remove('tkt-theme-switching');
+                    });
+                });
                 try {
                     localStorage.setItem('tkt_theme', isDark ? 'dark' : 'light');
                 } catch (e) {

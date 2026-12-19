@@ -221,6 +221,12 @@ header,#hero,#tentang,#layanan,#alur-kerja,#portofolio,#testimoni,#testimoni2,#c
 }
 
 /* ================= DARK THEME SUPPORT ================= */
+html.tkt-theme-switching,
+html.tkt-theme-switching *,
+html.tkt-theme-switching *::before,
+html.tkt-theme-switching *::after {
+    transition: none !important;
+}
 html.dark .theme-icon-moon {
     display: none;
 }
@@ -282,6 +288,9 @@ html.dark .portfolio-btn.bg-slate-100:hover {
 html.dark .vendor-marquee-card svg path[fill="#1e293b"],
 html.dark .vendor-marquee-card svg path[fill="#111827"] {
     fill: #f1f5f9;
+}
+html.dark .vendor-marquee-card .text-\[\#005bac\] {
+    color: #38bdf8;
 }
 html.dark .tkt-scroll::-webkit-scrollbar-track {
     background: rgba(15, 23, 42, 0.6);
