@@ -148,7 +148,7 @@ async function main() {
       '-t', repoRoot,
       path.join(teknotoolsRoot, 'scripts', 'dev-router.php')
     ],
-    { stdio: ['ignore', 'pipe', 'pipe'] }
+    { stdio: 'ignore' }
   );
 
   await waitForHttp(`${baseUrl}/teknotools/id/`);
@@ -230,7 +230,9 @@ async function main() {
   ];
   const viewports = [
     { width: 360, height: 640 },
+    { width: 400, height: 738 },
     { width: 768, height: 1024 },
+    { width: 1024, height: 768 },
     { width: 1440, height: 900 }
   ];
 
@@ -286,6 +288,58 @@ async function main() {
 
   // 3. Hub Interactive Tests (Ctrl+K Search, Category Filter, Pin Favorite)
   await navigateAndWait(`${baseUrl}/teknotools/id/`);
+  const brandLockupOk = await cdp.eval(`(function(){
+    var mainLink = document.querySelector('header a[data-brand-main]');
+    var toolsLink = document.querySelector('header a[data-brand-tools]');
+    var headerLogo = document.querySelector('header img[src="/img/teknotama_logo.jpeg"]');
+    var footerLogo = document.querySelector('footer img[src="/img/teknotama_logo.jpeg"]');
+    var mainRect = mainLink ? mainLink.getBoundingClientRect() : null;
+    var toolsRect = toolsLink ? toolsLink.getBoundingClientRect() : null;
+    var headerHasBgWhite = mainLink ? mainLink.classList.contains('bg-white') : true;
+    var headerSpanBgWhite = headerLogo && headerLogo.parentElement ? headerLogo.parentElement.classList.contains('bg-white') : true;
+    var footerParentBgWhite = footerLogo && footerLogo.parentElement ? footerLogo.parentElement.classList.contains('bg-white') : true;
+    var themeBtn = document.getElementById('tkt-theme-toggle');
+    if (themeBtn) themeBtn.click();
+    var darkActive = document.documentElement.classList.contains('dark');
+    var darkOverflow = document.documentElement.scrollWidth > window.innerWidth;
+    if (themeBtn) themeBtn.click();
+    return {
+      mainHref: mainLink ? mainLink.getAttribute('href') : null,
+      toolsHref: toolsLink ? toolsLink.getAttribute('href') : null,
+      mainVisible: !!(mainRect && mainRect.width > 0),
+      toolsVisible: !!(toolsRect && toolsRect.width > 0),
+      noBgWhite: !headerHasBgWhite && !headerSpanBgWhite && !footerParentBgWhite,
+      darkActive: darkActive,
+      darkOverflow: darkOverflow
+    };
+  })()`);
+  assert(
+    brandLockupOk.mainHref === '/'
+      && brandLockupOk.toolsHref === '/teknotools/id/'
+      && brandLockupOk.mainVisible
+      && brandLockupOk.toolsVisible
+      && brandLockupOk.noBgWhite
+      && brandLockupOk.darkActive
+      && !brandLockupOk.darkOverflow,
+    'Dual-brand lockup links, visibility, no bg-white wrapper, and dark mode toggle pass @ 1440x900'
+  );
+
+  // Also verify dual-brand lockup visibility on 360x640 mobile viewport
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 640, deviceScaleFactor: 1, mobile: true });
+  await navigateAndWait(`${baseUrl}/teknotools/id/`);
+  const mobileBrandOk = await cdp.eval(`(function(){
+    var mainLink = document.querySelector('header a[data-brand-main]');
+    var toolsLink = document.querySelector('header a[data-brand-tools]');
+    var mRect = mainLink ? mainLink.getBoundingClientRect() : null;
+    var tRect = toolsLink ? toolsLink.getBoundingClientRect() : null;
+    var headerEl = document.querySelector('header');
+    var hRect = headerEl ? headerEl.getBoundingClientRect() : null;
+    return !!(mRect && tRect && hRect && mRect.width > 0 && tRect.width > 0 && tRect.right <= hRect.right && document.documentElement.scrollWidth <= window.innerWidth);
+  })()`);
+  assert(mobileBrandOk === true, 'Dual-brand lockup visible without clipping or overflow @ 360x640');
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await navigateAndWait(`${baseUrl}/teknotools/id/`);
+
   const hubOk = await cdp.eval(`(function(){
     var favEl = document.getElementById('tkt-favorites-section');
     var initiallyHidden = favEl.classList.contains('hidden') && favEl.hidden === true && favEl.getAttribute('aria-hidden') === 'true';

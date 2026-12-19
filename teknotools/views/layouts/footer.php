@@ -18,12 +18,22 @@ $t    = $tktI18n[$lang];
                 <!-- Brand -->
                 <div class="space-y-3">
                     <div class="flex items-center gap-2.5">
-                        <span class="inline-flex items-center rounded-lg bg-white px-2 py-1">
-                            <img src="/img/teknotama_logo.jpeg" alt="PT Teknotama Prakarsa Mulia" width="112" height="32" class="w-28 h-auto block" loading="lazy" decoding="async">
-                        </span>
-                        <span class="inline-flex items-center rounded-full bg-brand-950 border border-brand-800 px-2.5 py-0.5 text-xs font-extrabold text-brand-400">
-                            TeknoTools
-                        </span>
+                        <a href="/"
+                           class="inline-flex items-center rounded-lg overflow-hidden ring-1 ring-white/15 shadow-sm hover:opacity-90 transition-opacity flex-shrink-0"
+                           title="<?php echo tkt_e($t['nav_brand_teknotama_title']); ?>"
+                           aria-label="<?php echo tkt_e($t['nav_brand_teknotama_aria']); ?>">
+                            <img src="/img/teknotama_logo.jpeg" alt="PT Teknotama Prakarsa Mulia" width="112" height="32" class="w-28 h-auto block object-cover brightness-[0.94] contrast-[1.04]" loading="lazy" decoding="async">
+                        </a>
+                        <span aria-hidden="true" class="h-5 w-px bg-slate-700/80 flex-shrink-0"></span>
+                        <a href="<?php echo tkt_e(tkt_url($lang)); ?>"
+                           class="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-white hover:bg-slate-800/80 transition-colors group"
+                           title="<?php echo tkt_e($t['nav_brand_tools_title']); ?>"
+                           aria-label="<?php echo tkt_e($t['nav_brand_tools_aria']); ?>">
+                            <?php echo tkt_brand_mark('w-7 h-7 flex-shrink-0'); ?>
+                            <span class="text-sm font-extrabold tracking-tight leading-none whitespace-nowrap">
+                                Tekno<span class="text-brand-400">Tools</span>
+                            </span>
+                        </a>
                     </div>
                     <p class="text-xs leading-relaxed text-slate-400">
                         <?php echo tkt_e($t['footer_desc']); ?>

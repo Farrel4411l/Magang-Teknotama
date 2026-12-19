@@ -186,3 +186,15 @@ function tkt_icon(string $name, string $class = 'w-5 h-5'): string
     $inner = $paths[$name] ?? $paths['zap'];
     return '<svg ' . $attrs . '>' . $inner . '</svg>';
 }
+
+function tkt_brand_mark(string $class = 'w-7 h-7'): string
+{
+    return '<svg class="' . tkt_e($class) . '" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
+        . '<rect x="1" y="1" width="30" height="30" rx="8" fill="#131b2e"/>'
+        . '<rect x="1.5" y="1.5" width="29" height="29" rx="7.5" stroke="#ef4444" stroke-opacity="0.35" stroke-width="1"/>'
+        . '<g transform="translate(6 6) scale(0.8333)" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">'
+        . '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>'
+        . '</g>'
+        . '<circle cx="24" cy="24" r="2.75" fill="#ef4444"/>'
+        . '</svg>';
+}

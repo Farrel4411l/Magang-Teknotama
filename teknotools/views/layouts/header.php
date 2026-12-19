@@ -115,20 +115,38 @@ $pageDataLayerContext = [
     <!-- ================= NAVBAR ================= -->
     <header class="sticky top-0 z-40 w-full border-b border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-tech-dark/95 backdrop-blur-md">
         <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
-            <!-- Brand -->
-            <div class="flex items-center gap-2 min-w-0">
-                <a href="<?php echo tkt_e(tkt_url($lang)); ?>" class="flex items-center gap-2 min-w-0 group" aria-label="TeknoTools Home">
-                    <span class="inline-flex items-center rounded-lg bg-white px-1.5 py-0.5 border border-slate-200/80 dark:border-transparent flex-shrink-0">
-                        <img src="/img/teknotama_logo.jpeg" alt="PT Teknotama Prakarsa Mulia" width="104" height="30" class="w-[92px] sm:w-[118px] h-auto block object-contain" decoding="async">
+            <!-- Brand (Dual-Brand Lockup: Main Site + TeknoTools Hub) -->
+            <div class="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+                <a href="/"
+                   data-brand-main
+                   class="inline-flex items-center rounded-md sm:rounded-lg overflow-hidden ring-1 ring-black/10 dark:ring-white/15 shadow-sm hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 transition-all flex-shrink-0"
+                   title="<?php echo tkt_e($t['nav_brand_teknotama_title']); ?>"
+                   aria-label="<?php echo tkt_e($t['nav_brand_teknotama_aria']); ?>">
+                    <img src="/img/teknotama_logo.jpeg"
+                         alt="PT Teknotama Prakarsa Mulia"
+                         width="112"
+                         height="32"
+                         class="w-[76px] sm:w-[104px] xl:w-[116px] h-auto block object-cover dark:brightness-[0.94] dark:contrast-[1.04]"
+                         decoding="async">
+                </a>
+                <span aria-hidden="true" class="h-5 w-px bg-slate-200 dark:bg-slate-700/80 flex-shrink-0"></span>
+                <a href="<?php echo tkt_e(tkt_url($lang)); ?>"
+                   data-brand-tools
+                   class="inline-flex items-center gap-1.5 rounded-lg px-1 sm:px-2 py-1 text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-slate-800/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 transition-colors min-w-0 group flex-shrink-0"
+                   title="<?php echo tkt_e($t['nav_brand_tools_title']); ?>"
+                   aria-label="<?php echo tkt_e($t['nav_brand_tools_aria']); ?>">
+                    <?php echo tkt_brand_mark('w-7 h-7 flex-shrink-0 shadow-sm group-hover:scale-105 transition-transform'); ?>
+                    <span class="hidden min-[400px]:inline sm:hidden text-xs font-extrabold tracking-tight leading-none whitespace-nowrap">
+                        <span class="text-brand-600 dark:text-brand-400">Tools</span>
                     </span>
-                    <span class="hidden sm:inline-flex items-center rounded-full bg-brand-50 dark:bg-brand-950/70 border border-brand-200 dark:border-brand-800 px-2.5 py-0.5 text-xs font-extrabold tracking-tight text-brand-600 dark:text-brand-400">
-                        TeknoTools
+                    <span class="hidden sm:inline text-sm font-extrabold tracking-tight leading-none whitespace-nowrap">
+                        Tekno<span class="text-brand-600 dark:text-brand-400">Tools</span>
                     </span>
                 </a>
             </div>
 
             <!-- Desktop Navigation (1:1 Parity dengan Mobile Drawer) -->
-            <nav aria-label="Primary Navigation" class="hidden lg:flex items-center gap-5 text-sm font-semibold text-slate-700 dark:text-slate-200">
+            <nav aria-label="Primary Navigation" class="hidden lg:flex items-center gap-4 xl:gap-5 text-sm font-semibold text-slate-700 dark:text-slate-200">
                 <a href="<?php echo tkt_e(tkt_url($lang)); ?>" class="<?php echo ($seo['active_nav'] === 'hub') ? 'text-brand-600 dark:text-brand-400 font-bold' : 'hover:text-brand-600 dark:hover:text-brand-400'; ?> transition-colors">
                     <?php echo tkt_e($t['nav_home']); ?>
                 </a>
@@ -161,7 +179,7 @@ $pageDataLayerContext = [
             </nav>
 
             <!-- Action Controls (Desktop + Mobile Compact) -->
-            <div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+            <div class="flex items-center gap-1 sm:gap-2 flex-shrink-0">
                 <!-- Quick Search Button (Ctrl+K) -->
                 <button type="button" data-open-search class="inline-flex items-center justify-center gap-2 h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-tech-card hover:border-brand-400 text-slate-600 dark:text-slate-300 text-xs font-semibold transition-colors" aria-label="<?php echo tkt_e($t['nav_search_btn']); ?>">
                     <?php echo tkt_icon('search', 'w-4 h-4'); ?>

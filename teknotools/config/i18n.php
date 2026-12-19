@@ -19,6 +19,10 @@ return [
         'nav_theme_toggle'  => 'Ubah tema terang/gelap',
         'nav_lang_switch'   => 'Switch to English',
         'nav_teknotama'     => 'Layanan IT Teknotama',
+        'nav_brand_teknotama_aria'  => 'PT Teknotama Prakarsa Mulia — Halaman Utama',
+        'nav_brand_teknotama_title' => 'Ke Halaman Utama Teknotama',
+        'nav_brand_tools_aria'      => 'TeknoTools — Beranda & Muat Ulang',
+        'nav_brand_tools_title'     => 'Beranda TeknoTools (Muat Ulang)',
         'breadcrumb_home'   => 'Teknotama',
         'breadcrumb_hub'    => 'TeknoTools',
 
@@ -112,6 +116,10 @@ return [
         'nav_theme_toggle'  => 'Toggle light/dark theme',
         'nav_lang_switch'   => 'Ganti ke Bahasa Indonesia',
         'nav_teknotama'     => 'Teknotama IT Services',
+        'nav_brand_teknotama_aria'  => 'PT Teknotama Prakarsa Mulia — Main Website',
+        'nav_brand_teknotama_title' => 'Go to Teknotama Main Site',
+        'nav_brand_tools_aria'      => 'TeknoTools — Hub Home',
+        'nav_brand_tools_title'     => 'TeknoTools Home (Refresh)',
         'breadcrumb_home'   => 'Teknotama',
         'breadcrumb_hub'    => 'TeknoTools',
 
