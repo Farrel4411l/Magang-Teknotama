@@ -23,6 +23,7 @@
     <meta name="author" content="PT Teknotama Prakarsa Mulia">
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
     <meta name="theme-color" content="#ffffff">
+    <script>(function(){try{if(localStorage.getItem('tkt_theme')==='dark'){document.documentElement.classList.add('dark');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#090d16');}}catch(e){}})();</script>
 
     <!-- Performance Preload & Preconnect Hints -->
     <link rel="preload" as="image" href="assets/banner.webp" type="image/webp" fetchpriority="high">
@@ -399,6 +400,10 @@
 
             <!-- CTA Desktop & Language Toggle -->
             <div class="hidden lg:flex items-center gap-2.5 xl:gap-3 flex-shrink-0">
+                <button type="button" data-theme-toggle aria-label="Toggle Dark Mode" aria-pressed="false" title="Toggle Dark Mode" class="theme-toggle-btn inline-flex items-center justify-center w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-amber-400 transition-all">
+                    <i data-lucide="moon" class="w-4 h-4 theme-icon-moon"></i>
+                    <i data-lucide="sun" class="w-4 h-4 theme-icon-sun hidden"></i>
+                </button>
                 <div class="inline-flex items-center bg-slate-100 border border-slate-200 rounded-full p-0.5 text-[11px] font-bold" role="group" aria-label="Language switch">
                     <button type="button" data-lang-btn="id" class="lang-switch-btn px-2.5 py-1 rounded-full transition-all bg-white text-slate-900 shadow-sm">ID</button>
                     <button type="button" data-lang-btn="en" class="lang-switch-btn px-2.5 py-1 rounded-full transition-all text-slate-500 hover:text-slate-900">EN</button>
@@ -411,6 +416,10 @@
 
             <!-- Mobile Controls (Language + Menu Toggle) -->
             <div class="flex lg:hidden items-center gap-2">
+                <button type="button" data-theme-toggle aria-label="Toggle Dark Mode" aria-pressed="false" title="Toggle Dark Mode" class="theme-toggle-btn inline-flex items-center justify-center w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-amber-400 transition-all">
+                    <i data-lucide="moon" class="w-4 h-4 theme-icon-moon"></i>
+                    <i data-lucide="sun" class="w-4 h-4 theme-icon-sun hidden"></i>
+                </button>
                 <div class="inline-flex items-center bg-slate-100 border border-slate-200 rounded-full p-0.5 text-[11px] font-bold" role="group" aria-label="Language switch">
                     <button type="button" data-lang-btn="id" class="lang-switch-btn px-2 py-0.5 rounded-full transition-all bg-white text-slate-900 shadow-sm">ID</button>
                     <button type="button" data-lang-btn="en" class="lang-switch-btn px-2 py-0.5 rounded-full transition-all text-slate-500 hover:text-slate-900">EN</button>
@@ -464,9 +473,9 @@
 
     <!-- ================= HERO SECTION (SPLIT WHITE & SERVER CORRIDOR) ================= -->
     <section id="hero" class="relative pt-20 overflow-hidden hero-split-bg border-b border-slate-100">
-        <!-- Right Server Corridor Visual Blend -->
-        <div class="lg:absolute lg:inset-y-0 lg:right-0 lg:w-[62%] pointer-events-none select-none overflow-hidden">
-            <div class="relative w-full h-48 sm:h-72 lg:h-full">
+        <!-- Server Corridor Visual Blend (Full background on mobile, right split on desktop) -->
+        <div class="absolute inset-0 lg:left-auto lg:w-[62%] pointer-events-none select-none overflow-hidden">
+            <div class="relative w-full h-full">
                 <picture>
                     <source srcset="assets/banner.webp" type="image/webp">
                     <img src="assets/banner.jpg"
@@ -475,6 +484,8 @@
                          class="w-full h-full object-cover hero-image-mask"
                          onerror="this.onerror=null; this.src='img/Networking-PNG.png';">
                 </picture>
+                <!-- Mobile Readability Scrim (Light & Dark Mode) -->
+                <div class="lg:hidden absolute inset-0 bg-gradient-to-b from-white/75 via-white/85 to-white/95 dark:from-[#090d16]/70 dark:via-[#090d16]/80 dark:to-[#090d16]/95"></div>
                 <!-- Diagonal Red Fiber Accent Lines (Sesuai Mockup UI/UX) -->
                 <div class="hidden lg:block absolute top-0 right-1/4 w-96 h-1.5 bg-gradient-to-r from-transparent via-[#d9141d] to-transparent rotate-[-28deg] opacity-80 blur-[0.5px]"></div>
                 <div class="hidden lg:block absolute bottom-8 right-12 w-[480px] h-1 bg-gradient-to-r from-transparent via-[#ef4444] to-transparent rotate-[14deg] opacity-85"></div>
@@ -482,7 +493,7 @@
         </div>
 
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            <div class="py-7 sm:py-10 lg:py-20 max-w-xl space-y-4 sm:space-y-5">
+            <div class="py-12 sm:py-16 lg:py-20 max-w-xl space-y-4 sm:space-y-5">
                 <h1 class="text-[32px] sm:text-5xl lg:text-[50px] font-extrabold tracking-tight leading-[1.14] text-slate-950" data-en-html="Teknotama — IT Infrastructure, &lt;span class=&quot;text-[#d9141d]&quot;&gt;Fiber Optic &amp;amp; Server&lt;/span&gt; Jakarta">
                     Teknotama — Infrastruktur IT, <span class="text-[#d9141d]">Fiber Optic &amp; Server</span> Jakarta
                 </h1>
@@ -497,7 +508,7 @@
                         <i data-lucide="arrow-right" class="w-4 h-4"></i>
                     </a>
                     <a href="tentang.html" class="inline-flex items-center gap-2.5 text-slate-800 hover:text-[#d9141d] font-bold text-xs sm:text-sm px-3 py-2 transition-colors group">
-                        <span class="w-9 h-9 rounded-full border border-slate-300 group-hover:border-[#d9141d] flex items-center justify-center bg-white shadow-sm">
+                        <span class="w-9 h-9 rounded-full border border-slate-300 dark:border-slate-700 group-hover:border-[#d9141d] flex items-center justify-center bg-white dark:bg-slate-800 shadow-sm">
                             <i data-lucide="play" class="w-3.5 h-3.5 fill-current ml-0.5"></i>
                         </span>
                         <span data-en="Learn More">Pelajari Lebih Lanjut</span>

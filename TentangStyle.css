@@ -146,3 +146,103 @@ picture { display: contents; }
   .about-page .vm-card { gap:12px; }
   .about-page .vm-icon { flex-basis:46px; height:46px; font-size:29px; }
 }
+
+/* ================= DARK THEME SUPPORT ================= */
+html.dark .about-page {
+  --about-navy: #f8fafc;
+  --about-text: #e2e8f0;
+  --about-muted: #94a3b8;
+  background: #090d16;
+  color: var(--about-text);
+}
+html.dark .about-hero {
+  background: #0b101b;
+}
+html.dark .about-hero__overlay {
+  background: linear-gradient(90deg, #090d16 0%, #090d16ef 35%, #090d1688 58%, transparent 100%);
+}
+html.dark .about-hero p {
+  color: #94a3b8;
+}
+html.dark .about-stats {
+  background: #11192b;
+  border-color: #1e293b;
+  border-top-color: var(--about-red);
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.45);
+}
+html.dark .about-stat + .about-stat {
+  border-left-color: #1e293b;
+}
+html.dark .about-stat span {
+  color: #94a3b8;
+}
+html.dark .about-profile__copy > p {
+  color: #94a3b8;
+}
+html.dark .about-profile__copy > p strong {
+  color: #e2e8f0;
+}
+html.dark .about-feature-list span {
+  color: #cbd5e1;
+}
+html.dark .about-feature-list b {
+  background: rgba(217, 20, 29, 0.16);
+}
+html.dark .about-certification {
+  background: #11192b;
+}
+html.dark .about-certification p {
+  color: #94a3b8;
+}
+html.dark .about-method {
+  background: #0b101b;
+}
+html.dark .about-section-heading > p {
+  color: #94a3b8;
+}
+html.dark .about-step {
+  background: #11192b;
+  border-color: #1e293b;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+html.dark .about-step:hover {
+  border-color: rgba(217, 20, 29, 0.55);
+  box-shadow: 0 14px 28px rgba(217, 20, 29, 0.18);
+}
+html.dark .about-step__number {
+  color: #1e293b;
+}
+html.dark .about-step p {
+  color: #94a3b8;
+}
+html.dark .about-page .vm-card {
+  background: linear-gradient(110deg, #11192b, #0e1526);
+  border-color: #1e293b;
+}
+html.dark .about-page .vm-card p {
+  color: #94a3b8;
+}
+html.dark .about-page .values-heading p {
+  color: #94a3b8;
+}
+html.dark .about-page .value-card {
+  background: #11192b;
+  border-color: #1e293b;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.35);
+}
+html.dark .about-page .value-icon {
+  background: rgba(217, 20, 29, 0.16);
+}
+html.dark .about-page .value-card p {
+  color: #94a3b8;
+}
+@media (max-width: 760px) {
+  html.dark .about-hero__overlay {
+    background: linear-gradient(90deg, #090d16ed 0%, #090d16cf 65%, #090d1680 100%);
+  }
+}
+@media (max-width: 430px) {
+  html.dark .about-stat + .about-stat {
+    border-top-color: #1e293b;
+  }
+}

@@ -20,6 +20,7 @@
     <meta name="author" content="PT Teknotama Prakarsa Mulia">
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
     <meta name="theme-color" content="#ffffff">
+    <script>(function(){try{if(localStorage.getItem('tkt_theme')==='dark'){document.documentElement.classList.add('dark');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#090d16');}}catch(e){}})();</script>
     <title>Tentang Teknotama — PT Teknotama Prakarsa Mulia | Integrator IT</title>
     <meta name="i18n-title-en" content="About Teknotama — PT Teknotama Prakarsa Mulia | IT Integrator">
 
@@ -189,6 +190,10 @@
 
             <!-- CTA Desktop & Language Toggle -->
             <div class="hidden lg:flex items-center gap-2.5 xl:gap-3 flex-shrink-0">
+                <button type="button" data-theme-toggle aria-label="Toggle Dark Mode" aria-pressed="false" title="Toggle Dark Mode" class="theme-toggle-btn inline-flex items-center justify-center w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-amber-400 transition-all">
+                    <i data-lucide="moon" class="w-4 h-4 theme-icon-moon"></i>
+                    <i data-lucide="sun" class="w-4 h-4 theme-icon-sun hidden"></i>
+                </button>
                 <div class="inline-flex items-center bg-slate-100 border border-slate-200 rounded-full p-0.5 text-[11px] font-bold" role="group" aria-label="Language switch">
                     <button type="button" data-lang-btn="id" class="lang-switch-btn px-2.5 py-1 rounded-full transition-all bg-white text-slate-900 shadow-sm">ID</button>
                     <button type="button" data-lang-btn="en" class="lang-switch-btn px-2.5 py-1 rounded-full transition-all text-slate-500 hover:text-slate-900">EN</button>
@@ -201,6 +206,10 @@
 
             <!-- Mobile Controls (Language + Menu Toggle) -->
             <div class="flex lg:hidden items-center gap-2">
+                <button type="button" data-theme-toggle aria-label="Toggle Dark Mode" aria-pressed="false" title="Toggle Dark Mode" class="theme-toggle-btn inline-flex items-center justify-center w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-amber-400 transition-all">
+                    <i data-lucide="moon" class="w-4 h-4 theme-icon-moon"></i>
+                    <i data-lucide="sun" class="w-4 h-4 theme-icon-sun hidden"></i>
+                </button>
                 <div class="inline-flex items-center bg-slate-100 border border-slate-200 rounded-full p-0.5 text-[11px] font-bold" role="group" aria-label="Language switch">
                     <button type="button" data-lang-btn="id" class="lang-switch-btn px-2 py-0.5 rounded-full transition-all bg-white text-slate-900 shadow-sm">ID</button>
                     <button type="button" data-lang-btn="en" class="lang-switch-btn px-2 py-0.5 rounded-full transition-all text-slate-500 hover:text-slate-900">EN</button>
