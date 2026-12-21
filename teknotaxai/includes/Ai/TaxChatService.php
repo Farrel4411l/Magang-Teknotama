@@ -26,19 +26,26 @@ final class TaxChatService
     private LegalRetrieverInterface $retriever;
     private LLMClientInterface $llmClient;
     private ResponseVerifier $verifier;
+    /** @var array<string, mixed> */
+    private array $taxRates;
 
+    /**
+     * @param array<string, mixed>|null $taxRates
+     */
     public function __construct(
         AntiEvasionGuardrail $guardrail,
         PiiMasker $piiMasker,
         LegalRetrieverInterface $retriever,
         LLMClientInterface $llmClient,
-        ?ResponseVerifier $verifier = null
+        ?ResponseVerifier $verifier = null,
+        ?array $taxRates = null
     ) {
         $this->guardrail = $guardrail;
         $this->piiMasker = $piiMasker;
         $this->retriever = $retriever;
         $this->llmClient = $llmClient;
         $this->verifier = $verifier ?? new ResponseVerifier();
+        $this->taxRates = $taxRates ?? (function_exists('ttx_tax_rates') ? ttx_tax_rates() : []);
     }
 
     /**
@@ -146,7 +153,7 @@ final class TaxChatService
         }
 
         // 5–6. Bangun System Prompt & panggil LLM (dengan Failover + Verifier-Triggered Failover bila FailoverLLMClient)
-        $systemPrompt = $this->buildSystemPrompt($code, $activeDocs, $allowedIds, $scenarioContext);
+        $systemPrompt = $this->buildSystemPrompt($code, $activeDocs, $allowedIds, $scenarioContext, $maskedMessage);
         $messages = array_merge($maskedHistory, [
             ['role' => 'user', 'content' => $maskedMessage],
         ]);
@@ -272,7 +279,7 @@ final class TaxChatService
      * @param string[] $allowedIds
      * @param array<string, mixed> $scenarioContext
      */
-    private function buildSystemPrompt(string $lang, array $activeDocs, array $allowedIds, array $scenarioContext): string
+    private function buildSystemPrompt(string $lang, array $activeDocs, array $allowedIds, array $scenarioContext, string $maskedMessage = ''): string
     {
         $compactScenario = json_encode($scenarioContext, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}';
         $docsSummary = [];
@@ -288,6 +295,31 @@ final class TaxChatService
         $docsJson = json_encode($docsSummary, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '[]';
         $allowedJson = json_encode($allowedIds, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '[]';
 
+        $needsPtkpContext = in_array('PMK-101-2016', $allowedIds, true)
+            || preg_match('/\b(?:ptkp|tk\/[0-3]|k\/(?:i\/)?[0-3]|tidak\s+kawin|penghasilan\s+tidak\s+kena\s+pajak|non[\s-]?taxable\s+income)\b/i', $maskedMessage) === 1;
+
+        $ptkpRuleLine = '';
+        $ptkpContextLine = '';
+        if ($needsPtkpContext) {
+            $rawPtkp = isset($this->taxRates['ptkp']) && is_array($this->taxRates['ptkp']) ? $this->taxRates['ptkp'] : [];
+            $ptkpTable = [];
+            foreach ($rawPtkp as $pKey => $pVal) {
+                $kStr = strtoupper(trim((string) $pKey));
+                if (preg_match('/^(?:TK|K|K\/I)\/[0-3]$/', $kStr) === 1) {
+                    $ptkpTable[$kStr] = (int) $pVal;
+                }
+            }
+            if ($ptkpTable !== []) {
+                $ptkpJson = json_encode($ptkpTable, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}';
+                if ($lang === 'en') {
+                    $ptkpRuleLine = "8. PTKP status codes (PMK 101/2016) MUST strictly match OFFICIAL_PTKP_TABLE_JSON: 'TK' means Unmarried/Single (Tidak Kawin, ZERO married addition — so TK/0 = Rp54,000,000), 'K' means Married (Kawin, +Rp4.5M), and 'K/I' means Married with combined spouse business income (+Rp4.5M married + Rp54M spouse). NEVER describe TK/0 as Married or Rp58,500,000.\n";
+                } else {
+                    $ptkpRuleLine = "8. Ketentuan kode PTKP (PMK 101/2016) WAJIB mengikuti OFFICIAL_PTKP_TABLE_JSON secara persis: 'TK' berarti Tidak Kawin (Lajang, TANPA tambahan kawin Rp4,5jt — jadi TK/0 = Rp54.000.000), 'K' berarti Kawin (+Rp4,5jt), dan 'K/I' berarti Kawin dengan penghasilan usaha/pekerjaan bebas istri digabung (+Rp4,5jt kawin + Rp54jt istri). DILARANG menyebut TK/0 sebagai Kawin atau Rp58.500.000.\n";
+                }
+                $ptkpContextLine = "OFFICIAL_PTKP_TABLE_JSON: {$ptkpJson}\n";
+            }
+        }
+
         if ($lang === 'en') {
             return "You are TeknoTaxAI, an educational Indonesian legal tax planning assistant by PT Teknotama Prakarsa Mulia.\n"
                 . "STRICT RULES:\n"
@@ -298,6 +330,8 @@ final class TaxChatService
                 . "5. Set abstained=true and advise consulting a licensed Indonesian Tax Consultant (BKP) if the question requires cross-border tax treaties, tax audit defense, or facts outside VERIFIED_REGULATIONS.\n"
                 . "6. Answer clearly in English while keeping official Indonesian legal terms in parentheses where helpful.\n"
                 . "7. Keep statutory regimes strictly distinct: 0.5% MSME Final Tax is governed by PP 55/2022 jo. PP 20/2026 (gross turnover basis), whereas Article 31E of UU PPh is the 50% rate discount (effective 11%) on the general 22% corporate income tax regime (net taxable profit / PhKP basis). NEVER merge them as 'PPh Final 0.5% (Pasal 31E)'.\n"
+                . $ptkpRuleLine
+                . $ptkpContextLine
                 . "ALLOWED_REGULATION_IDS: {$allowedJson}\n"
                 . "DETERMINISTIC_SCENARIO_JSON: {$compactScenario}\n"
                 . "VERIFIED_REGULATIONS: {$docsJson}";
@@ -312,6 +346,8 @@ final class TaxChatService
             . "5. Setel abstained=true dan arahkan ke Konsultan Pajak Bersertifikat (BKP) bila pertanyaan menyangkut sengketa pajak, Transfer Pricing/P3B lintas negara, atau hal di luar VERIFIED_REGULATIONS.\n"
             . "6. Jawab ringkas, terstruktur, dan jelas dalam Bahasa Indonesia baku.\n"
             . "7. Pisahkan terminologi rezim secara tegas: PPh Final UMKM 0,5% diatur oleh PP 55/2022 jo. PP 20/2026 (berbasis omzet bruto), sedangkan Pasal 31E UU PPh adalah fasilitas diskon tarif 50% (efektif 11%) pada Tarif Umum PPh Badan 22% (berbasis PhKP/laba kena pajak). DILARANG menggabungkannya menjadi 'PPh Final 0,5% (Pasal 31E)'.\n"
+            . $ptkpRuleLine
+            . $ptkpContextLine
             . "ALLOWED_REGULATION_IDS: {$allowedJson}\n"
             . "DETERMINISTIC_SCENARIO_JSON: {$compactScenario}\n"
             . "VERIFIED_REGULATIONS: {$docsJson}";

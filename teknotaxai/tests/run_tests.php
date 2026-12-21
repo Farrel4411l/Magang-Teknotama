@@ -1182,6 +1182,192 @@ $wdSimJsSrc = (string) file_get_contents(TTX_ROOT . '/assets/js/simulators.js');
 ttx_assert_true(str_contains($wdSimJsSrc, 'lastSimSig'), 'WD: simulators.js deduplicates identical simulation payloads via lastSimSig');
 ttx_assert_true(str_contains($wdSimJsSrc, 'syncKluPreview'), 'WC: simulators.js syncs full KLU preview text');
 
+// =========================================================================
+// 15. v1.1.2 PTKP GROUNDING & TARGETED CONSISTENCY GUARD REGRESSION TESTS
+// =========================================================================
+// 15a. PMK-101-2016 retrieval & explicit acronym/schedule enrichment
+foreach (['TK/0', 'K/I/0', 'What is PTKP TK/0?'] as $ptkpQuery) {
+    $ptkpHits = $retriever->retrieve($ptkpQuery, ['limit' => 5]);
+    $ptkpHitIds = array_column($ptkpHits, 'id');
+    ttx_assert_eq('PMK-101-2016', $ptkpHitIds[0] ?? '', "v1.1.2: \"{$ptkpQuery}\" ranks PMK-101-2016 #1");
+    $topSummaryId = (string) ($ptkpHits[0]['summary_id'] ?? '');
+    $topSummaryEn = (string) ($ptkpHits[0]['summary_en'] ?? '');
+    ttx_assert_true(
+        str_contains($topSummaryId, 'TK = Tidak Kawin') && str_contains($topSummaryId, 'TK/0 Rp54jt') && str_contains($topSummaryId, 'K/I/3 Rp126jt'),
+        "v1.1.2: PMK-101-2016 summary_id contains explicit TK/K/K/I schedule for \"{$ptkpQuery}\""
+    );
+    ttx_assert_true(
+        str_contains($topSummaryEn, 'TK = Unmarried/Single') && str_contains($topSummaryEn, 'TK/0 Rp54M') && str_contains($topSummaryEn, 'K/I/3 Rp126M'),
+        "v1.1.2: PMK-101-2016 summary_en contains explicit TK/K/K/I schedule for \"{$ptkpQuery}\""
+    );
+}
+
+// 15b. TaxChatService conditional OFFICIAL_PTKP_TABLE_JSON + Rule #8 injection
+$ptkpCapSys = '';
+$ptkpMockLlm = new class($ptkpCapSys) implements LLMClientInterface {
+    public string $sysRef;
+    public function __construct(string &$sysRef) { $this->sysRef = &$sysRef; }
+    public function isConfigured(): bool { return true; }
+    public function chatJson(string $systemPrompt, array $messages, int $maxTokens = 1000): array {
+        $this->sysRef = $systemPrompt;
+        return [
+            'ok'            => true,
+            'tokens_used'   => 80,
+            'token_source'  => 'provider',
+            'provider_used' => 'groq',
+            'decoded'       => [
+                'answer'               => 'PTKP TK/0 (Tidak Kawin, 0 tanggungan) adalah Rp54.000.000 per tahun.',
+                'legal_options'        => ['Menggunakan PTKP TK/0 sebesar Rp54.000.000/tahun'],
+                'next_steps'           => ['Pastikan status di SPT Tahunan'],
+                'cited_regulation_ids' => ['PMK-101-2016'],
+                'abstained'            => false,
+            ],
+        ];
+    }
+};
+$ptkpChatSvc = new TaxChatService($guardrail, $masker, $retriever, $ptkpMockLlm, new ResponseVerifier($rates['ptkp']), $rates);
+$ptkpChatSvc->handle('Apa syarat PTKP TK/0 tahun 2026?', 'id');
+ttx_assert_true(str_contains($ptkpCapSys, 'OFFICIAL_PTKP_TABLE_JSON:'), 'v1.1.2: ID PTKP question injects OFFICIAL_PTKP_TABLE_JSON');
+ttx_assert_true(str_contains($ptkpCapSys, '"TK/0":54000000') && str_contains($ptkpCapSys, '"K/I/3":126000000'), 'v1.1.2: OFFICIAL_PTKP_TABLE_JSON contains accurate single-source values');
+ttx_assert_true(!str_contains($ptkpCapSys, 'wife_combined_addition'), 'v1.1.2: OFFICIAL_PTKP_TABLE_JSON excludes wife_combined_addition');
+ttx_assert_true(str_contains($ptkpCapSys, '8. Ketentuan kode PTKP (PMK 101/2016)'), 'v1.1.2: ID system prompt includes Rule #8 for PTKP');
+
+$ptkpCapSys = '';
+$ptkpChatSvc->handle('What is PTKP TK/0 for 2026?', 'en');
+ttx_assert_true(str_contains($ptkpCapSys, 'OFFICIAL_PTKP_TABLE_JSON:'), 'v1.1.2: EN PTKP question injects OFFICIAL_PTKP_TABLE_JSON');
+ttx_assert_true(str_contains($ptkpCapSys, '8. PTKP status codes (PMK 101/2016)'), 'v1.1.2: EN system prompt includes Rule #8 for PTKP');
+
+$ptkpCapSys = '';
+$ptkpNoCtxLlm = new class($ptkpCapSys) implements LLMClientInterface {
+    public string $sysRef;
+    public function __construct(string &$sysRef) { $this->sysRef = &$sysRef; }
+    public function isConfigured(): bool { return true; }
+    public function chatJson(string $systemPrompt, array $messages, int $maxTokens = 1000): array {
+        $this->sysRef = $systemPrompt;
+        return [
+            'ok'            => true,
+            'tokens_used'   => 60,
+            'token_source'  => 'provider',
+            'provider_used' => 'groq',
+            'decoded'       => [
+                'answer'               => 'Tarif PPN barang mewah tetap 12%.',
+                'legal_options'        => ['PPN 12% barang mewah'],
+                'next_steps'           => ['Terbitkan e-Faktur'],
+                'cited_regulation_ids' => ['PMK-131-2024'],
+                'abstained'            => false,
+            ],
+        ];
+    }
+};
+$ptkpNoCtxSvc = new TaxChatService($guardrail, $masker, $retriever, $ptkpNoCtxLlm, new ResponseVerifier($rates['ptkp']), $rates);
+$ptkpNoCtxSvc->handle('Berapa tarif PPN barang mewah?', 'id');
+ttx_assert_eq(false, str_contains($ptkpCapSys, 'OFFICIAL_PTKP_TABLE_JSON:'), 'v1.1.2: Non-PTKP question omits OFFICIAL_PTKP_TABLE_JSON to save tokens');
+
+// 15c. ResponseVerifier PTKP consistency checks (rejections)
+$ptkpVerifier = new ResponseVerifier($rates['ptkp']);
+$baseValid = static fn (string $ans, array $opts = []): array => [
+    'answer'               => $ans,
+    'legal_options'        => $opts,
+    'next_steps'           => [],
+    'cited_regulation_ids' => ['PMK-101-2016'],
+    'abstained'            => false,
+];
+
+$rej1 = $ptkpVerifier->verify($baseValid(
+    'Untuk status TK/0, sehingga total PTKP adalah Rp58.500.000 per tahun.',
+    ['Menggunakan PTKP TK/0 sebesar Rp58.500.000/tahun']
+), ['PMK-101-2016']);
+ttx_assert_eq(false, $rej1['ok'], 'v1.1.2: rejects exact live Groq hallucination (TK/0 Rp58.500.000)');
+
+$rej1c = $ptkpVerifier->verify($baseValid(
+    'Untuk wajib pajak TK/0 tanpa tanggungan, sehingga total PTKP adalah Rp58.500.000 per tahun.'
+), ['PMK-101-2016']);
+ttx_assert_eq(false, $rej1c['ok'], 'v1.1.2: Rule C rejects single-code total PTKP mismatch for TK/0');
+ttx_assert_true(str_starts_with($rej1c['reason'], 'ptkp_total_mismatch:TK/0:'), 'v1.1.2: Rule C emits ptkp_total_mismatch reason');
+
+$rej2 = $ptkpVerifier->verify($baseValid('PTKP TK/0 (Kawin, 0 tanggungan) adalah Rp54.000.000'), ['PMK-101-2016']);
+ttx_assert_eq(false, $rej2['ok'], 'v1.1.2: Rule B rejects TK/0 (Kawin, 0 tanggungan)');
+ttx_assert_eq('ptkp_status_contradiction:TK/0', $rej2['reason'], 'v1.1.2: Rule B emits ptkp_status_contradiction:TK/0');
+
+$rej3 = $ptkpVerifier->verify($baseValid('TK/0 berarti wajib pajak kawin'), ['PMK-101-2016']);
+ttx_assert_eq(false, $rej3['ok'], 'v1.1.2: Rule B rejects copula "TK/0 berarti wajib pajak kawin"');
+
+$rej4 = $ptkpVerifier->verify($baseValid('K/0 (Tidak Kawin, 0 tanggungan)'), ['PMK-101-2016']);
+ttx_assert_eq(false, $rej4['ok'], 'v1.1.2: Rule B rejects symmetric "K/0 (Tidak Kawin, 0 tanggungan)"');
+ttx_assert_eq('ptkp_status_contradiction:K/0', $rej4['reason'], 'v1.1.2: Rule B emits ptkp_status_contradiction:K/0');
+
+$rej5a = $ptkpVerifier->verify($baseValid('PTKP K/I/0 = Rp108.000.000'), ['PMK-101-2016']);
+ttx_assert_eq(false, $rej5a['ok'], 'v1.1.2: Rule A rejects "PTKP K/I/0 = Rp108.000.000"');
+ttx_assert_eq('ptkp_amount_mismatch:K/I/0:108000000', $rej5a['reason'], 'v1.1.2: Rule A emits ptkp_amount_mismatch:K/I/0:108000000');
+
+$rej5b = $ptkpVerifier->verify($baseValid('TK/0: Rp58,5 juta'), ['PMK-101-2016']);
+ttx_assert_eq(false, $rej5b['ok'], 'v1.1.2: Rule A rejects "TK/0: Rp58,5 juta"');
+ttx_assert_eq('ptkp_amount_mismatch:TK/0:58500000', $rej5b['reason'], 'v1.1.2: Rule A parses Indonesian comma decimal juta');
+
+// 15d. ResponseVerifier PTKP consistency checks (zero false positives)
+$acc1 = $ptkpVerifier->verify($baseValid('PTKP TK/0 (Tidak Kawin, 0 tanggungan) adalah Rp54.000.000 per tahun.'), ['PMK-101-2016']);
+ttx_assert_eq(true, $acc1['ok'], 'v1.1.2: accepts accurate TK/0 annual statement');
+
+$acc2 = $ptkpVerifier->verify($baseValid('PTKP TK/0 sebesar Rp4.500.000/bulan atau Rp54.000.000/tahun.'), ['PMK-101-2016']);
+ttx_assert_eq(true, $acc2['ok'], 'v1.1.2: accepts accurate TK/0 monthly equivalent');
+
+$acc3 = $ptkpVerifier->verify($baseValid('Untuk K/0, dasar Rp54.000.000 ditambah Rp4.500.000 status kawin sehingga total PTKP adalah Rp58.500.000.'), ['PMK-101-2016']);
+ttx_assert_eq(true, $acc3['ok'], 'v1.1.2: accepts K/0 component breakdown without false positive');
+
+$acc4 = $ptkpVerifier->verify($baseValid('Dengan status TK/0 dan gaji Rp120.000.000, PhKP Anda adalah Rp60.000.000.'), ['PMK-101-2016']);
+ttx_assert_eq(true, $acc4['ok'], 'v1.1.2: accepts unrelated salary/PhKP figures alongside TK/0');
+
+$acc5 = $ptkpVerifier->verify($baseValid('TK/0 adalah Rp54.000.000, sedangkan K/0 adalah Rp58.500.000 dan K/I/0 sebesar Rp112,5 juta.'), ['PMK-101-2016']);
+ttx_assert_eq(true, $acc5['ok'], 'v1.1.2: accepts multi-code comparison with mixed formats');
+
+// 15e. End-to-end FailoverLLMClient + TaxChatService: Groq PTKP hallucination -> Gemini accurate recovery
+$ptkpFoClock = 100.0;
+$ptkpFoCall = 0;
+$ptkpFoTransport = static function (string $url, string $body, int $connT, int $t, array $headers) use (&$ptkpFoCall, &$ptkpFoClock): array {
+    $ptkpFoCall++;
+    $ptkpFoClock += 1.0;
+    if (str_contains($url, 'groq.com')) {
+        return [
+            'http_status' => 200,
+            'body'        => json_encode([
+                'choices' => [['message' => ['content' => json_encode([
+                    'answer'               => 'PTKP TK/0 (Kawin, 0 tanggungan) sebesar Rp58.500.000/tahun.',
+                    'legal_options'        => ['Gunakan TK/0 Rp58.500.000'],
+                    'next_steps'           => ['Lapor SPT'],
+                    'cited_regulation_ids' => ['PMK-101-2016'],
+                    'abstained'            => false,
+                ])]]],
+                'usage'   => ['total_tokens' => 110],
+            ]) ?: '',
+            'error'       => '',
+        ];
+    }
+    return [
+        'http_status' => 200,
+        'body'        => json_encode([
+            'choices' => [['message' => ['content' => json_encode([
+                'answer'               => 'PTKP TK/0 (Tidak Kawin, 0 tanggungan) adalah Rp54.000.000/tahun.',
+                'legal_options'        => ['PTKP TK/0 sebesar Rp54.000.000/tahun'],
+                'next_steps'           => ['Pastikan status perkawinan di SPT'],
+                'cited_regulation_ids' => ['PMK-101-2016'],
+                'abstained'            => false,
+            ])]]],
+            'usage'   => ['total_tokens' => 140],
+        ]) ?: '',
+        'error'       => '',
+    ];
+};
+$ptkpFoClient = FailoverLLMClient::fromConfig([
+    'GROQ_API_KEY'   => 'mock-groq',
+    'GEMINI_API_KEY' => 'mock-gemini',
+], $ptkpFoTransport, static function () use (&$ptkpFoClock): float { return $ptkpFoClock; });
+$ptkpFoSvc = new TaxChatService($guardrail, $masker, $retriever, $ptkpFoClient, new ResponseVerifier($rates['ptkp']), $rates);
+$ptkpFoRes = $ptkpFoSvc->handle('Apa syarat PTKP TK/0 tahun 2026?', 'id');
+ttx_assert_eq('grounded_ai', $ptkpFoRes['mode'], 'v1.1.2: failover recovers cleanly to grounded_ai');
+ttx_assert_eq('gemini', $ptkpFoRes['provider_used'], 'v1.1.2: hallucinated Groq triggers automatic failover to Gemini');
+ttx_assert_eq(2, $ptkpFoRes['attempts_count'], 'v1.1.2: records attempts_count = 2');
+ttx_assert_eq(250, $ptkpFoRes['tokens_used'], 'v1.1.2: sums cumulative tokens_used (110 + 140 = 250)');
+
 echo PHP_EOL . "========================================" . PHP_EOL;
 echo "TeknoTaxAI Full CLI Test Suite: {$passed} passed, {$failed} failed." . PHP_EOL;
 echo "========================================" . PHP_EOL;

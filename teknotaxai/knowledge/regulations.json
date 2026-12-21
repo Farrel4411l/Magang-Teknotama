@@ -330,11 +330,11 @@
       "source_url": "https://peraturan.bpk.go.id/Details/121096/pmk-no-101pmk0102016",
       "title_id": "Penyesuaian Besaran Penghasilan Tidak Kena Pajak (PTKP)",
       "title_en": "Non-Taxable Income Thresholds (PTKP) for Individual Taxpayers",
-      "summary_id": "Menetapkan PTKP wajib pajak orang pribadi sebesar Rp54.000.000/tahun (TK/0), tambahan Rp4.500.000 untuk wajib pajak kawin, tambahan Rp54.000.000 untuk istri yang penghasilannya digabung, serta tambahan Rp4.500.000 per anggota keluarga sedarah/semenda paling banyak 3 tanggungan.",
-      "summary_en": "Sets annual Non-Taxable Income (PTKP) at Rp54,000,000 (TK/0), plus Rp4,500,000 for married status, Rp54,000,000 if wife's business/independent income is combined, and Rp4,500,000 per dependent up to 3 dependents.",
+      "summary_id": "Menetapkan PTKP tahunan: kode TK = Tidak Kawin (Lajang, tanpa tambahan kawin), K = Kawin (+Rp4,5jt), K/I = Kawin dengan penghasilan usaha/pekerjaan bebas istri digabung (+Rp4,5jt kawin & +Rp54jt istri), ditambah Rp4,5jt per tanggungan (maks 3). Rincian: TK/0 Rp54jt, TK/1 Rp58,5jt, TK/2 Rp63jt, TK/3 Rp67,5jt; K/0 Rp58,5jt, K/1 Rp63jt, K/2 Rp67,5jt, K/3 Rp72jt; K/I/0 Rp112,5jt, K/I/1 Rp117jt, K/I/2 Rp121,5jt, K/I/3 Rp126jt.",
+      "summary_en": "Sets annual Non-Taxable Income (PTKP): TK = Unmarried/Single (no married addition), K = Married (+Rp4.5M), K/I = Married with combined spouse business/freelance income (+Rp4.5M married & +Rp54M spouse), plus Rp4.5M per dependent (max 3). Full schedule: TK/0 Rp54M, TK/1 Rp58.5M, TK/2 Rp63M, TK/3 Rp67.5M; K/0 Rp58.5M, K/1 Rp63M, K/2 Rp67.5M, K/3 Rp72M; K/I/0 Rp112.5M, K/I/1 Rp117M, K/I/2 Rp121.5M, K/I/3 Rp126M.",
       "rules_excerpt_official_id": "Pasal 1 PMK 101/PMK.010/2016: Besarnya PTKP disesuaikan menjadi Rp54.000.000,00 untuk diri Wajib Pajak orang pribadi; Rp4.500.000,00 tambahan untuk Wajib Pajak yang kawin; Rp54.000.000,00 tambahan untuk seorang istri yang penghasilannya digabung; Rp4.500.000,00 tambahan untuk setiap anggota keluarga sedarah paling banyak 3 orang.",
-      "keywords_id": ["ptkp", "tk/0", "k/0", "k/i", "penghasilan tidak kena pajak", "pmk 101"],
-      "keywords_en": ["ptkp", "non-taxable income", "personal relief", "dependents"],
+      "keywords_id": ["ptkp", "tk/0", "tk/1", "tk/2", "tk/3", "k/0", "k/1", "k/2", "k/3", "k/i", "k/i/0", "tidak kawin", "tanggungan", "penghasilan tidak kena pajak", "pmk 101"],
+      "keywords_en": ["ptkp", "tk/0", "k/0", "k/i/0", "single", "married", "non-taxable income", "personal relief", "dependents"],
       "affected_calculators": ["nppn", "director_comp", "umkm_vs_general", "entity_comparison"]
     },
     {

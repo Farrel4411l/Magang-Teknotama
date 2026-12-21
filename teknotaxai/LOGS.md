@@ -219,3 +219,22 @@
   8. `tests/verify_http.php http://127.0.0.1:8088`: **`66 passed, 0 failed`** (termasuk `GET /teknotaxai/TAX_RULES_UPDATE_GUIDE.md` & `README.md` langsung `403`, `/en/` `Modules 1 & 2` + `Art. 57` + FAQ tertutup, & `/simulators/deductible-checker/` `18 pos biaya`).
   9. Browser QA lokal lintas viewport (`1440x900`, `768x1024`, `360x640`): **PASS seluruh 8 skenario** (hero CTA kontras, 3 FAQ tertutup, dropdown hover+leave+click+Escape, `#pln-reg-date` & `#ent-reg-date` 1 baris, Anti-Evasion `"faktur pajak fiktif"` `30 ms`, `Rp` 1 baris di `1440px` & `768px`, `#umkm-klu-selected-preview`, `18 pos biaya`/`Art. 20A`, placeholder `/regulasi/` bersih + pencarian `PP 23/2018` `1` hasil, `0` horizontal overflow, mobile drawer OK, `0` error JS/CSS lokal; catatan: `POST google-analytics.com/g/collect` diblokir oleh sandbox browser).
   10. `teknotaxai/data/` dibersihkan (`.gitkeep` saja).
+
+---
+
+## 2026-12-21 — Phase 5.1 (`v1.1.2`): PTKP Grounding Table & Targeted Consistency Guard
+- **Status:** **SELESAI & TERVERIFIKASI (`3` berkas produksi delta di atas `v1.1.1` live).**
+- **Latar Belakang:** Pada verifikasi live `v1.1.1`, Groq (`qwen/qwen3.8-27b`) sempat keliru menjelaskan `PTKP TK/0` sebagai `(Kawin, 0 tanggungan)` / `Rp58.500.000` (seharusnya `Tidak Kawin, 0 tanggungan` / `Rp54.000.000`).
+- **Perubahan (`3` berkas produksi delta):**
+  1. `knowledge/regulations.json` (`PMK-101-2016`): menambahkan definisi eksplisit `TK = Tidak Kawin`, `K = Kawin`, `K/I = Kawin + penghasilan usaha/pekerjaan bebas istri digabung`, tabel lengkap 12 kode (`TK/0 Rp54jt` s.d. `K/I/3 Rp126jt`), dan kata kunci bilingual terkait.
+  2. `includes/Ai/TaxChatService.php`: menerima parameter opsional ke-6 `$taxRates` (`ttx_tax_rates()` default) dan menyisipkan `OFFICIAL_PTKP_TABLE_JSON` (12 kode murni tanpa `wife_combined_addition`) + Aturan #8 (ID & EN) secara kondisional hanya bila `PMK-101-2016` ter-retrieve atau pertanyaan menyebut topik PTKP (hemat token pada topik non-PTKP).
+  3. `includes/Ai/ResponseVerifier.php`: menambahkan *Targeted PTKP Consistency Check* (Rule A *direct code-to-amount binding*, Rule B *semantic acronym inversion* simetris `TK/*` vs `K/*`/`K/I/*`, Rule C *single-code total PTKP check*) berbasis `config/tax_rates_id.php` yang otomatis memicu *verifier-triggered failover* (`Groq -> Gemini -> OpenRouter -> Deterministic Reference Mode`).
+- **Uji & Verifikasi `v1.1.2`:**
+  1. `php -l`: **`55/55` PASS** (`0` error; `tests/run_tests.php` lolos ulang pasca-perbaikan signature closure mock).
+  2. `check-php83-compat.php`: **`54` PHP files -> `[PASS]`**.
+  3. `validate-knowledge.php`: **`[PASS]`** (`20` aktif, `2` dicabut, `18` deductible).
+  4. `node --check`: **`4/4` JS OK**.
+  5. `audit-seo.php`: **`16/16` halaman bilingual PASS**.
+  6. `tests/run_tests.php`: **`621 passed, 0 failed`** (`+37` asersi baru Section 15 mencakup retrieval `PMK-101-2016`, injeksi kondisional ID/EN, 7 kasus penolakan termasuk halusinasi live Groq, 5 kasus penerimaan bebas *false positive*, & *end-to-end failover* Groq → Gemini dengan token kumulatif `250`).
+  7. `tests/verify_http.php http://127.0.0.1:8088`: **`66 passed, 0 failed`**.
+  8. `teknotaxai/data/` dibersihkan (`.gitkeep` saja).

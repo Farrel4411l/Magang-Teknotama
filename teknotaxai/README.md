@@ -2,7 +2,7 @@
 
 Platform web asisten simulasi & perencanaan pajak legal berbasis aturan deterministik untuk pengusaha Indonesia (UMKM naik kelas hingga perusahaan menengah) milik **PT Teknotama Prakarsa Mulia**.
 
-> **Status Pengembangan:** **Fase 1–5 Selesai (`v1.1.1` — Guardrail/RAG Precision, Zero Enum Leakage, Bilingual Parity, & Single-Tx SQLite Siap Audit & Delta Deploy ke Ops Agent)**
+> **Status Pengembangan:** **Fase 1–5.1 Selesai (`v1.1.2` — PTKP Grounding Table & Verifier Consistency Guard di atas `v1.1.1` Live)**
 > **Panduan Server & Keamanan:** Baca **[AGENTS.md](./AGENTS.md)**, **[../AGENTS.md](../AGENTS.md)**, **[TAX_RULES_UPDATE_GUIDE.md](./TAX_RULES_UPDATE_GUIDE.md)**, dan **[LEGAL_AND_SECURITY_CHECKLIST.md](./LEGAL_AND_SECURITY_CHECKLIST.md)**.
 
 ---
@@ -19,11 +19,11 @@ Platform web asisten simulasi & perencanaan pajak legal berbasis aturan determin
 3. **Time-Aware Curated Legal Corpus & Grounded AI Gateway (`knowledge/`, `includes/Rag/`, `includes/Ai/`):**
    - `knowledge/regulations.json` (20 regulasi aktif + 2 regulasi dicabut berfield `superseded_by`) dan `knowledge/deductible_items.json` (18 pos biaya).
    - `LocalJsonRetriever` melakukan filter tanggal berlaku & status, pencarian token + sinonim bilingual ID/EN, dan peringatan penggantian aturan usang.
-   - `FailoverLLMClient` (`v1.1.0` *stateless ordered failover*: `Groq qwen/qwen3.8-27b` -> `Gemini gemini-3.5-flash` -> `OpenRouter openrouter/free`, plus legacy Tier 0 `LLM_*` opsional, total wall-clock budget `<= 18s`, & *verifier-triggered failover*) membungkus `OpenAICompatibleClient` (hard cURL timeout, ekstraktor `<think>` + ```` ```json ```` + objek `{...}` seimbang, penanganan `content=null`, `supports_json_mode` per-provider, fallback hitung token konservatif) + `ResponseVerifier` (JSON Schema & Citation ID Whitelist) + `TaxChatService` (jujur masuk *Deterministic Reference Mode* saat API key kosong atau vendor gagal, tanpa data dummy) + `TurnstileVerifier`.
+   - `FailoverLLMClient` (`v1.1.0` *stateless ordered failover*: `Groq qwen/qwen3.8-27b` -> `Gemini gemini-3.5-flash` -> `OpenRouter openrouter/free`, plus legacy Tier 0 `LLM_*` opsional, total wall-clock budget `<= 18s`, & *verifier-triggered failover*) membungkus `OpenAICompatibleClient` (hard cURL timeout, ekstraktor `<think>` + ```` ```json ```` + objek `{...}` seimbang, penanganan `content=null`, `supports_json_mode` per-provider, fallback hitung token konservatif) + `ResponseVerifier` (JSON Schema, Citation ID Whitelist, & `v1.1.2` Targeted PTKP Consistency Guard) + `TaxChatService` (injeksi kondisional `OFFICIAL_PTKP_TABLE_JSON` dari `config/tax_rates_id.php`, jujur masuk *Deterministic Reference Mode* saat API key kosong atau vendor gagal, tanpa data dummy) + `TurnstileVerifier`.
 
 ---
 
-## Struktur Direktori (`v1.1.1` Fase 1–5)
+## Struktur Direktori (`v1.1.2` Fase 1–5.1)
 
 ```text
 teknotaxai/
