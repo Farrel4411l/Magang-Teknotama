@@ -55,16 +55,16 @@ $printTitle = ttx_t('entity_h1', $lang);
         </div>
 
         <!-- Registration Date & PTKP -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <div class="sm:col-span-7">
             <label for="ent-reg-date" class="ttx-label"><?= $lang === 'en' ? 'Entity Incorporation' : 'Pendirian Usaha' ?></label>
-            <select id="ent-reg-date" name="registered_date" class="ttx-select">
-              <option value="2026-06-01"><?= $lang === 'en' ? 'New (>= 22 Apr 2026)' : 'Baru (>= 22 Apr 2026)' ?></option>
-              <option value="2024-01-15"><?= $lang === 'en' ? 'Existing (< 22 Apr 2026)' : 'Lama (< 22 Apr 2026)' ?></option>
+            <select id="ent-reg-date" name="registered_date" class="ttx-select px-2.5 whitespace-nowrap">
+              <option value="2026-06-01"><?= $lang === 'en' ? 'New (≥ 22 Apr 2026)' : 'Baru (≥ 22 Apr 2026)' ?></option>
+              <option value="2024-01-15"><?= $lang === 'en' ? 'Legacy (< 22 Apr 2026)' : 'Lama (< 22 Apr 2026)' ?></option>
             </select>
           </div>
-          <div>
-            <label for="ent-ptkp" class="ttx-label">Status PTKP</label>
+          <div class="sm:col-span-5">
+            <label for="ent-ptkp" class="ttx-label"><?= $lang === 'en' ? 'PTKP Status' : 'Status PTKP' ?></label>
             <select id="ent-ptkp" name="ptkp_status" class="ttx-select">
               <?php foreach ($ptkpOpts as $opt): ?>
               <option value="<?= ttx_e($opt) ?>"><?= ttx_e($opt) ?></option>

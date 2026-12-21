@@ -163,7 +163,7 @@ $loadPlannerJs = ($routeKey === 'planner');
               <a href="<?= ttx_e(ttx_route_url('sim_deductible', $lang)) ?>"
                  class="block rounded-lg px-3 py-2.5 text-sm transition <?= $routeKey === 'sim_deductible' ? 'bg-emerald-50 text-emerald-900' : 'text-slate-700 hover:bg-slate-50' ?>">
                 <span class="block font-semibold text-slate-900"><?= ttx_e(ttx_t('nav_sim_deductible', $lang)) ?></span>
-                <span class="block text-xs text-slate-500 mt-0.5">PMK 164/2023, PMK 131/2024 &amp; Ps. 6/9 UU PPh</span>
+                <span class="block text-xs text-slate-500 mt-0.5">PMK 164/2023, PMK 131/2024 &amp; <?= $lang === 'en' ? 'Art. 6/9 Income Tax Law' : 'Ps. 6/9 UU PPh' ?></span>
               </a>
             </div>
           </div>

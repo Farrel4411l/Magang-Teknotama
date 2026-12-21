@@ -77,7 +77,7 @@ $printTitle = ttx_t('planner_h1', $lang);
         </div>
 
         <div>
-          <label for="pln-omzet" class="ttx-label"><?= $lang === 'en' ? 'Annual Omzet' : 'Omzet Bruto Tahunan' ?></label>
+          <label for="pln-omzet" class="ttx-label"><?= $lang === 'en' ? 'Annual Revenue' : 'Omzet Bruto Tahunan' ?></label>
           <input id="pln-omzet" name="omzet" type="text" inputmode="numeric" data-idr-input value="3.000.000.000" class="ttx-input py-2 text-xs ttx-num font-semibold">
         </div>
 
@@ -86,15 +86,15 @@ $printTitle = ttx_t('planner_h1', $lang);
           <input id="pln-profit" name="profit" type="text" inputmode="numeric" data-idr-input value="600.000.000" class="ttx-input py-2 text-xs ttx-num font-semibold">
         </div>
 
-        <div class="grid grid-cols-2 gap-2.5">
-          <div>
+        <div class="grid grid-cols-12 gap-2.5">
+          <div class="col-span-7">
             <label for="pln-reg-date" class="ttx-label"><?= $lang === 'en' ? 'NPWP Timing' : 'Terdaftar' ?></label>
-            <select id="pln-reg-date" name="registered_date" class="ttx-select py-2 text-xs">
+            <select id="pln-reg-date" name="registered_date" class="ttx-select px-2.5 py-2 text-xs whitespace-nowrap">
               <option value="2026-06-01">&ge; 22 Apr 2026</option>
               <option value="2024-01-15">&lt; 22 Apr 2026</option>
             </select>
           </div>
-          <div>
+          <div class="col-span-5">
             <label for="pln-years-used" class="ttx-label"><?= $lang === 'en' ? '0.5% Yrs Used' : 'Thn 0,5%' ?></label>
             <input id="pln-years-used" name="years_used" type="number" min="0" max="10" value="0" class="ttx-input py-2 text-xs ttx-num">
           </div>
@@ -137,7 +137,7 @@ $printTitle = ttx_t('planner_h1', $lang);
           <div class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 space-y-2">
             <label class="flex items-start gap-2 cursor-pointer text-slate-700">
               <input id="pln-has-agg" type="checkbox" class="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 text-slate-900">
-              <span><?= $lang === 'en' ? 'Spouse / other PT Perorangan revenue? (Ps. 58)' : 'Ada omzet pasangan / PT Perorangan lain? (Ps. 58)' ?></span>
+              <span><?= $lang === 'en' ? 'Spouse / other Single-Member PT revenue? (Art. 58)' : 'Ada omzet pasangan / PT Perorangan lain? (Ps. 58)' ?></span>
             </label>
             <div id="pln-agg-wrap" class="hidden">
               <input id="pln-combined-omzet" name="combined_other_omzet" type="text" inputmode="numeric" data-idr-input value="0" placeholder="Rp 0" class="ttx-input py-1.5 text-xs ttx-num">

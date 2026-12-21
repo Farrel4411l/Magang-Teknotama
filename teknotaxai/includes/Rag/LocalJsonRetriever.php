@@ -22,15 +22,16 @@ final class LocalJsonRetriever implements LegalRetrieverInterface
 
     /**
      * Kelompok sinonim awam dwibahasa ID <-> EN agar pencarian non-teknis tetap akurat.
+     * Aturan cabutan dipisahkan ketat per topik (PP 23/2018 -> UMKM, PMK 197/2013 -> PKP).
      *
      * @var array<int, string[]>
      */
     private const SYNONYM_GROUPS = [
         ['omzet', 'peredaran bruto', 'revenue', 'turnover', 'penjualan kotor', 'gross receipts'],
-        ['umkm', '0,5%', '0.5%', 'pp 55', 'pp 20/2026', 'pp 20', 'msme', 'final tax', 'pph final'],
+        ['umkm', '0,5%', '0.5%', 'pp 55', 'pp 20/2026', 'pp 20', 'pp 23', 'pp 23/2018', 'msme', 'final tax', 'pph final'],
         ['dividen', 'dividend', 'reinvestasi', 'reinvest', 'tax-free', 'bebas pajak', 'pmk 18'],
         ['gaji', 'salary', 'pph 21', 'direktur', 'director', 'biaya jabatan', 'pmk 168', 'ter'],
-        ['pkp', 'ppn', 'vat', 'pengukuhan', '11%', '12%', 'dpp nilai lain', 'pmk 164', 'pmk 131', 'pmk 81', 'coretax'],
+        ['pkp', 'ppn', 'vat', 'pengukuhan', '11%', '12%', 'dpp nilai lain', 'pmk 164', 'pmk 131', 'pmk 81', 'pmk 197', 'pmk 197/2013', '197/2013', 'coretax'],
         ['natura', 'kenikmatan', 'benefit in kind', 'pmk 66', 'bingkisan', 'makan'],
         ['cv', 'prive', 'sekutu', 'komanditer', 'partner withdrawal'],
         ['pt perorangan', 'perseroan perorangan', 'single member llc', 'umk', '15 miliar'],
@@ -38,7 +39,27 @@ final class LocalJsonRetriever implements LegalRetrieverInterface
         ['nppn', 'norma', 'klu', 'pencatatan', 'per-17', 'pekerjaan bebas', 'freelancer', 'dokter', 'pengacara', 'konsultan'],
         ['deductible', 'biaya', 'koreksi fiskal', 'non-deductible', 'entertainment', 'nominatif', 'suap', 'bribe', '20a'],
         ['ptkp', 'tk/0', 'k/0', 'istri', 'tanggungan', 'pmk 101'],
-        ['pp 23', 'pp 23/2018', 'pmk 197', '197/2013', 'dicabut', 'revoked'],
+    ];
+
+    /**
+     * Awalan jenis peraturan / kata hubung umum yang tidak boleh mengotori skor teks bebas
+     * saat kueri sudah memuat nomor aturan atau kata kunci spesifik.
+     *
+     * @var string[]
+     */
+    private const STATUTORY_PREFIX_TOKENS = [
+        'uu', 'pp', 'pmk', 'per', 'se', 'no', 'nomor', 'tahun', 'ps', 'pasal', 'art', 'jo',
+    ];
+
+    /**
+     * Kata penghubung umum ID/EN yang diabaikan dari token skor apabila ada kata kunci spesifik.
+     *
+     * @var string[]
+     */
+    private const QUERY_STOPWORDS = [
+        'dan', 'atau', 'yang', 'untuk', 'pada', 'dari', 'dengan', 'bisa', 'boleh', 'masih',
+        'apakah', 'saya', 'kami', 'jika', 'kalau', 'tidak', 'pakai', 'memakai', 'tentang',
+        'the', 'and', 'for', 'can', 'how', 'are', 'with', 'from', 'that', 'this', 'under',
     ];
 
     private string $jsonPath;
@@ -99,6 +120,21 @@ final class LocalJsonRetriever implements LegalRetrieverInterface
 
         $activeDocs = $this->getActiveDocuments($asOfDate);
         $expandedTerms = $this->expandQueryTerms($query);
+        $hasQuery = trim($query) !== '';
+
+        // Revoked Replacement Boost: saat kueri menyebut aturan dicabut (mis. PP 23/2018 atau PMK 197/2013),
+        // prioritaskan regulasi aktif penggantinya (superseded_by) ke peringkat teratas.
+        $replacementBoostIds = [];
+        if ($hasQuery) {
+            foreach ($this->findRevokedNotices($query) as $notice) {
+                foreach (($notice['replacements'] ?? []) as $rep) {
+                    $repId = (string) ($rep['id'] ?? '');
+                    if ($repId !== '') {
+                        $replacementBoostIds[$repId] = true;
+                    }
+                }
+            }
+        }
 
         $scored = [];
         foreach ($activeDocs as $doc) {
@@ -112,12 +148,15 @@ final class LocalJsonRetriever implements LegalRetrieverInterface
                 }
             }
 
-            $score = $this->scoreDocument($doc, $query, $expandedTerms);
-            if ($score <= 0 && count($expandedTerms) > 0 && trim($query) !== '') {
+            $docId = (string) ($doc['id'] ?? '');
+            $isReplacement = $docId !== '' && isset($replacementBoostIds[$docId]);
+            $score = $this->scoreDocument($doc, $query, $expandedTerms) + ($isReplacement ? 40 : 0);
+            if ($score <= 0 && count($expandedTerms) > 0 && $hasQuery) {
                 continue;
             }
 
             $doc['_score'] = $score;
+            $doc['_is_replacement'] = $isReplacement;
             $scored[] = $doc;
         }
 
@@ -134,7 +173,30 @@ final class LocalJsonRetriever implements LegalRetrieverInterface
             return strcmp((string) ($b['effective_date'] ?? ''), (string) ($a['effective_date'] ?? ''));
         });
 
-        return array_slice($scored, 0, $limit);
+        // Noise floor saat kueri spesifik menghasilkan kecocokan kuat (cegah 18/20 hasil meluber)
+        if ($hasQuery && $scored !== []) {
+            $topScore = (int) ($scored[0]['_score'] ?? 0);
+            if ($topScore >= 30) {
+                $minKeep = max(12, (int) floor($topScore * 0.25));
+                $filtered = [];
+                foreach ($scored as $row) {
+                    if (!empty($row['_is_replacement']) || (int) ($row['_score'] ?? 0) >= $minKeep) {
+                        $filtered[] = $row;
+                    }
+                }
+                if ($filtered !== []) {
+                    $scored = $filtered;
+                }
+            }
+        }
+
+        $sliced = array_slice($scored, 0, $limit);
+        foreach ($sliced as &$item) {
+            unset($item['_is_replacement']);
+        }
+        unset($item);
+
+        return $sliced;
     }
 
     /**
@@ -249,18 +311,29 @@ final class LocalJsonRetriever implements LegalRetrieverInterface
         }
 
         $tokens = preg_split('/[\s,?!;:"\'()\[\]]+/', $low) ?: [];
-        $terms = [];
+        $rawTokens = [];
+        $specificTokens = [];
+
         foreach ($tokens as $tok) {
             $clean = trim($tok, '.');
-            if (strlen($clean) >= 2) {
-                $terms[] = $clean;
+            if (strlen($clean) < 2) {
+                continue;
+            }
+            $rawTokens[] = $clean;
+            if (
+                !in_array($clean, self::STATUTORY_PREFIX_TOKENS, true)
+                && !in_array($clean, self::QUERY_STOPWORDS, true)
+            ) {
+                $specificTokens[] = $clean;
             }
         }
+
+        $terms = $specificTokens !== [] ? $specificTokens : $rawTokens;
 
         foreach (self::SYNONYM_GROUPS as $group) {
             $hit = false;
             foreach ($group as $phrase) {
-                if (str_contains($low, $phrase)) {
+                if ($this->containsTerm($low, $phrase)) {
                     $hit = true;
                     break;
                 }
@@ -299,26 +372,45 @@ final class LocalJsonRetriever implements LegalRetrieverInterface
 
         $score = 0;
         $rawLow = strtolower(trim($rawQuery));
-        if ($rawLow !== '' && (str_contains($titles, $rawLow) || str_contains($regId, $rawLow))) {
+        if ($rawLow !== '' && ($this->containsTerm($titles, $rawLow) || $this->containsTerm($regId, $rawLow))) {
             $score += 20;
         }
 
         foreach ($expandedTerms as $term) {
-            if (str_contains($regId, $term)) {
+            $isPrefixOnly = in_array($term, self::STATUTORY_PREFIX_TOKENS, true);
+            if ($this->containsTerm($regId, $term)) {
                 $score += 12;
             }
-            if (str_contains($keywords, $term)) {
+            if ($isPrefixOnly) {
+                continue;
+            }
+            if ($this->containsTerm($keywords, $term)) {
                 $score += 8;
             }
-            if (str_contains($titles, $term)) {
+            if ($this->containsTerm($titles, $term)) {
                 $score += 6;
             }
-            if (str_contains($bodies, $term)) {
+            if ($this->containsTerm($bodies, $term)) {
                 $score += 3;
             }
         }
 
         return $score;
+    }
+
+    /**
+     * Word-boundary matching untuk token pendek alfanumerik (<= 4 karakter seperti pp, uu, cv, pt, pkp)
+     * agar 'pp' tidak pernah cocok keliru dengan 'pph', 'ppn', atau 'hpp'.
+     */
+    private function containsTerm(string $haystack, string $term): bool
+    {
+        if ($term === '' || $haystack === '') {
+            return false;
+        }
+        if (strlen($term) <= 4 && preg_match('/^[a-z0-9]+$/i', $term) === 1) {
+            return preg_match('/(?<![a-z0-9])' . preg_quote($term, '/') . '(?![a-z0-9])/i', $haystack) === 1;
+        }
+        return str_contains($haystack, $term);
     }
 
     private function normalizeDate(?string $date): string

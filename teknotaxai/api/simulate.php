@@ -90,35 +90,29 @@ if (!$csrfCheck['ok']) {
     ], 403);
 }
 
-// 3. Rate Limit SQLite (120 req/menit per IP)
-$ipResolver = new ClientIpResolver();
-$clientIp = $ipResolver->resolve($_SERVER, (bool) ($sec['trust_cloudflare_proxy'] ?? false));
-$ipHash = $ipResolver->hashIp($clientIp, $appKey);
-
-try {
-    $limiter = new RateLimiter($store, $cfg['rate_limits'] ?? []);
-    $rl = $limiter->consumeSimulateLimit($ipHash);
-    if (!$rl['allowed']) {
-        if (!headers_sent()) {
-            header('Retry-After: ' . (int) $rl['retry_after']);
-        }
-        ttx_send_json([
-            'ok'          => false,
-            'error_code'  => 'rate_limited',
-            'retry_after' => (int) $rl['retry_after'],
-            'message'     => 'Too many simulation requests. Please wait a moment before trying again.',
-        ], 429);
-    }
-} catch (Throwable $e) {
-    // Jika ekstensi SQLite tidak tersedia pada lingkungan darurat, jangan bocorkan trace ke klien
-    error_log('[TeknoTaxAI simulate rate_limit] ' . $e->getMessage());
-}
-
-// 4. Eksekusi Deterministic Tax Calculation Engine
+// 3. Validasi allowlist modul sebelum kalkulasi PHP & transaksi SQLite
 $module = strtolower(trim((string) ($payload['module'] ?? 'umkm_vs_general')));
 $lang = (isset($payload['lang']) && strtolower(trim((string) $payload['lang'])) === 'en') ? 'en' : 'id';
 $input = isset($payload['input']) && is_array($payload['input']) ? $payload['input'] : $payload;
 
+$allowedModules = [
+    'umkm_vs_general',
+    'nppn',
+    'corporate_tax',
+    'director_comp',
+    'entity_comparison',
+    'deductible_pkp',
+    'full_planner',
+];
+if (!in_array($module, $allowedModules, true)) {
+    ttx_send_json([
+        'ok'         => false,
+        'error_code' => 'unknown_module',
+        'message'    => 'Unknown simulation module requested.',
+    ], 400);
+}
+
+// 4. Eksekusi Deterministic Tax Calculation Engine (pure PHP, tanpa menahan lock SQLite)
 $engine = new TaxCalculationEngine(ttx_tax_rates(), $cfg);
 
 switch ($module) {
@@ -169,15 +163,9 @@ switch ($module) {
         break;
 
     case 'full_planner':
+    default:
         $result = $engine->runFullPlanner($input);
         break;
-
-    default:
-        ttx_send_json([
-            'ok'         => false,
-            'error_code' => 'unknown_module',
-            'message'    => 'Unknown simulation module requested.',
-        ], 400);
 }
 
 // 5. Auto-surface pasal hukum resmi sesuai cited_regulations hasil mesin PHP
@@ -201,11 +189,29 @@ foreach ($surfacedRaw as $doc) {
     ];
 }
 
-// 6. Catat telemetri agregat 0% PII
+// 6. Single-transaction SQLite: Rate Limit (120 req/menit/IP) + telemetri agregat 0% PII
 $latencyMs = (int) round((microtime(true) - $startedAt) * 1000.0);
+$ipResolver = new ClientIpResolver();
+$clientIp = $ipResolver->resolve($_SERVER, (bool) ($sec['trust_cloudflare_proxy'] ?? false));
+$ipHash = $ipResolver->hashIp($clientIp, $appKey);
+
 try {
-    $store->recordTelemetry('sim_' . $module, $lang, $latencyMs);
-} catch (Throwable $ignored) {
+    $limiter = new RateLimiter($store, $cfg['rate_limits'] ?? []);
+    $rl = $limiter->consumeSimulateAndRecordTelemetry($ipHash, 'sim_' . $module, $lang, $latencyMs);
+    if (!$rl['allowed']) {
+        if (!headers_sent()) {
+            header('Retry-After: ' . (int) $rl['retry_after']);
+        }
+        ttx_send_json([
+            'ok'          => false,
+            'error_code'  => 'rate_limited',
+            'retry_after' => (int) $rl['retry_after'],
+            'message'     => 'Too many simulation requests. Please wait a moment before trying again.',
+        ], 429);
+    }
+} catch (Throwable $e) {
+    // Jika ekstensi SQLite tidak tersedia pada lingkungan darurat, jangan bocorkan trace ke klien
+    error_log('[TeknoTaxAI simulate rate_limit] ' . $e->getMessage());
 }
 
 ttx_send_json([

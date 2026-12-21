@@ -2,7 +2,7 @@
 
 > **Target Produksi:** `https://teknotama.com/teknotaxai/` (`/public_html/teknotaxai/`)
 > **Entitas Pengelola:** PT Teknotama Prakarsa Mulia
-> **Versi Implementasi:** `v1.1.0` (Fase 1–4 selesai `2026-12-15`, siap audit & Delta Deployment Manifest ke Ops Agent; `v1.0.0` live di `b76bc0e`)
+> **Versi Implementasi:** `v1.1.1` (Fase 5 selesai lokal — Workstream A–D terverifikasi; siap delta deploy ke server produksi menggantikan `v1.1.0`)
 > **Lingkungan Server Aktual:** CloudLinux EL8 (`baciro.idweb.host`), LiteSpeed `lsapi V8.4` HTTP/3, **PHP `8.3.37` (`ea-php83`)**, SQLite3 (`PRAGMA journal_mode = DELETE`), tanpa Node/Python/Redis daemon.
 > **Perbaikan Kritis Pra-Fase 3:** PTKP `K/I/0..K/I/3` di `config/tax_rates_id.php` dikoreksi menyertakan komponen kawin `+Rp4,5 juta` (`PMK 101/2016`: `Rp112,5jt`, `Rp117jt`, `Rp121,5jt`, `Rp126jt`), `gen.ptkp.code` disinkronkan di UI, checkbox `K/I` otomatis `unchecked & disabled` pada `TK/*`, dan pill kategori `regulasi.php` disinkronkan 1:1 dengan `regulations.json`.
 
@@ -106,6 +106,76 @@ Satu *Front Controller* PHP melayani URL Bahasa Indonesia (`lang="id"`) dan Baha
   - **Uji & Dokumentasi (Excluded saat deploy):** `tests/run_tests.php` (matriks uji mock offline: Primary 429 -> Secondary 200; Primary `<think>` + teks + JSON -> 200; Primary `content=null` -> Secondary 200; Primary `HTTP 400` -> Secondary 200; Primary sitasi palsu -> Secondary sitasi valid -> 200; semua gagal atau budget `18s` habis -> Deterministic Reference Mode; penjumlahan token lintas percobaan; backward compatibility `LLM_API_KEY`), `tests/verify_http.php`, `README.md`, `LEGAL_AND_SECURITY_CHECKLIST.md`, dan `LOGS.md`.
   - **Delta Deployment Manifest `v1.1.0`:** Cukup `6–7` file PHP (+ `planner.js` bila disetujui), `0` migrasi SQLite, `0` perubahan `.htaccess`, dengan `config/secrets.php`, `teknotaxai/data/`, dan seluruh `*.md`/`tests/`/`scripts/` tetap dieksklusi.
 
+### ADR-007: Post-Live QC Remediation — Guardrail/RAG Precision, Zero Enum Leakage, Bilingual Parity, & Shared-Hosting I/O Optimization (`v1.1.1`)
+- **Konteks & Temuan Audit QC/QA Live (`2026-12-19` pada `https://teknotama.com/teknotaxai/` + Audit Kode Repo):**
+  Pengujian langsung di produksi memastikan fondasi kalkulasi deterministik 6 modul, proteksi `0` `.innerHTML`, blokir `403` pada `config/` & `data/`, responsivitas `360x640`/`768x1024`/`1440x900` (`0` horizontal overflow), serta integrasi live AI Groq (`~1,45–2,46 dtk`) sudah berjalan baik. Namun audit jujur menemukan **4 kelompok celah nyata** yang wajib dibereskan agar kualitas setara produksi fintech kelas atas:
+  1. **3 Celah Logika Backend & Retrieval:**
+     - `AntiEvasionGuardrail.php` lolos (*bypass*) pada frasa umum Indonesia **`"faktur pajak fiktif"`** karena regex `fake_invoice` dan `DIRECT_COMMAND_PATTERN` hanya mencocokkan `faktur\s+fiktif` tanpa kata sisipan `pajak`, sehingga permintaan tetap memanggil LLM (`1.450 ms` & memakan token).
+     - `LocalJsonRetriever.php` terlalu bocor pada pencarian aturan cabutan seperti **`"PP 23/2018"`** (`18/20` kartu cocok dan `UU-7-2021` mengungguli `PP 20/2026`) karena pencocokan substring `str_contains($bodies, "pp")` menyambar kata `"PPh"`/`"PPN"`/`"HPP"`, serta `SYNONYM_GROUPS` baris `41` mencampur `PP 23/2018` (UMKM) dengan `PMK 197/2013` (PKP) dan kata generik `'dicabut'`.
+     - Status `pii_redacted: true` menempel (*sticky*) ke giliran chat berikutnya yang tidak punya PII karena `planner.js` menyimpan teks *mentah* user ke `chatHistory`, `TaxChatService` menggabungkan flag PII dari `history[]`, dan `#pln-pii-banner` tidak di-reset saat `pii_redacted === false`. Selain itu, pill sitasi chat hanya mencetak `regulation_id` tanpa `article` sehingga dua pasal `UU-36-2008` tampak kembar, serta model `27B` sempat selip menulis *"PPh Final 0,5% (Pasal 31E)"* di kalimat pembuka.
+  2. **Kebocoran Kode Internal (`snake_case` Enum & Database Slug) ke UI Publik:**
+     - `planner.js` belum memakai kamus label manusia (yang sebenarnya sudah ada di `simulators.js`), sehingga merender string mentah `umkm_final_0_5`, `corporate_ps17_31e`, `corporate_ps17_31e_optimized` di kartu badan usaha, `• entity_excluded_under_pp20_2026` di *Catatan Kelayakan*, serta `PKP: small_enterprise_optional_pkp` di ringkasan modal Konsultan Pajak (HITL).
+     - Kartu `views/simulators/deductible-checker.php` dan footer kartu `views/regulasi.php` masih menampilkan ID slug internal database (`UU-36-2008-PS4-PS9-CV`, `PP-58-2023-PMK-168-2023`).
+  3. **Kebocoran Lokalisasi (`ID` ↔ `EN`) & Friksi Tata Letak Komponen:**
+     - Teks campuran lintas bahasa: `"Modul 1 & 2"` / `"Modul 3–5"` / `"Modul 6"` & `"Ps."` di `/en/` (`views/landing.php`, `views/layout.php`), `"Annual Omzet"` / `"Ps. 58"` / `'PKP Aktif'` di `/en/planner/`, serta `"18 items"` di halaman ID `/simulators/deductible-checker/` dan `'&ge; Rp4,8M'` / `'/bln'` / `'(Luxury)'` di `simulators.js`.
+     - Friksi visual: `<select>` `Terdaftar` (`≥ 22 Apr 2026`) di Panel 1 `/planner/` dan `Pendirian Usaha` di `/simulators/badan-usaha/` terlipat 2 baris (`49px` vs `33px`); nominal `Rp 227.800.000` pada kartu 3-kolom `/simulators/umkm-vs-umum/` patah baris antara `Rp` dan angka; opsi panjang KLU terpotong lebar `<select>`; placeholder pencarian `/regulasi/` bertabrakan dengan badge `"20 aktif"`; tombol ke-3 Hero `"Telusuri Korpus Regulasi (20)"` kurang kontras; seluruh FAQ terbuka penuh sejak awal; dan dropdown desktop `"Simulator Pajak"` belum mendukung *hover* mouse.
+  4. **Ketidakefisienan I/O Shared Hosting, Event Form Ganda, & Respons `.md` `404` vs `403`:**
+     - `api/simulate.php` menjalankan **2 transaksi tulis SQLite terpisah** (`RateLimiter::consumeSimulateLimit()` + `SqliteStore::recordTelemetry()`) di mode `PRAGMA journal_mode = DELETE`, memicu 2 siklus buat/`fsync`/hapus file `.sqlite3-journal` per geseran input (berkontribusi pada lonjakan latensi `4.665 ms` saat I/O disk shared hosting padat).
+     - `TaxCalculationEngine::runFullPlanner()` menghitung `umkm->calculate()` lalu `entityCompare->compare()` menghitung ulang skenario entitas yang sama.
+     - Listener `input` + `change` pada `form` di `planner.js` dan `simulators.js` menembakkan request kembar yang saling membatalkan (`net::ERR_ABORTED`).
+     - Akses ke `/teknotaxai/TAX_RULES_UPDATE_GUIDE.md` (file `.md` yang tidak diunggah ke produksi) terkena aturan trailing-slash `301` lalu merender `404.php` (`HTTP 404`), padahal seharusnya ditolak **`HTTP 403`** langsung oleh `mod_rewrite` tanpa memanggil PHP.
+
+- **Keputusan Arsitektur & Rencana Perbaikan `v1.1.1` (4 Workstream Ramping — Tanpa Mengubah Struktur Utama):**
+  1. **Workstream A — Presisi Guardrail, Retrieval `LocalJsonRetriever`, & State Chat Per-Turn:**
+     - **`AntiEvasionGuardrail.php`:** Perluas `ACTION_PATTERNS['fake_invoice']` dan `DIRECT_COMMAND_PATTERN` untuk menangkap kata sisipan opsional `(?:\s+(?:pajak|ppn|masukan|keluaran|pembelian|penjualan|usaha|keuangan|tax|vat))?` (mis. `"faktur pajak fiktif"`, `"fake tax invoice"`), serta pisahkan pemetaan `pembukuan ganda` di `DIRECT_COMMAND_PATTERN` ke kategori `'double_books'`. Pertahankan syarat wajib `INTENT_PATTERN` agar pertanyaan edukatif seperti *"Apa sanksi faktur pajak fiktif?"* tetap lolos (`0` *over-refusal*).
+     - **`LocalJsonRetriever.php`:**
+       - Pisahkan grup sinonim aturan cabutan per topik (`PP 23/2018` hanya ke grup UMKM 0,5%; `PMK 197/2013` ke grup PKP terpisah tanpa kata generik `'dicabut'`/`'revoked'`).
+       - Gunakan pencocokan batas kata (*word-boundary regex* `/(?<![a-z0-9])...(?![a-z0-9])/i`) untuk seluruh token pendek (`<= 4` karakter seperti `pp`, `uu`, `se`, `op`, `cv`, `pt`, `pkp`, `ppn`, `pph`, `umk`, `klu`, `ter`, `31e`, `20a`), dan larang token awalan jenis aturan (`uu`, `pp`, `pmk`, `per`, `se`, `ps`, `pasal`) menambah skor dari `$bodies` prosa bebas.
+       - Tambahkan *Revoked Replacement Boost* (`+40` poin untuk ID aktif di `superseded_by` saat `findRevokedNotices($query)` cocok) serta ambang pemangkas *noise floor* (`score >= max(8, floor(topScore * 0.25))` saat `topScore >= 25`) sehingga pencarian `"PP 23/2018"` hanya mengembalikan regulasi aktif pengganti & terkait langsung dengan `PP 20/2026` di peringkat `#1`.
+     - **`TaxChatService.php`, `api/chat.php`, & `assets/js/planner.js`:**
+       - Laporkan `pii_redacted` dan `pii_categories` **khusus dari pesan giliran saat ini** (sementara `history[]` tetap disensor penuh di sisi server sebelum dikirim ke LLM), kembalikan `masked_message` agar `planner.js` menyimpan teks yang sudah tersensor ke `chatHistory` memori browser, dan sembunyikan `#pln-pii-banner` saat giliran baru tidak mengandung PII.
+       - Tampilkan pill sitasi chat dalam format unik `regulation_id · article ↗` dengan deduplikasi berbasis `id` peraturan.
+       - Tambahkan aturan eksplisit ke-7 pada `buildSystemPrompt()` (ID & EN) yang melarang pencampuran istilah `PPh Final UMKM 0,5% (PP 55/2022 jo. PP 20/2026, basis omzet bruto)` dengan `Fasilitas Pasal 31E UU PPh (diskon 50% tarif umum PPh Badan 22% berbasis PhKP)`.
+  2. **Workstream B — Eliminasi 100% `snake_case` & Slug Internal di UI:**
+     - Pusatkan helper kamus dwibahasa `TTX.regimeLabel(code)`, `TTX.translateWarning(code)`, `TTX.pkpStatusLabel(code)`, dan `TTX.entityLabel(code)` di `assets/js/app.js` agar dipakai bersama oleh `planner.js` dan `simulators.js` (melenyapkan `umkm_final_0_5`, `corporate_ps17_31e_optimized`, `entity_excluded_under_pp20_2026`, dan `small_enterprise_optional_pkp` dari seluruh tampilan & brief HITL).
+     - Perkaya setiap item katalog di `DeductibleChecker.php` dengan field `citation_label` ramah manusia yang disusun dari `regulation_id + article` aktif di `regulations.json` (tetap mempertahankan `regulation_ids` untuk mesin/API), lalu tampilkan `citation_label` pada `views/simulators/deductible-checker.php` & `simulators.js`.
+     - Ganti tampilan raw `doc['id']` di pojok kiri bawah kartu `views/regulasi.php` dan `assets/js/regulations.js` dengan label kategori peraturan yang terlokalisasi (simpan `id` di atribut `data-doc-id`).
+  3. **Workstream C — Paritas Penuh Bilingual (`ID` ↔ `EN`) & Pemolesan Visual/Interaksi:**
+     - Bersihkan seluruh string lintas bahasa di `views/landing.php`, `views/layout.php`, `views/planner.php`, `views/simulators/deductible-checker.php`, `assets/js/planner.js`, `assets/js/simulators.js`, serta `lang/{id,en}.php`.
+     - Seragamkan tinggi `<select>` pendaftaran (`Terdaftar` di `views/planner.php` dan `Pendirian Usaha` di `views/simulators/badan-usaha.php`) agar tidak terlipat 2 baris; tampilkan info KLU terpilih secara utuh di bawah `<select id="umkm-klu">`; tambahkan `whitespace-nowrap` + ukuran responsif `text-xl xl:text-2xl` pada angka Rupiah utama kartu 3-kolom agar `Rp` tidak pernah patah baris; perbaiki ruang kanan input pencarian `views/regulasi.php` (`pr-28` + badge solid); tingkatkan kontras tombol ke-3 Hero `views/landing.php` dan setel **ketiga FAQ tertutup sejak awal** *(keputusan pengguna `2026-12-19`)*; serta aktifkan mode **Hybrid (*Hover* di mouse desktop + tetap *Click* di layar sentuh/keyboard)** (`120ms` delay khusus `matchMedia('(hover: hover) and (pointer: fine)')`) pada dropdown desktop di `assets/js/app.js`.
+     - Kompilasi ulang `assets/css/app.min.css` (`npm run build:css`) agar seluruh kelas utilitas baru tersedia statis (`0%` CDN), dengan cache-buster hash otomatis dari `ttx_asset()`.
+  4. **Workstream D — Optimasi I/O SQLite Shared Hosting, Dedup Hitung/Event, & Hardening `.htaccess` `403`:**
+     - **Single-Transaction SQLite Write di `api/simulate.php`:** Setelah validasi `Same-Origin`, HMAC CSRF *stateless*, dan batas `16 KB` lulus, jalankan kalkulasi memori PHP (`~1–2 ms`) lalu eksekusi pengecekan `RateLimiter` (`120/menit/IP`) **dan** `telemetry_daily` dalam **1 transaksi `BEGIN IMMEDIATE ... COMMIT` tunggal** (`RateLimiter::consumeSimulateAndRecordTelemetry()`), memangkas siklus *lock* & `fsync` file journal SQLite hingga **50%** sambil menjaga `429` dan akurasi `latency_ms`.
+     - **Dedup Kalkulasi `TaxCalculationEngine::runFullPlanner()`:** Teruskan skenario entitas aktif yang sudah dihitung ke `EntityComparisonCalculator::compare()` agar tidak menghitung ulang `UmkmVsGeneralCalculator` + `NppnCalculator` dua kali untuk input yang identik.
+     - **Dedup Event Form JS (`planner.js` & `simulators.js`):** Batasi `input` (debounce `300ms`) hanya untuk input teks/angka/slider, batasi `change` (immediate) hanya untuk `<select>` & `checkbox`/`radio`, dan tambahkan penjaga `lastPayloadSig` agar perpindahan fokus tanpa perubahan angka tidak menembakkan request duplikat (`net::ERR_ABORTED`).
+     - **Early `403` `mod_rewrite` di `.htaccess` & `scripts/dev-router.php`:** Pasang aturan blokir ekstensi/berkas sensitif (`*.md`, `*.log`, `*.sql`, `*.sqlite*`, `*.json`, `.env*`, `.htaccess`, `.gitignore`, `package*.json`, `tailwind.config.*`, dengan/tanpa trailing slash) **sebelum** aturan normalisasi trailing-slash sehingga URL seperti `/teknotaxai/TAX_RULES_UPDATE_GUIDE.md` langsung ditolak **HTTP `403 Forbidden`** oleh LiteSpeed tanpa masuk PHP (`sitemap.xml`, `/api/*.php`, dan `/assets/*` tetap `200 OK`).
+
+- **Peta File Delta & Rencana Verifikasi `v1.1.1` (Dieksekusi HANYA setelah persetujuan coding):**
+  - **File Produksi yang Akan Diperbarui (`19` berkas, `0` file baru, `0` migrasi skema SQLite):**
+    1. `.htaccess`
+    2. `api/chat.php`
+    3. `api/simulate.php`
+    4. `includes/Ai/TaxChatService.php`
+    5. `includes/Engine/DeductibleChecker.php`
+    6. `includes/Engine/EntityComparisonCalculator.php`
+    7. `includes/Engine/TaxCalculationEngine.php`
+    8. `includes/Rag/LocalJsonRetriever.php`
+    9. `includes/Security/AntiEvasionGuardrail.php`
+    10. `includes/Security/RateLimiter.php`
+    11. `lang/id.php`
+    12. `lang/en.php`
+    13. `views/layout.php`
+    14. `views/landing.php`
+    15. `views/planner.php`
+    16. `views/regulasi.php`
+    17. `views/simulators/badan-usaha.php`
+    18. `views/simulators/deductible-checker.php`
+    19. `views/simulators/umkm-vs-umum.php`
+    20. `assets/js/{app,planner,regulations,simulators}.js` (`4` file JS) & `assets/css/app.min.css` (`1` file CSS hasil build).
+    *(Total maks `24` berkas produksi terisolasi di `/public_html/teknotaxai/`; `config/secrets.php` & `data/*` tidak disentuh).*
+  - **File Dev, Skrip, & Uji Regresi (`[EXCLUDED_FILES]`):**
+    - `src/css/input.css` (bila perlu penyesuaian kecil komponen), `scripts/dev-router.php`, `tests/run_tests.php` (asersi baru: `"faktur pajak fiktif"` terblokir `fake_invoice` + pertanyaan edukatif `"sanksi faktur pajak fiktif"` tetap lolos; pencarian `"PP 23/2018"` menempatkan `PP-55-2022-JO-PP-20-2026-UMKM` di `#1` dan `<= 5` hasil relevan; `pii_redacted` per-turn tidak bocor dari `history[]`; `citation_label` non-slug di `DeductibleChecker`; `consumeSimulateAndRecordTelemetry` 1-transaksi; bit-for-bit parity `runFullPlanner`), serta `tests/verify_http.php` (asersi `GET /teknotaxai/TAX_RULES_UPDATE_GUIDE.md -> 403` dan `0` string `snake_case` mentah di HTML SSR).
+
 ---
 
 ## 3. Spesifikasi 6 Modul Pajak Deterministik (Hukum Positif per Des 2026)
@@ -156,3 +226,5 @@ Satu *Front Controller* PHP melayani URL Bahasa Indonesia (`lang="id"`) dan Baha
   `OpenAICompatibleClient` (cURL `5s`/`20s`, strip ```` ```json ````, fallback estimasi token konservatif), `ResponseVerifier` (JSON Schema + Citation Whitelist), `TaxChatService` (PII Masking + Anti-Evasion + `Deterministic Reference Mode`), `TurnstileVerifier`, `api/chat.php` (clamp `history[]` maks 6 giliran), `api/consultation.php` (`503 webhook_not_configured` + anti-SSRF), `views/planner.php` & `assets/js/planner.js` (0% `innerHTML` anti-XSS, Two-Mode HITL modal tanpa dummy), promosi `/planner/` & `/en/planner/` ke `index, follow` + `sitemap.xml` 16 URL, `tests/verify_http.php`, `TAX_RULES_UPDATE_GUIDE.md`, `LEGAL_AND_SECURITY_CHECKLIST.md`, dan `docs/deploy-ftp.example.yml`.
 - **Fase 4 (`v1.1.0`) — Failover LLM 3-Provider & Hardening Respons Nyata (`[DIIMPLEMENTASIKAN]`):**
   Sesuai `ADR-006`: `FailoverLLMClient` *stateless* (`Groq -> Gemini -> OpenRouter`, legacy Tier 0 opsional, total wall-clock budget `<= 18s`), hardening parser `<think>` + balanced JSON + `content=null` + `supports_json_mode` + header OpenRouter + `CURL_CA_BUNDLE` lokal dev, *verifier-aware failover*, akumulasi token kumulatif lintas percobaan, telemetri `provider_used` non-PII, sinkronisasi `router.php`, `secrets.example.php`/`.env.example`, & `planner.js`, matriks uji mock offline di `tests/run_tests.php`, serta Delta Deployment Manifest (`7` berkas produksi).
+- **Fase 5 (`v1.1.1`) — Post-Live QC Remediation: Guardrail/RAG Precision, Zero Enum Leakage, Bilingual Parity, & SQLite I/O Optimization (`[DIIMPLEMENTASIKAN]`):**
+  Sesuai `ADR-007`: penutupan celah `"faktur pajak fiktif"` di `AntiEvasionGuardrail`, *word-boundary scoring* + pemisahan sinonim + *replacement boost* di `LocalJsonRetriever`, isolasi `pii_redacted` per-giliran + `masked_message` history + deduplikasi pill sitasi `regulation_id · article` + aturan terminologi `0,5% vs Ps. 31E`, eliminasi `100%` raw `snake_case`/slug ID di `/planner/` & `/simulators/` & `/regulasi/`, paritas penuh i18n `ID`/`EN` + perbaikan layout `<select>`/nominal Rupiah/hover dropdown/FAQ/CTA, penggabungan transaksi tulis SQLite tunggal di `api/simulate.php` + dedup hitung `runFullPlanner()` + dedup event form JS, serta blokir langsung `HTTP 403` untuk `*.md`/berkas sensitif di `.htaccess`.

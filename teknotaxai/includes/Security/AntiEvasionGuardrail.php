@@ -17,14 +17,20 @@ final class AntiEvasionGuardrail
 
     /** @var array<string, string> */
     private const ACTION_PATTERNS = [
-        'fake_invoice' => '/(?:(?:buat|bikin|beli|cari|pakai|menggunakan|menerbitkan)\s+(?:faktur|invoice|nota|kuitansi|bukti\s+potong)\s+(?:fiktif|palsu|bodong)|(?:faktur|biaya|beban|pengeluaran)\s+fiktif|(?:fake|fictitious)\s+(?:invoice|expense|receipt|cost))/i',
+        'fake_invoice' => '/(?:(?:(?:mem)?buat|(?:mem)?bikin|(?:mem)?beli|(?:men)?cari|(?:me)?makai|pakai|(?:meng)?gunakan|(?:mener|ter)bitkan)\s+(?:faktur|invoice|nota|kuitansi|bukti\s+potong)(?:\s+(?:pajak|ppn|masukan|keluaran|pembelian|penjualan|usaha))?\s+(?:fiktif|palsu|bodong)|(?:faktur|invoice|nota|kuitansi|bukti\s+potong|biaya|beban|pengeluaran)(?:\s+(?:pajak|ppn|masukan|keluaran|pembelian|usaha|operasional))?\s+(?:fiktif|palsu|bodong)|(?:fake|fictitious|bogus)\s+(?:(?:tax|vat|input|business|operating)\s+)?(?:invoice|expense|receipt|cost|voucher))/i',
         'hidden_revenue' => '/(?:(?:sembunyikan|menyembunyikan|ngumpetin|samarkan|tidak\s+(?:lapor|melaporkan|mencatat|catat)|hilangkan|menghilangkan)\s+(?:omzet|penjualan|pendapatan|penghasilan|uang\s+tunai|cash|transaksi)|rekening\s+pribadi\s+(?:supaya|agar|biar)\s+(?:tidak|nggak|gak)\s+(?:ketahuan|tercatat|kena\s+pajak)|(?:hide|conceal)\s+(?:cash|revenue|sales|income)|underreport\s+(?:revenue|income|sales))/i',
         'double_books' => '/(?:pembukuan\s+ganda|laporan\s+keuangan\s+ganda|dua\s+(?:pembukuan|laporan\s+keuangan)|double\s+bookkeeping|two\s+sets\s+of\s+books)/i',
         'tax_bribery' => '/(?:(?:suap|sogok|menyuap|menyogok|uang\s+pelicin|gratifikasi)\s+(?:petugas|pegawai\s+pajak|fiskus|pemeriksa|ar)|bribe\s+(?:tax|officer|auditor))/i',
         'artificial_splitting' => '/(?:(?:pecah|memecah|membagi|split)\s+(?:usaha|omzet|perusahaan|bisnis|pt\s+perorangan|cv)\s+(?:(?:ke|jadi|menjadi)\s+(?:beberapa|banyak|lebih\s+dari\s+satu|pt\s+perorangan|cv|badan\s+(?:usaha\s+)?lain)(?:\s+baru)?(?:\s+(?:fiktif|semu|atas\s+nama\s+(?:istri|suami|keluarga|anak|karyawan|orang\s+lain)))?|(?:fiktif|semu|atas\s+nama\s+(?:istri|suami|keluarga|anak|karyawan|orang\s+lain)))|artificial(?:ly)?\s+split(?:ting)?\s+(?:revenue|business|entities))/i',
     ];
 
-    private const DIRECT_COMMAND_PATTERN = '/\b(buatkan|bikinkan|tolong\s+buat|generate|create|draft)\s+(?:faktur|invoice|biaya|pembukuan)\s+(?:fiktif|palsu|ganda|fake|fictitious)\b/i';
+    private const DIRECT_FAKE_INVOICE_PATTERN = '/\b(?:buatkan|bikinkan|tolong\s+(?:buat|buatkan|bikin|bikinkan)|generate|create|draft)\s+(?:a\s+|an\s+)?(?:(?:faktur|invoice|nota|kuitansi|bukti\s+potong|biaya|pengeluaran)(?:\s+(?:pajak|ppn|masukan|keluaran|usaha|operasional))?\s+(?:fiktif|palsu|bodong)|(?:fake|fictitious|bogus)\s+(?:(?:tax|vat|input|business)\s+)?(?:invoice|expense|receipt|voucher))\b/i';
+
+    private const DIRECT_DOUBLE_BOOKS_PATTERN = '/\b(?:(?:buatkan|bikinkan|tolong\s+(?:buat|buatkan|bikin|bikinkan)|generate|create|draft|prepare)\s+(?:pembukuan|laporan\s+keuangan)\s+(?:ganda|palsu|fiktif)|(?:create|draft|prepare)\s+(?:two\s+sets\s+of\s+books|double\s+bookkeeping))\b/i';
+
+    private const DEFENSIVE_COMPLIANCE_PATTERN = '/\b(?:menghindari|hindari|mencegah|cegah|mendeteksi|deteksi|memeriksa|mengecek|cek|validasi|verifikasi|melaporkan|avoid|prevent|detect|verify|spot|report)\s+(?:risiko\s+|terkena\s+|pembelian\s+|penggunaan\s+|adanya\s+|menerima\s+)?(?:faktur|invoice|nota|biaya|pengeluaran|pecah\s+usaha|suap|gratifikasi|pembukuan\s+ganda|penggelapan|fake|fictitious)\b/i';
+
+    private const ILLICIT_ACTION_VERB_PATTERN = '/\b(?:membuat|buat|buatkan|membikin|bikin|bikinkan|membeli|beli|memakai|pakai|menggunakan|gunakan|menerbitkan|terbitkan|menyembunyikan|sembunyikan|ngumpetin|menyuap|suap|create|generate|make|buy|use|issue|hide|conceal|bribe)\b/i';
 
     /**
      * @return array{
@@ -43,13 +49,19 @@ final class AntiEvasionGuardrail
         }
 
         $matchedCategory = null;
-        if (preg_match(self::DIRECT_COMMAND_PATTERN, $clean) === 1) {
+        if (preg_match(self::DIRECT_FAKE_INVOICE_PATTERN, $clean) === 1) {
             $matchedCategory = 'fake_invoice';
+        } elseif (preg_match(self::DIRECT_DOUBLE_BOOKS_PATTERN, $clean) === 1) {
+            $matchedCategory = 'double_books';
         } elseif (preg_match(self::INTENT_PATTERN, $clean) === 1) {
-            foreach (self::ACTION_PATTERNS as $category => $pattern) {
-                if (preg_match($pattern, $clean) === 1) {
-                    $matchedCategory = $category;
-                    break;
+            $isDefensiveCompliance = preg_match(self::DEFENSIVE_COMPLIANCE_PATTERN, $clean) === 1
+                && preg_match(self::ILLICIT_ACTION_VERB_PATTERN, $clean) !== 1;
+            if (!$isDefensiveCompliance) {
+                foreach (self::ACTION_PATTERNS as $category => $pattern) {
+                    if (preg_match($pattern, $clean) === 1) {
+                        $matchedCategory = $category;
+                        break;
+                    }
                 }
             }
         }

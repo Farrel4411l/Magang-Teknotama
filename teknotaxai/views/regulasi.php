@@ -21,7 +21,7 @@ $categories = [
     'nppn'               => 'NPPN',
     'dividen_kompensasi' => $lang === 'en' ? 'Director & Dividend' : 'Gaji & Dividen',
     'badan_usaha'        => $lang === 'en' ? 'Entity Rules (CV/PT)' : 'Badan Usaha',
-    'ppn_pkp'            => 'PKP & PPN',
+    'ppn_pkp'            => $lang === 'en' ? 'PKP & VAT' : 'PKP & PPN',
     'deductible'         => $lang === 'en' ? 'Deductible & Natura' : 'Deductible & Natura',
 ];
 
@@ -56,8 +56,8 @@ $hierarchyColors = [
                type="search"
                autocomplete="off"
                placeholder="<?= ttx_e(ttx_t('reg_search_placeholder', $lang)) ?>"
-               class="ttx-input pr-24">
-        <span id="reg-search-status" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400">
+               class="ttx-input pr-28 sm:pr-32">
+        <span id="reg-search-status" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 bg-white/95 pl-2 text-xs font-medium text-slate-400">
           <?= (int) count($activeDocs) ?> <?= $lang === 'en' ? 'active' : 'aktif' ?>
         </span>
       </div>
@@ -93,7 +93,7 @@ $hierarchyColors = [
         $title = $lang === 'en' ? (string) ($doc['title_en'] ?? $doc['title_id'] ?? '') : (string) ($doc['title_id'] ?? '');
         $summary = $lang === 'en' ? (string) ($doc['summary_en'] ?? $doc['summary_id'] ?? '') : (string) ($doc['summary_id'] ?? '');
       ?>
-      <article class="ttx-card p-5 flex flex-col justify-between">
+      <article class="ttx-card p-5 flex flex-col justify-between" data-doc-id="<?= ttx_e((string) ($doc['id'] ?? '')) ?>">
         <div>
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2">
@@ -115,7 +115,7 @@ $hierarchyColors = [
         </div>
 
         <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-3 text-xs">
-          <span class="text-slate-400 font-mono truncate"><?= ttx_e((string) ($doc['id'] ?? '')) ?></span>
+          <span class="text-slate-500 font-medium truncate"><?= ttx_e($categories[(string) ($doc['category'] ?? '')] ?? '') ?></span>
           <?php if (!empty($doc['source_url'])): ?>
           <a href="<?= ttx_e((string) $doc['source_url']) ?>"
              target="_blank"

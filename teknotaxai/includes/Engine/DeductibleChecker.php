@@ -9,6 +9,43 @@ namespace TeknoTaxAI\Engine;
 
 final class DeductibleChecker
 {
+    /**
+     * Label sitasi ramah manusia (menggantikan slug internal DB di tampilan UI publik).
+     *
+     * @var array<string, array{id: string, en: string}>
+     */
+    private const CITATION_LABELS = [
+        'UU-36-2008-PS6-PS9'      => ['id' => 'UU PPh Ps. 6 & 9',               'en' => 'UU PPh Art. 6 & 9'],
+        'UU-36-2008-PS4-PS9-CV'   => ['id' => 'UU PPh Ps. 4(3)i & 9(1)j (CV)',  'en' => 'UU PPh Art. 4(3)i & 9(1)j (CV)'],
+        'PP-58-2023-PMK-168-2023' => ['id' => 'PP 58/2023 & PMK 168/2023',      'en' => 'PP 58/2023 & PMK 168/2023'],
+        'UU-7-2021-PPH-BADAN'     => ['id' => 'UU HPP (UU 7/2021)',             'en' => 'UU HPP (Law 7/2021)'],
+        'PMK-66-2023'             => ['id' => 'PMK 66/2023 (Natura)',           'en' => 'PMK 66/2023 (Benefits-in-Kind)'],
+        'SE-27-PJ22-1986'         => ['id' => 'SE-27/PJ.22/1986 (Nominatif)',   'en' => 'SE-27/PJ.22/1986 (Nominative List)'],
+        'UU-6-2023-DIVIDEN'       => ['id' => 'UU Cipta Kerja Ps. 4(3)f',       'en' => 'Job Creation Law Art. 4(3)f'],
+        'PP-20-2026-PS20A'        => ['id' => 'PP 20/2026 Ps. 20A',             'en' => 'PP 20/2026 Art. 20A'],
+        'PMK-164-2023-PMK-81-2024'=> ['id' => 'PMK 164/2023 jo. PMK 81/2024',   'en' => 'PMK 164/2023 jo. PMK 81/2024'],
+        'PMK-131-2024'            => ['id' => 'PMK 131/2024 (PPN)',             'en' => 'PMK 131/2024 (VAT)'],
+    ];
+
+    /**
+     * Format daftar slug regulation_ids menjadi string sitasi ramah manusia (tanpa membocorkan ID internal).
+     *
+     * @param array<int, string> $regIds
+     */
+    public static function formatRegulationIds(array $regIds, string $lang = 'id'): string
+    {
+        $code = ($lang === 'en') ? 'en' : 'id';
+        $labels = [];
+        foreach ($regIds as $rawId) {
+            $id = trim((string) $rawId);
+            if ($id === '') {
+                continue;
+            }
+            $labels[] = self::CITATION_LABELS[$id][$code] ?? str_replace('-', ' ', $id);
+        }
+        return implode(' · ', array_values(array_unique($labels)));
+    }
+
     /** @var array<string, mixed> */
     private array $rates;
     private string $itemsPath;
@@ -196,6 +233,9 @@ final class DeductibleChecker
                 $item[$k] = $v;
             }
         }
+        $regIds = is_array($item['regulation_ids'] ?? null) ? array_map('strval', $item['regulation_ids']) : [];
+        $item['citation_label_id'] = self::formatRegulationIds($regIds, 'id');
+        $item['citation_label_en'] = self::formatRegulationIds($regIds, 'en');
         return $item;
     }
 }

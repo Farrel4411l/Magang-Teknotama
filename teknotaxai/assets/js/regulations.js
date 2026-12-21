@@ -82,7 +82,7 @@
       docs.forEach(function (doc) {
         var lvl = String(doc.hierarchy_level || 'PMK').toUpperCase();
         var cls = hierarchyColors[lvl] || 'bg-slate-700 text-white border-slate-700';
-        html += '<article class="ttx-card p-5 flex flex-col justify-between">' +
+        html += '<article class="ttx-card p-5 flex flex-col justify-between" data-doc-id="' + TTX.escapeHtml(doc.id) + '">' +
           '<div>' +
           '<div class="flex flex-wrap items-center justify-between gap-2">' +
           '<div class="flex flex-wrap items-center gap-2">' +
@@ -97,7 +97,7 @@
           '<p class="mt-2 text-sm text-slate-600 leading-relaxed">' + TTX.escapeHtml(doc.summary) + '</p>' +
           '</div>' +
           '<div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-3 text-xs">' +
-          '<span class="text-slate-400 font-mono truncate">' + TTX.escapeHtml(doc.id) + '</span>' +
+          '<span class="text-slate-500 font-medium truncate">' + TTX.escapeHtml(TTX.categoryLabel(doc.category || '')) + '</span>' +
           (doc.source_url
             ? '<a href="' + TTX.escapeHtml(doc.source_url) + '" target="_blank" rel="noopener noreferrer" class="shrink-0 font-semibold text-emerald-700 hover:text-emerald-800">' +
               TTX.escapeHtml(doc.source_label || 'JDIH BPK RI') + ' &nearr;</a>'

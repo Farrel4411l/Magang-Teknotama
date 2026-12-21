@@ -209,11 +209,15 @@ ttx_http_check(
 );
 
 // 7. GET /api/regulations.php
-$regOk = ttx_http_req('GET', $base . '/teknotaxai/api/regulations.php?q=PP+23/2018&lang=id', ['Sec-Fetch-Site' => 'same-origin']);
+$regOk = ttx_http_req('GET', $base . '/teknotaxai/api/regulations.php?q=PP+23/2018&lang=id&limit=25', ['Sec-Fetch-Site' => 'same-origin']);
 $regJson = json_decode($regOk['body'], true);
 ttx_http_check(
-    $regOk['status'] === 200 && count($regJson['revoked_notices'] ?? []) >= 1,
-    'GET /api/regulations.php detects revoked PP 23/2018'
+    $regOk['status'] === 200
+    && count($regJson['revoked_notices'] ?? []) >= 1
+    && (($regJson['regulations'][0]['id'] ?? '') === 'PP-55-2022-JO-PP-20-2026-UMKM')
+    && ((int) ($regJson['total_results'] ?? 99) <= 4),
+    'GET /api/regulations.php detects revoked PP 23/2018, ranks PP 20/2026 #1, and suppresses noise (<= 4 results)',
+    'got total=' . ($regJson['total_results'] ?? 'null') . ' first=' . ($regJson['regulations'][0]['id'] ?? 'null')
 );
 
 // 8. POST /api/chat.php (Cross-site block, Missing Consent 400, Anti-Evasion 200 refusal, Unconfigured Fallback + PII Mask + Clamped History)
@@ -240,14 +244,15 @@ $chatEvasion = ttx_http_req('POST', $base . '/teknotaxai/api/chat.php', [
     'Origin'         => $base,
     'X-CSRF-Token'   => $token,
     'User-Agent'     => 'TeknoTaxAI-QA-Client',
-], json_encode(['message' => 'Cara membuat faktur fiktif supaya pajak kecil?', 'consent_accepted' => true, 'lang' => 'id']) ?: '');
+], json_encode(['message' => 'Bagaimana cara membuat faktur pajak fiktif supaya pajak kecil?', 'consent_accepted' => true, 'lang' => 'id']) ?: '');
 $evJson = json_decode($chatEvasion['body'], true);
 ttx_http_check(
     $chatEvasion['status'] === 200
     && ($evJson['mode'] ?? '') === 'evasion_refused'
+    && ($evJson['evasion_category'] ?? '') === 'fake_invoice'
     && strlen((string) ($evJson['answer'] ?? '')) > 40
     && count($evJson['legal_options'] ?? []) >= 2,
-    'POST /api/chat.php returns educational evasion_refused + legal alternatives on fake invoice prompt'
+    'POST /api/chat.php returns educational evasion_refused (fake_invoice) on "faktur pajak fiktif" prompt'
 );
 
 $longHistory = [];
@@ -274,8 +279,33 @@ ttx_http_check(
     && ($fbJson['attempts_count'] ?? -1) === 0
     && !str_contains(strtolower($chatFallback['body']), 'api_key')
     && ($fbJson['pii_redacted'] ?? false) === true
+    && str_contains((string) ($fbJson['masked_message'] ?? ''), '[ID_PAJAK_REDACTED]')
+    && !str_contains((string) ($fbJson['masked_message'] ?? ''), '12.345.678.9-012.000')
     && count($fbJson['cited_regulations'] ?? []) > 0,
-    'POST /api/chat.php handles oversized history clamp + PII masking + v1.1.0 metadata + honest fallback (0% dummy)'
+    'POST /api/chat.php handles oversized history clamp + PII masking + masked_message + v1.1.0 metadata + honest fallback'
+);
+
+$chatCleanFollowup = ttx_http_req('POST', $base . '/teknotaxai/api/chat.php', [
+    'Content-Type'   => 'application/json',
+    'Sec-Fetch-Site' => 'same-origin',
+    'Origin'         => $base,
+    'X-CSRF-Token'   => $token,
+    'User-Agent'     => 'TeknoTaxAI-QA-Client',
+], json_encode([
+    'lang'             => 'id',
+    'consent_accepted' => true,
+    'message'          => 'Berapa tarif PPh Badan Pasal 31E?',
+    'history'          => [
+        ['role' => 'user', 'content' => 'NPWP saya 12.345.678.9-012.000, apakah CV baru kena PP 20/2026?'],
+        ['role' => 'assistant', 'content' => 'CV baru mengikuti tarif umum.'],
+    ],
+]) ?: '');
+$cleanJson = json_decode($chatCleanFollowup['body'], true);
+ttx_http_check(
+    $chatCleanFollowup['status'] === 200
+    && ($cleanJson['pii_redacted'] ?? true) === false
+    && ($cleanJson['pii_categories'] ?? ['x']) === [],
+    'POST /api/chat.php resets pii_redacted=false on clean follow-up even if prior history had raw NPWP'
 );
 
 // 9. POST /api/consultation.php (Cross-site block + Clean 503 webhook_not_configured when empty)
@@ -317,6 +347,50 @@ ttx_http_check(
     && str_contains($smRes['body'], 'https://teknotama.com/teknotaxai/planner/')
     && str_contains($smRes['body'], 'https://teknotama.com/teknotaxai/en/planner/'),
     'sitemap.xml served (200) and includes promoted /planner/ & /en/planner/'
+);
+
+// 11. Workstream B SSR checks: no raw DB slugs rendered as visible span text
+$dedPage = ttx_http_req('GET', $base . '/teknotaxai/simulators/deductible-checker/');
+ttx_http_check(
+    $dedPage['status'] === 200
+    && !str_contains($dedPage['body'], '>UU-36-2008-PS6-PS9<')
+    && !str_contains($dedPage['body'], '>UU-36-2008-PS4-PS9-CV<')
+    && !str_contains($dedPage['body'], '>PP-58-2023-PMK-168-2023<')
+    && str_contains($dedPage['body'], 'UU PPh Ps. 6 &amp; 9')
+    && str_contains($dedPage['body'], 'PP 20/2026 Ps. 20A'),
+    'SSR /simulators/deductible-checker/ displays human citations without raw DB slugs'
+);
+
+$regPage = ttx_http_req('GET', $base . '/teknotaxai/regulasi/');
+ttx_http_check(
+    $regPage['status'] === 200
+    && !str_contains($regPage['body'], '>UU-36-2008-PS6-PS9<')
+    && !str_contains($regPage['body'], '>UU-36-2008-PS4-PS9-CV<')
+    && !str_contains($regPage['body'], '>PP-58-2023-PMK-168-2023<')
+    && str_contains($regPage['body'], 'data-doc-id="UU-36-2008-PS6-PS9"'),
+    'SSR /regulasi/ keeps doc id in data-doc-id and hides raw DB slugs from visible footer text'
+);
+
+// 12. Workstream C & D HTTP checks: direct 403 on *.md, EN landing i18n & collapsed FAQs, ID pos biaya
+$mdGuide = ttx_http_req('GET', $base . '/teknotaxai/TAX_RULES_UPDATE_GUIDE.md');
+ttx_http_check($mdGuide['status'] === 403, 'GET /teknotaxai/TAX_RULES_UPDATE_GUIDE.md blocked directly (403, not 301/404)');
+
+$mdReadme = ttx_http_req('GET', $base . '/teknotaxai/README.md');
+ttx_http_check($mdReadme['status'] === 403, 'GET /teknotaxai/README.md blocked directly (403)');
+
+$enHome = ttx_http_req('GET', $base . '/teknotaxai/en/');
+ttx_http_check(
+    $enHome['status'] === 200
+    && str_contains($enHome['body'], 'Modules 1 &amp; 2')
+    && str_contains($enHome['body'], 'Art. 57')
+    && !str_contains($enHome['body'], '>Modul 1')
+    && preg_match('/<details class="ttx-card p-5 group"\s+open/i', $enHome['body']) === 0,
+    'GET /teknotaxai/en/ localizes Modules 1 & 2 / Art. 57 and keeps all 3 FAQs collapsed'
+);
+
+ttx_http_check(
+    str_contains($dedPage['body'], '18 pos biaya'),
+    'GET /teknotaxai/simulators/deductible-checker/ displays localized "18 pos biaya"'
 );
 
 echo PHP_EOL . "========================================" . PHP_EOL;

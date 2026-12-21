@@ -93,7 +93,7 @@ return [
     // Regulations Page
     'reg_h1'                    => 'Curated Indonesian Tax Regulation Hub',
     'reg_sub'                   => 'The verified positive-law statutes powering every TeknoTaxAI calculator. Each entry links directly to official Indonesian government repositories (JDIH BPK RI).',
-    'reg_search_placeholder'    => 'Search article, statute number, or plain keywords (e.g., PP 20/2026, dividend, VAT, CV, PP 23/2018)...',
+    'reg_search_placeholder'    => 'Search statute or topic (e.g., PP 20/2026, dividend, VAT, CV, PP 23/2018)...',
     'reg_filter_all'            => 'All Categories',
     'reg_revoked_banner_title'  => 'Revoked / Superseded Regulation Notice (Lex Posterior)',
     'reg_se_note'               => 'Hierarchy Note: Director General of Taxes Circular Letters (SE) serve as internal administrative guidance below UU, PP, PMK, and PER in Indonesia\'s statutory hierarchy.',

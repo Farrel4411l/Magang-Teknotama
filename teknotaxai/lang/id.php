@@ -93,7 +93,7 @@ return [
     // Regulations Page
     'reg_h1'                    => 'Pusat Pengetahuan Regulasi Pajak Indonesia',
     'reg_sub'                   => 'Daftar peraturan perpajakan positif yang menjadi dasar tunggal seluruh kalkulator TeknoTaxAI. Setiap entri ditautkan langsung ke naskah resmi JDIH BPK RI.',
-    'reg_search_placeholder'    => 'Cari pasal, nomor aturan, atau kata awam (mis. PP 20/2026, dividen, PKP, CV, PP 23/2018)...',
+    'reg_search_placeholder'    => 'Cari aturan atau topik (mis. PP 20/2026, dividen, PKP, CV, PP 23/2018)...',
     'reg_filter_all'            => 'Semua Kategori',
     'reg_revoked_banner_title'  => 'Peringatan Aturan Dicabut / Digantikan (Lex Posterior)',
     'reg_se_note'               => 'Catatan Hierarki: Surat Edaran Dirjen Pajak (SE) berstatus pedoman administratif internal DJP, berada di bawah UU, PP, PMK, dan PER dalam hierarki peraturan perundang-undangan.',

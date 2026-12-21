@@ -142,7 +142,7 @@ $printTitle = ttx_t('umkm_h1', $lang);
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label for="umkm-ptkp" class="ttx-label">Status PTKP</label>
+              <label for="umkm-ptkp" class="ttx-label"><?= $lang === 'en' ? 'PTKP Status' : 'Status PTKP' ?></label>
               <select id="umkm-ptkp" name="ptkp_status" class="ttx-select">
                 <?php foreach ($ptkpOpts as $opt): ?>
                 <option value="<?= ttx_e($opt) ?>"><?= ttx_e($opt) ?></option>
@@ -179,6 +179,7 @@ $printTitle = ttx_t('umkm_h1', $lang);
               </option>
               <?php endforeach; ?>
             </select>
+            <p id="umkm-klu-selected-preview" class="mt-1.5 text-xs font-medium text-slate-700 leading-snug"></p>
             <p class="mt-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] text-sky-900 leading-relaxed">
               <?= ttx_e(ttx_t('umkm_klu_note', $lang)) ?>
             </p>

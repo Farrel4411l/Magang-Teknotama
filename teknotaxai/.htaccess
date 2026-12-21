@@ -15,6 +15,10 @@ Options -Indexes
   RewriteCond %{THE_REQUEST} \s/+teknotaxai/router\.php[\s?] [NC]
   RewriteRule ^router\.php$ - [F,L]
 
+  # 2b. Blokir dini file sensitif, Markdown, log, SQL/SQLite, & JSON (403 langsung sebelum redirect trailing-slash/404)
+  RewriteRule (^|/)(\.htaccess|\.gitignore|\.env[^/]*|[^/]*secrets[^/]*\.php|[^/]*portal_config[^/]*\.php|[^/]*local\.php|package(?:-lock)?\.json|tailwind\.config\.(?:js|cjs|mjs))/?$ - [F,L,NC]
+  RewriteRule \.(?:md|log|sql|sqlite|sqlite3|sqlite3-wal|sqlite3-shm|sqlite3-journal|json)/?$ - [F,L,NC]
+
   # 3. Redirect kanonik index.php / index.html -> /teknotaxai/ (pertahankan query string mis. ?ref=teknotamacom)
   RewriteCond %{THE_REQUEST} \s/+teknotaxai/index\.(?:php|html)[\s?] [NC]
   RewriteRule ^index\.(?:php|html)$ /teknotaxai/ [R=301,L,QSA]

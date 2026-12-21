@@ -70,6 +70,7 @@
     var activeSimController = null;
     var simDebounce = null;
     var simSeq = 0;
+    var lastSimSig = null;
     var chatInFlight = false;
     var lastScenario = null;
     var lastBriefText = '';
@@ -99,15 +100,7 @@
     }
 
     function entityLabel(code) {
-      var map = {
-        'op': lang === 'en' ? 'Individual (OP)' : 'Orang Pribadi (OP)',
-        'cv': 'CV',
-        'pt_perorangan': 'PT Perorangan',
-        'pt': lang === 'en' ? 'Standard PT' : 'PT Biasa',
-        'firma': 'Firma',
-        'koperasi': lang === 'en' ? 'Cooperative' : 'Koperasi'
-      };
-      return map[code] || String(code || '').toUpperCase();
+      return TTX.entityLabel(code);
     }
 
     function setSimStatus(state, text) {
@@ -151,10 +144,12 @@
         (lang === 'en' ? 'Current Entity: ' : 'Entitas Saat Ini: ') + entityLabel(res.current_entity_type),
         'Omzet: ' + TTX.formatIdr(inp.omzet) + ' | ' + (lang === 'en' ? 'Profit: ' : 'Laba: ') + TTX.formatIdr(inp.profit),
         'PTKP: ' + inp.ptkp_status + (inp.wife_business_combined ? ' (K/I)' : ''),
-        (lang === 'en' ? 'Current Best Tax: ' : 'Pajak Terbaik Entitas Saat Ini: ') + TTX.formatIdr(cur.best_legal_tax || 0),
+        (lang === 'en' ? 'Current Best Tax: ' : 'Pajak Terbaik Entitas Saat Ini: ') +
+          (cur.best_legal_regime ? (TTX.regimeLabel(cur.best_legal_regime) + ' — ') : '') +
+          TTX.formatIdr(cur.best_legal_tax || 0),
         (lang === 'en' ? 'Lowest Combined Entity: ' : 'Entitas Paling Hemat: ') +
           entityLabel(cmp.recommended_lowest_tax_entity) + ' (' + TTX.formatIdr(cmp.recommended_lowest_tax_amount || 0) + ')',
-        'PKP: ' + (pkp.status_code || '-') + ' | ' + (lang === 'en' ? 'Eff. VAT: ' : 'PPN Efektif: ') + TTX.formatPct(pkp.effective_ppn_rate_pct || 11),
+        'PKP: ' + TTX.pkpStatusLabel(pkp.status_code || '') + ' | ' + (lang === 'en' ? 'Eff. VAT: ' : 'PPN Efektif: ') + TTX.formatPct(pkp.effective_ppn_rate_pct || 11),
         (lang === 'en' ? 'Note: Non-PII educational estimate; requires licensed BKP review.' : 'Catatan: Simulasi edukatif non-PII; validasi akhir bersama Konsultan Pajak (BKP).')
       ];
       return lines.join('\n').slice(0, 1200);
@@ -225,8 +220,8 @@
         var isBest = k === cmp.recommended_lowest_tax_entity;
         var row = el('div', 'px-3.5 py-2.5 flex items-center justify-between gap-2 ' + (isBest ? 'bg-emerald-50/40 font-bold' : 'bg-white'));
         var left = el('div', '');
-        left.appendChild(el('span', 'block text-slate-900', entityLabel(k) + (card.eligible_entity_scale === false ? ' (>Rp15M)' : '')));
-        left.appendChild(el('span', 'block text-[10px] font-normal text-slate-500', card.best_regime || ''));
+        left.appendChild(el('span', 'block text-slate-900', entityLabel(k) + (card.eligible_entity_scale === false ? (lang === 'en' ? ' (>Rp15B)' : ' (>Rp15M)') : '')));
+        left.appendChild(el('span', 'block text-[10px] font-normal text-slate-500', TTX.regimeLabel(card.best_regime || '')));
         row.appendChild(left);
 
         var right = el('div', 'text-right ttx-num');
@@ -241,13 +236,13 @@
       // 3. PKP / VAT Status Mini Card
       var pkpBox = el('div', 'rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs ttx-print-avoid');
       var pkpHead = el('div', 'flex items-center justify-between gap-2');
-      pkpHead.appendChild(el('span', 'font-bold text-slate-900', 'PKP & PPN (PMK 164/2023 · 131/2024)'));
+      pkpHead.appendChild(el('span', 'font-bold text-slate-900', lang === 'en' ? 'PKP & VAT (PMK 164/2023 · 131/2024)' : 'PKP & PPN (PMK 164/2023 · 131/2024)'));
       pkpHead.appendChild(el(
         'span',
         pkp.must_register_pkp ? 'ttx-badge-danger' : 'ttx-badge-neutral',
         pkp.must_register_pkp
           ? (lang === 'en' ? 'Mandatory PKP' : 'Wajib PKP')
-          : (pkp.is_already_pkp ? 'PKP Aktif' : (lang === 'en' ? 'Optional' : 'Opsional'))
+          : (pkp.is_already_pkp ? (lang === 'en' ? 'Active PKP' : 'PKP Aktif') : (lang === 'en' ? 'Optional' : 'Opsional'))
       ));
       pkpBox.appendChild(pkpHead);
       pkpBox.appendChild(el(
@@ -255,7 +250,7 @@
         'mt-1.5 text-[11px] text-slate-600 leading-relaxed',
         pkp.must_register_pkp
           ? (lang === 'en'
-            ? 'Omzet > Rp4.8B: Register PKP by fiscal year-end (Effective VAT: ' + TTX.formatPct(pkp.effective_ppn_rate_pct) + ').'
+            ? 'Revenue > Rp4.8B: Register PKP by fiscal year-end (Effective VAT: ' + TTX.formatPct(pkp.effective_ppn_rate_pct) + ').'
             : 'Omzet > Rp4,8M: Wajib lapor PKP maks akhir tahun buku (PPN efektif: ' + TTX.formatPct(pkp.effective_ppn_rate_pct) + ').')
           : (lang === 'en'
             ? 'Effective VAT rate applicable if PKP: ' + TTX.formatPct(pkp.effective_ppn_rate_pct) + '.'
@@ -269,7 +264,7 @@
         var warnBox = el('div', 'rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-950 space-y-1 ttx-print-avoid');
         warnBox.appendChild(el('p', 'font-bold text-amber-900 uppercase tracking-wide', lang === 'en' ? 'Statutory Alerts' : 'Catatan Kelayakan'));
         warnings.forEach(function (w) {
-          warnBox.appendChild(el('p', '', '• ' + w));
+          warnBox.appendChild(el('p', '', '• ' + TTX.translateWarning(w)));
         });
         dashMount.appendChild(warnBox);
       }
@@ -293,12 +288,17 @@
       }
     }
 
-    function runSimulation() {
+    function runSimulation(force) {
       syncVisibility();
+      var inp = readIntake();
+      var sig = JSON.stringify(inp);
+      if (!force && sig === lastSimSig) {
+        return;
+      }
+      lastSimSig = sig;
       if (activeSimController) activeSimController.abort();
       activeSimController = new AbortController();
       var seq = ++simSeq;
-      var inp = readIntake();
       setSimStatus('loading', lang === 'en' ? 'Calculating...' : 'Menghitung...');
 
       TTX.apiPost('/api/simulate.php', {
@@ -314,20 +314,22 @@
             renderDashboard(resp.data.result, inp);
             renderAutoRegulations(resp.data.auto_surfaced_regulations || []);
           } else {
+            lastSimSig = null;
             setSimStatus('error', (resp.data && resp.data.message) || 'Error');
           }
         })
         .catch(function (err) {
           if (err && err.name === 'AbortError') return;
           if (seq !== simSeq) return;
+          lastSimSig = null;
           setSimStatus('error', 'Error');
         });
     }
 
-    function scheduleSim(immediate) {
+    function scheduleSim(immediate, force) {
       if (simDebounce) clearTimeout(simDebounce);
-      if (immediate) runSimulation();
-      else simDebounce = setTimeout(runSimulation, 300);
+      if (immediate) runSimulation(!!force);
+      else simDebounce = setTimeout(function () { runSimulation(false); }, 300);
     }
 
     // Pure DOM / textContent chat bubble builder (STRICT Anti-XSS)
@@ -401,19 +403,33 @@
         });
       }
 
-      // Cited Regulations Pills
+      // Cited Regulations Pills (deduplicated with explicit regulation_id · article)
       if (Array.isArray(data.cited_regulations) && data.cited_regulations.length > 0) {
         var citWrap = el('div', 'pt-2 border-t border-slate-100 flex flex-wrap gap-1.5');
+        var seenCitations = {};
         data.cited_regulations.forEach(function (reg) {
+          var regId = String(reg.regulation_id || '').trim();
+          var artRaw = String(reg.article || '').trim();
+          var dedupKey = String(reg.id || (regId + '|' + artRaw));
+          if (!dedupKey || seenCitations[dedupKey]) return;
+          seenCitations[dedupKey] = true;
+
+          var artShort = artRaw.length > 42 ? (artRaw.slice(0, 41).trim() + '…') : artRaw;
+          var label = artShort ? (regId + ' · ' + artShort) : regId;
+          var fullTitle = artRaw ? (regId + ' — ' + artRaw) : regId;
+
           var href = safeHref(reg.source_url);
           if (href) {
-            var badge = el('a', 'inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 hover:bg-emerald-100 transition', (reg.regulation_id || '') + ' ↗');
+            var badge = el('a', 'inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 hover:bg-emerald-100 transition', label + ' ↗');
             badge.href = href;
+            badge.title = fullTitle;
             badge.target = '_blank';
             badge.rel = 'noopener noreferrer';
             citWrap.appendChild(badge);
           } else {
-            citWrap.appendChild(el('span', 'inline-flex items-center rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700', reg.regulation_id || ''));
+            var spanBadge = el('span', 'inline-flex items-center rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700', label);
+            spanBadge.title = fullTitle;
+            citWrap.appendChild(spanBadge);
           }
         });
         bubble.appendChild(citWrap);
@@ -475,6 +491,9 @@
                   ? 'UU PDP PII Protection active: sensitive data automatically masked server-side (' + cats + ').'
                   : 'Proteksi Privasi UU PDP aktif: data sensitif disensor otomatis di server (' + cats + ').');
                 piiBanner.classList.remove('hidden');
+              } else {
+                piiBanner.textContent = '';
+                piiBanner.classList.add('hidden');
               }
             }
             if (modeBadge) {
@@ -488,9 +507,12 @@
             }
             appendAssistantResponse(resp.data);
 
-            // Store only bounded short non-evasion turns in browser memory
+            // Store only bounded short masked non-evasion turns in browser memory (zero raw PII retained)
             if (resp.data.mode !== 'evasion_refused') {
-              chatHistory.push({ role: 'user', content: trimmed.slice(0, 600) });
+              var safeUserTurn = (typeof resp.data.masked_message === 'string' && resp.data.masked_message.trim() !== '')
+                ? resp.data.masked_message
+                : trimmed;
+              chatHistory.push({ role: 'user', content: safeUserTurn.slice(0, 600) });
               chatHistory.push({ role: 'assistant', content: String(resp.data.answer || '').slice(0, 600) });
               if (chatHistory.length > 6) {
                 chatHistory = chatHistory.slice(-6);
@@ -532,9 +554,20 @@
     });
 
     // Event Bindings
-    form.addEventListener('input', function () { scheduleSim(false); });
-    form.addEventListener('change', function () { scheduleSim(true); });
-    form.addEventListener('submit', function (ev) { ev.preventDefault(); scheduleSim(true); });
+    form.addEventListener('input', function (ev) {
+      var tag = ev.target && ev.target.tagName;
+      var type = ev.target && ev.target.type;
+      if (tag === 'SELECT' || type === 'checkbox' || type === 'radio') return;
+      scheduleSim(false, false);
+    });
+    form.addEventListener('change', function (ev) {
+      var tag = ev.target && ev.target.tagName;
+      var type = ev.target && ev.target.type;
+      if (tag === 'SELECT' || type === 'checkbox' || type === 'radio') {
+        scheduleSim(true, false);
+      }
+    });
+    form.addEventListener('submit', function (ev) { ev.preventDefault(); scheduleSim(true, true); });
 
     consentChk.addEventListener('change', updateSendState);
     chatInput.addEventListener('input', updateSendState);

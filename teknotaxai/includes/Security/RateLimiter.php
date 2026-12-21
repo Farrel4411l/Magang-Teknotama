@@ -45,6 +45,72 @@ final class RateLimiter
     }
 
     /**
+     * Atomically enforce simulation rate limit AND record aggregate non-PII telemetry
+     * inside a single SQLite write transaction (eliminating dual journal fsync contention).
+     *
+     * @return array{allowed: bool, hits: int, remaining: int, retry_after: int}
+     */
+    public function consumeSimulateAndRecordTelemetry(
+        string $ipHash,
+        string $eventType,
+        string $lang,
+        int $latencyMs = 0,
+        ?int $now = null
+    ): array {
+        $ts = $now ?? time();
+        $windowSeconds = 60;
+        $windowStart = (int) (floor($ts / $windowSeconds) * $windowSeconds);
+        $bucketKey = 'sim:' . $ipHash;
+        $retryAfter = max(1, ($windowStart + $windowSeconds) - $ts);
+
+        $safeEvent = preg_replace('/[^a-z0-9_\-]/i', '', $eventType) ?: 'unknown';
+        $safeLang = $lang === 'en' ? 'en' : 'id';
+        $safeLatency = max(0, $latencyMs);
+        $date = $this->store->jakartaDate($ts);
+
+        $pdo = $this->store->pdo();
+        $pdo->exec('BEGIN IMMEDIATE');
+        try {
+            $this->pruneExpiredWindows($pdo, $ts);
+
+            $hits = $this->readHits($pdo, $bucketKey, $windowStart);
+            if ($hits >= $this->simulatePerMinute) {
+                $pdo->exec('COMMIT');
+                return [
+                    'allowed'     => false,
+                    'hits'        => $hits,
+                    'remaining'   => 0,
+                    'retry_after' => $retryAfter,
+                ];
+            }
+
+            $this->incrementHits($pdo, $bucketKey, $windowStart);
+
+            $tStmt = $pdo->prepare('
+                INSERT INTO telemetry_daily (metric_date, event_type, lang, hits, total_latency_ms)
+                VALUES (?, ?, ?, 1, ?)
+                ON CONFLICT(metric_date, event_type, lang) DO UPDATE SET
+                    hits = hits + 1,
+                    total_latency_ms = total_latency_ms + excluded.total_latency_ms
+            ');
+            $tStmt->execute([$date, $safeEvent, $safeLang, $safeLatency]);
+
+            $pdo->exec('COMMIT');
+
+            $newHits = $hits + 1;
+            return [
+                'allowed'     => true,
+                'hits'        => $newHits,
+                'remaining'   => max(0, $this->simulatePerMinute - $newHits),
+                'retry_after' => $retryAfter,
+            ];
+        } catch (Throwable $e) {
+            $this->safeRollback($pdo);
+            throw $e;
+        }
+    }
+
+    /**
      * @return array{allowed: bool, hits: int, remaining: int, retry_after: int}
      */
     public function consumeWindow(

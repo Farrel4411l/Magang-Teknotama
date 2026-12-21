@@ -40,7 +40,7 @@ $activeRegsCount = count($viewData['active_regulations'] ?? []);
           <?= ttx_e(ttx_t('nav_sim_hub', $lang)) ?>
         </a>
         <a href="<?= ttx_e(ttx_route_url('regulations', $lang)) ?>"
-           class="inline-flex items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-semibold text-slate-300 hover:text-white transition">
+           class="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-600 bg-slate-900/60 px-4 py-3 text-sm font-semibold text-slate-100 hover:bg-slate-800 hover:border-slate-500 hover:text-white transition">
           <?= ttx_e(ttx_t('home_cta_regulations', $lang)) ?> (<?= (int) $activeRegsCount ?>)
         </a>
       </div>
@@ -109,7 +109,7 @@ $activeRegsCount = count($viewData['active_regulations'] ?? []);
         <div>
           <div class="flex items-center justify-between gap-2">
             <span class="ttx-badge-verified"><?= $lang === 'en' ? 'PP 20/2026 Ready' : 'Siap PP 20/2026' ?></span>
-            <span class="text-xs font-mono text-slate-400">Modul 1 &amp; 2</span>
+            <span class="text-xs font-mono text-slate-400"><?= $lang === 'en' ? 'Modules 1 &amp; 2' : 'Modul 1 &amp; 2' ?></span>
           </div>
           <h3 class="mt-4 text-lg font-bold text-slate-900"><?= ttx_e(ttx_t('sim_card_umkm_title', $lang)) ?></h3>
           <p class="mt-2 text-sm text-slate-600 leading-relaxed"><?= ttx_e(ttx_t('sim_card_umkm_desc', $lang)) ?></p>
@@ -125,7 +125,7 @@ $activeRegsCount = count($viewData['active_regulations'] ?? []);
         <div>
           <div class="flex items-center justify-between gap-2">
             <span class="ttx-badge-verified"><?= $lang === 'en' ? 'Constrained Optimizer' : 'Optimizer Gaji vs Dividen' ?></span>
-            <span class="text-xs font-mono text-slate-400">Modul 3–5</span>
+            <span class="text-xs font-mono text-slate-400"><?= $lang === 'en' ? 'Modules 3–5' : 'Modul 3–5' ?></span>
           </div>
           <h3 class="mt-4 text-lg font-bold text-slate-900"><?= ttx_e(ttx_t('sim_card_entity_title', $lang)) ?></h3>
           <p class="mt-2 text-sm text-slate-600 leading-relaxed"><?= ttx_e(ttx_t('sim_card_entity_desc', $lang)) ?></p>
@@ -141,7 +141,7 @@ $activeRegsCount = count($viewData['active_regulations'] ?? []);
         <div>
           <div class="flex items-center justify-between gap-2">
             <span class="ttx-badge-verified">PMK 164/2023 &amp; 131/2024</span>
-            <span class="text-xs font-mono text-slate-400">Modul 6</span>
+            <span class="text-xs font-mono text-slate-400"><?= $lang === 'en' ? 'Module 6' : 'Modul 6' ?></span>
           </div>
           <h3 class="mt-4 text-lg font-bold text-slate-900"><?= ttx_e(ttx_t('sim_card_deductible_title', $lang)) ?></h3>
           <p class="mt-2 text-sm text-slate-600 leading-relaxed"><?= ttx_e(ttx_t('sim_card_deductible_desc', $lang)) ?></p>
@@ -166,7 +166,7 @@ $activeRegsCount = count($viewData['active_regulations'] ?? []);
 
     <div class="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 text-sm">
       <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-5">
-        <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">PP 20/2026 &middot; Ps. 57 &amp; 59</span>
+        <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">PP 20/2026 &middot; <?= $lang === 'en' ? 'Art. 57 &amp; 59' : 'Ps. 57 &amp; 59' ?></span>
         <h3 class="mt-2 font-bold text-white"><?= $lang === 'en' ? 'Unlimited 0.5% for OP & PT Perorangan' : '0,5% Tanpa Batas Waktu (OP & PT Perorangan)' ?></h3>
         <p class="mt-2 text-xs text-slate-400 leading-relaxed">
           <?= $lang === 'en'
@@ -175,7 +175,7 @@ $activeRegsCount = count($viewData['active_regulations'] ?? []);
         </p>
       </div>
       <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-5">
-        <span class="text-xs font-bold uppercase tracking-wider text-amber-400">PP 20/2026 &middot; Ps. 58</span>
+        <span class="text-xs font-bold uppercase tracking-wider text-amber-400">PP 20/2026 &middot; <?= $lang === 'en' ? 'Art. 58' : 'Ps. 58' ?></span>
         <h3 class="mt-2 font-bold text-white"><?= $lang === 'en' ? 'Anti-Splitting Revenue Aggregation' : 'Agregasi Omzet Pasangan & PT Perorangan' ?></h3>
         <p class="mt-2 text-xs text-slate-400 leading-relaxed">
           <?= $lang === 'en'
@@ -184,7 +184,7 @@ $activeRegsCount = count($viewData['active_regulations'] ?? []);
         </p>
       </div>
       <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-5">
-        <span class="text-xs font-bold uppercase tracking-wider text-sky-400">PMK 164/2023 &middot; Ps. 17</span>
+        <span class="text-xs font-bold uppercase tracking-wider text-sky-400">PMK 164/2023 &middot; <?= $lang === 'en' ? 'Art. 17' : 'Ps. 17' ?></span>
         <h3 class="mt-2 font-bold text-white"><?= $lang === 'en' ? 'PKP Deadline: End of Fiscal Year' : 'Batas PKP: Akhir Tahun Buku' ?></h3>
         <p class="mt-2 text-xs text-slate-400 leading-relaxed">
           <?= $lang === 'en'
@@ -239,7 +239,7 @@ $activeRegsCount = count($viewData['active_regulations'] ?? []);
           ],
       ];
       foreach ($faqs as $faq): ?>
-      <details class="ttx-card p-5 group" open>
+      <details class="ttx-card p-5 group">
         <summary class="cursor-pointer list-none flex items-center justify-between gap-4 font-bold text-slate-900 text-sm sm:text-base">
           <span><?= ttx_e($faq['q']) ?></span>
           <span class="text-slate-400 group-open:rotate-180 transition-transform">&darr;</span>

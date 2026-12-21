@@ -119,7 +119,7 @@ final class TaxCalculationEngine
         $sellsLuxuryGoods = (bool) ($input['sells_luxury_goods'] ?? false);
 
         $currentScenario = $this->umkm->calculate($input);
-        $comparison = $this->entityCompare->compare($input);
+        $comparison = $this->entityCompare->compare($input, $currentEntity === 'op' ? $currentScenario : null);
         $pkpStatus = $this->deductible->evaluatePkpStatus($omzet, $isAlreadyPkp, $sellsLuxuryGoods);
 
         $autoRegIds = array_values(array_unique(array_merge(

@@ -66,6 +66,7 @@ final class TaxChatService
                 'evasion_category'  => $evasion['category'],
                 'pii_redacted'      => false,
                 'pii_categories'    => [],
+                'masked_message'    => null,
                 'answer'            => (string) ($evasion['message'] ?? ''),
                 'legal_options'     => is_array($evasion['legal_alternatives'] ?? null) ? $evasion['legal_alternatives'] : [],
                 'next_steps'        => [],
@@ -79,11 +80,12 @@ final class TaxChatService
             ];
         }
 
-        // 2. Server-Side PII Masking on current message and bounded conversation history
+        // 2. Server-Side PII Masking (status pii_redacted untuk UI hanya dari giliran saat ini;
+        //    history tetap disensor penuh di server sebelum dikirim ke LLM sebagai defense-in-depth).
         $msgMask = $this->piiMasker->mask($rawMessage);
         $maskedMessage = $msgMask['masked_text'];
-        $anyPiiRedacted = $msgMask['redacted_count'] > 0;
-        $piiCategories = $msgMask['redacted_types'] ?? [];
+        $currentPiiRedacted = $msgMask['redacted_count'] > 0;
+        $currentPiiCategories = $msgMask['redacted_types'] ?? [];
 
         $maskedHistory = [];
         foreach (array_slice($history, -6) as $turn) {
@@ -93,10 +95,6 @@ final class TaxChatService
                 continue;
             }
             $hMask = $this->piiMasker->mask($content);
-            if ($hMask['redacted_count'] > 0) {
-                $anyPiiRedacted = true;
-                $piiCategories = array_values(array_unique(array_merge($piiCategories, $hMask['redacted_types'] ?? [])));
-            }
             $maskedHistory[] = ['role' => $role, 'content' => $hMask['masked_text']];
         }
 
@@ -139,10 +137,11 @@ final class TaxChatService
             return $this->buildFallbackResponse(
                 'ai_not_configured',
                 $code,
-                $anyPiiRedacted,
-                $piiCategories,
+                $currentPiiRedacted,
+                $currentPiiCategories,
                 $formattedDocs,
-                $revokedNotices
+                $revokedNotices,
+                $maskedMessage
             );
         }
 
@@ -173,10 +172,11 @@ final class TaxChatService
                 $fb = $this->buildFallbackResponse(
                     $reason,
                     $code,
-                    $anyPiiRedacted,
-                    $piiCategories,
+                    $currentPiiRedacted,
+                    $currentPiiCategories,
                     $formattedDocs,
-                    $revokedNotices
+                    $revokedNotices,
+                    $maskedMessage
                 );
                 if (!empty($llmRes['verifier_reason'])) {
                     $fb['verifier_reason'] = (string) $llmRes['verifier_reason'];
@@ -202,10 +202,11 @@ final class TaxChatService
                 $fb = $this->buildFallbackResponse(
                     $reason,
                     $code,
-                    $anyPiiRedacted,
-                    $piiCategories,
+                    $currentPiiRedacted,
+                    $currentPiiCategories,
                     $formattedDocs,
-                    $revokedNotices
+                    $revokedNotices,
+                    $maskedMessage
                 );
                 $fb['tokens_used'] = $tokensUsed;
                 $fb['token_source'] = $tokenSource;
@@ -218,10 +219,11 @@ final class TaxChatService
                 $fb = $this->buildFallbackResponse(
                     'verification_failed',
                     $code,
-                    $anyPiiRedacted,
-                    $piiCategories,
+                    $currentPiiRedacted,
+                    $currentPiiCategories,
                     $formattedDocs,
-                    $revokedNotices
+                    $revokedNotices,
+                    $maskedMessage
                 );
                 $fb['verifier_reason'] = $ver['reason'];
                 $fb['tokens_used'] = $tokensUsed;
@@ -249,8 +251,9 @@ final class TaxChatService
 
         return [
             'mode'              => 'grounded_ai',
-            'pii_redacted'      => $anyPiiRedacted,
-            'pii_categories'    => $piiCategories,
+            'pii_redacted'      => $currentPiiRedacted,
+            'pii_categories'    => $currentPiiCategories,
+            'masked_message'    => $maskedMessage,
             'answer'            => $verifiedData['answer'],
             'legal_options'     => $verifiedData['legal_options'],
             'next_steps'        => $verifiedData['next_steps'],
@@ -294,6 +297,7 @@ final class TaxChatService
                 . "4. Refuse illegal tax evasion (fake invoices, hidden cash, artificial splitting, bribes). Focus strictly on lawful Indonesian tax planning.\n"
                 . "5. Set abstained=true and advise consulting a licensed Indonesian Tax Consultant (BKP) if the question requires cross-border tax treaties, tax audit defense, or facts outside VERIFIED_REGULATIONS.\n"
                 . "6. Answer clearly in English while keeping official Indonesian legal terms in parentheses where helpful.\n"
+                . "7. Keep statutory regimes strictly distinct: 0.5% MSME Final Tax is governed by PP 55/2022 jo. PP 20/2026 (gross turnover basis), whereas Article 31E of UU PPh is the 50% rate discount (effective 11%) on the general 22% corporate income tax regime (net taxable profit / PhKP basis). NEVER merge them as 'PPh Final 0.5% (Pasal 31E)'.\n"
                 . "ALLOWED_REGULATION_IDS: {$allowedJson}\n"
                 . "DETERMINISTIC_SCENARIO_JSON: {$compactScenario}\n"
                 . "VERIFIED_REGULATIONS: {$docsJson}";
@@ -307,6 +311,7 @@ final class TaxChatService
             . "4. Tolak tegas penggelapan pajak ilegal (faktur fiktif, sembunyikan omzet tunai, pecah omzet semu, suap) dan arahkan ke tax planning yang sah.\n"
             . "5. Setel abstained=true dan arahkan ke Konsultan Pajak Bersertifikat (BKP) bila pertanyaan menyangkut sengketa pajak, Transfer Pricing/P3B lintas negara, atau hal di luar VERIFIED_REGULATIONS.\n"
             . "6. Jawab ringkas, terstruktur, dan jelas dalam Bahasa Indonesia baku.\n"
+            . "7. Pisahkan terminologi rezim secara tegas: PPh Final UMKM 0,5% diatur oleh PP 55/2022 jo. PP 20/2026 (berbasis omzet bruto), sedangkan Pasal 31E UU PPh adalah fasilitas diskon tarif 50% (efektif 11%) pada Tarif Umum PPh Badan 22% (berbasis PhKP/laba kena pajak). DILARANG menggabungkannya menjadi 'PPh Final 0,5% (Pasal 31E)'.\n"
             . "ALLOWED_REGULATION_IDS: {$allowedJson}\n"
             . "DETERMINISTIC_SCENARIO_JSON: {$compactScenario}\n"
             . "VERIFIED_REGULATIONS: {$docsJson}";
@@ -324,7 +329,8 @@ final class TaxChatService
         bool $piiRedacted,
         array $piiCategories,
         array $formattedDocs,
-        array $revokedNotices
+        array $revokedNotices,
+        ?string $maskedMessage = null
     ): array {
         if ($lang === 'en') {
             $reasonMsg = match ($reason) {
@@ -363,6 +369,7 @@ final class TaxChatService
             'fallback_reason'   => $reason,
             'pii_redacted'      => $piiRedacted,
             'pii_categories'    => $piiCategories,
+            'masked_message'    => $maskedMessage,
             'answer'            => $reasonMsg,
             'legal_options'     => $options,
             'next_steps'        => $steps,

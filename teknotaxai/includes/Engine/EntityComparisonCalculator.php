@@ -28,9 +28,10 @@ final class EntityComparisonCalculator
 
     /**
      * @param array<string, mixed> $input
+     * @param array<string, mixed>|null $precomputedOp Optional OP result from UmkmVsGeneralCalculator to avoid recomputation
      * @return array<string, mixed>
      */
-    public function compare(array $input): array
+    public function compare(array $input, ?array $precomputedOp = null): array
     {
         $omzet = max(0.0, (float) ($input['omzet'] ?? 0.0));
         $operatingProfit = max(0.0, (float) ($input['operating_profit'] ?? ($input['profit'] ?? 0.0)));
@@ -46,22 +47,39 @@ final class EntityComparisonCalculator
             ? max(0.0, (float) $input['annual_director_salary'])
             : min($operatingProfit, max($minMonthlyLiving * 12.0, 120000000.0));
 
-        // 1. Orang Pribadi (OP)
-        $opRes = $this->umkmCalc->calculate([
-            'entity_type'            => 'op',
-            'omzet'                  => $omzet,
-            'profit'                 => $operatingProfit,
-            'prior_year_omzet'       => $input['prior_year_omzet'] ?? $omzet,
-            'combined_other_omzet'   => $combinedOtherOmzet,
-            'is_free_profession'     => $isFreeProfession,
-            'registered_date'        => $registeredDate,
-            'years_used'             => $yearsUsed,
-            'ptkp_status'            => $ptkpStatus,
-            'wife_business_combined' => $wifeCombined,
-            'klu_code'               => $input['klu_code'] ?? '62010',
-            'region_zone'            => $input['region_zone'] ?? 'top10_capitals',
-            'custom_nppn_pct'        => $input['custom_nppn_pct'] ?? null,
-        ]);
+        // 1. Orang Pribadi (OP) — reuse precomputed scenario when identical inputs match
+        if (
+            is_array($precomputedOp)
+            && empty($input['opted_out_to_general'])
+            && ($precomputedOp['entity_type'] ?? '') === 'op'
+            && isset(
+                $precomputedOp['best_legal_regime'],
+                $precomputedOp['best_legal_tax'],
+                $precomputedOp['eligibility'],
+                $precomputedOp['warnings'],
+                $precomputedOp['cited_regulations']
+            )
+            && abs((float) ($precomputedOp['omzet'] ?? -1.0) - $omzet) < 0.01
+            && abs((float) ($precomputedOp['profit'] ?? -1.0) - $operatingProfit) < 0.01
+        ) {
+            $opRes = $precomputedOp;
+        } else {
+            $opRes = $this->umkmCalc->calculate([
+                'entity_type'            => 'op',
+                'omzet'                  => $omzet,
+                'profit'                 => $operatingProfit,
+                'prior_year_omzet'       => $input['prior_year_omzet'] ?? $omzet,
+                'combined_other_omzet'   => $combinedOtherOmzet,
+                'is_free_profession'     => $isFreeProfession,
+                'registered_date'        => $registeredDate,
+                'years_used'             => $yearsUsed,
+                'ptkp_status'            => $ptkpStatus,
+                'wife_business_combined' => $wifeCombined,
+                'klu_code'               => $input['klu_code'] ?? '62010',
+                'region_zone'            => $input['region_zone'] ?? 'top10_capitals',
+                'custom_nppn_pct'        => $input['custom_nppn_pct'] ?? null,
+            ]);
+        }
 
         $opCard = [
             'entity_type'          => 'op',
@@ -184,16 +202,7 @@ final class EntityComparisonCalculator
             'years_used'       => $yearsUsed,
         ]);
 
-        $ptGeneralOpt = $this->directorCalc->optimizeSalaryVsDividend([
-            'omzet'                         => $omzet,
-            'profit_before_director_salary' => $operatingProfit,
-            'annual_director_salary'        => $annualDirectorSalary,
-            'min_monthly_living_cash'       => $minMonthlyLiving,
-            'ptkp_status'                   => $ptkpStatus,
-            'wife_business_combined'        => $wifeCombined,
-            'dividend_reinvested'           => $dividendReinvested,
-            'use_umkm_final_regime'         => false,
-        ]);
+        $ptGeneralOpt = $ptpGeneralOpt;
 
         $ptSelectedRegime = 'corporate_ps17_31e_optimized';
         $ptSelectedOpt = $ptGeneralOpt;

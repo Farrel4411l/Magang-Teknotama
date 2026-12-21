@@ -20,6 +20,7 @@
     var activeController = null;
     var debounceTimer = null;
     var requestSeq = 0;
+    var lastSimSig = null;
     var lastCopySummary = '';
     var lastOptimalSalary = null;
 
@@ -77,70 +78,15 @@
     }
 
     function translateWarning(code) {
-      var mapId = {
-        'opted_out_irreversible_ps57_4': 'Wajib Pajak sudah pernah memilih Tarif Umum (tidak dapat kembali ke PPh Final 0,5% sesuai Ps. 57(4)).',
-        'op_free_profession_excluded': 'Pekerjaan bebas / jasa keahlian / kreator konten dikecualikan dari PPh Final 0,5% (PP 20/2026 Ps. 56(3)-(4)). Gunakan NPPN atau Pembukuan.',
-        'pt_perorangan_free_profession_excluded': 'PT Perorangan yang menyerahkan jasa sehubungan pekerjaan bebas tidak berhak memakai PPh Final 0,5% (PP 20/2026 Ps. 57(2)b).',
-        'omzet_exceeds_4_8b': 'Omzet tahunan melampaui batas Rp4,8 Miliar — wajib beralih ke Pembukuan / Tarif Umum.',
-        'aggregated_omzet_exceeds_4_8b': 'Gabungan omzet dengan pasangan / PT Perorangan lain melampaui Rp4,8 Miliar (PP 20/2026 Ps. 58) — tidak memenuhi syarat 0,5%.',
-        'mid_year_exceeds_4_8b_next_year_general': 'Omzet berjalan melewati Rp4,8 Miliar; tahun pajak berikutnya wajib beralih ke Tarif Umum.',
-        'entity_excluded_under_pp20_2026': 'Berdasarkan PP Nomor 20 Tahun 2026 (berlaku 22 Apr 2026), CV, Firma, PT Biasa, dan BUMDes baru tidak lagi berhak atas PPh Final 0,5% dan langsung menggunakan Tarif Umum Ps. 17/31E.',
-        'legacy_transition_active_pp20_2026': 'Status Peralihan (Pasal II PP 20/2026): Entitas terdaftar sebelum 22 Apr 2026 masih dapat menghabiskan sisa jangka waktu 0,5% PP 55/2022.',
-        'legacy_transition_expired': 'Masa transisi PPh Final 0,5% (PP 55/2022 jo. PP 20/2026) telah habis — wajib memakai Tarif Umum Ps. 17/31E.',
-        'koperasi_4yr_expired': 'Batas 4 tahun PPh Final 0,5% untuk Koperasi (PP 20/2026 Ps. 57(2)f) telah habis.',
-        'cv_partner_salary_non_deductible_ps9_1j': 'Gaji sekutu CV tidak dapat dibiayakan secara fiskal (Pasal 9(1)j), namun pengambilan prive sekutu bukan objek PPh (0%, Pasal 4(3)i).',
-        'pt_perorangan_exceeds_15b_must_convert_to_pt': 'Omzet melampaui batas Usaha Kecil Rp15 Miliar (PP 7/2021 & PP 8/2021) — PT Perorangan wajib dikonversi menjadi PT Biasa.',
-        'salary_creates_double_tax_under_final_regime': 'Saat PT berada di rezim PPh Final 0,5%, gaji direktur tidak mengurangi pajak badan (basis omzet bruto), sehingga gaji di atas PTKP menimbulkan PPh 21 tambahan.'
-      };
-      var mapEn = {
-        'opted_out_irreversible_ps57_4': 'Taxpayer previously opted into the General Regime (irreversible under Art. 57(4)).',
-        'op_free_profession_excluded': 'Free professions / independent experts / content creators are excluded from 0.5% Final Tax (PP 20/2026 Art. 56(3)-(4)). Use NPPN or Bookkeeping.',
-        'pt_perorangan_free_profession_excluded': 'Single-Member PTs (PT Perorangan) providing free-profession services are excluded from 0.5% Final Tax (PP 20/2026 Art. 57(2)b).',
-        'omzet_exceeds_4_8b': 'Annual gross revenue exceeds Rp4.8 billion — mandatory transition to General Regime / Bookkeeping.',
-        'aggregated_omzet_exceeds_4_8b': 'Aggregated revenue with spouse / other PT Perorangan exceeds Rp4.8 billion (PP 20/2026 Art. 58) — ineligible for 0.5%.',
-        'mid_year_exceeds_4_8b_next_year_general': 'Current revenue exceeds Rp4.8B; general regime becomes mandatory next fiscal year.',
-        'entity_excluded_under_pp20_2026': 'Under PP No. 20/2026 (effective 22 Apr 2026), newly registered CVs, Firmas, Standard PTs, and BUMDes are excluded from 0.5% Final Tax and apply Art. 17/31E General Regime.',
-        'legacy_transition_active_pp20_2026': 'Transition Period (Art. II PP 20/2026): Entities registered before 22 Apr 2026 may finish their remaining PP 55/2022 0.5% period.',
-        'legacy_transition_expired': 'Legacy PP 55/2022 transition quota has expired — General Regime Art. 17/31E applies.',
-        'koperasi_4yr_expired': 'The 4-year 0.5% Final Tax limit for Cooperatives (PP 20/2026 Art. 57(2)f) has expired.',
-        'cv_partner_salary_non_deductible_ps9_1j': 'CV partner salaries are non-deductible (Art. 9(1)j), while profit withdrawals (Prive) are 0% tax-exempt (Art. 4(3)i).',
-        'pt_perorangan_exceeds_15b_must_convert_to_pt': 'Revenue exceeds the Rp15B Small Enterprise cap (PP 7/2021 & PP 8/2021) — PT Perorangan must convert to a Standard PT.',
-        'salary_creates_double_tax_under_final_regime': 'Under the 0.5% Final regime, director salary does not reduce gross-based corporate tax, creating additional PPh 21 above PTKP.'
-      };
-      var dict = lang === 'en' ? mapEn : mapId;
-      return dict[code] || code;
+      return TTX.translateWarning(code);
     }
 
     function regimeLabel(code) {
-      var idMap = {
-        'umkm_final_0_5': 'PPh Final UMKM 0,5%',
-        'umkm_final_0_5_transition': 'PPh Final UMKM 0,5% (Transisi)',
-        'general_bookkeeping': 'Tarif Umum Pembukuan (Ps. 17/31E)',
-        'corporate_ps17_31e': 'PPh Badan Tarif Umum (Ps. 17 / 31E)',
-        'corporate_ps17_31e_optimized': 'PPh Badan Ps. 17/31E + Optimasi Gaji/Dividen',
-        'op_nppn': 'OP Norma Penghitungan (NPPN)'
-      };
-      var enMap = {
-        'umkm_final_0_5': '0.5% MSME Final Tax',
-        'umkm_final_0_5_transition': '0.5% MSME Final Tax (Transition)',
-        'general_bookkeeping': 'General Bookkeeping (Art. 17/31E)',
-        'corporate_ps17_31e': 'Corporate Tax General (Art. 17 / 31E)',
-        'corporate_ps17_31e_optimized': 'Corporate Art. 17/31E + Optimized Split',
-        'op_nppn': 'Individual Net Income Norm (NPPN)'
-      };
-      return (lang === 'en' ? enMap[code] : idMap[code]) || code;
+      return TTX.regimeLabel(code);
     }
 
     function entityLabel(code) {
-      var map = {
-        'op': lang === 'en' ? 'Individual (Orang Pribadi)' : 'Orang Pribadi (OP)',
-        'cv': 'CV (Persekutuan Komanditer)',
-        'pt_perorangan': lang === 'en' ? 'Single-Member PT (PT Perorangan)' : 'PT Perorangan',
-        'pt': lang === 'en' ? 'Standard PT (PT Biasa)' : 'PT Biasa',
-        'firma': 'Firma',
-        'koperasi': lang === 'en' ? 'Cooperative (Koperasi)' : 'Koperasi'
-      };
-      return map[code] || code.toUpperCase();
+      return TTX.entityLabel(code);
     }
 
     // Bind Print & Copy buttons globally for this simulator
@@ -181,7 +127,12 @@
       }
     }
 
-    function executeSimulation(moduleName, inputObj, onSuccess) {
+    function executeSimulation(moduleName, inputObj, onSuccess, force) {
+      var sig = moduleName + ':' + JSON.stringify(inputObj);
+      if (!force && sig === lastSimSig) {
+        return;
+      }
+      lastSimSig = sig;
       if (activeController) {
         activeController.abort();
       }
@@ -201,6 +152,7 @@
             onSuccess(resp.data.result, resp.data.auto_surfaced_regulations || []);
             renderCitedRegulations(resp.data.auto_surfaced_regulations || []);
           } else {
+            lastSimSig = null;
             var errMsg = (resp.data && resp.data.message) ? resp.data.message : null;
             setStatus('error', errMsg);
           }
@@ -208,6 +160,7 @@
         .catch(function (err) {
           if (err && err.name === 'AbortError') return;
           if (seq !== requestSeq) return;
+          lastSimSig = null;
           setStatus('error');
         });
     }
@@ -230,6 +183,14 @@
       var combinedOmzetInp = document.getElementById('umkm-combined-omzet');
       var umkmPtkpSel = document.getElementById('umkm-ptkp');
       var umkmWifeChk = document.getElementById('umkm-wife-combined');
+      var umkmKluSel = document.getElementById('umkm-klu');
+      var umkmKluPreview = document.getElementById('umkm-klu-selected-preview');
+
+      function syncKluPreview() {
+        if (!umkmKluSel || !umkmKluPreview) return;
+        var opt = umkmKluSel.options[umkmKluSel.selectedIndex];
+        umkmKluPreview.textContent = opt ? String(opt.textContent || '').trim() : '';
+      }
 
       function syncUmkmVisibility() {
         var et = entitySel.value;
@@ -243,6 +204,7 @@
         regGroup.classList.toggle('hidden', !needsRegTiming);
         aggInputWrap.classList.toggle('hidden', !hasAggChk.checked);
         syncWifeCheckbox(umkmPtkpSel, umkmWifeChk);
+        syncKluPreview();
       }
 
       function readUmkmInput() {
@@ -275,7 +237,7 @@
           printRecapEl.textContent = (lang === 'en' ? 'Inputs: ' : 'Parameter: ') +
             entityLabel(res.entity_type) + ' | Omzet: ' + TTX.formatIdr(res.omzet) +
             ' | ' + (lang === 'en' ? 'Profit: ' : 'Laba: ') + TTX.formatIdr(res.profit) +
-            (inp.combined_other_omzet > 0 ? ' | Aggregated Other: ' + TTX.formatIdr(inp.combined_other_omzet) : '');
+            (inp.combined_other_omzet > 0 ? (lang === 'en' ? ' | Aggregated Other: ' : ' | Omzet Gabungan: ') + TTX.formatIdr(inp.combined_other_omzet) : '');
         }
 
         // Top Winner Banner
@@ -323,12 +285,12 @@
             ? '<span class="ttx-badge-verified">' + (lang === 'en' ? 'Eligible' : 'Berhak') + '</span>'
             : '<span class="ttx-badge-danger">' + (lang === 'en' ? 'Ineligible' : 'Tidak Berhak') + '</span>') +
           '</div>' +
-          '<p class="mt-3 text-2xl font-extrabold ttx-num ' + (umkm.eligible ? 'text-slate-900' : 'text-slate-400') + '">' +
+          '<p class="mt-3 text-xl xl:text-2xl font-extrabold whitespace-nowrap ttx-num ' + (umkm.eligible ? 'text-slate-900' : 'text-slate-400') + '">' +
           (umkm.eligible ? TTX.formatIdr(umkm.total_tax) : '—') + '</p>' +
           '<dl class="mt-4 pt-3 border-t border-slate-100 space-y-1.5 text-xs">' +
-          '<div class="flex justify-between"><dt class="text-slate-500">' + (lang === 'en' ? 'OP Exempt Base' : 'Omzet Bebas OP') + '</dt><dd class="font-semibold ttx-num">' + TTX.formatIdr(umkm.exempt_amount || 0) + '</dd></div>' +
-          '<div class="flex justify-between"><dt class="text-slate-500">' + (lang === 'en' ? 'Taxable Gross Base' : 'DPP Omzet Kena 0,5%') + '</dt><dd class="font-semibold ttx-num">' + TTX.formatIdr(umkm.taxable_omzet || 0) + '</dd></div>' +
-          '<div class="flex justify-between"><dt class="text-slate-500">' + (lang === 'en' ? 'Eff. Rate on Omzet' : 'Tarif Efektif / Omzet') + '</dt><dd class="font-semibold ttx-num">' + (umkm.eligible ? TTX.formatPct(umkm.effective_rate_pct) : '—') + '</dd></div>' +
+          '<div class="flex justify-between gap-2"><dt class="text-slate-500">' + (lang === 'en' ? 'OP Exempt Base' : 'Omzet Bebas OP') + '</dt><dd class="font-semibold whitespace-nowrap shrink-0 ttx-num">' + TTX.formatIdr(umkm.exempt_amount || 0) + '</dd></div>' +
+          '<div class="flex justify-between gap-2"><dt class="text-slate-500">' + (lang === 'en' ? 'Taxable Gross Base' : 'DPP Omzet Kena 0,5%') + '</dt><dd class="font-semibold whitespace-nowrap shrink-0 ttx-num">' + TTX.formatIdr(umkm.taxable_omzet || 0) + '</dd></div>' +
+          '<div class="flex justify-between gap-2"><dt class="text-slate-500">' + (lang === 'en' ? 'Eff. Rate on Omzet' : 'Tarif Efektif / Omzet') + '</dt><dd class="font-semibold whitespace-nowrap shrink-0 ttx-num">' + (umkm.eligible ? TTX.formatPct(umkm.effective_rate_pct) : '—') + '</dd></div>' +
           '</dl></div>';
 
         // Card B: General Regime (Bookkeeping)
@@ -336,15 +298,15 @@
         html += '<div class="ttx-card p-5 ttx-print-avoid ' + (genIsBest ? 'ring-2 ring-emerald-500' : '') + '">' +
           '<div class="flex items-center justify-between gap-2">' +
           '<h3 class="text-sm font-bold text-slate-900">' + (lang === 'en' ? 'General Bookkeeping' : 'Tarif Umum Pembukuan') + '</h3>' +
-          '<span class="ttx-badge-neutral">' + (res.entity_type === 'op' ? 'Ps. 17 OP' : 'Ps. 17 / 31E') + '</span>' +
+          '<span class="ttx-badge-neutral">' + (res.entity_type === 'op' ? (lang === 'en' ? 'Art. 17 OP' : 'Ps. 17 OP') : (lang === 'en' ? 'Art. 17 / 31E' : 'Ps. 17 / 31E')) + '</span>' +
           '</div>' +
-          '<p class="mt-3 text-2xl font-extrabold text-slate-900 ttx-num">' + TTX.formatIdr(gen.total_tax || 0) + '</p>' +
+          '<p class="mt-3 text-xl xl:text-2xl font-extrabold text-slate-900 whitespace-nowrap ttx-num">' + TTX.formatIdr(gen.total_tax || 0) + '</p>' +
           '<dl class="mt-4 pt-3 border-t border-slate-100 space-y-1.5 text-xs">' +
-          '<div class="flex justify-between"><dt class="text-slate-500">PhKP</dt><dd class="font-semibold ttx-num">' + TTX.formatIdr(gen.phkp || 0) + '</dd></div>' +
+          '<div class="flex justify-between gap-2"><dt class="text-slate-500">PhKP</dt><dd class="font-semibold whitespace-nowrap shrink-0 ttx-num">' + TTX.formatIdr(gen.phkp || 0) + '</dd></div>' +
           (res.entity_type === 'op' && gen.ptkp
-            ? '<div class="flex justify-between"><dt class="text-slate-500">PTKP (' + TTX.escapeHtml(gen.ptkp.code || '') + ')</dt><dd class="font-semibold ttx-num">' + TTX.formatIdr(gen.ptkp.amount) + '</dd></div>'
-            : '<div class="flex justify-between"><dt class="text-slate-500">' + (lang === 'en' ? 'Art. 31E Zone' : 'Zona Ps. 31E') + '</dt><dd class="font-semibold">' + TTX.escapeHtml(gen.zone || '-') + '</dd></div>') +
-          '<div class="flex justify-between"><dt class="text-slate-500">' + (lang === 'en' ? 'Eff. Rate on Omzet' : 'Tarif Efektif / Omzet') + '</dt><dd class="font-semibold ttx-num">' + TTX.formatPct(gen.effective_rate_pct) + '</dd></div>' +
+            ? '<div class="flex justify-between gap-2"><dt class="text-slate-500">PTKP (' + TTX.escapeHtml(gen.ptkp.code || '') + ')</dt><dd class="font-semibold whitespace-nowrap shrink-0 ttx-num">' + TTX.formatIdr(gen.ptkp.amount) + '</dd></div>'
+            : '<div class="flex justify-between gap-2"><dt class="text-slate-500">' + (lang === 'en' ? 'Art. 31E Zone' : 'Zona Ps. 31E') + '</dt><dd class="font-semibold text-right">' + TTX.escapeHtml(TTX.zoneLabel(gen.zone || '')) + '</dd></div>') +
+          '<div class="flex justify-between gap-2"><dt class="text-slate-500">' + (lang === 'en' ? 'Eff. Rate on Omzet' : 'Tarif Efektif / Omzet') + '</dt><dd class="font-semibold whitespace-nowrap shrink-0 ttx-num">' + TTX.formatPct(gen.effective_rate_pct) + '</dd></div>' +
           '</dl></div>';
 
         // Card C: OP NPPN (only when OP)
@@ -355,14 +317,14 @@
             '<h3 class="text-sm font-bold text-slate-900">OP Norma (NPPN)</h3>' +
             (nppn.eligible
               ? '<span class="ttx-badge-verified">' + TTX.formatPct(nppn.nppn_pct) + '</span>'
-              : '<span class="ttx-badge-danger">&ge; Rp4,8M</span>') +
+              : '<span class="ttx-badge-danger">' + (lang === 'en' ? '&ge; Rp4.8B' : '&ge; Rp4,8M') + '</span>') +
             '</div>' +
-            '<p class="mt-3 text-2xl font-extrabold ttx-num ' + (nppn.eligible ? 'text-slate-900' : 'text-slate-400') + '">' +
+            '<p class="mt-3 text-xl xl:text-2xl font-extrabold whitespace-nowrap ttx-num ' + (nppn.eligible ? 'text-slate-900' : 'text-slate-400') + '">' +
             (nppn.eligible ? TTX.formatIdr(nppn.total_tax) : '—') + '</p>' +
             '<dl class="mt-4 pt-3 border-t border-slate-100 space-y-1.5 text-xs">' +
-            '<div class="flex justify-between"><dt class="text-slate-500">KLU</dt><dd class="font-semibold ttx-num">' + TTX.escapeHtml(nppn.klu_code || '-') + '</dd></div>' +
-            '<div class="flex justify-between"><dt class="text-slate-500">' + (lang === 'en' ? 'Norm Net Income' : 'Neto Norma') + '</dt><dd class="font-semibold ttx-num">' + TTX.formatIdr(nppn.net_income || 0) + '</dd></div>' +
-            '<div class="flex justify-between"><dt class="text-slate-500">' + (lang === 'en' ? 'Eff. Rate on Omzet' : 'Tarif Efektif / Omzet') + '</dt><dd class="font-semibold ttx-num">' + (nppn.eligible ? TTX.formatPct(nppn.effective_rate_pct) : '—') + '</dd></div>' +
+            '<div class="flex justify-between gap-2"><dt class="text-slate-500">KLU</dt><dd class="font-semibold whitespace-nowrap shrink-0 ttx-num">' + TTX.escapeHtml(nppn.klu_code || '-') + '</dd></div>' +
+            '<div class="flex justify-between gap-2"><dt class="text-slate-500">' + (lang === 'en' ? 'Norm Net Income' : 'Neto Norma') + '</dt><dd class="font-semibold whitespace-nowrap shrink-0 ttx-num">' + TTX.formatIdr(nppn.net_income || 0) + '</dd></div>' +
+            '<div class="flex justify-between gap-2"><dt class="text-slate-500">' + (lang === 'en' ? 'Eff. Rate on Omzet' : 'Tarif Efektif / Omzet') + '</dt><dd class="font-semibold whitespace-nowrap shrink-0 ttx-num">' + (nppn.eligible ? TTX.formatPct(nppn.effective_rate_pct) : '—') + '</dd></div>' +
             '</dl></div>';
         }
         html += '</div>';
@@ -376,18 +338,18 @@
           'Omzet: ' + TTX.formatIdr(res.omzet) + ' | ' + (lang === 'en' ? 'Profit: ' : 'Laba: ') + TTX.formatIdr(res.profit),
           (lang === 'en' ? '0.5% Final Tax: ' : 'PPh Final 0,5%: ') + (umkm.eligible ? TTX.formatIdr(umkm.total_tax) : (lang === 'en' ? 'Ineligible' : 'Tidak Berhak')),
           (lang === 'en' ? 'General Bookkeeping: ' : 'Tarif Umum Pembukuan: ') + TTX.formatIdr(gen.total_tax || 0),
-          (nppn && res.entity_type === 'op' ? ('OP NPPN (' + nppn.nppn_pct + '%): ' + (nppn.eligible ? TTX.formatIdr(nppn.total_tax) : 'Ineligible (>=4.8B)')) : null),
+          (nppn && res.entity_type === 'op' ? ('OP NPPN (' + nppn.nppn_pct + '%): ' + (nppn.eligible ? TTX.formatIdr(nppn.total_tax) : (lang === 'en' ? 'Ineligible (>=4.8B)' : 'Tidak Berhak (>=4,8M)'))) : null),
           (lang === 'en' ? 'Best Legal Option: ' : 'Opsi Legal Terendah: ') + regimeLabel(res.best_legal_regime) + ' (' + TTX.formatIdr(res.best_legal_tax) + ')',
           'Disclaimer: ' + (lang === 'en' ? 'Educational simulation only, not binding tax consultant advice.' : 'Simulasi edukatif, bukan nasihat pajak mengikat (BKP).')
         ].filter(Boolean).join('\n');
       }
 
-      function runUmkm() {
+      function runUmkm(force) {
         syncUmkmVisibility();
         var inp = readUmkmInput();
         executeSimulation('umkm_vs_general', inp, function (res) {
           renderUmkm(res, inp);
-        });
+        }, !!force);
       }
 
       umkmForm.querySelectorAll('[data-margin-preset]').forEach(function (btn) {
@@ -399,9 +361,20 @@
         });
       });
 
-      umkmForm.addEventListener('input', function () { scheduleRun(runUmkm, false); });
-      umkmForm.addEventListener('change', function () { scheduleRun(runUmkm, true); });
-      umkmForm.addEventListener('submit', function (ev) { ev.preventDefault(); scheduleRun(runUmkm, true); });
+      umkmForm.addEventListener('input', function (ev) {
+        var tag = ev.target && ev.target.tagName;
+        var type = ev.target && ev.target.type;
+        if (tag === 'SELECT' || type === 'checkbox' || type === 'radio') return;
+        scheduleRun(runUmkm, false);
+      });
+      umkmForm.addEventListener('change', function (ev) {
+        var tag = ev.target && ev.target.tagName;
+        var type = ev.target && ev.target.type;
+        if (tag === 'SELECT' || type === 'checkbox' || type === 'radio') {
+          scheduleRun(runUmkm, true);
+        }
+      });
+      umkmForm.addEventListener('submit', function (ev) { ev.preventDefault(); scheduleRun(function () { runUmkm(true); }, true); });
 
       runUmkm();
     }
@@ -463,7 +436,7 @@
           printRecapEl.textContent = 'Omzet: ' + TTX.formatIdr(res.omzet) +
             ' | ' + (lang === 'en' ? 'Operating Profit: ' : 'Laba Usaha: ') + TTX.formatIdr(res.operating_profit) +
             ' | PTKP: ' + inp.ptkp_status + (inp.wife_business_combined ? ' (K/I)' : '') +
-            ' | ' + (lang === 'en' ? 'Min Living Cash: ' : 'Kas Hidup Min: ') + TTX.formatIdr(inp.min_monthly_living_cash) + '/bln';
+            ' | ' + (lang === 'en' ? 'Min Living Cash: ' : 'Kas Hidup Min: ') + TTX.formatIdr(inp.min_monthly_living_cash) + (lang === 'en' ? '/mo' : '/bln');
         }
 
         var html = '<div class="ttx-card p-5 border-emerald-200 bg-gradient-to-br from-emerald-50/80 to-white ttx-print-avoid">' +
@@ -493,7 +466,7 @@
             '</div>' +
             (isWinner
               ? '<span class="ttx-badge-verified">' + (lang === 'en' ? 'Lowest Tax' : 'Terhemat') + '</span>'
-              : (!scaleOk ? '<span class="ttx-badge-danger">&gt; Rp15M</span>' : '')) +
+              : (!scaleOk ? '<span class="ttx-badge-danger">' + (lang === 'en' ? '&gt; Rp15B' : '&gt; Rp15M') + '</span>' : '')) +
             '</div>' +
             '<div class="mt-3 flex items-baseline justify-between gap-2">' +
             '<span class="text-2xl font-extrabold text-slate-900 ttx-num">' + TTX.formatIdr(card.total_combined_tax) + '</span>' +
@@ -539,7 +512,7 @@
             '<th class="py-2 pl-3 font-semibold text-right text-emerald-700">' + (lang === 'en' ? 'Constrained Optimal' : 'Titik Optimal Terbatas') + '</th>' +
             '</tr></thead><tbody class="divide-y divide-slate-100 ttx-num">' +
             '<tr><td class="py-2 pr-3 font-medium text-slate-700">' + (lang === 'en' ? 'Annual Director Salary' : 'Gaji Direktur Tahunan') + '</td><td class="py-2 px-3 text-right font-semibold">' + TTX.formatIdr(base.annual_director_salary) + '</td><td class="py-2 pl-3 text-right font-bold text-emerald-700">' + TTX.formatIdr(opt.annual_director_salary) + '</td></tr>' +
-            '<tr><td class="py-2 pr-3 text-slate-600">' + (lang === 'en' ? 'Corporate Income Tax (EBT → Ps. 31E/17)' : 'PPh Badan (setelah biaya gaji)') + '</td><td class="py-2 px-3 text-right">' + TTX.formatIdr(base.corporate_tax) + '</td><td class="py-2 pl-3 text-right">' + TTX.formatIdr(opt.corporate_tax) + '</td></tr>' +
+            '<tr><td class="py-2 pr-3 text-slate-600">' + (lang === 'en' ? 'Corporate Income Tax (EBT → Art. 31E/17)' : 'PPh Badan (setelah biaya gaji)') + '</td><td class="py-2 px-3 text-right">' + TTX.formatIdr(base.corporate_tax) + '</td><td class="py-2 pl-3 text-right">' + TTX.formatIdr(opt.corporate_tax) + '</td></tr>' +
             '<tr><td class="py-2 pr-3 text-slate-600">' + (lang === 'en' ? 'Dividend Base (EAT after Corp Tax)' : 'Basis Dividen (Laba Setelah Pajak / EAT)') + '</td><td class="py-2 px-3 text-right">' + TTX.formatIdr(base.eat_after_corporate_tax) + '</td><td class="py-2 pl-3 text-right">' + TTX.formatIdr(opt.eat_after_corporate_tax) + '</td></tr>' +
             '<tr><td class="py-2 pr-3 text-slate-600">' + (lang === 'en' ? 'Director Annual PPh 21 (PMK 168/2023)' : 'PPh 21 Tahunan Direktur (PMK 168/2023)') + '</td><td class="py-2 px-3 text-right">' + TTX.formatIdr(base.pph21_director.total_tax) + '</td><td class="py-2 pl-3 text-right">' + TTX.formatIdr(opt.pph21_director.total_tax) + '</td></tr>' +
             '<tr><td class="py-2 pr-3 text-slate-600">' + (lang === 'en' ? 'Dividend Tax (' + opt.dividend_rate_pct + '%)' : 'Pajak Dividen (' + opt.dividend_rate_pct + '%)') + '</td><td class="py-2 px-3 text-right">' + TTX.formatIdr(base.dividend_tax) + '</td><td class="py-2 pl-3 text-right">' + TTX.formatIdr(opt.dividend_tax) + '</td></tr>' +
@@ -554,19 +527,19 @@
           '=== TeknoTaxAI (' + TTX.BUNDLE + ') — ' + (lang === 'en' ? 'Entity Comparison Summary' : 'Ringkasan Komparasi Badan Usaha') + ' ===',
           'Omzet: ' + TTX.formatIdr(res.omzet) + ' | ' + (lang === 'en' ? 'Operating Profit: ' : 'Laba Usaha: ') + TTX.formatIdr(res.operating_profit),
           'OP: ' + TTX.formatIdr(entities.op.total_combined_tax) + ' | CV: ' + TTX.formatIdr(entities.cv.total_combined_tax),
-          'PT Perorangan: ' + TTX.formatIdr(entities.pt_perorangan.total_combined_tax) + (entities.pt_perorangan.eligible_entity_scale ? '' : ' (>Rp15M cap)') + ' | PT Biasa: ' + TTX.formatIdr(entities.pt.total_combined_tax),
+          'PT Perorangan: ' + TTX.formatIdr(entities.pt_perorangan.total_combined_tax) + (entities.pt_perorangan.eligible_entity_scale ? '' : (lang === 'en' ? ' (>Rp15B cap)' : ' (>Rp15M)')) + ' | PT Biasa: ' + TTX.formatIdr(entities.pt.total_combined_tax),
           (ptOpt ? ((lang === 'en' ? 'PT Optimal Salary: ' : 'Gaji Optimal PT: ') + TTX.formatIdr(ptOpt.optimal_annual_salary) + '/yr') : null),
           (lang === 'en' ? 'Lowest Combined Tax: ' : 'Terhemat: ') + entityLabel(res.recommended_lowest_tax_entity) + ' (' + TTX.formatIdr(res.recommended_lowest_tax_amount) + ')',
           'Disclaimer: ' + (lang === 'en' ? 'Educational simulation only, not binding tax consultant advice.' : 'Simulasi edukatif, bukan nasihat pajak mengikat (BKP).')
         ].filter(Boolean).join('\n');
       }
 
-      function runEntity() {
+      function runEntity(force) {
         syncEntitySliderBounds();
         var inp = readEntityInput();
         executeSimulation('entity_comparison', inp, function (res) {
           renderEntity(res, inp);
-        });
+        }, !!force);
       }
 
       salarySlider.addEventListener('input', function () {
@@ -586,11 +559,20 @@
 
       entForm.addEventListener('input', function (ev) {
         if (ev.target === salarySlider) return;
+        var tag = ev.target && ev.target.tagName;
+        var type = ev.target && ev.target.type;
+        if (tag === 'SELECT' || type === 'checkbox' || type === 'radio') return;
         syncEntitySliderBounds();
         scheduleRun(runEntity, false);
       });
-      entForm.addEventListener('change', function () { scheduleRun(runEntity, true); });
-      entForm.addEventListener('submit', function (ev) { ev.preventDefault(); scheduleRun(runEntity, true); });
+      entForm.addEventListener('change', function (ev) {
+        var tag = ev.target && ev.target.tagName;
+        var type = ev.target && ev.target.type;
+        if (tag === 'SELECT' || type === 'checkbox' || type === 'radio') {
+          scheduleRun(runEntity, true);
+        }
+      });
+      entForm.addEventListener('submit', function (ev) { ev.preventDefault(); scheduleRun(function () { runEntity(true); }, true); });
 
       runEntity();
     }
@@ -654,7 +636,12 @@
               ? 'Deductible'
               : (item.status === 'conditional' ? (lang === 'en' ? 'Conditional' : 'Bersyarat') : 'Non-Deductible');
           }
-          if (art) art.textContent = Array.isArray(item.regulation_ids) ? item.regulation_ids.join(' · ') : (item.article || '');
+          if (art) {
+            var humanCite = lang === 'en'
+              ? (item.citation_label_en || item.citation_label_id || '')
+              : (item.citation_label_id || item.citation_label_en || '');
+            art.textContent = humanCite || (item.article || '');
+          }
           if (exp) exp.textContent = lang === 'en' ? (item.explanation_en || item.explanation_id || '') : (item.explanation_id || '');
         });
       }
@@ -667,8 +654,8 @@
         if (printRecapEl) {
           printRecapEl.textContent = (lang === 'en' ? 'Entity: ' : 'Entitas: ') + entityLabel(inp.entity_type) +
             ' | Omzet: ' + TTX.formatIdr(pkp.omzet || 0) +
-            ' | PKP: ' + (pkp.is_already_pkp ? 'Yes' : 'No') +
-            ' | ' + (lang === 'en' ? 'Luxury BKP: ' : 'Barang Mewah: ') + (pkp.sells_luxury_goods ? 'Yes' : 'No');
+            ' | PKP: ' + (pkp.is_already_pkp ? (lang === 'en' ? 'Yes' : 'Ya') : (lang === 'en' ? 'No' : 'Tidak')) +
+            ' | ' + (lang === 'en' ? 'Luxury BKP: ' : 'Barang Mewah: ') + (pkp.sells_luxury_goods ? (lang === 'en' ? 'Yes' : 'Ya') : (lang === 'en' ? 'No' : 'Tidak'));
         }
 
         var pkpBadge = pkp.must_register_pkp
@@ -693,7 +680,7 @@
           '<p class="mt-2.5 text-xs sm:text-sm text-slate-700 leading-relaxed">' + TTX.escapeHtml(pkpHeadline) + '</p>' +
           '<div class="mt-4 pt-3 border-t border-slate-100 grid grid-cols-2 gap-3 text-xs">' +
           '<div><span class="block text-slate-500">' + (lang === 'en' ? 'Statutory VAT Rate' : 'Tarif PPN UU') + '</span><span class="font-bold text-slate-900 ttx-num">' + TTX.formatPct(pkp.statutory_ppn_rate_pct) + '</span></div>' +
-          '<div><span class="block text-slate-500">' + (lang === 'en' ? 'Effective VAT Rate' : 'Tarif PPN Efektif') + '</span><span class="font-extrabold text-emerald-700 ttx-num">' + TTX.formatPct(pkp.effective_ppn_rate_pct) + (pkp.sells_luxury_goods ? ' (Luxury)' : ' (DPP ' + TTX.escapeHtml(pkp.dpp_ratio_non_luxury) + ')') + '</span></div>' +
+          '<div><span class="block text-slate-500">' + (lang === 'en' ? 'Effective VAT Rate' : 'Tarif PPN Efektif') + '</span><span class="font-extrabold text-emerald-700 ttx-num">' + TTX.formatPct(pkp.effective_ppn_rate_pct) + (pkp.sells_luxury_goods ? (lang === 'en' ? ' (Luxury)' : ' (Barang Mewah)') : ' (DPP ' + TTX.escapeHtml(pkp.dpp_ratio_non_luxury) + ')') + '</span></div>' +
           '</div></div>';
 
         html += '<div class="ttx-card p-5 lg:col-span-6 ttx-print-avoid">' +
@@ -719,11 +706,11 @@
         ].join('\n');
       }
 
-      function runDeductible() {
+      function runDeductible(force) {
         var inp = readDeductibleInput();
         executeSimulation('deductible_pkp', inp, function (res) {
           renderDeductible(res, inp);
-        });
+        }, !!force);
       }
 
       if (dedSearch) {
@@ -732,9 +719,18 @@
 
       dedForm.addEventListener('input', function (ev) {
         if (ev.target === dedSearch) return;
+        var tag = ev.target && ev.target.tagName;
+        var type = ev.target && ev.target.type;
+        if (tag === 'SELECT' || type === 'checkbox' || type === 'radio') return;
         scheduleRun(runDeductible, false);
       });
-      dedForm.addEventListener('change', function () { scheduleRun(runDeductible, true); });
+      dedForm.addEventListener('change', function (ev) {
+        var tag = ev.target && ev.target.tagName;
+        var type = ev.target && ev.target.type;
+        if (tag === 'SELECT' || type === 'checkbox' || type === 'radio') {
+          scheduleRun(runDeductible, true);
+        }
+      });
       document.querySelectorAll('[data-expense-amount]').forEach(function (inp) {
         inp.addEventListener('input', function () { scheduleRun(runDeductible, false); });
       });

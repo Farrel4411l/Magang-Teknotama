@@ -2,7 +2,7 @@
 
 Platform web asisten simulasi & perencanaan pajak legal berbasis aturan deterministik untuk pengusaha Indonesia (UMKM naik kelas hingga perusahaan menengah) milik **PT Teknotama Prakarsa Mulia**.
 
-> **Status Pengembangan:** **Fase 1–4 Selesai (`v1.1.0` — Multi-Provider Failover Siap Audit & Delta Deploy ke Ops Agent)**
+> **Status Pengembangan:** **Fase 1–5 Selesai (`v1.1.1` — Guardrail/RAG Precision, Zero Enum Leakage, Bilingual Parity, & Single-Tx SQLite Siap Audit & Delta Deploy ke Ops Agent)**
 > **Panduan Server & Keamanan:** Baca **[AGENTS.md](./AGENTS.md)**, **[../AGENTS.md](../AGENTS.md)**, **[TAX_RULES_UPDATE_GUIDE.md](./TAX_RULES_UPDATE_GUIDE.md)**, dan **[LEGAL_AND_SECURITY_CHECKLIST.md](./LEGAL_AND_SECURITY_CHECKLIST.md)**.
 
 ---
@@ -23,7 +23,7 @@ Platform web asisten simulasi & perencanaan pajak legal berbasis aturan determin
 
 ---
 
-## Struktur Direktori (`v1.0.0` Fase 1–3)
+## Struktur Direktori (`v1.1.1` Fase 1–5)
 
 ```text
 teknotaxai/

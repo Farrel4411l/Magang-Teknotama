@@ -25,7 +25,7 @@ $printTitle = ttx_t('deductible_h1', $lang);
     </nav>
     <div class="flex flex-wrap items-center gap-2 mb-2.5">
       <span class="ttx-badge-verified"><?= ttx_e(ttx_t('badge_bundle', $lang, ['version' => $bundleVer])) ?></span>
-      <span class="ttx-badge-neutral">PMK 164/2023 · PMK 131/2024 · PMK 66/2023 · PP 20/2026 Ps. 20A</span>
+      <span class="ttx-badge-neutral">PMK 164/2023 · PMK 131/2024 · PMK 66/2023 · PP 20/2026 <?= $lang === 'en' ? 'Art. 20A' : 'Ps. 20A' ?></span>
     </div>
     <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900"><?= ttx_e(ttx_t('deductible_h1', $lang)) ?></h1>
     <p class="mt-2 text-sm sm:text-base text-slate-600 max-w-3xl leading-relaxed"><?= ttx_e(ttx_t('deductible_sub', $lang)) ?></p>
@@ -104,7 +104,7 @@ $printTitle = ttx_t('deductible_h1', $lang);
             <?= $lang === 'en' ? 'Enter optional annual amounts (IDR) on any row to compute estimated positive fiscal corrections.' : 'Isi nominal opsional (Rp/tahun) pada pos biaya yang Anda miliki untuk menghitung estimasi koreksi fiskal positif.' ?>
           </p>
         </div>
-        <span class="text-xs font-mono text-slate-500"><?= (int) count($catalog) ?> items</span>
+        <span class="text-xs font-mono text-slate-500"><?= (int) count($catalog) ?> <?= $lang === 'en' ? 'items' : 'pos biaya' ?></span>
       </div>
 
       <div id="sim-deductible-items" class="divide-y divide-slate-100">
@@ -113,13 +113,16 @@ $printTitle = ttx_t('deductible_h1', $lang);
           $itemName = $lang === 'en' ? (string) ($item['name_en'] ?? $item['name_id'] ?? '') : (string) ($item['name_id'] ?? '');
           $itemDesc = $lang === 'en' ? (string) ($item['explanation_en'] ?? $item['explanation_id'] ?? '') : (string) ($item['explanation_id'] ?? '');
           $status = (string) ($item['status'] ?? 'conditional');
-          $article = implode(' · ', array_map('strval', $item['regulation_ids'] ?? []));
+          $rawRegIds = array_map('strval', $item['regulation_ids'] ?? []);
+          $article = $lang === 'en'
+              ? (string) ($item['citation_label_en'] ?? \TeknoTaxAI\Engine\DeductibleChecker::formatRegulationIds($rawRegIds, 'en'))
+              : (string) ($item['citation_label_id'] ?? \TeknoTaxAI\Engine\DeductibleChecker::formatRegulationIds($rawRegIds, 'id'));
           $badgeClass = $status === 'deductible' ? 'ttx-badge-verified' : ($status === 'conditional' ? 'ttx-badge-warn' : 'ttx-badge-danger');
           $statusLabel = $status === 'deductible' ? 'Deductible' : ($status === 'conditional' ? ($lang === 'en' ? 'Conditional' : 'Bersyarat') : 'Non-Deductible');
         ?>
         <div class="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50/70 transition ttx-print-avoid"
              data-expense-row="<?= ttx_e($itemId) ?>"
-             data-search-text="<?= ttx_e(strtolower($itemName . ' ' . $itemDesc . ' ' . $article . ' ' . implode(' ', $item['keywords'] ?? []))) ?>">
+             data-search-text="<?= ttx_e(strtolower($itemName . ' ' . $itemDesc . ' ' . $article . ' ' . implode(' ', $rawRegIds) . ' ' . implode(' ', $item['keywords'] ?? []))) ?>">
           <div class="flex-1 min-w-0">
             <div class="flex flex-wrap items-center gap-2">
               <span class="<?= ttx_e($badgeClass) ?>" data-row-badge><?= ttx_e($statusLabel) ?></span>

@@ -307,6 +307,7 @@ ttx_send_json([
     'evasion_category'   => $chatRes['evasion_category'] ?? null,
     'pii_redacted'       => (bool) ($chatRes['pii_redacted'] ?? false),
     'pii_categories'     => $chatRes['pii_categories'] ?? [],
+    'masked_message'     => $chatRes['masked_message'] ?? null,
     'answer'             => (string) ($chatRes['answer'] ?? ''),
     'legal_options'      => $chatRes['legal_options'] ?? [],
     'next_steps'         => $chatRes['next_steps'] ?? [],
