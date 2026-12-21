@@ -13,11 +13,12 @@
        crossorigin="anonymous"></script>
 <style id="tg-mobile-viewport-fix">
 html, body { overscroll-behavior: none; touch-action: manipulation; }
-@media (max-height: 500px) {
+@media (max-height: 640px), (max-width: 640px) {
   [class*="overlay"], [class*="modal"], [class*="menu"], [class*="screen"], .panel, #startScreen, #gameOverScreen, #pauseScreen {
     max-height: 100dvh;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
   }
 }
 </style>
@@ -155,6 +156,11 @@ html, body { overscroll-behavior: none; touch-action: manipulation; }
             </select>
           </div>
 
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span id="onlineWordRemainingLabel" style="font-size:11px; font-weight:600; color:var(--text-muted);">Sisa Kata: 64/64</span>
+            <button id="btnResetOnlineWords" type="button" class="hud-badge" data-i18n-reset-words="1" style="cursor:pointer; font-size:11px;">Reset Riwayat Kata</button>
+          </div>
+
           <div style="display:flex; justify-content:space-between; align-items:center;">
             <span style="font-size:12px; font-weight:700; color:#e2e8f0;">Peran Mr. White</span>
             <button id="btnToggleOnlineMrWhite" type="button" class="hud-badge" style="cursor:pointer;">Aktif</button>
@@ -210,6 +216,10 @@ html, body { overscroll-behavior: none; touch-action: manipulation; }
             <option value="places">Tempat &amp; Aktivitas</option>
             <option value="objects">Benda Sehari-hari</option>
           </select>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span id="offlineWordRemainingLabel" style="font-size:11px; font-weight:600; color:var(--text-muted);">Sisa Kata: 64/64</span>
+          <button id="btnResetOfflineWords" type="button" class="hud-badge" data-i18n-reset-words="1" style="cursor:pointer; font-size:11px;">Reset Riwayat Kata</button>
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center;">
           <span style="font-size:12px; font-weight:700; color:#e2e8f0;">Aktifkan Mr. White</span>
@@ -516,6 +526,85 @@ html, body { overscroll-behavior: none; touch-action: manipulation; }
   <script src="./offline-engine.js"></script>
   <script src="./online-supabase.js"></script>
   <script src="./app.js"></script>
+<script id="tg-undercover-i18n">
+(function(){
+  var DICT = {
+    id: {
+      statusMenu: 'MENU UTAMA',
+      stamp: 'DOKUMEN RAHASIA',
+      subtitle: 'Permainan Deduksi Kata & Penyamaran Agen Rahasia (4-20 Pemain)',
+      panelTitle: 'Pilih Mode Operasi',
+      onlineTitle: 'Main Online (Multi-Perangkat)',
+      onlineDesc: 'Buat atau gabung room kode 6 digit via Supabase Realtime di perangkat masing-masing.',
+      offlineTitle: 'Main Offline (Pass-and-Play 1 Perangkat)',
+      offlineDesc: 'Main bersama 4 hingga 20 pemain bergantian menggunakan satu layar aman anti-intip.',
+      audioTitle: 'Suara',
+      leaveTitle: 'Keluar Room',
+      resetWords: 'Reset Riwayat Kata'
+    },
+    en: {
+      statusMenu: 'MAIN MENU',
+      stamp: 'CLASSIFIED DOSSIER',
+      subtitle: 'Secret Agent Word Deduction & Deception Party Game (4-20 Players)',
+      panelTitle: 'Choose Operation Mode',
+      onlineTitle: 'Play Online (Multi-Device)',
+      onlineDesc: 'Create or join a 6-digit room code via Supabase Realtime on each player device.',
+      offlineTitle: 'Play Offline (Pass-and-Play 1 Device)',
+      offlineDesc: 'Play together with 4 to 20 players taking turns on one anti-peek screen.',
+      audioTitle: 'Sound',
+      leaveTitle: 'Leave Room',
+      resetWords: 'Reset Word History'
+    }
+  };
+  function applyLang(l) {
+    var d = DICT[l] || DICT.id;
+    document.documentElement.lang = l;
+    var st = document.getElementById('hudStatusText');
+    if (st && (st.textContent === 'MENU UTAMA' || st.textContent === 'MAIN MENU')) st.textContent = d.statusMenu;
+    var main = document.getElementById('screenMainMenu');
+    if (main) {
+      var stamp = main.querySelector('.dossier-stamp');
+      if (stamp) stamp.textContent = d.stamp;
+      var sub = main.querySelector('.hero p');
+      if (sub) sub.textContent = d.subtitle;
+      var pt = main.querySelector('.panel-title');
+      if (pt) pt.textContent = d.panelTitle;
+      var onCard = document.getElementById('btnChooseOnlineMode');
+      if (onCard) {
+        var h3 = onCard.querySelector('h3'); var p = onCard.querySelector('p');
+        if (h3) h3.textContent = d.onlineTitle;
+        if (p) p.textContent = d.onlineDesc;
+      }
+      var offCard = document.getElementById('btnChooseOfflineMode');
+      if (offCard) {
+        var h3b = offCard.querySelector('h3'); var pb = offCard.querySelector('p');
+        if (h3b) h3b.textContent = d.offlineTitle;
+        if (pb) pb.textContent = d.offlineDesc;
+      }
+    }
+    var aBtn = document.getElementById('btnAudioToggle');
+    if (aBtn) aBtn.title = d.audioTitle;
+    var lBtn = document.getElementById('btnHudLeaveRoom');
+    if (lBtn) lBtn.title = d.leaveTitle;
+    document.querySelectorAll('[data-i18n-reset-words]').forEach(function(btn){ btn.textContent = d.resetWords; });
+  }
+  var initLang = 'id';
+  try {
+    var saved = localStorage.getItem('teknogame-lang');
+    if (saved === 'en' || saved === 'id') initLang = saved;
+  } catch (e) {}
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function(){ applyLang(initLang); });
+  } else {
+    applyLang(initLang);
+  }
+  window.addEventListener('message', function(e){
+    if (e.data && e.data.type === 'LANG_CHANGE' && (e.data.lang === 'id' || e.data.lang === 'en')) {
+      applyLang(e.data.lang);
+    }
+  });
+})();
+</script>
 <script id="tg-orientation-resize">
 (function(){
   var t1, t2, lw = window.innerWidth, lh = window.innerHeight;

@@ -13,11 +13,12 @@
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2185327779136938" crossorigin="anonymous"></script>
 <style id="tg-mobile-viewport-fix">
 html, body { overscroll-behavior: none; touch-action: manipulation; }
-@media (max-height: 500px) {
+@media (max-height: 640px), (max-width: 640px) {
   [class*="overlay"], [class*="modal"], [class*="menu"], [class*="screen"], .panel, #startScreen, #gameOverScreen, #pauseScreen {
     max-height: 100dvh;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
   }
 }
 </style>
@@ -30,7 +31,7 @@ html, body { overscroll-behavior: none; touch-action: manipulation; }
         <span class="brand-mark" id="brandIcon"></span>
         <div class="brand-text">
           <strong class="brand-title">TEKNO CHESS</strong>
-          <span class="brand-sub" id="hudModeLabel">Tactical Board</span>
+          <span class="brand-sub" id="hudModeLabel" data-i18n="hudSub">Papan Taktis</span>
         </div>
       </div>
       <div class="hud-actions">
@@ -79,8 +80,8 @@ html, body { overscroll-behavior: none; touch-action: manipulation; }
         <div class="field-group">
           <label class="field-label" data-i18n="lblDiff">Tingkat Kesulitan</label>
           <div class="seg-group" id="aiDiffGroup">
-            <button type="button" class="seg-btn" data-val="easy" data-i18n="diffEasy">Easy</button>
-            <button type="button" class="seg-btn active" data-val="medium" data-i18n="diffMed">Tactical</button>
+            <button type="button" class="seg-btn" data-val="easy" data-i18n="diffEasy">Mudah</button>
+            <button type="button" class="seg-btn active" data-val="medium" data-i18n="diffMed">Taktis</button>
             <button type="button" class="seg-btn" data-val="hard" data-i18n="diffHard">Master</button>
           </div>
         </div>
@@ -96,8 +97,8 @@ html, body { overscroll-behavior: none; touch-action: manipulation; }
           <label class="field-label" data-i18n="lblTime">Kontrol Waktu</label>
           <div class="seg-group" id="aiTimeGroup">
             <button type="button" class="seg-btn active" data-val="0" data-i18n="timeNone">Tanpa Timer</button>
-            <button type="button" class="seg-btn" data-val="180">Blitz 3m</button>
-            <button type="button" class="seg-btn" data-val="600">Rapid 10m</button>
+            <button type="button" class="seg-btn" data-val="180" data-i18n="timeBlitz">Kilat 3m</button>
+            <button type="button" class="seg-btn" data-val="600" data-i18n="timeRapid">Cepat 10m</button>
           </div>
         </div>
         <button type="button" id="btnStartAi" class="btn-primary btn-full" data-i18n="btnStartAi">Mulai Lawan AI</button>
@@ -109,8 +110,8 @@ html, body { overscroll-behavior: none; touch-action: manipulation; }
           <label class="field-label" data-i18n="lblTime">Kontrol Waktu</label>
           <div class="seg-group" id="localTimeGroup">
             <button type="button" class="seg-btn active" data-val="0" data-i18n="timeNone">Tanpa Timer</button>
-            <button type="button" class="seg-btn" data-val="180">Blitz 3m</button>
-            <button type="button" class="seg-btn" data-val="600">Rapid 10m</button>
+            <button type="button" class="seg-btn" data-val="180" data-i18n="timeBlitz">Kilat 3m</button>
+            <button type="button" class="seg-btn" data-val="600" data-i18n="timeRapid">Cepat 10m</button>
           </div>
         </div>
         <label class="toggle-row">
@@ -130,7 +131,7 @@ html, body { overscroll-behavior: none; touch-action: manipulation; }
           <div class="online-box">
             <h2 class="sub-heading" data-i18n="createRoomTitle">Buat Room Baru</h2>
             <div class="field-group">
-              <label class="field-label" data-i18n="lblColor">Warna Host</label>
+              <label class="field-label" data-i18n="lblHostColor">Warna Host</label>
               <div class="seg-group" id="onlineColorGroup">
                 <button type="button" class="seg-btn active" data-val="w" data-i18n="colorWhite">Putih</button>
                 <button type="button" class="seg-btn" data-val="b" data-i18n="colorBlack">Hitam</button>
@@ -141,8 +142,8 @@ html, body { overscroll-behavior: none; touch-action: manipulation; }
               <label class="field-label" data-i18n="lblTime">Kontrol Waktu</label>
               <div class="seg-group" id="onlineTimeGroup">
                 <button type="button" class="seg-btn active" data-val="0" data-i18n="timeNone">Tanpa Timer</button>
-                <button type="button" class="seg-btn" data-val="180">Blitz 3m</button>
-                <button type="button" class="seg-btn" data-val="600">Rapid 10m</button>
+                <button type="button" class="seg-btn" data-val="180" data-i18n="timeBlitz">Kilat 3m</button>
+                <button type="button" class="seg-btn" data-val="600" data-i18n="timeRapid">Cepat 10m</button>
               </div>
             </div>
             <button type="button" id="btnCreateRoom" class="btn-primary btn-full" data-i18n="btnCreateRoom">Buat Kode 6 Digit</button>

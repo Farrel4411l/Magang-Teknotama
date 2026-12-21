@@ -10,21 +10,23 @@
 
   const TEXTS = {
     id: {
+      hudSub: 'Papan Taktis',
       menuDesc: 'Catur taktis klasik: lawan AI 3 level, duel 2 pemain lokal, atau tanding online dengan kode room 6 digit.',
       statWin: 'Menang AI', statDraw: 'Seri', statLose: 'Kalah',
       modeAi: 'Vs AI', modeLocal: '2P Lokal', modeOnline: 'Online 6 Digit',
-      lblDiff: 'Tingkat Kesulitan', diffEasy: 'Easy', diffMed: 'Tactical', diffHard: 'Master',
-      lblColor: 'Pilih Warna', colorWhite: 'Putih', colorBlack: 'Hitam', colorRandom: 'Acak',
-      lblTime: 'Kontrol Waktu', timeNone: 'Tanpa Timer',
+      lblDiff: 'Tingkat Kesulitan', diffEasy: 'Mudah', diffMed: 'Taktis', diffHard: 'Master',
+      lblColor: 'Pilih Warna', lblHostColor: 'Warna Host', colorWhite: 'Putih', colorBlack: 'Hitam', colorRandom: 'Acak',
+      lblTime: 'Kontrol Waktu', timeNone: 'Tanpa Timer', timeBlitz: 'Kilat 3m', timeRapid: 'Cepat 10m',
       btnStartAi: 'Mulai Lawan AI', btnStartLocal: 'Mulai 2 Pemain Lokal',
       lblAutoFlip: 'Auto-Flip Papan (Putar 180 derajat tiap giliran)',
-      lblName: 'Nama Pemain', createRoomTitle: 'Buat Room Baru', joinRoomTitle: 'Gabung Room',
+      lblName: 'Nama Pemain', placeholderName: 'Contoh: Grandmaster', createRoomTitle: 'Buat Room Baru', joinRoomTitle: 'Gabung Room',
       lblRoomCode: 'Kode Room (6 Angka)', btnCreateRoom: 'Buat Kode 6 Digit', btnJoinRoom: 'Gabung Pertandingan',
       waitingOpponent: 'MENUNGGU LAWAN', shareRoomCode: 'Bagikan Kode Room 6 Digit',
       btnCopy: 'Salin', btnCancelRoom: 'Batalkan Room',
       btnAccept: 'Terima', btnDecline: 'Tolak', aiThinking: 'AI berpikir...',
-      lblTurn: 'Giliran', btnUndo: 'Undo', btnFlip: 'Putar', btnOfferDraw: 'Tawar Seri',
-      btnResign: 'Menyerah', lblMoveHistory: 'Riwayat Langkah', lblRoomChat: 'Room Chat',
+      lblTurn: 'Giliran', btnUndo: 'Urungkan', btnFlip: 'Putar', btnOfferDraw: 'Tawar Seri',
+      btnResign: 'Menyerah', lblMoveHistory: 'Riwayat Langkah', lblRoomChat: 'Obrolan Room',
+      titleSound: 'Suara', titleBackMenu: 'Keluar ke Menu',
       promoTitle: 'Pilih Promosi Pion', btnCancel: 'Batal', btnConfirm: 'Ya, Lanjutkan',
       btnPlayAgain: 'Main Lagi', btnMainMenu: 'Menu Utama',
       whiteTurn: 'Putih Melangkah', blackTurn: 'Hitam Melangkah',
@@ -36,21 +38,23 @@
       reason_disconnect: 'Lawan Keluar Room'
     },
     en: {
+      hudSub: 'Tactical Board',
       menuDesc: 'Classic tactical chess: challenge 3 AI levels, play 2-player pass-and-play, or duel online with a 6-digit room code.',
       statWin: 'AI Wins', statDraw: 'Draws', statLose: 'Losses',
       modeAi: 'Vs AI', modeLocal: '2P Local', modeOnline: 'Online 6-Digit',
       lblDiff: 'Difficulty', diffEasy: 'Easy', diffMed: 'Tactical', diffHard: 'Master',
-      lblColor: 'Choose Side', colorWhite: 'White', colorBlack: 'Black', colorRandom: 'Random',
-      lblTime: 'Time Control', timeNone: 'No Timer',
+      lblColor: 'Choose Side', lblHostColor: 'Host Side', colorWhite: 'White', colorBlack: 'Black', colorRandom: 'Random',
+      lblTime: 'Time Control', timeNone: 'No Timer', timeBlitz: 'Blitz 3m', timeRapid: 'Rapid 10m',
       btnStartAi: 'Start Vs AI', btnStartLocal: 'Start 2P Local',
       lblAutoFlip: 'Auto-Flip Board (Rotate 180 deg each turn)',
-      lblName: 'Player Name', createRoomTitle: 'Create New Room', joinRoomTitle: 'Join Room',
+      lblName: 'Player Name', placeholderName: 'Example: Grandmaster', createRoomTitle: 'Create New Room', joinRoomTitle: 'Join Room',
       lblRoomCode: 'Room Code (6 Digits)', btnCreateRoom: 'Create 6-Digit Code', btnJoinRoom: 'Join Match',
       waitingOpponent: 'WAITING FOR OPPONENT', shareRoomCode: 'Share 6-Digit Room Code',
       btnCopy: 'Copy', btnCancelRoom: 'Cancel Room',
       btnAccept: 'Accept', btnDecline: 'Decline', aiThinking: 'AI thinking...',
       lblTurn: 'Turn', btnUndo: 'Undo', btnFlip: 'Flip', btnOfferDraw: 'Offer Draw',
       btnResign: 'Resign', lblMoveHistory: 'Move History', lblRoomChat: 'Room Chat',
+      titleSound: 'Sound', titleBackMenu: 'Exit to Menu',
       promoTitle: 'Promote Pawn', btnCancel: 'Cancel', btnConfirm: 'Confirm',
       btnPlayAgain: 'Play Again', btnMainMenu: 'Main Menu',
       whiteTurn: 'White to Move', blackTurn: 'Black to Move',
@@ -182,14 +186,30 @@
     );
   }
 
+  function getDiffLabel(diffVal) {
+    if (diffVal === 'easy') return t('diffEasy');
+    if (diffVal === 'hard') return t('diffHard');
+    return t('diffMed');
+  }
+
   function applyI18n() {
     document.documentElement.lang = lang;
     $('menuDesc').textContent = t('menuDesc');
     document.querySelectorAll('[data-i18n]').forEach((el) => {
       el.textContent = t(el.getAttribute('data-i18n'));
     });
+    const nameInput = $('inputPlayerName');
+    if (nameInput) nameInput.placeholder = t('placeholderName');
+    const btnSound = $('btnSoundToggle');
+    if (btnSound) btnSound.title = t('titleSound');
+    const btnBack = $('btnBackMenu');
+    if (btnBack) btnBack.title = t('titleBackMenu');
     if (!$('gameView').classList.contains('hidden')) {
+      if (mode === 'ai') $('hudModeLabel').textContent = `${t('modeAi')} - ${getDiffLabel(aiDiff)}`;
+      else if (mode === 'local') $('hudModeLabel').textContent = t('modeLocal');
       renderStatus();
+    } else if ($('lobbyView').classList.contains('hidden')) {
+      $('hudModeLabel').textContent = t('hudSub');
     }
   }
 
@@ -582,7 +602,7 @@
       playerColor = aiColorPref === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : aiColorPref;
       flipped = playerColor === 'b';
       timeControlSec = aiTimeSec;
-      $('hudModeLabel').textContent = `Vs AI - ${aiDiff.toUpperCase()}`;
+      $('hudModeLabel').textContent = `${t('modeAi')} - ${getDiffLabel(aiDiff)}`;
     } else {
       playerColor = 'w';
       flipped = false;
@@ -616,7 +636,7 @@
       showView('lobby');
       $('lobbyRoomCode').textContent = row.room_code;
       const sideTxt = playerColor === 'w' ? t('colorWhite') : t('colorBlack');
-      const timeTxt = timeControlSec === 180 ? 'Blitz 3m' : (timeControlSec === 600 ? 'Rapid 10m' : t('timeNone'));
+      const timeTxt = timeControlSec === 180 ? t('timeBlitz') : (timeControlSec === 600 ? t('timeRapid') : t('timeNone'));
       $('lobbyInfoText').textContent = `${sideTxt} | ${timeTxt}`;
       $('hudModeLabel').textContent = `Online #${row.room_code}`;
       return;
@@ -717,7 +737,7 @@
     if (window.ChessOnline.getCurrentRoom()) {
       await window.ChessOnline.leaveRoom(false);
     }
-    $('hudModeLabel').textContent = 'Tactical Board';
+    $('hudModeLabel').textContent = t('hudSub');
     showView('menu');
   }
 

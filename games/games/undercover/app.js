@@ -11,6 +11,38 @@
   let isWordHidden = false;
   let openLeaveModalFn = null;
 
+  let toastTimer = null;
+
+  function showToast(message) {
+    if (!message) return;
+    let el = document.getElementById('undercoverToast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'undercoverToast';
+      el.setAttribute('role', 'status');
+      el.style.cssText = 'position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:9999;max-width:calc(100% - 24px);padding:10px 14px;border-radius:10px;background:rgba(15,23,42,0.95);border:1px solid rgba(245,158,11,0.55);color:#f8fafc;font-size:12px;font-weight:600;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,0.45);transition:opacity 0.2s ease;';
+      document.body.appendChild(el);
+    }
+    el.textContent = message;
+    el.style.opacity = '1';
+    el.style.display = 'block';
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      el.style.opacity = '0';
+      setTimeout(() => { el.style.display = 'none'; }, 220);
+    }, 3200);
+  }
+
+  function isEnglishUi() {
+    return document.documentElement.lang === 'en';
+  }
+
+  function getReshuffleMessage() {
+    return isEnglishUi()
+      ? 'All words in this category played, reshuffling word pool'
+      : 'Semua kata di kategori ini sudah dimainkan, daftar kata diacak ulang';
+  }
+
   function showNotice(message, title = 'Pemberitahuan') {
     const modal = document.getElementById('onlineNoticeModal');
     const titleEl = document.getElementById('onlineNoticeTitle');
@@ -365,6 +397,9 @@
     isWordHidden: () => isWordHidden,
     showPrivacyScreen,
     showNotice,
+    showToast,
+    isEnglishUi,
+    getReshuffleMessage,
     openLeaveRoomModal: () => { if (openLeaveModalFn) openLeaveModalFn(); },
     reportScoreToPortal
   };

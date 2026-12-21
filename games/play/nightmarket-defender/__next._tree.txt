@@ -1,5 +1,0 @@
-:HL["/games/_next/static/css/c01fcdb6af07c77a.css","style"]
-3:[["children",{"s":"__PAGE__","h":160}]]
-2:[["children",{"s":{"n":"slug","t":"d","k":"nightmarket-defender","s":[]},"h":96,"c":"$Q3"}]]
-1:[["children",{"s":"play","h":96,"c":"$Q2"}]]
-0:{"b":"YSMugNEuf6SUlQ-VAixYV","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

@@ -81,27 +81,121 @@
     ]
   };
 
-  function pickRandomWordPair(category) {
-    let pool = [];
+  const USED_WORDS_STORAGE_KEY = 'teknogames_undercover_used_words';
+
+  function getAllWordIds() {
+    const ids = new Set();
+    Object.keys(WORD_BANK).forEach((cat) => {
+      WORD_BANK[cat].forEach((entry) => ids.add(entry.id));
+    });
+    return ids;
+  }
+
+  function getPoolForCategory(category) {
     if (category && WORD_BANK[category]) {
-      pool = WORD_BANK[category];
-    } else {
-      Object.keys(WORD_BANK).forEach((cat) => {
-        pool = pool.concat(WORD_BANK[cat]);
+      return WORD_BANK[category].slice();
+    }
+    let pool = [];
+    Object.keys(WORD_BANK).forEach((cat) => {
+      pool = pool.concat(WORD_BANK[cat]);
+    });
+    return pool;
+  }
+
+  function loadUsedWordIds() {
+    try {
+      const raw = localStorage.getItem(USED_WORDS_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      const validIds = getAllWordIds();
+      return Array.from(new Set(parsed.filter((id) => typeof id === 'string' && validIds.has(id))));
+    } catch {
+      return [];
+    }
+  }
+
+  function saveUsedWordIds(ids) {
+    const validIds = getAllWordIds();
+    const clean = Array.from(
+      new Set((Array.isArray(ids) ? ids : []).filter((id) => typeof id === 'string' && validIds.has(id)))
+    );
+    try {
+      localStorage.setItem(USED_WORDS_STORAGE_KEY, JSON.stringify(clean));
+    } catch {
+      // Ignore storage quota errors
+    }
+    return clean;
+  }
+
+  function mergeUsedSet(externalUsedIds) {
+    const set = new Set(loadUsedWordIds());
+    if (Array.isArray(externalUsedIds)) {
+      const validIds = getAllWordIds();
+      externalUsedIds.forEach((id) => {
+        if (typeof id === 'string' && validIds.has(id)) set.add(id);
       });
     }
-    const idx = Math.floor(Math.random() * pool.length);
-    const chosen = pool[idx];
+    return set;
+  }
+
+  function getPoolStats(category, externalUsedIds) {
+    const pool = getPoolForCategory(category);
+    const usedSet = mergeUsedSet(externalUsedIds);
+    const usedInCategory = pool.filter((w) => usedSet.has(w.id)).length;
+    return {
+      total: pool.length,
+      usedInCategory,
+      remaining: Math.max(0, pool.length - usedInCategory)
+    };
+  }
+
+  function resetUsedWordIds(category, externalUsedIds) {
+    if (!category || category === 'mixed' || !WORD_BANK[category]) {
+      return saveUsedWordIds([]);
+    }
+    const catIds = new Set(WORD_BANK[category].map((w) => w.id));
+    const merged = mergeUsedSet(externalUsedIds);
+    catIds.forEach((id) => merged.delete(id));
+    return saveUsedWordIds(Array.from(merged));
+  }
+
+  function pickRandomWordPair(category, externalUsedIds) {
+    const pool = getPoolForCategory(category);
+    const usedSet = mergeUsedSet(externalUsedIds);
+    let available = pool.filter((w) => !usedSet.has(w.id));
+    let poolReset = false;
+
+    if (available.length === 0) {
+      pool.forEach((w) => usedSet.delete(w.id));
+      available = pool;
+      poolReset = true;
+    }
+
+    const idx = Math.floor(Math.random() * available.length);
+    const chosen = available[idx];
+    usedSet.add(chosen.id);
+    const nextUsedWordIds = saveUsedWordIds(Array.from(usedSet));
+
     // Acak apakah kata pertama jadi civilian atau undercover agar tidak mudah ditebak
     const flip = Math.random() < 0.5;
     return {
+      id: chosen.id,
       civilianWord: flip ? chosen.civilian : chosen.undercover,
-      undercoverWord: flip ? chosen.undercover : chosen.civilian
+      undercoverWord: flip ? chosen.undercover : chosen.civilian,
+      usedWordIds: nextUsedWordIds,
+      poolReset
     };
   }
 
   window.UndercoverWords = {
+    USED_WORDS_STORAGE_KEY,
     WORD_BANK,
+    getPoolForCategory,
+    loadUsedWordIds,
+    saveUsedWordIds,
+    getPoolStats,
+    resetUsedWordIds,
     pickRandomWordPair
   };
 })();

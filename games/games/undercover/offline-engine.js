@@ -82,6 +82,16 @@
     } catch {}
   }
 
+  function updateOfflineWordPoolUi() {
+    const label = document.getElementById('offlineWordRemainingLabel');
+    if (!label || !window.UndercoverWords) return;
+    const stats = window.UndercoverWords.getPoolStats(selectedCategory);
+    const isEn = window.UndercoverApp && window.UndercoverApp.isEnglishUi && window.UndercoverApp.isEnglishUi();
+    label.textContent = isEn
+      ? `Words Left: ${stats.remaining}/${stats.total}`
+      : `Sisa Kata: ${stats.remaining}/${stats.total}`;
+  }
+
   function initOffline() {
     clearAllTimers();
     players = loadPlayers();
@@ -91,8 +101,24 @@
     const catSelect = document.getElementById('selectOfflineCategory');
     if (catSelect) {
       catSelect.value = selectedCategory;
-      catSelect.onchange = () => { selectedCategory = catSelect.value; };
+      catSelect.onchange = () => {
+        selectedCategory = catSelect.value;
+        updateOfflineWordPoolUi();
+      };
     }
+
+    const btnResetWords = document.getElementById('btnResetOfflineWords');
+    if (btnResetWords) {
+      btnResetWords.onclick = () => {
+        window.UndercoverWords.resetUsedWordIds(selectedCategory);
+        updateOfflineWordPoolUi();
+        const isEn = window.UndercoverApp && window.UndercoverApp.isEnglishUi && window.UndercoverApp.isEnglishUi();
+        window.UndercoverApp.showToast(
+          isEn ? 'Word history reset for this category' : 'Riwayat kata untuk kategori ini telah direset'
+        );
+      };
+    }
+    updateOfflineWordPoolUi();
 
     const btnMw = document.getElementById('btnToggleOfflineMrWhite');
     if (btnMw) {
@@ -176,6 +202,10 @@
     }
     savePlayers();
     currentWordPair = window.UndercoverWords.pickRandomWordPair(selectedCategory);
+    if (currentWordPair.poolReset && window.UndercoverApp && window.UndercoverApp.showToast) {
+      window.UndercoverApp.showToast(window.UndercoverApp.getReshuffleMessage());
+    }
+    updateOfflineWordPoolUi();
     const comp = computeComposition(players.length, mrWhiteEnabled);
 
     const rolePool = [];

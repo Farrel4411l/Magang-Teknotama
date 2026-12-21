@@ -404,6 +404,7 @@
         mr_white_enabled: true,
         chat_enabled: true,
         word_category: 'mixed',
+        usedWordIds: window.UndercoverWords ? window.UndercoverWords.loadUsedWordIds() : [],
         round: 1,
         words: { civilianWord: '', undercoverWord: '' },
         players: [
@@ -866,13 +867,42 @@
 
       const catSelect = document.getElementById('selectOnlineCategory');
       catSelect.value = state.word_category || 'mixed';
+      const updateOnlineWordCounter = (cat, usedArr) => {
+        const lbl = document.getElementById('onlineWordRemainingLabel');
+        if (!lbl || !window.UndercoverWords) return;
+        const stats = window.UndercoverWords.getPoolStats(cat || 'mixed', usedArr || []);
+        const isEn = window.UndercoverApp && window.UndercoverApp.isEnglishUi && window.UndercoverApp.isEnglishUi();
+        lbl.textContent = isEn
+          ? `Words Left: ${stats.remaining}/${stats.total}`
+          : `Sisa Kata: ${stats.remaining}/${stats.total}`;
+      };
+      updateOnlineWordCounter(state.word_category || 'mixed', state.usedWordIds || []);
       catSelect.onchange = () => {
+        updateOnlineWordCounter(catSelect.value, state.usedWordIds || []);
         updateRoomStateAtomically((s, st) => {
           if (st !== 'lobby') return { abort: 'not_lobby' };
           s.word_category = catSelect.value;
           return { status: st, state: s };
         });
       };
+
+      const btnResetOnlineWords = document.getElementById('btnResetOnlineWords');
+      if (btnResetOnlineWords) {
+        btnResetOnlineWords.onclick = () => {
+          const activeCat = catSelect.value || 'mixed';
+          const nextUsed = window.UndercoverWords.resetUsedWordIds(activeCat, state.usedWordIds || []);
+          updateOnlineWordCounter(activeCat, nextUsed);
+          const isEn = window.UndercoverApp && window.UndercoverApp.isEnglishUi && window.UndercoverApp.isEnglishUi();
+          window.UndercoverApp.showToast(
+            isEn ? 'Word history reset for this category' : 'Riwayat kata untuk kategori ini telah direset'
+          );
+          updateRoomStateAtomically((s, st) => {
+            if (st !== 'lobby') return { abort: 'not_lobby' };
+            s.usedWordIds = nextUsed;
+            return { status: st, state: s };
+          });
+        };
+      }
 
       const btnMw = document.getElementById('btnToggleOnlineMrWhite');
       btnMw.textContent = state.mr_white_enabled ? 'Aktif' : 'Nonaktif';
@@ -984,7 +1014,10 @@
         const maxPlayers = getMaxPlayers(s);
         if (s.players.length < 4 || s.players.length > maxPlayers) return { abort: 'invalid_count' };
 
-        const pair = window.UndercoverWords.pickRandomWordPair(s.word_category || 'mixed');
+        const pair = window.UndercoverWords.pickRandomWordPair(s.word_category || 'mixed', s.usedWordIds || []);
+        if (pair.poolReset && window.UndercoverApp && window.UndercoverApp.showToast) {
+          window.UndercoverApp.showToast(window.UndercoverApp.getReshuffleMessage());
+        }
         const comp = computeComposition(s.players.length, Boolean(s.mr_white_enabled));
         const pool = [];
         for (let i = 0; i < comp.civilian; i++) pool.push('civilian');
@@ -992,7 +1025,8 @@
         for (let i = 0; i < comp.mrWhite; i++) pool.push('mr_white');
         const roles = shuffleArray(pool);
 
-        s.words = pair;
+        s.usedWordIds = pair.usedWordIds;
+        s.words = { id: pair.id, civilianWord: pair.civilianWord, undercoverWord: pair.undercoverWord };
         s.round = 1;
         s.players.forEach((p, idx) => {
           p.alive = true;

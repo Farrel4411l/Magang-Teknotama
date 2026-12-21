@@ -1,0 +1,1472 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="robots" content="noindex, follow">
+  <link rel="canonical" href="https://teknotama.com/games/play/fruit-christmas">
+  <link rel="icon" href="data:,">
+  <title>Tekno Fruit Ninja: Christmas Edition - Teknogames</title>
+  <meta name="google-adsense-account" content="ca-pub-2185327779136938">
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2185327779136938" crossorigin="anonymous"></script>
+  <style id="tg-mobile-viewport-fix">
+    html, body { overscroll-behavior: none; touch-action: manipulation; }
+    @media (max-height: 640px), (max-width: 640px) {
+      [class*="overlay"], [class*="modal"], [class*="menu"], [class*="screen"], .panel {
+        max-height: 100dvh;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        touch-action: pan-y;
+      }
+    }
+  </style>
+  <style>
+    :root {
+      --bg-night: #081326;
+      --surface: #0f203d;
+      --surface-2: #162c52;
+      --border: rgba(186, 230, 253, 0.2);
+      --text: #f8fafc;
+      --muted: #93c5fd;
+      --red: #d9141d;
+      --red-hover: #ef233c;
+      --gold: #fbbf24;
+      --ice: #38bdf8;
+      --green: #22c55e;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #081326;
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .app {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .hud {
+      position: relative;
+      z-index: 16;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: rgba(8, 19, 38, 0.86);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      flex-shrink: 0;
+    }
+    .hud-left, .hud-center, .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .pill .lbl { color: var(--muted); font-weight: 600; font-size: 11px; }
+    .pill.freeze-active {
+      border-color: rgba(56, 189, 248, 0.8);
+      background: rgba(56, 189, 248, 0.22);
+      color: #e0f2fe;
+    }
+    .pill.frenzy-active {
+      border-color: rgba(251, 191, 36, 0.85);
+      background: rgba(251, 191, 36, 0.22);
+      color: #fef3c7;
+    }
+    .bells-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .bell-svg { width: 17px; height: 17px; transition: opacity 0.2s, transform 0.2s; }
+    .bell-svg.lost { opacity: 0.2; transform: scale(0.82); }
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+    }
+    .icon-btn:hover { background: #1e3a6e; }
+    .icon-btn svg { width: 17px; height: 17px; }
+    .stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+    }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      background: rgba(6, 14, 28, 0.82);
+      backdrop-filter: blur(8px);
+    }
+    .overlay.hidden { display: none; }
+    .card {
+      width: 100%;
+      max-width: 430px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px 18px;
+      text-align: center;
+      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.6);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .emblem {
+      width: 56px;
+      height: 56px;
+      margin: 0 auto;
+      border-radius: 16px;
+      background: rgba(217, 20, 29, 0.2);
+      border: 1px solid rgba(251, 191, 36, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .card h1, .card h2 {
+      margin: 0;
+      font-size: 1.3rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+    .card p {
+      margin: 0;
+      font-size: 0.82rem;
+      color: #cbd5e1;
+      line-height: 1.45;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .stat-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .stat-box .k { font-size: 11px; color: var(--muted); }
+    .stat-box .v { font-size: 1.05rem; font-weight: 800; color: var(--gold); }
+    .legend-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      font-size: 11px;
+    }
+    .legend-item {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 4px;
+      color: #e2e8f0;
+    }
+    .legend-item strong { display: block; font-size: 11px; }
+    .legend-item.gift strong { color: var(--gold); }
+    .legend-item.ice strong { color: var(--ice); }
+    .legend-item.bomb strong { color: #f87171; }
+    .btn-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .btn {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.1s, background 0.15s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--red); color: #fff; }
+    .btn-primary:hover { background: var(--red-hover); }
+    .btn-secondary {
+      background: var(--surface-2);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    .btn-secondary:hover { background: #1e3a6e; }
+    .hidden { display: none !important; }
+    @media (max-width: 520px) {
+      .hud { padding: 6px 8px; gap: 4px; }
+      .pill { padding: 4px 8px; font-size: 11px; }
+      .card { padding: 14px; gap: 10px; }
+      .card h1, .card h2 { font-size: 1.15rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="hud">
+      <div class="hud-left">
+        <div class="pill">
+          <span class="lbl" data-i18n="scoreLbl">Skor</span>
+          <span id="hudScore">0</span>
+        </div>
+        <div id="hudPowerPill" class="pill hidden">
+          <span id="hudPowerText">FROST</span>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div id="hudTimerPill" class="pill hidden">
+          <span class="lbl" data-i18n="timeLbl">Waktu</span>
+          <span id="hudTimerVal">60s</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div id="hudLivesPill" class="pill">
+          <div id="hudBellsWrap" class="bells-wrap"></div>
+        </div>
+        <button type="button" id="btnMute" class="icon-btn" aria-label="Toggle Sound" title="Suara"></button>
+        <button type="button" id="btnMenu" class="icon-btn hidden" aria-label="Main Menu" title="Menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="stage">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- Menu Overlay -->
+      <div id="menuOverlay" class="overlay">
+        <div class="card">
+          <div class="emblem" aria-hidden="true">
+            <svg width="34" height="34" viewBox="0 0 34 34" fill="none">
+              <circle cx="17" cy="20" r="10" fill="#ef4444"/>
+              <path d="M9 14C11 7 23 7 25 14H9Z" fill="#d9141d"/>
+              <rect x="8" y="12.5" width="18" height="3.2" rx="1.6" fill="#fff"/>
+              <circle cx="25" cy="9" r="2.6" fill="#fff"/>
+              <line x1="6" y1="27" x2="28" y2="11" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <h1 data-i18n="title">Fruit Slice Christmas</h1>
+          <p data-i18n="subtitle">Tebas buah bertopi Santa, Candy Cane, dan Gingerbread di malam bersalju! Hindari bom Natal dan raih Combo 3+.</p>
+
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span class="k" data-i18n="classicBestLbl">Rekor Classic</span>
+              <span id="menuClassicHigh" class="v">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="k" data-i18n="blitzBestLbl">Rekor Blitz 60d</span>
+              <span id="menuBlitzHigh" class="v">0</span>
+            </div>
+          </div>
+
+          <div class="legend-row">
+            <div class="legend-item gift"><strong data-i18n="legGift">Kado Santa</strong><span data-i18n="legGiftDesc">Frost / Frenzy</span></div>
+            <div class="legend-item ice"><strong data-i18n="legIce">Kristal Es</strong><span data-i18n="legIceDesc">Bekukan Bom</span></div>
+            <div class="legend-item bomb"><strong data-i18n="legBomb">Bom Natal</strong><span data-i18n="legBombDesc">Hindari!</span></div>
+          </div>
+
+          <div class="btn-stack">
+            <button type="button" id="btnStartClassic" class="btn btn-primary" data-i18n="btnClassic">Mode Classic (3 Nyawa)</button>
+            <button type="button" id="btnStartBlitz" class="btn btn-secondary" data-i18n="btnBlitz">Mode Blitz (60 Detik)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Game Over Overlay -->
+      <div id="gameOverOverlay" class="overlay hidden">
+        <div class="card">
+          <h2 id="goTitle">Permainan Selesai</h2>
+          <p id="goSubtitle"></p>
+
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span class="k" data-i18n="finalScoreLbl">Skor Akhir</span>
+              <span id="goScore" class="v">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="k" data-i18n="highScoreLbl">Rekor Tertinggi</span>
+              <span id="goHighScore" class="v">0</span>
+            </div>
+          </div>
+
+          <div class="btn-stack">
+            <button type="button" id="btnPlayAgain" class="btn btn-primary" data-i18n="btnPlayAgain">Main Lagi</button>
+            <button type="button" id="btnBackMenu" class="btn btn-secondary" data-i18n="btnMainMenu">Menu Utama</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function() {
+    'use strict';
+
+    const STORAGE_KEY = 'teknogames_fruit_christmas_highscore';
+
+    const I18N = {
+      id: {
+        title: 'Fruit Slice Christmas',
+        subtitle: 'Tebas buah bertopi Santa, Candy Cane, dan Gingerbread di malam bersalju! Hindari bom Natal dan raih Combo 3+.',
+        scoreLbl: 'Skor',
+        timeLbl: 'Waktu',
+        classicBestLbl: 'Rekor Classic',
+        blitzBestLbl: 'Rekor Blitz 60d',
+        finalScoreLbl: 'Skor Akhir',
+        highScoreLbl: 'Rekor Tertinggi',
+        legGift: 'Kado Santa',
+        legGiftDesc: 'Frost / Frenzy',
+        legIce: 'Kristal Es',
+        legIceDesc: 'Bekukan Bom',
+        legBomb: 'Bom Natal',
+        legBombDesc: 'Hindari!',
+        btnClassic: 'Mode Classic (3 Nyawa)',
+        btnBlitz: 'Mode Blitz (60 Detik)',
+        btnPlayAgain: 'Main Lagi',
+        btnMainMenu: 'Menu Utama',
+        goBomb: 'Bom Natal meledak! Coba lagi dengan tebasan lebih tajam.',
+        goLives: 'Semua lonceng nyawa habis. Coba lagi untuk rekor baru!',
+        goBlitz: 'Waktu 60 detik selesai! Skor akhir berhasil dicatat.',
+        goTitle: 'Permainan Selesai',
+        frostActive: 'FROST FREEZE',
+        frenzyActive: 'FRENZY NATAL',
+        shieldActive: 'BOM BEKU',
+        combo3: '3x Combo!',
+        comboXmas: 'Christmas Combo!',
+        comboJolly: 'Jolly Combo!'
+      },
+      en: {
+        title: 'Fruit Slice Christmas',
+        subtitle: 'Slice Santa-hat fruits, Candy Canes, and Gingerbread in a snowy winter night! Dodge holiday bombs and chain 3+ Combos.',
+        scoreLbl: 'Score',
+        timeLbl: 'Time',
+        classicBestLbl: 'Classic Best',
+        blitzBestLbl: 'Blitz 60s Best',
+        finalScoreLbl: 'Final Score',
+        highScoreLbl: 'High Score',
+        legGift: "Santa's Gift",
+        legGiftDesc: 'Frost / Frenzy',
+        legIce: 'Ice Crystal',
+        legIceDesc: 'Freeze Bombs',
+        legBomb: 'Holiday Bomb',
+        legBombDesc: 'Avoid!',
+        btnClassic: 'Classic Mode (3 Lives)',
+        btnBlitz: 'Blitz Mode (60 Seconds)',
+        btnPlayAgain: 'Play Again',
+        btnMainMenu: 'Main Menu',
+        goBomb: 'Holiday bomb exploded! Try again with sharper slashes.',
+        goLives: 'All holiday bell lives are gone. Try again for a new record!',
+        goBlitz: '60-second Blitz finished! Final score recorded.',
+        goTitle: 'Game Over',
+        frostActive: 'FROST FREEZE',
+        frenzyActive: 'HOLIDAY FRENZY',
+        shieldActive: 'FROZEN BOMBS',
+        combo3: '3x Combo!',
+        comboXmas: 'Christmas Combo!',
+        comboJolly: 'Jolly Combo!'
+      }
+    };
+
+    let lang = 'id';
+    try {
+      const saved = localStorage.getItem('teknogame-lang');
+      if (saved === 'en' || saved === 'id') lang = saved;
+    } catch {}
+    const tr = (k) => (I18N[lang] && I18N[lang][k]) || I18N.id[k] || k;
+
+    // ---------------------------------------------------------
+    // Web Audio API Christmas Synthesizer
+    // ---------------------------------------------------------
+    let audioCtx = null;
+    let muted = false;
+
+    function ensureAudio() {
+      if (muted) return null;
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+
+    function playWhoosh() {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const buf = ctx.createBuffer(1, ctx.sampleRate * 0.1, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const f = ctx.createBiquadFilter();
+      f.type = 'highpass';
+      f.frequency.setValueAtTime(1600, now);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.09, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      src.connect(f).connect(g).connect(ctx.destination);
+      src.start(now);
+    }
+
+    function playSlice(isBonus) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      // Frost crack + juicy pop
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = isBonus ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(isBonus ? 980 : 620, now);
+      osc.frequency.exponentialRampToValueAtTime(isBonus ? 1480 : 210, now + 0.12);
+      g.gain.setValueAtTime(0.18, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.13);
+    }
+
+    function playSleighCombo() {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      // Festive sleigh bell triad
+      [1046.5, 1318.5, 1568].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        const t0 = now + i * 0.055;
+        osc.frequency.setValueAtTime(freq, t0);
+        g.gain.setValueAtTime(0.14, t0);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.28);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.29);
+      });
+    }
+
+    function playPowerUp() {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      [659.25, 783.99, 1046.5, 1318.5].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        const t0 = now + i * 0.06;
+        osc.frequency.setValueAtTime(freq, t0);
+        g.gain.setValueAtTime(0.15, t0);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.3);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.31);
+      });
+    }
+
+    function playExplosion() {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const buf = ctx.createBuffer(1, ctx.sampleRate * 0.38, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 1.8);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(420, now);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.35, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.37);
+      src.connect(f).connect(g).connect(ctx.destination);
+      src.start(now);
+    }
+
+    function playGameOverJingle() {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      // Short descending winter chime
+      [523.25, 493.88, 440, 392].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        const t0 = now + i * 0.11;
+        osc.frequency.setValueAtTime(freq, t0);
+        g.gain.setValueAtTime(0.15, t0);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.25);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.26);
+      });
+    }
+
+    // ---------------------------------------------------------
+    // Persistence
+    // ---------------------------------------------------------
+    function loadHighScores() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return {
+          classicHigh: Number(parsed.classicHigh) || 0,
+          blitzHigh: Number(parsed.blitzHigh) || 0
+        };
+      } catch {
+        return { classicHigh: 0, blitzHigh: 0 };
+      }
+    }
+
+    function saveHighScore(targetMode, val) {
+      const rec = loadHighScores();
+      if (targetMode === 'classic' && val > rec.classicHigh) rec.classicHigh = val;
+      if (targetMode === 'blitz' && val > rec.blitzHigh) rec.blitzHigh = val;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(rec)); } catch {}
+      renderMenuScores();
+      return targetMode === 'classic' ? rec.classicHigh : rec.blitzHigh;
+    }
+
+    // ---------------------------------------------------------
+    // Item Catalog (10 Holiday Fruits/Treats + Bomb + 2 PowerUps)
+    // ---------------------------------------------------------
+    const FRUIT_TYPES = [
+      { id: 'watermelon', r: 34, rind: '#15803d', flesh: '#ef4444', juice: '#f87171', pts: 10, acc: 'hat' },
+      { id: 'apple', r: 27, rind: '#dc2626', flesh: '#fef3c7', juice: '#fca5a5', pts: 10, acc: 'hat' },
+      { id: 'orange', r: 27, rind: '#ea580c', flesh: '#fb923c', juice: '#fdba74', pts: 10, acc: 'scarf' },
+      { id: 'banana', r: 28, rind: '#ca8a04', flesh: '#fef08a', juice: '#fde047', pts: 12, acc: 'bow' },
+      { id: 'strawberry', r: 24, rind: '#e11d48', flesh: '#fb7185', juice: '#fda4af', pts: 12, acc: 'hat' },
+      { id: 'coconut', r: 29, rind: '#78350f', flesh: '#f8fafc', juice: '#e2e8f0', pts: 12, acc: 'scarf' },
+      { id: 'kiwi', r: 25, rind: '#854d0e', flesh: '#84cc16', juice: '#bef264', pts: 12, acc: 'bow' },
+      { id: 'cherry', r: 24, rind: '#991b1b', flesh: '#ef4444', juice: '#f87171', pts: 15, acc: 'bow' },
+      { id: 'candycane', r: 27, rind: '#ef4444', flesh: '#ffffff', juice: '#fecaca', pts: 25, bonus: true, acc: 'bow' },
+      { id: 'gingerbread', r: 28, rind: '#92400e', flesh: '#b45309', juice: '#fcd34d', pts: 30, bonus: true, acc: 'hat' }
+    ];
+
+    // ---------------------------------------------------------
+    // State & Canvas Setup
+    // ---------------------------------------------------------
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const $ = (id) => document.getElementById(id);
+
+    let cw = 640, ch = 420, dpr = 1;
+    let state = 'menu'; // 'menu' | 'playing' | 'gameover'
+    let mode = 'classic'; // 'classic' | 'blitz'
+    let score = 0;
+    let lives = 3;
+    let timeLeft = 60;
+
+    let freezeTimer = 0;
+    let frenzyTimer = 0;
+    let bombFreezeTimer = 0;
+    let shakeTimer = 0;
+    let spawnCooldown = 0.8;
+    let elapsed = 0;
+
+    let entities = [];
+    let halves = [];
+    let particles = [];
+    let popups = [];
+    let trail = [];
+    let snowflakes = [];
+
+    // Swipe / Combo tracking
+    let swiping = false;
+    let activePointerId = null;
+    let lastSwipePos = null;
+    let lastWhooshAt = 0;
+    let comboCount = 0;
+    let comboWindowTimer = 0;
+    let comboLastPos = { x: 0, y: 0 };
+
+    function initSnow() {
+      snowflakes = [];
+      for (let i = 0; i < 48; i++) {
+        snowflakes.push({
+          x: Math.random() * cw,
+          y: Math.random() * ch,
+          r: 1.2 + Math.random() * 2.5,
+          vy: 18 + Math.random() * 34,
+          vx: (Math.random() - 0.5) * 16,
+          alpha: 0.35 + Math.random() * 0.55
+        });
+      }
+    }
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      cw = Math.max(240, rect.width);
+      ch = Math.max(220, rect.height);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(cw * dpr);
+      canvas.height = Math.round(ch * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (!snowflakes.length) initSnow();
+    }
+
+    function renderBells() {
+      const wrap = $('hudBellsWrap');
+      wrap.innerHTML = '';
+      for (let i = 0; i < 3; i++) {
+        const lost = i >= lives;
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('class', 'bell-svg' + (lost ? ' lost' : ''));
+        svg.innerHTML = '<path fill="#fbbf24" d="M12 2a2 2 0 0 0-2 2v.68A6.99 6.99 0 0 0 5 11v5l-2 2v1h18v-1l-2-2v-5a6.99 6.99 0 0 0-5-6.32V4a2 2 0 0 0-2-2zm0 20a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22z"/>';
+        wrap.appendChild(svg);
+      }
+    }
+
+    function renderMuteIcon() {
+      $('btnMute').innerHTML = muted
+        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>'
+        : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+    }
+
+    function renderMenuScores() {
+      const rec = loadHighScores();
+      $('menuClassicHigh').textContent = rec.classicHigh.toLocaleString(lang === 'en' ? 'en-US' : 'id-ID');
+      $('menuBlitzHigh').textContent = rec.blitzHigh.toLocaleString(lang === 'en' ? 'en-US' : 'id-ID');
+    }
+
+    function updateHud() {
+      $('hudScore').textContent = score.toLocaleString(lang === 'en' ? 'en-US' : 'id-ID');
+      if (mode === 'classic') {
+        $('hudLivesPill').classList.remove('hidden');
+        $('hudTimerPill').classList.add('hidden');
+        renderBells();
+      } else {
+        $('hudLivesPill').classList.add('hidden');
+        $('hudTimerPill').classList.remove('hidden');
+        $('hudTimerVal').textContent = Math.max(0, Math.ceil(timeLeft)) + 's';
+      }
+
+      const pPill = $('hudPowerPill');
+      pPill.classList.remove('freeze-active', 'frenzy-active');
+      if (frenzyTimer > 0) {
+        pPill.classList.remove('hidden');
+        pPill.classList.add('frenzy-active');
+        $('hudPowerText').textContent = tr('frenzyActive');
+      } else if (freezeTimer > 0) {
+        pPill.classList.remove('hidden');
+        pPill.classList.add('freeze-active');
+        $('hudPowerText').textContent = tr('frostActive');
+      } else if (bombFreezeTimer > 0) {
+        pPill.classList.remove('hidden');
+        pPill.classList.add('freeze-active');
+        $('hudPowerText').textContent = tr('shieldActive');
+      } else {
+        pPill.classList.add('hidden');
+      }
+    }
+
+    function spawnWave() {
+      const isFrenzy = frenzyTimer > 0;
+      const count = isFrenzy
+        ? 3 + Math.floor(Math.random() * 2)
+        : Math.min(5, 1 + Math.floor(Math.random() * 2) + (elapsed > 25 ? 1 : 0));
+
+      const scaleFactor = Math.max(0.82, Math.min(1.18, Math.min(cw, ch) / 480));
+      const gravity = ch * 1.45;
+
+      for (let i = 0; i < count; i++) {
+        const roll = Math.random();
+        let kind = 'fruit';
+        let spec = FRUIT_TYPES[Math.floor(Math.random() * FRUIT_TYPES.length)];
+
+        if (!isFrenzy && roll < (elapsed > 10 ? 0.16 : 0.1)) {
+          kind = 'bomb';
+          spec = { id: 'bomb', r: 28, rind: '#1e293b', flesh: '#ef4444', juice: '#f97316', pts: 0 };
+        } else if (!isFrenzy && roll > 0.92) {
+          kind = 'gift';
+          spec = { id: 'gift', r: 27, rind: '#d9141d', flesh: '#fbbf24', juice: '#fde047', pts: 20 };
+        } else if (!isFrenzy && roll > 0.86 && roll <= 0.92) {
+          kind = 'ice';
+          spec = { id: 'ice', r: 25, rind: '#38bdf8', flesh: '#e0f2fe', juice: '#7dd3fc', pts: 15 };
+        }
+
+        const margin = Math.max(44, cw * 0.12);
+        const x = margin + Math.random() * (cw - margin * 2);
+        const targetPeak = ch * (0.14 + Math.random() * 0.24);
+        const vy = -Math.sqrt(2 * gravity * (ch + 36 - targetPeak));
+        const vx = ((cw * 0.5 - x) * (0.35 + Math.random() * 0.45)) + (Math.random() - 0.5) * 90;
+
+        entities.push({
+          kind,
+          spec,
+          x,
+          y: ch + 36 + i * 18,
+          vx,
+          vy,
+          r: spec.r * scaleFactor,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 4.5,
+          sliced: false
+        });
+      }
+    }
+
+    function startGame(selectedMode) {
+      mode = selectedMode;
+      score = 0;
+      lives = 3;
+      timeLeft = 60;
+      freezeTimer = 0;
+      frenzyTimer = 0;
+      bombFreezeTimer = 0;
+      shakeTimer = 0;
+      elapsed = 0;
+      spawnCooldown = 0.45;
+      entities = [];
+      halves = [];
+      particles = [];
+      popups = [];
+      trail = [];
+      comboCount = 0;
+      comboWindowTimer = 0;
+      state = 'playing';
+      $('menuOverlay').classList.add('hidden');
+      $('gameOverOverlay').classList.add('hidden');
+      $('btnMenu').classList.remove('hidden');
+      ensureAudio();
+      updateHud();
+    }
+
+    function endGame(reasonKey) {
+      state = 'gameover';
+      playGameOverJingle();
+      const best = saveHighScore(mode, score);
+      try {
+        window.parent.postMessage({ type: 'GAME_OVER', slug: 'fruit-christmas', score }, '*');
+      } catch {}
+      $('goTitle').textContent = tr('goTitle');
+      $('goSubtitle').textContent = tr(reasonKey);
+      $('goScore').textContent = score.toLocaleString(lang === 'en' ? 'en-US' : 'id-ID');
+      $('goHighScore').textContent = best.toLocaleString(lang === 'en' ? 'en-US' : 'id-ID');
+      $('gameOverOverlay').classList.remove('hidden');
+    }
+
+    function addPopup(x, y, text, color, size) {
+      popups.push({
+        x: Math.max(60, Math.min(cw - 60, x)),
+        y: Math.max(50, Math.min(ch - 50, y)),
+        text,
+        color: color || '#ffffff',
+        size: size || 18,
+        life: 1
+      });
+    }
+
+    function spawnJuiceAndFrost(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 60 + Math.random() * 230;
+        particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 45,
+          r: 2.2 + Math.random() * 4.5,
+          color: i % 3 === 0 ? '#bae6fd' : color,
+          life: 1
+        });
+      }
+    }
+
+    function distToSegment(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1, dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+      const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    }
+
+    function handleSliceSegment(x1, y1, x2, y2) {
+      if (state !== 'playing') return;
+      const segAngle = Math.atan2(y2 - y1, x2 - x1);
+
+      for (let i = entities.length - 1; i >= 0; i--) {
+        const ent = entities[i];
+        if (ent.sliced) continue;
+        if (distToSegment(ent.x, ent.y, x1, y1, x2, y2) <= ent.r * 1.12) {
+          ent.sliced = true;
+
+          if (ent.kind === 'bomb') {
+            if (bombFreezeTimer > 0) {
+              // Frozen bomb safely shatters!
+              score += 10;
+              playSlice(true);
+              spawnJuiceAndFrost(ent.x, ent.y, '#7dd3fc', 24);
+              addPopup(ent.x, ent.y, '+10 FROZEN', '#7dd3fc', 16);
+              updateHud();
+              continue;
+            }
+            playExplosion();
+            shakeTimer = 0.45;
+            spawnJuiceAndFrost(ent.x, ent.y, '#f97316', 44);
+            if (mode === 'classic') {
+              endGame('goBomb');
+              return;
+            } else {
+              timeLeft = Math.max(0, timeLeft - 10);
+              addPopup(ent.x, ent.y, '-10s', '#f87171', 22);
+              updateHud();
+              if (timeLeft <= 0) {
+                endGame('goBlitz');
+                return;
+              }
+            }
+            continue;
+          }
+
+          if (ent.kind === 'gift') {
+            score += ent.spec.pts;
+            playPowerUp();
+            spawnJuiceAndFrost(ent.x, ent.y, '#fbbf24', 30);
+            if (Math.random() < 0.5) {
+              freezeTimer = 4.5;
+              addPopup(ent.x, ent.y, tr('frostActive'), '#7dd3fc', 20);
+            } else {
+              frenzyTimer = 4.5;
+              addPopup(ent.x, ent.y, tr('frenzyActive'), '#fbbf24', 20);
+            }
+            updateHud();
+            continue;
+          }
+
+          if (ent.kind === 'ice') {
+            score += ent.spec.pts;
+            bombFreezeTimer = 6.0;
+            playPowerUp();
+            spawnJuiceAndFrost(ent.x, ent.y, '#38bdf8', 28);
+            addPopup(ent.x, ent.y, tr('shieldActive'), '#38bdf8', 20);
+            updateHud();
+            continue;
+          }
+
+          // Regular or bonus holiday fruit
+          score += ent.spec.pts;
+          playSlice(Boolean(ent.spec.bonus));
+          spawnJuiceAndFrost(ent.x, ent.y, ent.spec.juice, 18);
+          addPopup(ent.x, ent.y - 10, `+${ent.spec.pts}`, ent.spec.bonus ? '#fbbf24' : '#ffffff', 16);
+
+          // Spawn two flying sliced halves
+          const nx = Math.cos(segAngle + Math.PI / 2);
+          const ny = Math.sin(segAngle + Math.PI / 2);
+          halves.push(
+            { x: ent.x, y: ent.y, vx: ent.vx + nx * 95, vy: ent.vy + ny * 60 - 40, r: ent.r, rot: segAngle, vrot: -3.5, side: 1, spec: ent.spec, alpha: 1 },
+            { x: ent.x, y: ent.y, vx: ent.vx - nx * 95, vy: ent.vy - ny * 60 - 40, r: ent.r, rot: segAngle, vrot: 3.5, side: -1, spec: ent.spec, alpha: 1 }
+          );
+
+          // Combo window accumulation
+          comboCount++;
+          comboWindowTimer = 0.22;
+          comboLastPos = { x: ent.x, y: ent.y };
+          updateHud();
+        }
+      }
+      entities = entities.filter((e) => !e.sliced);
+    }
+
+    // ---------------------------------------------------------
+    // Drawing: Christmas Backdrop, Fruits, Bombs, PowerUps
+    // ---------------------------------------------------------
+    function drawBackdrop(nowSec) {
+      const grad = ctx.createLinearGradient(0, 0, 0, ch);
+      grad.addColorStop(0, freezeTimer > 0 ? '#0c2748' : '#081326');
+      grad.addColorStop(0.65, freezeTimer > 0 ? '#113a63' : '#102447');
+      grad.addColorStop(1, '#1a355c');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, cw, ch);
+
+      // Falling snow
+      ctx.fillStyle = '#ffffff';
+      for (const s of snowflakes) {
+        ctx.globalAlpha = s.alpha;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Snowy hills at bottom
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.14)';
+      ctx.beginPath();
+      ctx.moveTo(0, ch);
+      ctx.quadraticCurveTo(cw * 0.28, ch - 52, cw * 0.56, ch - 18);
+      ctx.quadraticCurveTo(cw * 0.82, ch - 46, cw, ch - 14);
+      ctx.lineTo(cw, ch);
+      ctx.closePath();
+      ctx.fill();
+
+      // Top evergreen garland & twinkling Christmas lights
+      ctx.strokeStyle = '#15803d';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      const swags = Math.max(3, Math.floor(cw / 140));
+      for (let i = 0; i < swags; i++) {
+        const x0 = (i / swags) * cw;
+        const x1 = ((i + 1) / swags) * cw;
+        ctx.moveTo(x0, 2);
+        ctx.quadraticCurveTo((x0 + x1) * 0.5, 22, x1, 2);
+      }
+      ctx.stroke();
+
+      const bulbColors = ['#ef4444', '#fbbf24', '#22c55e', '#38bdf8'];
+      const bulbs = Math.max(8, Math.floor(cw / 52));
+      for (let i = 0; i < bulbs; i++) {
+        const bx = ((i + 0.5) / bulbs) * cw;
+        const t = ((i + 0.5) / bulbs) * swags % 1;
+        const by = 4 + Math.sin(t * Math.PI) * 12;
+        const pulse = 0.55 + 0.45 * Math.sin(nowSec * 3.5 + i * 1.1);
+        ctx.fillStyle = bulbColors[i % bulbColors.length];
+        ctx.globalAlpha = pulse;
+        ctx.beginPath();
+        ctx.arc(bx, by, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      if (freezeTimer > 0) {
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.45)';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(4, 4, cw - 8, ch - 8);
+      }
+    }
+
+    function drawMiniSantaHat(r) {
+      ctx.save();
+      ctx.translate(0, -r * 0.78);
+      ctx.fillStyle = '#d9141d';
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.58, 0);
+      ctx.quadraticCurveTo(0, -r * 0.95, r * 0.55, -r * 0.25);
+      ctx.lineTo(r * 0.58, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.roundRect(-r * 0.64, -r * 0.12, r * 1.28, r * 0.24, 5);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(r * 0.58, -r * 0.26, r * 0.16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawMiniBow(r) {
+      ctx.save();
+      ctx.translate(0, -r * 0.85);
+      ctx.fillStyle = '#d9141d';
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.24, 0, r * 0.24, r * 0.14, -0.25, 0, Math.PI * 2);
+      ctx.ellipse(r * 0.24, 0, r * 0.24, r * 0.14, 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawEntity(ent, nowSec) {
+      ctx.save();
+      ctx.translate(ent.x, ent.y);
+      ctx.rotate(ent.rot);
+      const r = ent.r;
+
+      if (ent.kind === 'bomb') {
+        // Spiky Christmas hazard bomb
+        const frozen = bombFreezeTimer > 0;
+        ctx.fillStyle = frozen ? '#0ea5e9' : '#1e293b';
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a - 0.18) * r * 0.88, Math.sin(a - 0.18) * r * 0.88);
+          ctx.lineTo(Math.cos(a) * r * 1.24, Math.sin(a) * r * 1.24);
+          ctx.lineTo(Math.cos(a + 0.18) * r * 0.88, Math.sin(a + 0.18) * r * 0.88);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fillStyle = frozen ? '#38bdf8' : '#0f172a';
+        ctx.fill();
+        ctx.strokeStyle = frozen ? '#e0f2fe' : '#ef4444';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // Danger X mark
+        ctx.strokeStyle = frozen ? '#ffffff' : '#ef4444';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.35, -r * 0.35); ctx.lineTo(r * 0.35, r * 0.35);
+        ctx.moveTo(r * 0.35, -r * 0.35); ctx.lineTo(-r * 0.35, r * 0.35);
+        ctx.stroke();
+
+        // Burning fuse spark
+        if (!frozen) {
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(0, -r);
+          ctx.quadraticCurveTo(r * 0.3, -r * 1.4, r * 0.55, -r * 1.3);
+          ctx.stroke();
+          ctx.fillStyle = nowSec % 0.2 < 0.1 ? '#fde047' : '#f97316';
+          ctx.beginPath();
+          ctx.arc(r * 0.55, -r * 1.3, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        return;
+      }
+
+      if (ent.kind === 'gift') {
+        ctx.fillStyle = '#d9141d';
+        ctx.beginPath();
+        ctx.roundRect(-r * 0.88, -r * 0.88, r * 1.76, r * 1.76, 7);
+        ctx.fill();
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(-r * 0.18, -r * 0.88, r * 0.36, r * 1.76);
+        ctx.fillRect(-r * 0.88, -r * 0.18, r * 1.76, r * 0.36);
+        drawMiniBow(r);
+        ctx.restore();
+        return;
+      }
+
+      if (ent.kind === 'ice') {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.9)';
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          const px = Math.cos(a) * r;
+          const py = Math.sin(a) * r;
+          i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+
+      // Fruits & Holiday Treats
+      const s = ent.spec;
+      if (s.id === 'candycane') {
+        ctx.lineWidth = r * 0.42;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(0, r * 0.85);
+        ctx.lineTo(0, -r * 0.25);
+        ctx.arc(r * 0.34, -r * 0.25, r * 0.34, Math.PI, 0, false);
+        ctx.stroke();
+        ctx.setLineDash([7, 7]);
+        ctx.strokeStyle = '#ef4444';
+        ctx.stroke();
+        ctx.setLineDash([]);
+        drawMiniBow(r * 0.65);
+      } else if (s.id === 'gingerbread') {
+        ctx.fillStyle = '#b45309';
+        ctx.beginPath();
+        ctx.arc(0, -r * 0.36, r * 0.42, 0, Math.PI * 2);
+        ctx.roundRect(-r * 0.45, 0, r * 0.9, r * 0.75, 8);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-r * 0.14, -r * 0.42, 2.8, 0, Math.PI * 2);
+        ctx.arc(r * 0.14, -r * 0.42, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(0, r * 0.22, 3.5, 0, Math.PI * 2);
+        ctx.arc(0, r * 0.48, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        drawMiniSantaHat(r * 0.75);
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fillStyle = s.rind;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.8, 0, Math.PI * 2);
+        ctx.fillStyle = s.flesh;
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.beginPath();
+        ctx.ellipse(-r * 0.28, -r * 0.28, r * 0.24, r * 0.14, -0.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (s.acc === 'hat') drawMiniSantaHat(r);
+        else if (s.acc === 'bow') drawMiniBow(r);
+        else if (s.acc === 'scarf') {
+          ctx.fillStyle = '#d9141d';
+          ctx.beginPath();
+          ctx.roundRect(-r * 0.82, r * 0.28, r * 1.64, r * 0.3, 4);
+          ctx.fill();
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillRect(r * 0.2, r * 0.28, r * 0.24, r * 0.65);
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function drawHalf(h) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, h.alpha);
+      ctx.translate(h.x, h.y);
+      ctx.rotate(h.rot);
+      ctx.beginPath();
+      ctx.arc(0, 0, h.r, h.side > 0 ? 0 : Math.PI, h.side > 0 ? Math.PI : Math.PI * 2);
+      ctx.closePath();
+      ctx.fillStyle = h.spec.rind;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 0, h.r * 0.8, h.side > 0 ? 0 : Math.PI, h.side > 0 ? Math.PI : Math.PI * 2);
+      ctx.closePath();
+      ctx.fillStyle = h.spec.flesh;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // ---------------------------------------------------------
+    // Main Game Loop
+    // ---------------------------------------------------------
+    let lastTs = 0;
+    function loop(ts) {
+      const rawDt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
+      lastTs = ts;
+      const nowSec = ts / 1000;
+
+      // Update snow
+      for (const s of snowflakes) {
+        s.y += s.vy * rawDt;
+        s.x += s.vx * rawDt;
+        if (s.y > ch + 4) { s.y = -4; s.x = Math.random() * cw; }
+        if (s.x < -4) s.x = cw + 4;
+        if (s.x > cw + 4) s.x = -4;
+      }
+
+      if (state === 'playing') {
+        elapsed += rawDt;
+        if (freezeTimer > 0) freezeTimer = Math.max(0, freezeTimer - rawDt);
+        if (frenzyTimer > 0) frenzyTimer = Math.max(0, frenzyTimer - rawDt);
+        if (bombFreezeTimer > 0) bombFreezeTimer = Math.max(0, bombFreezeTimer - rawDt);
+        if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - rawDt);
+
+        if (mode === 'blitz') {
+          timeLeft -= rawDt;
+          if (timeLeft <= 0) {
+            timeLeft = 0;
+            updateHud();
+            endGame('goBlitz');
+          }
+        }
+
+        // Resolve combo window
+        if (comboWindowTimer > 0) {
+          comboWindowTimer -= rawDt;
+          if (comboWindowTimer <= 0) {
+            if (comboCount >= 3) {
+              const bonus = comboCount * 15;
+              score += bonus;
+              playSleighCombo();
+              const label = comboCount >= 5 ? tr('comboJolly') : comboCount === 4 ? tr('comboXmas') : tr('combo3');
+              addPopup(comboLastPos.x, comboLastPos.y - 24, `${label} +${bonus}`, '#fbbf24', 22);
+              updateHud();
+            }
+            comboCount = 0;
+          }
+        }
+
+        const timeScale = freezeTimer > 0 ? 0.48 : 1;
+        const dt = rawDt * timeScale;
+        const gravity = ch * 1.45;
+
+        spawnCooldown -= rawDt;
+        if (spawnCooldown <= 0) {
+          spawnWave();
+          spawnCooldown = frenzyTimer > 0 ? 0.48 : Math.max(0.75, 1.55 - elapsed * 0.012);
+        }
+
+        for (let i = entities.length - 1; i >= 0; i--) {
+          const e = entities[i];
+          e.x += e.vx * dt;
+          e.y += e.vy * dt;
+          e.vy += gravity * dt;
+          e.rot += e.vrot * dt;
+
+          if (e.y > ch + 65 && e.vy > 0) {
+            const missedFruit = e.kind === 'fruit' && !e.spec.bonus;
+            entities.splice(i, 1);
+            if (mode === 'classic' && missedFruit && state === 'playing') {
+              lives = Math.max(0, lives - 1);
+              shakeTimer = 0.22;
+              updateHud();
+              if (lives <= 0) endGame('goLives');
+            }
+          }
+        }
+        updateHud();
+      }
+
+      // Update halves, particles, popups, slash trail
+      const gHalf = ch * 1.5;
+      for (let i = halves.length - 1; i >= 0; i--) {
+        const h = halves[i];
+        h.x += h.vx * rawDt;
+        h.y += h.vy * rawDt;
+        h.vy += gHalf * rawDt;
+        h.rot += h.vrot * rawDt;
+        h.alpha -= rawDt * 0.9;
+        if (h.alpha <= 0 || h.y > ch + 80) halves.splice(i, 1);
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * rawDt;
+        p.y += p.vy * rawDt;
+        p.vy += 420 * rawDt;
+        p.life -= rawDt * 1.5;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      for (let i = popups.length - 1; i >= 0; i--) {
+        const pop = popups[i];
+        pop.y -= 42 * rawDt;
+        pop.life -= rawDt * 1.1;
+        if (pop.life <= 0) popups.splice(i, 1);
+      }
+
+      for (let i = trail.length - 1; i >= 0; i--) {
+        trail[i].life -= rawDt * 5.2;
+        if (trail[i].life <= 0) trail.splice(i, 1);
+      }
+
+      // Render frame
+      ctx.save();
+      if (shakeTimer > 0) {
+        ctx.translate((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10);
+      }
+      drawBackdrop(nowSec);
+
+      for (const h of halves) drawHalf(h);
+      for (const e of entities) drawEntity(e, nowSec);
+
+      for (const p of particles) {
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Ice-blue glowing slash trail
+      if (trail.length >= 2) {
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (let i = 1; i < trail.length; i++) {
+          const a = trail[i - 1], b = trail[i];
+          ctx.strokeStyle = `rgba(56, 189, 248, ${Math.max(0, b.life * 0.9)})`;
+          ctx.lineWidth = Math.max(2, b.life * 11);
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+
+          ctx.strokeStyle = `rgba(255, 255, 255, ${Math.max(0, b.life)})`;
+          ctx.lineWidth = Math.max(1, b.life * 4.5);
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Floating score & combo popups
+      for (const pop of popups) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pop.life);
+        ctx.font = `900 ${pop.size}px system-ui, -apple-system, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.fillText(pop.text, pop.x + 2, pop.y + 2);
+        ctx.fillStyle = pop.color;
+        ctx.fillText(pop.text, pop.x, pop.y);
+        ctx.restore();
+      }
+
+      ctx.restore();
+      requestAnimationFrame(loop);
+    }
+
+    // ---------------------------------------------------------
+    // High-Speed Pointer Events
+    // ---------------------------------------------------------
+    function getPos(e) {
+      const r = canvas.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (state !== 'playing') return;
+      ensureAudio();
+      swiping = true;
+      activePointerId = e.pointerId;
+      canvas.setPointerCapture(e.pointerId);
+      const pos = getPos(e);
+      lastSwipePos = pos;
+      trail.push({ x: pos.x, y: pos.y, life: 1 });
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!swiping || e.pointerId !== activePointerId || state !== 'playing') return;
+      const pos = getPos(e);
+      trail.push({ x: pos.x, y: pos.y, life: 1 });
+      if (lastSwipePos) {
+        const dist = Math.hypot(pos.x - lastSwipePos.x, pos.y - lastSwipePos.y);
+        if (dist > 14 && performance.now() - lastWhooshAt > 160) {
+          playWhoosh();
+          lastWhooshAt = performance.now();
+        }
+        handleSliceSegment(lastSwipePos.x, lastSwipePos.y, pos.x, pos.y);
+      }
+      lastSwipePos = pos;
+    });
+
+    function endSwipe(e) {
+      if (e.pointerId !== activePointerId) return;
+      swiping = false;
+      activePointerId = null;
+      lastSwipePos = null;
+    }
+    canvas.addEventListener('pointerup', endSwipe);
+    canvas.addEventListener('pointercancel', endSwipe);
+
+    // ---------------------------------------------------------
+    // UI & i18n
+    // ---------------------------------------------------------
+    function applyI18n() {
+      document.documentElement.lang = lang;
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        el.textContent = tr(el.getAttribute('data-i18n'));
+      });
+      renderMenuScores();
+      updateHud();
+    }
+
+    $('btnStartClassic').addEventListener('click', () => startGame('classic'));
+    $('btnStartBlitz').addEventListener('click', () => startGame('blitz'));
+    $('btnPlayAgain').addEventListener('click', () => startGame(mode));
+    $('btnBackMenu').addEventListener('click', () => {
+      state = 'menu';
+      $('gameOverOverlay').classList.add('hidden');
+      $('menuOverlay').classList.remove('hidden');
+      $('btnMenu').classList.add('hidden');
+      renderMenuScores();
+    });
+    $('btnMenu').addEventListener('click', () => {
+      state = 'menu';
+      $('menuOverlay').classList.remove('hidden');
+      $('gameOverOverlay').classList.add('hidden');
+      $('btnMenu').classList.add('hidden');
+    });
+    $('btnMute').addEventListener('click', () => {
+      muted = !muted;
+      renderMuteIcon();
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('message', (e) => {
+      if (e.data && e.data.type === 'LANG_CHANGE' && (e.data.lang === 'id' || e.data.lang === 'en')) {
+        lang = e.data.lang;
+        applyI18n();
+      }
+    });
+
+    renderMuteIcon();
+    resizeCanvas();
+    applyI18n();
+    requestAnimationFrame(loop);
+  })();
+  </script>
+  <script id="tg-orientation-resize">
+  (function(){
+    var t1, t2, lw = window.innerWidth, lh = window.innerHeight;
+    function kick(force){
+      var w = window.innerWidth, h = window.innerHeight;
+      if (!force && w === lw && h === lh) return;
+      lw = w; lh = h;
+      clearTimeout(t1); clearTimeout(t2);
+      window.dispatchEvent(new Event('resize'));
+      t1 = setTimeout(function(){ window.dispatchEvent(new Event('resize')); }, 120);
+      t2 = setTimeout(function(){ window.dispatchEvent(new Event('resize')); }, 320);
+    }
+    window.addEventListener('orientationchange', function(){ kick(true); }, { passive: true });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', function(){ kick(false); }, { passive: true });
+    }
+  })();
+  </script>
+</body>
+</html>
