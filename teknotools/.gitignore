@@ -13,6 +13,7 @@
 kasirku/data/*
 !kasirku/data/.htaccess
 !kasirku/data/index.php
+!kasirku/data/sessions/
 kasirku/data/sessions/*
 !kasirku/data/sessions/index.php
 kasirku/uploads/*
