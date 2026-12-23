@@ -19,6 +19,31 @@ if (preg_match('#^/teknotools/router\.php(?:$|/)#', $uriPath) === 1) {
     exit('403 Forbidden');
 }
 
+// Simulasi proteksi & routing subfolder KasirKu POS (/teknotools/kasirku/)
+if (preg_match('#^/teknotools/kasirku/(?:config|data|includes|tests)(?:/|$)#', $uriPath) === 1) {
+    http_response_code(403);
+    exit('403 Forbidden');
+}
+if (preg_match('#^/teknotools/kasirku/uploads/.*\.php$#i', $uriPath) === 1) {
+    http_response_code(403);
+    exit('403 Forbidden');
+}
+if (preg_match('#^/teknotools/kasirku/(?:.*/)?\.[^/]+$#', $uriPath) === 1) {
+    http_response_code(403);
+    exit('403 Forbidden');
+}
+if ($uriPath === '/teknotools/kasirku') {
+    header('Location: /teknotools/kasirku/' . $qs, true, 301);
+    exit;
+}
+if ($uriPath === '/teknotools/kasirku/') {
+    $kasirIndex = dirname(__DIR__) . '/kasirku/index.php';
+    if (is_file($kasirIndex)) {
+        require $kasirIndex;
+        return true;
+    }
+}
+
 // Redirect /teknotools/ atau /teknotools/index.php -> /teknotools/id/
 if ($uriPath === '/teknotools' || $uriPath === '/teknotools/' || $uriPath === '/teknotools/index.php') {
     header('Location: /teknotools/id/' . $qs, true, 301);

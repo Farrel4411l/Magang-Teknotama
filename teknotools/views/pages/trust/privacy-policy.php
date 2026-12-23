@@ -22,7 +22,7 @@ $isId = ($lang === 'id');
                 <?php echo tkt_e($isId ? 'Kebijakan Privasi & Cookie' : 'Privacy Policy & Cookie Notice'); ?>
             </h1>
             <p class="text-xs text-slate-500 dark:text-slate-400">
-                <?php echo tkt_e($isId ? 'Pembaruan terakhir: 15 Desember 2026 • Pengelola: PT Teknotama Prakarsa Mulia' : 'Last updated: December 15, 2026 • Controller: PT Teknotama Prakarsa Mulia'); ?>
+                <?php echo tkt_e($isId ? 'Pembaruan terakhir: 23 Desember 2026 • Pengelola: PT Teknotama Prakarsa Mulia' : 'Last updated: December 23, 2026 • Controller: PT Teknotama Prakarsa Mulia'); ?>
             </p>
         </header>
 
@@ -45,13 +45,14 @@ $isId = ($lang === 'id');
         </section>
 
         <section class="space-y-2.5">
-            <h2 class="text-lg font-extrabold text-slate-950 dark:text-white">3. Fitur Live API (Server Lookup), Papan Usulan, &amp; Keamanan</h2>
+            <h2 class="text-lg font-extrabold text-slate-950 dark:text-white">3. Fitur Live API (Server Lookup), Aplikasi Web, Papan Usulan, &amp; Keamanan</h2>
             <p>
-                Dua utilitas di TeknoTools berstatus <strong>Live API</strong> karena secara teknis memerlukan kueri server atau model AI eksternal:
+                Beberapa utilitas di TeknoTools berstatus <strong>Live API</strong> atau <strong>Aplikasi Web (Server)</strong> karena secara teknis memerlukan kueri server, model AI eksternal, atau basis data lintas perangkat:
             </p>
             <ul class="list-disc pl-5 space-y-1.5">
                 <li><strong>Cek DNS &amp; SSL:</strong> Mengirimkan nama domain publik ke micro-API PHP 8.3 TeknoTools (<code class="font-mono text-xs">/teknotools/api/dns-ssl.php</code>) untuk membaca record DNS &amp; sertifikat TLS port 443. Hasil valid di-cache sementara maksimal 120 detik tanpa mencatat riwayat pencarian user.</li>
                 <li><strong>AI PR &amp; KOL Strategist:</strong> Mengirimkan kata kunci brand, niche, estimasi budget, atau teks Voice of Customer (VoC) + opsional Gemini API key pribadi (jika diisi user) melalui gateway PHP 8.3 terproteksi ke layanan analitik Google Cloud Run (<code class="font-mono text-xs">asia-southeast2</code>) dan Gemini AI guna merangkum opini media publik serta menyusun strategi kampanye. Server TeknoTools tidak menyimpan riwayat riset brand, catatan VoC, maupun API key pribadi Anda; hasil kueri kata kunci publik hanya di-cache sementara selama 20 menit untuk menjaga performa.</li>
+                <li><strong>KasirKu POS (<code class="font-mono text-xs">/teknotools/kasirku/</code>):</strong> Aplikasi web kasir multi-tenant berbasis PHP 8.3 + SQLite3 yang menyimpan akun pemilik/staf (password di-hash aman), produk, stok, transaksi, foto produk/QRIS (divalidasi MIME dan di-re-encode ulang via GD), serta sesi terisolasi (<code class="font-mono text-xs">KASIRKU_SESS</code>) di server. Setiap toko terisolasi per akun pemilik melalui <code class="font-mono text-xs">store_members</code>, dan seluruh halaman aplikasi dilindungi header <code class="font-mono text-xs">X-Robots-Tag: noindex, nofollow, noarchive</code>.</li>
                 <li><strong>Papan Usulan Tool &amp; Keamanan:</strong> Untuk mencegah penyalahgunaan pada fitur Live API dan voting (rate limiting serta anti-duplikat vote), alamat IP diolah menjadi hash HMAC satu arah yang tidak dapat dikembalikan ke alamat IP asli tanpa menyimpan akun maupun identitas pribadi.</li>
             </ul>
         </section>
@@ -84,13 +85,14 @@ $isId = ($lang === 'id');
         </section>
 
         <section class="space-y-2.5">
-            <h2 class="text-lg font-extrabold text-slate-950 dark:text-white">3. Live API Features, Tool Request Board, &amp; Rate Limiting</h2>
+            <h2 class="text-lg font-extrabold text-slate-950 dark:text-white">3. Live API Features, Server Web Apps, Tool Request Board, &amp; Rate Limiting</h2>
             <p>
-                Two utilities on TeknoTools carry a <strong>Live API</strong> badge because they inherently require server or remote AI processing:
+                Several utilities on TeknoTools carry a <strong>Live API</strong> or <strong>Web App (Server)</strong> badge because they require server processing, remote AI queries, or multi-device storage:
             </p>
             <ul class="list-disc pl-5 space-y-1.5">
                 <li><strong>DNS &amp; SSL Checker:</strong> Sends the public domain name to our SSRF-hardened PHP 8.3 micro-API (<code class="font-mono text-xs">/teknotools/api/dns-ssl.php</code>) to inspect DNS records and port 443 SSL certificates. Valid responses are cached briefly for up to 120 seconds without archiving search histories.</li>
                 <li><strong>AI PR &amp; KOL Strategist:</strong> Routes your brand keyword, niche, budget, optional pasted Voice of Customer (VoC) notes, and optional custom Gemini API key (if provided) through an HMAC-signed PHP gateway to our Google Cloud Run (<code class="font-mono text-xs">asia-southeast2</code>) &amp; Gemini AI analytics engine to aggregate open public mentions and build campaign briefs. Neither our PHP gateway nor analytics service stores user search histories, pasted VoC text, or personal API keys; public keyword responses use volatile 20-minute performance caching.</li>
+                <li><strong>KasirKu POS (<code class="font-mono text-xs">/teknotools/kasirku/</code>):</strong> A multi-tenant PHP 8.3 + SQLite3 web POS application that stores owner/staff accounts (safely hashed passwords), products, inventory, transactions, MIME-checked and GD-re-encoded product/QRIS images, and isolated server sessions (<code class="font-mono text-xs">KASIRKU_SESS</code>). Each store is isolated via <code class="font-mono text-xs">store_members</code>, and all application pages send <code class="font-mono text-xs">X-Robots-Tag: noindex, nofollow, noarchive</code> headers.</li>
                 <li><strong>Tool Request Board &amp; Security:</strong> For anti-abuse rate limiting across Live APIs and duplicate vote prevention, client IPs are transformed into irreversible keyed HMAC-SHA256 digests without storing raw IP addresses.</li>
             </ul>
         </section>

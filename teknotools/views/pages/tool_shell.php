@@ -6,7 +6,9 @@
 declare(strict_types=1);
 
 $t = $tktI18n[$lang];
-$isClientTool = ($matchedTool['execution_mode'] ?? 'client') === 'client';
+$execMode = $matchedTool['execution_mode'] ?? 'client';
+$isClientTool = $execMode === 'client';
+$isServerAppTool = $execMode === 'server_app';
 $toolViewPath = TKT_TOOLS_ROOT . '/' . ltrim($matchedTool['view_partial'], '/');
 ?>
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
@@ -24,10 +26,17 @@ $toolViewPath = TKT_TOOLS_ROOT . '/' . ltrim($matchedTool['view_partial'], '/');
     <header class="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div class="space-y-3 max-w-3xl">
             <div class="flex flex-wrap items-center gap-2">
+                <?php if ($isServerAppTool): ?>
+                <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/70">
+                    <?php echo tkt_icon('store', 'w-3.5 h-3.5'); ?>
+                    <span><?php echo tkt_e($t['badge_server_app']); ?></span>
+                </span>
+                <?php else: ?>
                 <span class="<?php echo $isClientTool ? 'tkt-badge-privacy' : 'tkt-badge-server'; ?>">
                     <?php echo tkt_icon($isClientTool ? 'lock' : 'globe', 'w-3.5 h-3.5'); ?>
                     <span><?php echo tkt_e($isClientTool ? $t['badge_client'] : $t['badge_server']); ?></span>
                 </span>
+                <?php endif; ?>
             </div>
             <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-950 dark:text-white leading-tight">
                 <?php echo tkt_e($toolContent['h1'] ?? $matchedTool['card'][$lang]['name']); ?>

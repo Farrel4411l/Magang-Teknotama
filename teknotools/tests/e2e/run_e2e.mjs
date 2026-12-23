@@ -105,6 +105,7 @@ const liveQueueFile = path.join(liveDataDir, 'queue_state.json');
 const liveCwFile = path.join(liveDataDir, 'coworking_queue.json');
 const liveGrpFile = path.join(liveDataDir, 'group_queue.json');
 const liveShipFile = path.join(liveDataDir, 'ship_queue_state.json');
+const kasirkuRoot = path.join(teknotoolsRoot, 'kasirku');
 let hadDbBefore = false;
 let hadQueueBefore = false;
 let hadCwBefore = false;
@@ -205,6 +206,29 @@ async function main() {
   const rData = await fetch(`${baseUrl}/teknotools/data/teknotools.sqlite3`, { redirect: 'manual' });
   assert(rData.status === 403, 'data/ returns 403');
 
+  const rKasirNoSlash = await fetch(`${baseUrl}/teknotools/kasirku`, { redirect: 'manual' });
+  assert(rKasirNoSlash.status === 301 && rKasirNoSlash.headers.get('location') === '/teknotools/kasirku/', 'kasirku without trailing slash returns 301');
+
+  const rKasirEntry = await fetch(`${baseUrl}/teknotools/kasirku/`, { redirect: 'manual' });
+  assert(
+    rKasirEntry.status === 302
+      && (rKasirEntry.headers.get('location') || '').includes('login.php')
+      && (rKasirEntry.headers.get('x-robots-tag') || '').toLowerCase().includes('noindex'),
+    'kasirku/ redirects 302 to login.php with X-Robots-Tag noindex'
+  );
+
+  const rKasirCfg = await fetch(`${baseUrl}/teknotools/kasirku/config/database.example.php`, { redirect: 'manual' });
+  assert(rKasirCfg.status === 403, 'kasirku/config/database.example.php returns 403');
+
+  const rKasirData = await fetch(`${baseUrl}/teknotools/kasirku/data/`, { redirect: 'manual' });
+  assert(rKasirData.status === 403, 'kasirku/data/ returns 403');
+
+  const rKasirInc = await fetch(`${baseUrl}/teknotools/kasirku/includes/config.php`, { redirect: 'manual' });
+  assert(rKasirInc.status === 403, 'kasirku/includes/config.php returns 403');
+
+  const rKasirUpPhp = await fetch(`${baseUrl}/teknotools/kasirku/uploads/index.php`, { redirect: 'manual' });
+  assert(rKasirUpPhp.status === 403, 'kasirku/uploads/index.php returns 403');
+
   const r404 = await fetch(`${baseUrl}/teknotools/en/no-such-page/`, { redirect: 'manual' });
   const body404 = await r404.text();
   assert(r404.status === 404 && body404.includes('noindex, follow'), 'Unknown route returns 404 with noindex');
@@ -226,6 +250,8 @@ async function main() {
     '/teknotools/en/split-bill-calculator/',
     '/teknotools/id/listwedo-bucket-list/',
     '/teknotools/en/listwedo-bucket-list/',
+    '/teknotools/id/aplikasi-kasir-pos/',
+    '/teknotools/en/pos-cashier-app/',
     '/teknotools/id/request-tool/',
     '/teknotools/id/kebijakan-privasi/',
     '/teknotools/en/about/'
@@ -571,6 +597,94 @@ async function main() {
   })()`);
   assert(reqOk === true, 'Request Board loads seeds, toggles vote, and submits suggestion safely');
 
+  // 13. Tool #11 KasirKu POS Launcher & Live Multi-Tenant Registration Flow (open_multitenant + SQLite3)
+  await navigateAndWait(`${baseUrl}/teknotools/id/aplikasi-kasir-pos/`);
+  const kasirLauncherOk = await cdp.eval(`(function(){
+    var loginBtn = document.querySelector('[data-kasirku-launch="login"]');
+    var regBtn = document.querySelector('[data-kasirku-launch="register"]');
+    var badgeTxt = document.body.textContent || '';
+    return !!(loginBtn && regBtn
+      && loginBtn.getAttribute('href') === '/teknotools/kasirku/login.php'
+      && regBtn.getAttribute('href') === '/teknotools/kasirku/register.php'
+      && badgeTxt.includes('Aplikasi Web (Server)'));
+  })()`);
+  assert(kasirLauncherOk === true, 'Tool #11 launcher shows server web app badge and valid kasirku links');
+
+  await navigateAndWait(`${baseUrl}/teknotools/kasirku/register.php`);
+  await cdp.eval(`(function(){
+    document.getElementById('regFullName').value = 'Owner Satu';
+    document.getElementById('regUsername').value = 'owner_e2e_1';
+    document.getElementById('regPassword').value = 'StrongPass123!';
+    document.getElementById('regConfirmPassword').value = 'StrongPass123!';
+    document.getElementById('registerForm').requestSubmit();
+  })()`);
+  await new Promise((r) => setTimeout(r, 1200));
+  const t1RegRedirect = await cdp.eval('window.location.href');
+  assert(t1RegRedirect.includes('/teknotools/kasirku/login.php'), 'KasirKu Tenant #1 registers and redirects to login.php');
+
+  await cdp.eval(`(function(){
+    document.getElementById('loginUsername').value = 'owner_e2e_1';
+    document.getElementById('loginPassword').value = 'StrongPass123!';
+    document.getElementById('loginForm').requestSubmit();
+  })()`);
+  await new Promise((r) => setTimeout(r, 1200));
+  const t1Url = await cdp.eval('window.location.href');
+  const t1StoreId = await cdp.eval(`(function(){
+    var sel = document.getElementById('storeSelectDropdown');
+    return sel ? sel.value : '';
+  })()`);
+  assert(t1Url.includes('/teknotools/kasirku/pilih-sistem.php') && t1StoreId !== '', 'KasirKu Tenant #1 signs in and reaches pilih-sistem.php');
+
+  cdp.events = [];
+  await cdp.eval(`document.getElementById('selectModeCafe').click()`);
+  await new Promise((r) => setTimeout(r, 1200));
+  const t1KasirMetrics = await cdp.eval(`({
+    url: window.location.href,
+    overflow: document.documentElement.scrollWidth > window.innerWidth
+  })`);
+  const t1HttpErr = cdp.events.filter((ev) => ev.method === 'Network.responseReceived' && (ev.params?.response?.url || '').startsWith(baseUrl) && (ev.params?.response?.status || 0) >= 400);
+  const t1ConsoleErr = cdp.events.filter((ev) => ev.method === 'Runtime.exceptionThrown' || (ev.method === 'Runtime.consoleAPICalled' && ev.params?.type === 'error'));
+  assert(
+    t1KasirMetrics.url.includes('/teknotools/kasirku/kasir.php') && !t1KasirMetrics.overflow && t1HttpErr.length === 0 && t1ConsoleErr.length === 0,
+    'KasirKu kasir.php loads cleanly at 1440x900 with 0 overflow, 0 HTTP>=400, 0 console error'
+  );
+
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 640, deviceScaleFactor: 1, mobile: true });
+  await new Promise((r) => setTimeout(r, 300));
+  const t1MobileOverflow = await cdp.eval('document.documentElement.scrollWidth > window.innerWidth');
+  assert(!t1MobileOverflow, 'KasirKu kasir.php has zero horizontal overflow @ 360x640');
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+
+  // Tenant #2 registration check (proves open_multitenant & isolated store creation)
+  await cdp.send('Network.clearBrowserCookies');
+  await navigateAndWait(`${baseUrl}/teknotools/kasirku/register.php`);
+  const reg2Open = await cdp.eval(`!document.getElementById('registerForm').classList.contains('hidden')`);
+  assert(reg2Open === true, 'KasirKu open_multitenant keeps registerForm open for Tenant #2');
+  await cdp.eval(`(function(){
+    document.getElementById('regFullName').value = 'Owner Dua';
+    document.getElementById('regUsername').value = 'owner_e2e_2';
+    document.getElementById('regPassword').value = 'StrongPass123!';
+    document.getElementById('regConfirmPassword').value = 'StrongPass123!';
+    document.getElementById('registerForm').requestSubmit();
+  })()`);
+  await new Promise((r) => setTimeout(r, 1200));
+  const t2RegRedirect = await cdp.eval('window.location.href');
+  assert(t2RegRedirect.includes('/teknotools/kasirku/login.php'), 'KasirKu Tenant #2 registers and redirects to login.php');
+  await cdp.eval(`(function(){
+    document.getElementById('loginUsername').value = 'owner_e2e_2';
+    document.getElementById('loginPassword').value = 'StrongPass123!';
+    document.getElementById('loginForm').requestSubmit();
+  })()`);
+  await new Promise((r) => setTimeout(r, 1200));
+  const t2Info = await cdp.eval(`({
+    url: window.location.href,
+    storeId: document.getElementById('storeSelectDropdown') ? document.getElementById('storeSelectDropdown').value : ''
+  })`);
+  assert(
+    t2Info.url.includes('/teknotools/kasirku/pilih-sistem.php') && t2Info.storeId !== '' && t2Info.storeId !== t1StoreId,
+    'KasirKu Tenant #2 gets its own isolated store separate from Tenant #1'
+  );
+
   cdp.close();
   console.log(`E2E Browser Tests: ${passed} PASS, ${failed} FAIL`);
   if (failed > 0) process.exitCode = 1;
@@ -611,6 +725,30 @@ main().catch((err) => {
     }
     if (fs.existsSync(liveShipFile)) {
       fs.unlinkSync(liveShipFile);
+    }
+    // Bersihkan artefak runtime E2E KasirKu (pertahankan .htaccess & index.php)
+    const kDataDir = path.join(kasirkuRoot, 'data');
+    if (fs.existsSync(kDataDir)) {
+      for (const name of fs.readdirSync(kDataDir)) {
+        if (name === '.htaccess' || name === 'index.php' || name === 'sessions') continue;
+        fs.rmSync(path.join(kDataDir, name), { recursive: true, force: true });
+      }
+      const kSessDir = path.join(kDataDir, 'sessions');
+      if (fs.existsSync(kSessDir)) {
+        for (const name of fs.readdirSync(kSessDir)) {
+          if (name === 'index.php') continue;
+          fs.rmSync(path.join(kSessDir, name), { recursive: true, force: true });
+        }
+      }
+    }
+    const kStorageKey = path.join(kasirkuRoot, 'config', 'storage_key.php');
+    if (fs.existsSync(kStorageKey)) fs.unlinkSync(kStorageKey);
+    const kUploadsDir = path.join(kasirkuRoot, 'uploads');
+    if (fs.existsSync(kUploadsDir)) {
+      for (const name of fs.readdirSync(kUploadsDir)) {
+        if (name === '.htaccess' || name === 'index.php') continue;
+        fs.rmSync(path.join(kUploadsDir, name), { recursive: true, force: true });
+      }
     }
   } catch {}
 });

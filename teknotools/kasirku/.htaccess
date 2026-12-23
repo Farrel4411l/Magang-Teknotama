@@ -1,0 +1,46 @@
+# KasirKu POS (PHP Edition) — Server Configuration (cPanel LiteSpeed / Apache + PHP 8.3)
+
+DirectoryIndex index.php index.html
+Options -Indexes
+
+# Lock PHP 8.3 runtime explicitly inside this directory (do not rely on root .htaccess)
+<IfModule mime_module>
+  AddHandler application/x-httpd-ea-php83 .php .php8 .phtml
+</IfModule>
+
+# Private / Internal web app headers: prevent search indexing & clickjacking
+<IfModule mod_headers.c>
+  Header set X-Robots-Tag "noindex, nofollow, noarchive"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+# Prevent HTTP caching on dynamic PHP responses and HTML
+<FilesMatch "\.(php|html)$">
+  <IfModule mod_headers.c>
+    Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
+    Header set Pragma "no-cache"
+  </IfModule>
+</FilesMatch>
+
+# Block direct HTTP access to database files, docs, logs, and dotfiles
+<FilesMatch "\.(db|db-wal|db-shm|sqlite|sqlite3|sql|md|log|bak|env)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+<FilesMatch "^\.">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>

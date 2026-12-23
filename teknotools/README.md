@@ -12,7 +12,7 @@ Pusat utilitas web gratis, cepat, dan ramah privasi (*Lokal Browser & Live API T
 
 ---
 
-## Katalog Tool Aktif (`v1.12.0`)
+## Katalog Tool Aktif (`v1.13.0`)
 
 | # | Tool | URL Indonesia (`/id/`) | URL Inggris (`/en/`) | Mode Eksekusi |
 | :-: | :--- | :--- | :--- | :--- |
@@ -26,6 +26,7 @@ Pusat utilitas web gratis, cepat, dan ramah privasi (*Lokal Browser & Live API T
 | 8 | **AI PR & KOL Strategist** | `/teknotools/id/strategi-pr-kol-ai/` | `/teknotools/en/ai-pr-kol-strategist/` | Hybrid Micro-API PHP 8.3 → Cloud Run AI |
 | 9 | **Splitify — Bill Splitter** | `/teknotools/id/kalkulator-split-bill/` | `/teknotools/en/split-bill-calculator/` | 100% Client-Side (`localStorage`) |
 | 10 | **ListWeDo — Bucket List & Life Quest RPG** | `/teknotools/id/listwedo-bucket-list/` | `/teknotools/en/listwedo-bucket-list/` | 100% Client-Side (`localStorage`) |
+| 11 | **KasirKu POS — Multi-Branch Web POS** | `/teknotools/id/aplikasi-kasir-pos/` | `/teknotools/en/pos-cashier-app/` | Aplikasi Web Server (`/teknotools/kasirku/`, PHP 8.3 + SQLite3) |
 
 **Fitur Pendukung Tanpa Login:**
 - Pencarian Cepat Global (`Ctrl+K`) & filter kategori instan
@@ -43,7 +44,7 @@ Pusat utilitas web gratis, cepat, dan ramah privasi (*Lokal Browser & Live API T
 # 1. Kompilasi Tailwind CSS ter-minify (hanya aset hasil build yang diupload)
 npm run build:css
 
-# 2. Regenerasi sitemap.xml bilingual (42 URL + xhtml:link hreflang)
+# 2. Regenerasi sitemap.xml bilingual (44 URL + xhtml:link hreflang)
 php scripts/build-sitemap.php
 
 # 3. Verifikasi sintaks PHP & kompatibilitas ketat PHP 8.3 (ea-php83)

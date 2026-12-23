@@ -105,8 +105,9 @@ $t    = $tktI18n[$lang];
         'pinned_label' => $t['pinned_label'],
         'open_tool'    => $t['open_tool'],
         'search_empty' => $t['search_empty'],
-        'badge_client' => $t['badge_client_short'],
-        'badge_server' => $t['badge_server_short'],
+        'badge_client'     => $t['badge_client_short'],
+        'badge_server'     => $t['badge_server_short'],
+        'badge_server_app' => $t['badge_server_app_short'],
     ]); ?>;
     window.__TKT_TOOLS__ = <?php echo tkt_json_encode_safe($searchIndex); ?>;
     </script>

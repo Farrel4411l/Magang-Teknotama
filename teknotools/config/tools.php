@@ -466,4 +466,53 @@ return [
             ],
         ],
     ],
+
+    'kasirku-pos' => [
+        'id'              => 'kasirku-pos',
+        'category'        => 'marketing-qr',
+        'status'          => 'active',
+        'featured'        => true,
+        'icon'            => 'store',
+        'execution_mode'  => 'server_app',
+        'slugs'           => [
+            'id' => 'aplikasi-kasir-pos',
+            'en' => 'pos-cashier-app',
+        ],
+        'schema_category' => 'BusinessApplication',
+        'js_module'       => 'assets/js/tools/kasirku-pos.js',
+        'vendor_scripts'  => [],
+        'view_partial'    => 'views/tools/kasirku-pos.php',
+        'related_tools'   => ['simple-invoice-generator', 'split-bill-calculator', 'qr-whatsapp-generator'],
+        'workflow_next'   => [
+            [
+                'tool_id' => 'simple-invoice-generator',
+                'label'   => [
+                    'id' => 'Buat invoice A4 PDF untuk transaksi grosir atau klien B2B',
+                    'en' => 'Create an A4 PDF invoice for wholesale or B2B orders',
+                ],
+            ],
+            [
+                'tool_id' => 'qr-whatsapp-generator',
+                'label'   => [
+                    'id' => 'Buat QR Code & link WhatsApp pemesanan pelanggan toko Anda',
+                    'en' => 'Build a QR Code & WhatsApp ordering link for your store',
+                ],
+            ],
+        ],
+        'cta_teknotama'   => null,
+        'date_published'  => '2026-12-23',
+        'date_modified'   => '2026-12-23',
+        'card'            => [
+            'id' => [
+                'name'     => 'KasirKu POS — Aplikasi Kasir UMKM',
+                'tagline'  => 'Aplikasi kasir web multi-cabang untuk kafe & retail: stok, barcode, struk 58mm/80mm/A4, laporan HPP, & peran staf.',
+                'keywords' => ['aplikasi kasir', 'kasirku pos', 'pos online gratis', 'kasir kafe', 'kasir retail', 'cetak struk'],
+            ],
+            'en' => [
+                'name'     => 'KasirKu POS — Multi-Branch Web POS',
+                'tagline'  => 'Multi-branch web POS app for cafes & retail: stock, barcodes, 58mm/80mm/A4 receipts, COGS reports, & staff roles.',
+                'keywords' => ['pos app', 'kasirku pos', 'free web pos', 'cafe cashier', 'retail pos', 'thermal receipt'],
+            ],
+        ],
+    ],
 ];

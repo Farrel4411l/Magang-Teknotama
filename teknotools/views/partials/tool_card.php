@@ -11,7 +11,9 @@ $catObj   = $tktCategories[$toolCardItem['category']] ?? null;
 $catLabel = $catObj ? $catObj['labels'][$lang] : $toolCardItem['category'];
 $cardInfo = $toolCardItem['card'][$lang];
 $toolHref = tkt_tool_url($lang, $toolCardItem);
-$isClient = ($toolCardItem['execution_mode'] ?? 'client') === 'client';
+$execMode = $toolCardItem['execution_mode'] ?? 'client';
+$isClient = $execMode === 'client';
+$isServerApp = $execMode === 'server_app';
 ?>
 <article
     class="tkt-card p-5 flex flex-col justify-between gap-4 hover:border-brand-300 dark:hover:border-brand-700 hover:shadow-md group relative"
@@ -25,10 +27,17 @@ $isClient = ($toolCardItem['execution_mode'] ?? 'client') === 'client';
                 <?php echo tkt_icon($toolCardItem['icon'], 'w-5 h-5'); ?>
             </div>
             <div class="flex items-center gap-1.5">
+                <?php if ($isServerApp): ?>
+                <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/70">
+                    <?php echo tkt_icon('store', 'w-3 h-3'); ?>
+                    <span><?php echo tkt_e($t['badge_server_app_short']); ?></span>
+                </span>
+                <?php else: ?>
                 <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold <?php echo $isClient ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/70' : 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/70'; ?>">
                     <?php echo tkt_icon($isClient ? 'lock' : 'globe', 'w-3 h-3'); ?>
                     <span><?php echo tkt_e($isClient ? $t['badge_client_short'] : $t['badge_server_short']); ?></span>
                 </span>
+                <?php endif; ?>
                 <button
                     type="button"
                     data-pin-tool="<?php echo tkt_e($toolCardItem['id']); ?>"

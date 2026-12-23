@@ -1,0 +1,26 @@
+# Protect uploads/: allow static image serving only, block script execution
+Options -Indexes
+RemoveHandler .php .phtml .php8 .phar .cgi .pl
+RemoveType .php .phtml .php8 .phar .cgi .pl
+
+<IfModule mod_php.c>
+  php_flag engine off
+</IfModule>
+<IfModule mod_php8.c>
+  php_flag engine off
+</IfModule>
+
+<FilesMatch "\.(php|phtml|php8|phar|pl|py|cgi|sh|htaccess|htpasswd|svg|html|htm)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+<IfModule mod_headers.c>
+  Header set Content-Security-Policy "default-src 'none'; img-src 'self'; sandbox"
+  Header always set X-Content-Type-Options "nosniff"
+</IfModule>
