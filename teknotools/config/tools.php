@@ -1,6 +1,6 @@
 <?php
 /**
- * TeknoTools â€” Master Tool Registry (PHP 8.3-strict)
+ * TeknoTools — Master Tool Registry (PHP 8.3-strict)
  *
  * Setiap tool memiliki entri metadata ringan di sini, sementara konten editorial
  * panjang & FAQ dipisahkan di config/content/<tool-id>.php agar anti-konflik Git.
@@ -403,34 +403,66 @@ return [
         'id'              => 'split-bill-calculator',
         'status'          => 'active',
         'category'        => 'marketing-qr',
-        'icon'            => 'invoice',
-        'execution_mode'  => 'client_side',
-        'badge_type'      => 'local',
+        'icon'            => 'receipt',
+        'execution_mode'  => 'client',
         'featured'        => true,
-        'popular_rank'    => 23,
         'slugs'           => [
             'id' => 'kalkulator-split-bill',
             'en' => 'split-bill-calculator',
         ],
+        'schema_category' => 'FinanceApplication',
         'js_module'       => 'assets/js/tools/split-bill-calculator.js',
         'vendor_scripts'  => [],
         'view_partial'    => 'views/tools/split-bill-calculator.php',
-        'content_file'    => 'config/content/split-bill-calculator.php',
-        'related_tools'   => ['simple-invoice-generator', 'qr-whatsapp-generator', 'json-formatter'],
+        'related_tools'   => ['simple-invoice-generator', 'qr-whatsapp-generator', 'listwedo-bucket-list'],
         'workflow_next'   => [],
         'cta_teknotama'   => null,
         'date_published'  => '2026-12-15',
-        'date_modified'   => '2026-12-15',
+        'date_modified'   => '2026-12-23',
         'card'            => [
             'id' => [
-                'name'     => 'Split Bill & Parser Struk (Splitify)',
-                'tagline'  => 'Bagi tagihan makan bersama via input manual atau tempel teks struk Rupiah â€” 100% di browser.',
-                'keywords' => ['split bill', 'splitify', 'parser struk', 'patungan tagihan'],
+                'name'     => 'Splitify — Kalkulator Split Bill',
+                'tagline'  => 'Bagi tagihan Itemized & Quick Split multi mata uang (IDR/USD/SGD/MYR) dengan pajak, service, & diskon — 100% di browser.',
+                'keywords' => ['split bill', 'splitify', 'bagi tagihan', 'patungan tagihan', 'multi currency'],
             ],
             'en' => [
-                'name'     => 'Split Bill & Receipt Parser (Splitify)',
-                'tagline'  => 'Split group bills via manual items or pasted receipt text â€” 100% client-side in your browser.',
-                'keywords' => ['split bill', 'splitify', 'receipt parser', 'bill splitter'],
+                'name'     => 'Splitify — Bill Splitter',
+                'tagline'  => 'Itemized & Quick Equal bill splitter with 4 currencies (IDR/USD/SGD/MYR), tax, tip/service, & discount — 100% client-side.',
+                'keywords' => ['split bill', 'splitify', 'bill splitter', 'quick split', 'multi currency'],
+            ],
+        ],
+    ],
+
+    'listwedo-bucket-list' => [
+        'id'              => 'listwedo-bucket-list',
+        'category'        => 'marketing-qr',
+        'status'          => 'active',
+        'featured'        => true,
+        'icon'            => 'target',
+        'execution_mode'  => 'client',
+        'slugs'           => [
+            'id' => 'listwedo-bucket-list',
+            'en' => 'listwedo-bucket-list',
+        ],
+        'schema_category' => 'LifestyleApplication',
+        'js_module'       => 'assets/js/tools/listwedo-bucket-list.js',
+        'vendor_scripts'  => [],
+        'view_partial'    => 'views/tools/listwedo-bucket-list.php',
+        'related_tools'   => ['split-bill-calculator', 'simple-invoice-generator', 'qr-whatsapp-generator'],
+        'workflow_next'   => [],
+        'cta_teknotama'   => null,
+        'date_published'  => '2026-12-23',
+        'date_modified'   => '2026-12-23',
+        'card'            => [
+            'id' => [
+                'name'     => 'ListWeDo — Bucket List & Life Quest RPG',
+                'tagline'  => 'Catat Main & Side Quest per tahun dengan XP, level, streak harian, Fokus Hari Ini, & achievement — 100% lokal di browser.',
+                'keywords' => ['bucket list', 'listwedo', 'life quest rpg', 'daftar target', 'fokus hari ini', 'tracker tujuan'],
+            ],
+            'en' => [
+                'name'     => 'ListWeDo — Bucket List & Life Quest RPG',
+                'tagline'  => 'Track yearly Main & Side Quests with XP, levels, daily streaks, Today Focus, & achievements — 100% local in browser.',
+                'keywords' => ['bucket list', 'listwedo', 'life quest rpg', 'goal tracker', 'todays focus', 'side quests'],
             ],
         ],
     ],

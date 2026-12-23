@@ -224,6 +224,8 @@ async function main() {
     '/teknotools/en/ai-pr-kol-strategist/',
     '/teknotools/id/kalkulator-split-bill/',
     '/teknotools/en/split-bill-calculator/',
+    '/teknotools/id/listwedo-bucket-list/',
+    '/teknotools/en/listwedo-bucket-list/',
     '/teknotools/id/request-tool/',
     '/teknotools/id/kebijakan-privasi/',
     '/teknotools/en/about/'
@@ -475,6 +477,78 @@ async function main() {
     return customVisible && customErrVisible && kwErrVisible && dlEventSeen;
   })()`);
   assert(dssOk === true, 'Tool #8 switches modes, validates VoC & keyword inputs, and fires GTM tool_open');
+
+  // 11b. Splitify v2 (Itemized + Quick Split, 4 currencies, flat/% service, zero Paste Receipt box)
+  await navigateAndWait(`${baseUrl}/teknotools/id/kalkulator-split-bill/`);
+  const splitifyOk = await cdp.eval(`(function(){
+    localStorage.removeItem('tkt_splitify_v2_state');
+    var root = document.getElementById('tkt-splitify-tool');
+    if (!root) return false;
+    if (document.getElementById('sp-receipt-text')) return false;
+    document.getElementById('sp-person-input').value = 'Collin';
+    document.getElementById('sp-person-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    document.getElementById('sp-person-input').value = 'Stella';
+    document.getElementById('sp-person-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    document.getElementById('sp-item-name').value = 'Ribeye Steak';
+    document.getElementById('sp-item-price').value = '100000';
+    document.getElementById('sp-item-qty').value = '1';
+    document.getElementById('sp-item-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    document.getElementById('sp-tax-pct').value = '10';
+    document.getElementById('sp-tax-pct').dispatchEvent(new Event('input', { bubbles: true }));
+    var itemizedGrand = document.getElementById('sp-grand-total').textContent;
+    document.getElementById('sp-tab-quick').click();
+    document.getElementById('sp-quick-total').value = '200';
+    document.getElementById('sp-quick-total').dispatchEvent(new Event('input', { bubbles: true }));
+    document.getElementById('sp-currency').value = 'USD';
+    document.getElementById('sp-currency').dispatchEvent(new Event('change', { bubbles: true }));
+    document.getElementById('sp-svc-type').value = 'percent';
+    document.getElementById('sp-svc-type').dispatchEvent(new Event('change', { bubbles: true }));
+    document.getElementById('sp-svc-amt').value = '5';
+    document.getElementById('sp-svc-amt').dispatchEvent(new Event('input', { bubbles: true }));
+    var quickGrand = document.getElementById('sp-grand-total').textContent;
+    return itemizedGrand.includes('110.000') && quickGrand.includes('$ 230');
+  })()`);
+  assert(splitifyOk === true, 'Splitify v2 Itemized + Quick Split, USD currency, percent service, and no receipt box work');
+
+  // 11c. ListWeDo Personal Bucket List & Life Quest RPG (Add quest, Focus, Side/Main XP & Achievements)
+  await navigateAndWait(`${baseUrl}/teknotools/id/listwedo-bucket-list/`);
+  const lwdOk = await cdp.eval(`(function(){
+    localStorage.removeItem('tkt_listwedo_personal_v1');
+    return true;
+  })()`);
+  await navigateAndWait(`${baseUrl}/teknotools/id/listwedo-bucket-list/`);
+  const lwdFlowOk = await cdp.eval(`(function(){
+    var root = document.getElementById('tkt-listwedo-tool');
+    if (!root) return false;
+    document.getElementById('lwd-title').value = 'Belajar Rust Dasar';
+    document.getElementById('lwd-category').value = 'learning';
+    document.getElementById('lwd-main-size').value = 'medium';
+    document.getElementById('lwd-side-size').value = 'small';
+    document.getElementById('lwd-steps').value = 'Baca bab 1\\nBuat CLI pertama';
+    document.getElementById('lwd-add-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    var firstFocusBtn = document.querySelector('#lwd-quest-grid article ul li button');
+    if (firstFocusBtn) firstFocusBtn.click();
+    var focusCountBadge = document.getElementById('lwd-focus-tab-badge').textContent;
+    var firstCb = document.querySelector('#lwd-quest-grid article input[type="checkbox"]');
+    if (!firstCb) return false;
+    firstCb.checked = true;
+    firstCb.dispatchEvent(new Event('change', { bubbles: true }));
+    var completeBtn = document.querySelector('#lwd-quest-grid article > button');
+    if (!completeBtn) return false;
+    completeBtn.click();
+    document.getElementById('lwd-learn-input').value = 'Ownership sangat membantu keamanan memori.';
+    document.getElementById('lwd-modal-save').click();
+    document.getElementById('lwd-tab-btn-profile').click();
+    var achText = document.getElementById('lwd-achievements-grid').textContent;
+    var totalXpText = document.getElementById('lwd-stat-xp').textContent;
+    var totalXpNum = parseInt(totalXpText, 10) || 0;
+    return focusCountBadge === '1'
+      && totalXpNum >= 200
+      && achText.includes('Langkah Pertama')
+      && achText.includes('Satu Tujuan Tuntas')
+      && achText.includes('Mendapat Pelajaran');
+  })()`);
+  assert(lwdOk && lwdFlowOk === true, 'ListWeDo Personal RPG adds quest, pins focus, awards XP, and unlocks achievements');
 
   // 12. Request & Voting Board (loads seeds, toggles upvote, enforces XSS rejection, allows valid submit after 2.2s)
   await navigateAndWait(`${baseUrl}/teknotools/id/request-tool/`);
