@@ -259,6 +259,245 @@ function tkt_seo_resolve_static_source_file($propertyId, $urlPath, $rootBaseDir)
     return '';
 }
 
+function tkt_seo_read_json_file_safe($path, $fallback)
+{
+    if (!is_file($path) || !is_readable($path)) {
+        return $fallback;
+    }
+    $raw = @file_get_contents($path);
+    if (!is_string($raw) || trim($raw) === '') {
+        return $fallback;
+    }
+    $dec = json_decode($raw, true);
+    return is_array($dec) ? $dec : $fallback;
+}
+
+function tkt_seo_discover_teknoresearch_entries($base)
+{
+    $trRoot = rtrim($base, '/\\') . '/teknoresearch';
+    if (!is_dir($trRoot)) {
+        return array();
+    }
+
+    // Respect TeknoResearch trash.json (skip deleted entities/authors/papers)
+    $trashMap = array('entity' => array(), 'author' => array(), 'paper' => array());
+    $trashRaw = tkt_seo_read_json_file_safe($trRoot . '/data/trash.json', array());
+    foreach ($trashRaw as $ti) {
+        if (!is_array($ti)) {
+            continue;
+        }
+        $tt = isset($ti['item_type']) ? (string) $ti['item_type'] : '';
+        $tk = isset($ti['item_key']) ? (string) $ti['item_key'] : '';
+        if (isset($trashMap[$tt]) && $tk !== '') {
+            $trashMap[$tt][$tk] = true;
+        }
+    }
+
+    $entries = array();
+    $baseRoutes = array(
+        ''         => array(
+            'id' => array('title' => 'TeknoResearch — Riset & Publikasi Sistem Terapan', 'desc' => 'Pusat publikasi riset teknis, whitepaper, preprint, dan benchmark rekayasa sistem PT Teknotama Prakarsa Mulia.', 'h1' => 'TeknoResearch Hub'),
+            'en' => array('title' => 'TeknoResearch — Applied Systems Research & Preprints', 'desc' => 'Applied systems research, technical whitepapers, preprints, and engineering benchmarks by PT Teknotama Prakarsa Mulia.', 'h1' => 'TeknoResearch Hub'),
+        ),
+        'papers'   => array(
+            'id' => array('title' => 'Arsip Paper & Whitepaper Teknis | TeknoResearch', 'desc' => 'Jelajahi koleksi paper, whitepaper arsitektur jaringan, edge AI, dan keandalan hybrid cloud.', 'h1' => 'Publications & Preprints'),
+            'en' => array('title' => 'Technical Papers & Whitepapers Archive | TeknoResearch', 'desc' => 'Browse peer-reviewed style preprints, zero-trust architecture papers, edge AI benchmarks, and cloud resilience studies.', 'h1' => 'Publications & Preprints'),
+        ),
+        'entities' => array(
+            'id' => array('title' => 'Entitas & Grup Riset | TeknoResearch', 'desc' => 'Daftar entitas induk dan unit riset terapan yang berkolaborasi di TeknoResearch.', 'h1' => 'Research Entities'),
+            'en' => array('title' => 'Research Entities & Groups | TeknoResearch', 'desc' => 'Parent technology organization and applied research units publishing under TeknoResearch.', 'h1' => 'Research Entities'),
+        ),
+        'about'    => array(
+            'id' => array('title' => 'Tentang TeknoResearch | Metodologi & Sitasi', 'desc' => 'Informasi profil editorial, kebijakan sitasi, dan standar publikasi terbuka TeknoResearch.', 'h1' => 'About TeknoResearch'),
+            'en' => array('title' => 'About TeknoResearch | Editorial & Citation Policy', 'desc' => 'Editorial standards, citation metadata practices, and open PDF publishing policy of TeknoResearch.', 'h1' => 'About TeknoResearch'),
+        ),
+    );
+    foreach ($baseRoutes as $sub => $langs) {
+        foreach (array('id', 'en') as $lg) {
+            $path = '/teknoresearch/' . $lg . '/' . ($sub !== '' ? $sub . '/' : '');
+            $entries[$path] = array(
+                'url'         => 'https://teknotama.com' . $path,
+                'lang'        => $lg,
+                'title'       => $langs[$lg]['title'],
+                'title_en'    => '',
+                'description' => $langs[$lg]['desc'],
+                'h1'          => $langs[$lg]['h1'],
+            );
+        }
+    }
+
+    // Papers (content/papers overlaid by data/store/papers)
+    $paperDirs = array();
+    foreach (array($trRoot . '/content/papers', $trRoot . '/data/store/papers') as $pRoot) {
+        if (!is_dir($pRoot)) {
+            continue;
+        }
+        foreach ((array) @scandir($pRoot) as $entryName) {
+            if ($entryName === '.' || $entryName === '..') {
+                continue;
+            }
+            $fullDir = $pRoot . '/' . $entryName;
+            if (is_dir($fullDir) && is_file($fullDir . '/meta.json')) {
+                $paperDirs[$entryName] = $fullDir;
+            }
+        }
+    }
+    foreach ($paperDirs as $slugKey => $dirPath) {
+        if (isset($trashMap['paper'][$slugKey])) {
+            continue;
+        }
+        $meta = tkt_seo_read_json_file_safe($dirPath . '/meta.json', array());
+        if (empty($meta['title'])) {
+            continue;
+        }
+        $status = isset($meta['status']) ? (string) $meta['status'] : 'published';
+        if ($status !== 'published') {
+            continue;
+        }
+        $slug = !empty($meta['slug']) ? (string) $meta['slug'] : (string) $slugKey;
+        $titleEn = !empty($meta['seo_title']) ? (string) $meta['seo_title'] : (string) $meta['title'];
+        $titleId = !empty($meta['title_id']) ? (string) $meta['title_id'] : $titleEn;
+        $desc = !empty($meta['seo_description']) ? (string) $meta['seo_description'] : (isset($meta['abstract']) ? (string) $meta['abstract'] : '');
+        foreach (array('id', 'en') as $lg) {
+            $path = '/teknoresearch/' . $lg . '/papers/' . $slug . '/';
+            $entries[$path] = array(
+                'url'         => 'https://teknotama.com' . $path,
+                'lang'        => $lg,
+                'title'       => $lg === 'id' ? $titleId : $titleEn,
+                'title_en'    => '',
+                'description' => substr($desc, 0, 320),
+                'h1'          => $lg === 'id' ? $titleId : (string) $meta['title'],
+            );
+        }
+    }
+
+    // Entities (content/entities.json overlaid by data/store/entities.json)
+    $entities = array();
+    foreach (array($trRoot . '/content/entities.json', $trRoot . '/data/store/entities.json') as $ef) {
+        foreach (tkt_seo_read_json_file_safe($ef, array()) as $item) {
+            if (!is_array($item) || empty($item['id'])) {
+                continue;
+            }
+            $eid = (string) $item['id'];
+            if (isset($trashMap['entity'][$eid])) {
+                continue;
+            }
+            $entities[$eid] = $item;
+        }
+    }
+    foreach ($entities as $ent) {
+        if ((isset($ent['status']) ? (string) $ent['status'] : 'active') !== 'active' || empty($ent['slug'])) {
+            continue;
+        }
+        $slug = (string) $ent['slug'];
+        $name = isset($ent['name']) ? (string) $ent['name'] : $slug;
+        foreach (array('id', 'en') as $lg) {
+            $tag = (isset($ent['tagline']) && is_array($ent['tagline']) && !empty($ent['tagline'][$lg])) ? (string) $ent['tagline'][$lg] : '';
+            $path = '/teknoresearch/' . $lg . '/entities/' . $slug . '/';
+            $entries[$path] = array(
+                'url'         => 'https://teknotama.com' . $path,
+                'lang'        => $lg,
+                'title'       => $name . ' | TeknoResearch',
+                'title_en'    => '',
+                'description' => substr($tag, 0, 320),
+                'h1'          => $name,
+            );
+        }
+    }
+
+    // Authors (content/authors.json overlaid by data/store/authors.json)
+    $authors = array();
+    foreach (array($trRoot . '/content/authors.json', $trRoot . '/data/store/authors.json') as $af) {
+        foreach (tkt_seo_read_json_file_safe($af, array()) as $item) {
+            if (!is_array($item) || empty($item['id'])) {
+                continue;
+            }
+            $aid = (string) $item['id'];
+            if (isset($trashMap['author'][$aid])) {
+                continue;
+            }
+            $authors[$aid] = $item;
+        }
+    }
+    foreach ($authors as $au) {
+        if ((isset($au['status']) ? (string) $au['status'] : 'active') !== 'active' || empty($au['slug'])) {
+            continue;
+        }
+        $slug = (string) $au['slug'];
+        $name = isset($au['name']) ? (string) $au['name'] : $slug;
+        foreach (array('id', 'en') as $lg) {
+            $bio = (isset($au['bio']) && is_array($au['bio']) && !empty($au['bio'][$lg])) ? (string) $au['bio'][$lg] : '';
+            $path = '/teknoresearch/' . $lg . '/authors/' . $slug . '/';
+            $entries[$path] = array(
+                'url'         => 'https://teknotama.com' . $path,
+                'lang'        => $lg,
+                'title'       => $name . ' | TeknoResearch',
+                'title_en'    => '',
+                'description' => substr($bio, 0, 320),
+                'h1'          => $name,
+            );
+        }
+    }
+
+    return array_values($entries);
+}
+
+function tkt_seo_discover_teknotaxai_entries($base)
+{
+    $taxRoot = rtrim($base, '/\\') . '/teknotaxai';
+    if (!is_dir($taxRoot)) {
+        return array();
+    }
+
+    $canonical = array(
+        '/teknotaxai/'                                  => array('id', 'TeknoTaxAI — Simulasi & Perencanaan Pajak Legal Indonesia', 'Asisten simulasi pajak legal Indonesia: hitung PPh Final UMKM 0,5% (PP 20/2026), NPPN, Pasal 31E, komparasi OP/CV/PT, dan PKP gratis.', 'TeknoTaxAI'),
+        '/teknotaxai/en/'                               => array('en', 'TeknoTaxAI — Legal Indonesian Tax Simulation & Planning', 'Deterministic Indonesian tax simulators: 0.5% MSME Final Tax (PP 20/2026), NPPN, Art. 31E corporate tax, OP/CV/PT comparison & PKP/VAT.', 'TeknoTaxAI'),
+        '/teknotaxai/planner/'                          => array('id', 'Planner Pajak AI 3-Panel & Simulasi Legal | TeknoTaxAI', 'Workspace 3-panel TeknoTaxAI: input keuangan terstruktur, dashboard skenario pajak deterministik, & asisten AI bersitasi regulasi resmi + sensor PII.', 'Planner Pajak AI'),
+        '/teknotaxai/en/planner/'                       => array('en', '3-Panel Indonesian AI Tax Planner Workspace | TeknoTaxAI', 'All-in-one Indonesian tax workspace: guided intake, deterministic scenario dashboard, PII-masked citation-grounded chat, & BKP consultant escalation.', 'AI Tax Planner'),
+        '/teknotaxai/simulators/'                       => array('id', 'Simulator Pajak Bisnis Indonesia Gratis | TeknoTaxAI', 'Kumpulan kalkulator pajak deterministik gratis: PPh Final UMKM vs Umum, Komparasi Badan Usaha OP/CV/PT, dan Cek PKP/PPN serta Biaya Deductible.', 'Simulator Pajak'),
+        '/teknotaxai/en/simulators/'                    => array('en', 'Free Indonesian Business Tax Simulators | TeknoTaxAI', 'Free deterministic tax calculators for Indonesia: 0.5% MSME vs General & NPPN, OP/CV/PT entity comparison, and PKP/VAT deductible checker.', 'Tax Simulators'),
+        '/teknotaxai/simulators/umkm-vs-umum/'          => array('id', 'Kalkulator PPh Final UMKM 0,5% vs Umum & NPPN | TeknoTaxAI', 'Hitung kelayakan PPh Final 0,5% PP 55/2022 jo. PP 20/2026, batas Rp500jt OP, agregasi Ps. 58, tarif umum Ps. 17/31E, dan NPPN PER-17/PJ/2015.', 'UMKM 0,5% vs Umum'),
+        '/teknotaxai/en/simulators/msme-vs-general/'    => array('en', '0.5% MSME Final Tax vs General & NPPN | TeknoTaxAI', 'Simulate PP 55/2022 jo. PP 20/2026 0.5% MSME Final Tax eligibility, Rp500M exemption, Art. 17/31E general tax, and 20-KLU NPPN norms.', 'MSME vs General'),
+        '/teknotaxai/simulators/badan-usaha/'           => array('id', 'Komparasi Pajak OP vs CV vs PT Perorangan vs PT | TeknoTaxAI', 'Bandingkan beban pajak OP, CV (prive 0%), PT Perorangan (maks Rp15M), dan PT Biasa plus optimizer Gaji Direktur PPh 21 vs Dividen EAT.', 'Komparasi Badan Usaha'),
+        '/teknotaxai/en/simulators/business-entity/'    => array('en', 'Indonesia Entity Tax: OP vs CV vs PT | TeknoTaxAI', 'Compare total tax across OP, CV (tax-free prive), Single-Member PT, and Standard PT plus constrained Director Salary vs EAT Dividend optimizer.', 'Entity Comparison'),
+        '/teknotaxai/simulators/deductible-checker/'    => array('id', 'Cek PKP/PPN & Biaya Deductible Pajak | TeknoTaxAI', 'Cek kewajiban PKP Rp4,8M (PMK 164/2023), PPN 11%/12% (PMK 131/2024), dan 18 pos biaya deductible vs non-deductible Pasal 6 & 9 UU PPh.', 'Deductible & PKP'),
+        '/teknotaxai/en/simulators/deductible-checker/' => array('en', 'Indonesia PKP/VAT & Deductible Checker | TeknoTaxAI', 'Check Indonesia Rp4.8B PKP threshold (PMK 164/2023), 11%/12% VAT (PMK 131/2024), and 18 deductible vs non-deductible corporate expense rules.', 'Deductible & PKP'),
+        '/teknotaxai/regulasi/'                         => array('id', 'Korpus Regulasi Pajak Indonesia Aktif | TeknoTaxAI', 'Referensi terkurasi peraturan pajak positif Indonesia: UU HPP, UU Cipta Kerja, PP 20/2026, PMK 164/2023, PMK 131/2024, dan PER-17/PJ/2015.', 'Regulasi Pajak'),
+        '/teknotaxai/en/regulations/'                   => array('en', 'Curated Indonesian Tax Regulations Hub | TeknoTaxAI', 'Verified Indonesian positive tax statutes powering TeknoTaxAI: UU HPP, PP 20/2026, PMK 164/2023, PMK 131/2024, and PER-17/PJ/2015.', 'Regulations'),
+        '/teknotaxai/privacy-disclaimer/'               => array('id', 'Privasi UU PDP & Disclaimer Hukum | TeknoTaxAI', 'Kebijakan privasi UU PDP No. 27/2022, jaminan nol simpan data keuangan mentah, batasan tanggung jawab edukatif, dan hapus sesi browser.', 'Privasi & Legal'),
+        '/teknotaxai/en/privacy-disclaimer/'            => array('en', 'UU PDP Privacy Policy & Legal Disclaimer | TeknoTaxAI', 'Personal Data Protection (UU PDP No. 27/2022) policy, zero financial storage commitment, educational tax simulation limits, and session wipe.', 'Privacy & Legal'),
+    );
+
+    $entries = array();
+    foreach ($canonical as $path => $row) {
+        $entries[$path] = array(
+            'url'         => 'https://teknotama.com' . $path,
+            'lang'        => $row[0],
+            'title'       => $row[1],
+            'title_en'    => '',
+            'description' => $row[2],
+            'h1'          => $row[3],
+        );
+    }
+
+    // Also include any extra URLs if teknotaxai/sitemap.xml exists on disk
+    foreach (tkt_seo_parse_sitemap_urls($taxRoot . '/sitemap.xml') as $extraUrl) {
+        $extraPath = tkt_mkt_normalize_url_path_key($extraUrl);
+        if (!isset($entries[$extraPath])) {
+            $entries[$extraPath] = array(
+                'url'         => $extraUrl,
+                'lang'        => (strpos($extraPath, '/en/') !== false) ? 'en' : 'id',
+                'title'       => '',
+                'title_en'    => '',
+                'description' => '',
+                'h1'          => '',
+            );
+        }
+    }
+
+    return array_values($entries);
+}
+
 function tkt_seo_scan_property_inventory($pdo, $propertyId, $rootBaseDir = '')
 {
     if (!($pdo instanceof PDO)) {
@@ -271,9 +510,30 @@ function tkt_seo_scan_property_inventory($pdo, $propertyId, $rootBaseDir = '')
     $base = $rootBaseDir !== '' ? rtrim($rootBaseDir, '/\\') : tkt_seo_default_root_dir();
     $sitemapPath = $base . '/' . $catalog[$propertyId]['sitemap_rel'];
     $deliveryMode = $catalog[$propertyId]['delivery_mode'];
-    $urls = tkt_seo_parse_sitemap_urls($sitemapPath);
-    if (empty($urls)) {
-        return array('ok' => true, 'scanned' => 0, 'message' => 'Sitemap tidak ditemukan atau kosong: ' . $catalog[$propertyId]['sitemap_rel']);
+
+    $entries = array();
+    if ($propertyId === 'teknoresearch') {
+        $entries = tkt_seo_discover_teknoresearch_entries($base);
+        $seen = array();
+        foreach ($entries as $e) {
+            $seen[tkt_mkt_normalize_url_path_key($e['url'])] = true;
+        }
+        foreach (tkt_seo_parse_sitemap_urls($sitemapPath) as $u) {
+            $pk = tkt_mkt_normalize_url_path_key($u);
+            if (!isset($seen[$pk])) {
+                $entries[] = array('url' => $u, 'lang' => (strpos($pk, '/en/') !== false ? 'en' : 'id'), 'title' => '', 'title_en' => '', 'description' => '', 'h1' => '');
+            }
+        }
+    } elseif ($propertyId === 'teknotaxai') {
+        $entries = tkt_seo_discover_teknotaxai_entries($base);
+    } else {
+        foreach (tkt_seo_parse_sitemap_urls($sitemapPath) as $u) {
+            $entries[] = array('url' => $u, 'lang' => '', 'title' => '', 'title_en' => '', 'description' => '', 'h1' => '');
+        }
+    }
+
+    if (empty($entries)) {
+        return array('ok' => true, 'scanned' => 0, 'message' => 'Sitemap atau sumber rute tidak ditemukan: ' . $catalog[$propertyId]['sitemap_rel']);
     }
 
     $isMysql = tkt_mkt_analytics_is_mysql($pdo);
@@ -294,19 +554,30 @@ function tkt_seo_scan_property_inventory($pdo, $propertyId, $rootBaseDir = '')
     $pdo->beginTransaction();
     try {
         $stmt = $pdo->prepare($sql);
-        foreach ($urls as $fullUrl) {
+        foreach ($entries as $entry) {
+            $fullUrl = isset($entry['url']) ? (string) $entry['url'] : '';
+            if ($fullUrl === '') {
+                continue;
+            }
             $urlPath = tkt_mkt_normalize_url_path_key($fullUrl);
             if ($propertyId === 'company_profile' && stripos($urlPath, 'admin-testimoni') !== false) {
                 continue;
             }
             $pageKey = sha1($propertyId . '|' . $urlPath);
-            $lang = (strpos($urlPath, '/en/') === 0 || strpos($urlPath, '/en/') !== false || $propertyId === 'teknoresearch') ? 'en' : 'id';
+            $lang = !empty($entry['lang'])
+                ? (string) $entry['lang']
+                : ((strpos($urlPath, '/en/') === 0 || strpos($urlPath, '/en/') !== false || $propertyId === 'teknoresearch') ? 'en' : 'id');
             $srcFile = tkt_seo_resolve_static_source_file($propertyId, $urlPath, $base);
             $meta = array('title' => '', 'title_en' => '', 'description' => '', 'h1' => '');
 
             if ($srcFile !== '' && is_file($base . '/' . $srcFile)) {
                 $html = (string) @file_get_contents($base . '/' . $srcFile);
                 $meta = tkt_seo_extract_html_meta($html);
+            } elseif (!empty($entry['title']) || !empty($entry['description']) || !empty($entry['h1'])) {
+                $meta['title'] = isset($entry['title']) ? (string) $entry['title'] : '';
+                $meta['title_en'] = isset($entry['title_en']) ? (string) $entry['title_en'] : '';
+                $meta['description'] = isset($entry['description']) ? (string) $entry['description'] : '';
+                $meta['h1'] = isset($entry['h1']) ? (string) $entry['h1'] : '';
             } else {
                 // Friendly fallback label for PHP-rendered pages
                 $slug = trim($urlPath, '/');

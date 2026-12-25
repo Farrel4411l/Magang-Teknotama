@@ -274,14 +274,47 @@
         setText('hub-kpi-conv', fmtNum(k.fp_conversions));
         setHtml('hub-delta-conv', formatDeltaHtml(dl.fp_conversions, '%'));
 
-        const ready = Boolean(b.state.integrations && b.state.integrations.google_sa_configured);
+        const info = b.state.integrations || {};
+        const authMode = info.google_auth_mode || (info.google_oauth_connected ? 'oauth' : (info.google_sa_configured ? 'service_account' : 'none'));
+        const ready = Boolean(authMode !== 'none' || (b.state.workspace && b.state.workspace.analytics_ready));
+        const connLabel = authMode === 'oauth'
+            ? '<span class="text-emerald-700 font-bold">Terhubung OAuth2 (Read-Only)</span>'
+            : (authMode === 'service_account'
+                ? '<span class="text-emerald-700 font-bold">Terhubung Service Account (Read-Only)</span>'
+                : (ready
+                    ? '<span class="text-emerald-700 font-bold">Terhubung (Read-Only)</span>'
+                    : '<span class="text-amber-700 font-bold">Mode Konversi Lokal (Hubungkan Google OAuth2 / SA di Pengaturan Admin IT untuk data GSC/GA4 live)</span>'));
         const lastSync = (d.sync_runs && d.sync_runs[0] && d.sync_runs[0].executed_at) || b.state.workspace.analytics_last_at || '';
         setHtml('hub-sync-meta',
             'Database: <strong class="uppercase">' + b.escapeHtml(d.driver || 'sqlite3') + '</strong>'
-            + ' &bull; Koneksi Google: ' + (ready ? '<span class="text-emerald-700 font-bold">Terhubung (Read-Only)</span>' : '<span class="text-amber-700 font-bold">Mode Konversi Lokal (Unggah SA JSON di Pengaturan Admin IT untuk data GSC/GA4 live)</span>')
+            + ' &bull; Koneksi Google: ' + connLabel
             + (lastSync ? (' &bull; Sinkron terakhir: <strong>' + b.escapeHtml(lastSync) + '</strong>') : '')
             + ' &bull; Periode: ' + b.escapeHtml((d.period && d.period.start) + ' s.d. ' + (d.period && d.period.end))
         );
+
+        // Persistent, self-clearing operational reminders (#1 OAuth2 7-day expiry & #3 TeknoGame GA4 0 users)
+        const remBox = document.getElementById('hub-ops-reminders');
+        if (remBox) {
+            const rems = [];
+            const canCfg = Boolean(b.state.permissions && b.state.permissions.can_manage_analytics_config);
+            if (info.google_oauth_connected && !info.google_oauth_published && canCfg) {
+                rems.push('<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-900">'
+                    + '<span><strong>Pengingat #1 (OAuth2 Testing 7 Hari):</strong> Aplikasi Google Auth Platform masih berstatus <em>Testing</em> — refresh token dapat kedaluwarsa tiap 7 hari. Klik <strong>Publish app</strong> di Google Cloud Console &rarr; <em>Google Auth Platform &rarr; Audience</em> bila sudah siap permanen.</span>'
+                    + '<button type="button" data-hub-mark-oauth-published="1" class="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 text-[10px] font-bold text-amber-900 flex-shrink-0">Tandai Sudah Publish</button>'
+                    + '</div>');
+            }
+            const canSeeOps = canCfg || (b.state.user && b.state.user.role === 'ceo');
+            if (canSeeOps) {
+                const gameRow = (d.property_breakdown || []).find(function (p) { return p.property_id === 'teknogame'; });
+                if (gameRow && (Number(gameRow.gsc_impressions) || 0) > 0 && (Number(gameRow.ga4_active_users) || 0) === 0 && !info.ga4_override_teknogame) {
+                    rems.push('<div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-[11px] text-sky-900">'
+                        + '<strong>Pengingat #3 (GA4 TeknoGame 0 Pengunjung):</strong> GSC sudah merekam <strong>' + fmtNum(gameRow.gsc_impressions) + ' tayangan</strong> untuk <code>/games/</code>, namun GA4 <em>Tekno Main</em> masih <strong>0</strong>. Tambahkan dual-config <code>gtag(&#39;config&#39;, &#39;G-C7DB0J5TH0&#39;)</code> di tim game atau isi <em>GA4 Override TeknoGame</em> bila punya akses ke properti <code>G-BB3GKDLTSQ</code>.'
+                        + '</div>');
+                }
+            }
+            remBox.classList.toggle('hidden', rems.length === 0);
+            remBox.innerHTML = rems.join('');
+        }
 
         renderDualLineSvgChart(document.getElementById('hub-trend-chart'), d.series, d.seo_annotations);
 
@@ -1035,6 +1068,18 @@
 
         // Delegated Click Handlers for dynamic Hub elements
         document.addEventListener('click', async function (e) {
+            const markPubBtn = e.target.closest('[data-hub-mark-oauth-published]');
+            if (markPubBtn) {
+                const restore = b.setBtnLoading(markPubBtn, 'Menyimpan...');
+                try {
+                    await b.apiPost('analytics_config_save', { only_oauth_published_flag: true, google_oauth_published: true });
+                    await b.loadBootstrap();
+                    await loadDashboard();
+                    b.showToast('Pengingat Publish OAuth2 ditandai selesai.');
+                } catch (err) { b.showToast(err.message, true); }
+                finally { restore(); }
+                return;
+            }
             const scopeBtn = e.target.closest('[data-hub-scope]');
             if (scopeBtn) {
                 hubState.selectedProperty = scopeBtn.getAttribute('data-hub-scope');

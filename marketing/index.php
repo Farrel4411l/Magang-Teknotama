@@ -1412,6 +1412,7 @@ $esc = function ($val) {
                         </div>
                     </div>
                     <p id="hub-sync-meta" class="text-[11px] text-slate-500">Memuat status koneksi Google Search Console &amp; GA4...</p>
+                    <div id="hub-ops-reminders" class="hidden space-y-2 pt-1"></div>
                 </div>
 
                 <!-- 6 KPI Cards -->
@@ -2381,6 +2382,6 @@ $esc = function ($val) {
     <div id="toast-container" class="hidden fixed bottom-5 right-5 z-[60] bg-[#090d16] text-white border border-red-500/60 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold no-print"></div>
 
     <script src="./assets/app.js?v=20261225" defer></script>
-    <script src="./assets/analytics-hub.js?v=20261225b" defer></script>
+    <script src="./assets/analytics-hub.js?v=20261225c" defer></script>
 </body>
 </html>

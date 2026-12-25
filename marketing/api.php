@@ -355,6 +355,7 @@ if ($action === 'bootstrap' && $_SERVER['REQUEST_METHOD'] === 'GET') {
             'google_oauth_secret_set'    => $isAdminOnly ? !empty($config['google_oauth_client_secret']) : false,
             'google_oauth_connected'     => (!empty($config['google_oauth_client_id']) && !empty($config['google_oauth_client_secret']) && !empty($config['google_oauth_refresh_token'])),
             'google_oauth_email'         => $isAdminOnly ? (string) $config['google_oauth_account_email'] : '',
+            'google_oauth_published'     => $isAdminOnly ? !empty($config['google_oauth_published']) : false,
             'google_oauth_redirect_uri'  => $isAdminOnly ? tkt_mkt_google_oauth_redirect_uri() : '',
             'gsc_site_url'               => $isAdminOnly ? (string) $config['gsc_site_url'] : '',
             'ga4_main_property_id'       => $isAdminOnly ? (string) $config['ga4_main_property_id'] : '',
@@ -750,6 +751,13 @@ if ($action === 'analytics_config_save') {
     if (!is_array($current)) {
         $current = array();
     }
+    // Quick flag-only update (never overwrites existing OAuth/GSC/GA4 fields)
+    if (!empty($input['only_oauth_published_flag'])) {
+        $current['google_oauth_published'] = !empty($input['google_oauth_published']) ? '1' : '';
+        tkt_mkt_write_json('integrations', $current);
+        tkt_mkt_log('analytics', 'INFO', 'Status publish OAuth2 Google diperbarui: ' . ($current['google_oauth_published'] === '1' ? 'Published' : 'Testing'), $user['username'], $config);
+        tkt_mkt_send_json(array('ok' => true, 'google_oauth_published' => ($current['google_oauth_published'] === '1')), 200);
+    }
     $gscRaw = trim((string) (isset($input['gsc_site_url']) ? $input['gsc_site_url'] : 'https://teknotama.com/'));
     $gscValid = tkt_mkt_google_validate_gsc_site_url($gscRaw);
     if ($gscValid === '') {
@@ -809,6 +817,10 @@ if ($action === 'analytics_config_save') {
     if (!empty($input['clear_google_oauth'])) {
         $current['google_oauth_refresh_token_enc'] = '';
         $current['google_oauth_account_email'] = '';
+        $current['google_oauth_published'] = '';
+    }
+    if (array_key_exists('google_oauth_published', $input)) {
+        $current['google_oauth_published'] = !empty($input['google_oauth_published']) ? '1' : '';
     }
     unset($current['google_oauth_client_secret'], $current['google_oauth_refresh_token']);
 
