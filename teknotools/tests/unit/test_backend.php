@@ -14,6 +14,7 @@ require_once dirname(__DIR__, 2) . '/api/dns-ssl.php';
 require_once dirname(__DIR__, 2) . '/api/requests.php';
 require_once dirname(__DIR__, 2) . '/api/pr-kol-dss.php';
 require_once dirname(__DIR__, 2) . '/api/auth.php';
+require_once dirname(__DIR__, 2) . '/api/wedding.php';
 
 $passed = 0;
 $failed = 0;
@@ -245,6 +246,95 @@ tkt_assert($gNew['ok'] === true && $gNew['is_new'] === true && ($gNew['user']['c
 // Pro Waitlist API
 $wlRes = tkt_auth_handle_api('POST', ['action' => 'waitlist'], ['email' => 'budi@example.com', 'plan_code' => 'biz_yearly', 'source_tool' => 'pricing_page', 'note' => '2 cabang kafe'], $freshTok, $authPdo, $memberIp, '', true);
 tkt_assert($wlRes['status_code'] === 201 && ($wlRes['body']['plan_code'] ?? '') === 'biz_yearly', 'Pro waitlist saves early access lead cleanly');
+
+// 7. Tool #12 Digital Wedding Invitation Maker (DB, GD WebP Sanitizer, Free Cap, RSVP XSS Strip, Camera Moderation & RBAC)
+$tmpWedDb = sys_get_temp_dir() . '/tkt_wed_unit_' . bin2hex(random_bytes(4)) . '.sqlite3';
+$tmpWedUploads = sys_get_temp_dir() . '/tkt_wed_up_' . bin2hex(random_bytes(4));
+$wedPdo = tkt_wed_pdo($tmpWedDb);
+$ownerA = ['id' => 101, 'display_name' => 'Raka', 'email' => 'raka@example.test', 'tier' => 'free', 'is_pro' => false];
+$ownerB = ['id' => 202, 'display_name' => 'Other', 'email' => 'other@example.test', 'tier' => 'free', 'is_pro' => false];
+
+tkt_assert(tkt_wed_sanitize_slug('admin')['ok'] === false && tkt_wed_sanitize_slug('raka--nadia')['ok'] === false && tkt_wed_sanitize_slug('raka-nadia')['ok'] === true, 'Wedding slug validation blocks reserved & double-dash slugs');
+
+$unauthSave = tkt_wed_handle_api('POST', ['action' => 'save'], ['slug' => 'raka-nadia', 'payload' => []], $freshTok, $wedPdo, null, $memberIp, true, $tmpWedUploads);
+tkt_assert($unauthSave['status_code'] === 401 && ($unauthSave['body']['code'] ?? '') === 'LOGIN_REQUIRED', 'Wedding save requires login (401 LOGIN_REQUIRED)');
+
+$save1 = tkt_wed_handle_api('POST', ['action' => 'save'], [
+    'slug'    => 'raka-nadia',
+    'payload' => [
+        'theme_id' => 'botanical-sage',
+        'groom'    => ['nickname' => 'Raka', 'full_name' => 'Raka Pratama'],
+        'bride'    => ['nickname' => 'Nadia', 'full_name' => 'Nadia Kusuma'],
+        'akad'     => ['date' => '2027-02-14', 'time' => '09:00', 'venue' => 'Pendopo', 'maps_url' => 'javascript:alert(1)'],
+    ],
+], $freshTok, $wedPdo, $ownerA, $memberIp, true, $tmpWedUploads);
+tkt_assert($save1['status_code'] === 201 && ($save1['body']['invitation']['payload']['akad']['maps_url'] ?? 'x') === '', 'Wedding save creates invite and strips non-HTTPS maps_url');
+
+$save2Cap = tkt_wed_handle_api('POST', ['action' => 'save'], [
+    'slug'    => 'raka-nadia-2',
+    'payload' => ['groom' => ['nickname' => 'Raka'], 'bride' => ['nickname' => 'Nadia']],
+], $freshTok, $wedPdo, $ownerA, $memberIp, true, $tmpWedUploads);
+tkt_assert($save2Cap['status_code'] === 402 && ($save2Cap['body']['code'] ?? '') === 'UPGRADE_REQUIRED', 'Free account capped at 1 active wedding invitation (402)');
+
+$otherManage = tkt_wed_handle_api('GET', ['action' => 'manage', 'slug' => 'raka-nadia'], [], '', $wedPdo, $ownerB, $memberIp, true, $tmpWedUploads);
+tkt_assert($otherManage['status_code'] === 403, 'Non-owner cannot manage another couple invitation (403)');
+
+$rsvpXss = tkt_wed_handle_api('POST', ['action' => 'rsvp'], [
+    'slug'        => 'raka-nadia',
+    'guest_name'  => '<b>Pak Bram</b>',
+    'attendance'  => 'attending',
+    'guest_count' => 2,
+    'message'     => '<script>alert(1)</script>Selamat menempuh hidup baru!',
+], $freshTok, $wedPdo, null, $memberIp, true, $tmpWedUploads);
+tkt_assert(
+    $rsvpXss['status_code'] === 201
+    && ($rsvpXss['body']['rsvps'][0]['guest_name'] ?? '') === 'Pak Bram'
+    && !str_contains((string) ($rsvpXss['body']['rsvps'][0]['message'] ?? ''), '<script>'),
+    'Wedding RSVP strips HTML/script tags cleanly'
+);
+
+// Real tiny PNG generated via GD for media sanitizer + disposable camera test
+$gdImg = imagecreatetruecolor(24, 24);
+$gdCol = imagecolorallocate($gdImg, 220, 38, 38);
+imagefilledrectangle($gdImg, 0, 0, 24, 24, $gdCol);
+ob_start();
+imagepng($gdImg);
+$pngBytes = (string) ob_get_clean();
+imagedestroy($gdImg);
+$pngUri = 'data:image/png;base64,' . base64_encode($pngBytes);
+
+$badUpload = tkt_wed_handle_api('POST', ['action' => 'guest_photo'], [
+    'slug'       => 'raka-nadia',
+    'image_data' => 'data:image/png;base64,' . base64_encode('<?php echo 1; ?>'),
+], $freshTok, $wedPdo, null, $memberIp, true, $tmpWedUploads);
+tkt_assert($badUpload['status_code'] === 422, 'GD media sanitizer rejects fake PHP payload disguised as PNG');
+
+$camUp = tkt_wed_handle_api('POST', ['action' => 'guest_photo'], [
+    'slug'          => 'raka-nadia',
+    'uploader_name' => 'Sinta',
+    'caption'       => 'Seru banget!',
+    'filter_preset' => 'retro-warm',
+    'image_data'    => $pngUri,
+], $freshTok, $wedPdo, null, $memberIp, true, $tmpWedUploads);
+$camPhotoId = (int) ($camUp['body']['photo']['id'] ?? 0);
+$camPhotoPath = (string) ($camUp['body']['photo']['photo_path'] ?? '');
+tkt_assert($camUp['status_code'] === 201 && $camPhotoId > 0 && str_starts_with($camPhotoPath, '/teknotools/uploads/weddings/raka-nadia/'), 'Disposable camera re-encodes valid PNG via GD and stores safely');
+
+$nonOwnerDel = tkt_wed_handle_api('POST', ['action' => 'delete_photo'], ['photo_id' => $camPhotoId], $freshTok, $wedPdo, $ownerB, $memberIp, true, $tmpWedUploads);
+$ownerDel = tkt_wed_handle_api('POST', ['action' => 'delete_photo'], ['photo_id' => $camPhotoId], $freshTok, $wedPdo, $ownerA, $memberIp, true, $tmpWedUploads);
+tkt_assert($nonOwnerDel['status_code'] === 403 && $ownerDel['status_code'] === 200 && count($ownerDel['body']['camera_photos'] ?? []) === 0, 'Only invitation owner can moderate/delete guest camera photos');
+
+// Clean up temp wedding sqlite & uploads
+$wedPdo = null;
+@unlink($tmpWedDb);
+@unlink($tmpWedDb . '-wal');
+@unlink($tmpWedDb . '-shm');
+tkt_wed_delete_slug_dir('raka-nadia', $tmpWedUploads);
+@unlink($tmpWedUploads . '/weddings/index.php');
+@rmdir($tmpWedUploads . '/weddings');
+@unlink($tmpWedUploads . '/.htaccess');
+@unlink($tmpWedUploads . '/index.php');
+@rmdir($tmpWedUploads);
 
 // Clean up temp sqlite
 $authPdo = null;

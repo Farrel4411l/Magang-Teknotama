@@ -215,6 +215,15 @@ async function main() {
   const rData = await fetch(`${baseUrl}/teknotools/data/teknotools.sqlite3`, { redirect: 'manual' });
   assert(rData.status === 403, 'data/ returns 403');
 
+  const rWedDb = await fetch(`${baseUrl}/teknotools/data/teknotools_weddings.sqlite3`, { redirect: 'manual' });
+  assert(rWedDb.status === 403, 'data/teknotools_weddings.sqlite3 returns 403');
+
+  const rUploadsIdx = await fetch(`${baseUrl}/teknotools/uploads/index.php`, { redirect: 'manual' });
+  assert(rUploadsIdx.status === 403, 'uploads/index.php returns 403');
+
+  const rInviteNoSlash = await fetch(`${baseUrl}/teknotools/u/e2e-raka-nadia`, { redirect: 'manual' });
+  assert(rInviteNoSlash.status === 301 && rInviteNoSlash.headers.get('location') === '/teknotools/u/e2e-raka-nadia/', 'u/<slug> redirects 301 with trailing slash');
+
   const rKasirNoSlash = await fetch(`${baseUrl}/teknotools/kasirku`, { redirect: 'manual' });
   assert(rKasirNoSlash.status === 301 && rKasirNoSlash.headers.get('location') === '/teknotools/kasirku/', 'kasirku without trailing slash returns 301');
 
@@ -261,6 +270,8 @@ async function main() {
     '/teknotools/en/listwedo-bucket-list/',
     '/teknotools/id/aplikasi-kasir-pos/',
     '/teknotools/en/pos-cashier-app/',
+    '/teknotools/id/undangan-pernikahan-digital/',
+    '/teknotools/en/digital-wedding-invitation/',
     '/teknotools/id/harga/',
     '/teknotools/en/pricing/',
     '/teknotools/id/masuk/',
@@ -762,6 +773,77 @@ async function main() {
   const postLogoutUrl = await cdp.eval('window.location.href');
   assert(postLogoutUrl.endsWith('/teknotools/id/'), 'Logout clears session and returns to Hub');
 
+  // 15. Tool #12 Digital Wedding Invitation Maker — Auth, Publish, Live /u/<slug>/ (noindex, 0 AdSense, RSVP & Disposable Camera)
+  await navigateAndWait(`${baseUrl}/teknotools/id/masuk/`);
+  await cdp.eval(`(function(){
+    document.getElementById('auth-email').value = 'e2e_member@teknotama.test';
+    document.getElementById('auth-password').value = 'StrongPass123!';
+    document.getElementById('tkt-auth-page-form').requestSubmit();
+  })()`);
+  await new Promise((r) => setTimeout(r, 1000));
+
+  await navigateAndWait(`${baseUrl}/teknotools/id/undangan-pernikahan-digital/`);
+  await cdp.eval(`(function(){
+    document.getElementById('wed-slug-input').value = 'e2e-raka-nadia';
+    document.getElementById('wed-slug-input').dispatchEvent(new Event('input', { bubbles: true }));
+    document.getElementById('wed-publish-btn').click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 1200));
+  const wedPubAlert = await cdp.eval(`(document.getElementById('wed-studio-alert') || {}).textContent || ''`);
+  assert(wedPubAlert.includes('e2e-raka-nadia'), 'Tool #12 publishes live wedding invitation /teknotools/u/e2e-raka-nadia/');
+
+  cdp.events = [];
+  await navigateAndWait(`${baseUrl}/teknotools/u/e2e-raka-nadia/?to=Pak+Bram`);
+  const wedLive = await cdp.eval(`({
+    html: document.documentElement.innerHTML,
+    text: document.body.textContent || '',
+    overflow1440: document.documentElement.scrollWidth > window.innerWidth
+  })`);
+  assert(
+    wedLive.html.includes('noindex, nofollow')
+      && !wedLive.html.includes('adsbygoogle.js')
+      && wedLive.text.includes('Pak Bram')
+      && wedLive.text.includes('Raka & Nadia')
+      && !wedLive.overflow1440,
+    'Live wedding invite enforces noindex, 0 AdSense, ?to= personalization, and 0 overflow @ 1440x900'
+  );
+
+  await cdp.eval(`document.getElementById('wed-open-btn').click()`);
+  await new Promise((r) => setTimeout(r, 350));
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 640, deviceScaleFactor: 1, mobile: true });
+  await new Promise((r) => setTimeout(r, 250));
+  const wedOverflow360 = await cdp.eval('document.documentElement.scrollWidth > window.innerWidth');
+  assert(!wedOverflow360, 'Live wedding invite has zero horizontal overflow @ 360x640');
+
+  await cdp.eval(`(function(){
+    document.getElementById('wed-rsvp-name').value = 'Pak Bram';
+    document.getElementById('wed-rsvp-message').value = 'Selamat menempuh hidup baru!';
+    document.getElementById('wed-rsvp-form').requestSubmit();
+  })()`);
+  await new Promise((r) => setTimeout(r, 900));
+  const rsvpWallOk = await cdp.eval(`(document.getElementById('wed-rsvp-list') || {}).textContent.includes('Selamat menempuh hidup baru!')`);
+  assert(rsvpWallOk === true, 'Live wedding invite RSVP submits and updates wishes wall');
+
+  const camUploadOk = await cdp.eval(`(async function(){
+    var c = document.createElement('canvas'); c.width = 64; c.height = 64;
+    var ctx = c.getContext('2d'); ctx.fillStyle = '#c89a4b'; ctx.fillRect(0, 0, 64, 64);
+    var blob = await new Promise(r => c.toBlob(r, 'image/png'));
+    var f = new File([blob], 'snap.png', { type: 'image/png' });
+    var dt = new DataTransfer(); dt.items.add(f);
+    var inp = document.getElementById('wed-cam-file');
+    inp.files = dt.files;
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 400));
+    document.getElementById('wed-cam-name').value = 'Sinta';
+    document.getElementById('wed-cam-caption').value = 'Momen manis!';
+    document.getElementById('wed-camera-form').requestSubmit();
+    await new Promise(r => setTimeout(r, 900));
+    return (document.getElementById('wed-polaroid-wall') || {}).textContent.includes('Momen manis!');
+  })()`);
+  assert(camUploadOk === true, 'Disposable Guest Camera filters, uploads via GD WebP, and posts to Polaroid wall');
+
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+
   cdp.close();
   console.log(`E2E Browser Tests: ${passed} PASS, ${failed} FAIL`);
   if (failed > 0) process.exitCode = 1;
@@ -803,10 +885,17 @@ main().catch((err) => {
     if (fs.existsSync(liveShipFile)) {
       fs.unlinkSync(liveShipFile);
     }
-    // Bersihkan database auth & sesi E2E Fase B
-    for (const af of ['teknotools_auth.sqlite3', 'teknotools_auth.sqlite3-wal', 'teknotools_auth.sqlite3-shm']) {
+    // Bersihkan database auth, weddings, uploads, & sesi E2E Fase B / Tool #12
+    for (const af of [
+      'teknotools_auth.sqlite3', 'teknotools_auth.sqlite3-wal', 'teknotools_auth.sqlite3-shm',
+      'teknotools_weddings.sqlite3', 'teknotools_weddings.sqlite3-wal', 'teknotools_weddings.sqlite3-shm'
+    ]) {
       const p = path.join(liveDataDir, af);
       if (fs.existsSync(p)) fs.unlinkSync(p);
+    }
+    const wedUpDir = path.join(teknotoolsRoot, 'uploads', 'weddings');
+    if (fs.existsSync(wedUpDir)) {
+      fs.rmSync(wedUpDir, { recursive: true, force: true });
     }
     const tktSessDir = path.join(liveDataDir, 'sessions');
     if (fs.existsSync(tktSessDir)) {

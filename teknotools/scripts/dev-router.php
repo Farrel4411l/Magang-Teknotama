@@ -18,6 +18,14 @@ if (preg_match('#^/teknotools/router\.php(?:$|/)#', $uriPath) === 1) {
     http_response_code(403);
     exit('403 Forbidden');
 }
+if (preg_match('#^/teknotools/uploads/.*\.(?:php[0-9]?|phtml|phar|svg|html?|js|mjs)$#i', $uriPath) === 1) {
+    http_response_code(403);
+    exit('403 Forbidden');
+}
+if (preg_match('#^/teknotools/uploads/(?:.*/)?\.[^/]+$#', $uriPath) === 1) {
+    http_response_code(403);
+    exit('403 Forbidden');
+}
 
 // Simulasi proteksi & routing subfolder KasirKu POS (/teknotools/kasirku/)
 if (preg_match('#^/teknotools/kasirku/(?:config|data|includes|tests)(?:/|$)#', $uriPath) === 1) {
@@ -63,6 +71,17 @@ if ($fullPath !== false && $docRoot !== false && str_starts_with($fullPath, $doc
         return true;
     }
     return false;
+}
+
+// Routing undangan pernikahan digital live (/teknotools/u/<slug>/)
+if (preg_match('#^/teknotools/u/([a-z0-9][a-z0-9-]{2,48})$#', $uriPath, $m) === 1) {
+    header('Location: /teknotools/u/' . $m[1] . '/' . $qs, true, 301);
+    exit;
+}
+if (preg_match('#^/teknotools/u/([a-z0-9][a-z0-9-]{2,48})/$#', $uriPath, $m) === 1) {
+    $_GET['slug'] = $m[1];
+    require dirname(__DIR__) . '/invite.php';
+    return true;
 }
 
 if (preg_match('#^/teknotools/(id|en)(/.*[^/])$#', $uriPath, $m) === 1) {

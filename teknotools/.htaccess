@@ -32,6 +32,15 @@ Options -Indexes
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
   RewriteRule ^(id|en)/(.*)$ router.php?lang=$1&route=$2 [L,QSA]
+
+  # 7. Clean URL undangan pernikahan digital live (/teknotools/u/<slug>/)
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^u/([a-z0-9][a-z0-9-]{2,48})$ https://teknotama.com/teknotools/u/$1/ [R=301,L,QSA]
+
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^u/([a-z0-9][a-z0-9-]{2,48})/$ invite.php?slug=$1 [L,QSA]
 </IfModule>
 
 # Custom 404 bilingual (mengembalikan HTTP 404 + X-Robots-Tag: noindex, nofollow)

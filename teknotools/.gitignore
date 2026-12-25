@@ -6,7 +6,9 @@
 *.sqlite3
 /data/
 /sessions/
-/uploads/
+/uploads/*
+!/uploads/.htaccess
+!/uploads/index.php
 *.db
 *.db-wal
 *.db-shm

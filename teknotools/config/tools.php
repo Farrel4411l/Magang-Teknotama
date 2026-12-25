@@ -515,4 +515,53 @@ return [
             ],
         ],
     ],
+
+    'wedding-invitation-maker' => [
+        'id'              => 'wedding-invitation-maker',
+        'category'        => 'marketing-qr',
+        'status'          => 'active',
+        'featured'        => true,
+        'icon'            => 'heart',
+        'execution_mode'  => 'server_app',
+        'slugs'           => [
+            'id' => 'undangan-pernikahan-digital',
+            'en' => 'digital-wedding-invitation',
+        ],
+        'schema_category' => 'DesignApplication',
+        'js_module'       => 'assets/js/tools/wedding-invitation-maker.js',
+        'vendor_scripts'  => ['assets/vendor/qrcode.min.js'],
+        'view_partial'    => 'views/tools/wedding-invitation-maker.php',
+        'related_tools'   => ['qr-whatsapp-generator', 'simple-invoice-generator', 'image-compressor'],
+        'workflow_next'   => [
+            [
+                'tool_id' => 'qr-whatsapp-generator',
+                'label'   => [
+                    'id' => 'Buat QR Code & link WhatsApp tambahan untuk panitia acara',
+                    'en' => 'Create extra QR codes & WhatsApp links for event staff',
+                ],
+            ],
+            [
+                'tool_id' => 'image-compressor',
+                'label'   => [
+                    'id' => 'Kompres foto prewedding Anda ke WebP sebelum diunggah',
+                    'en' => 'Compress pre-wedding photos to WebP before uploading',
+                ],
+            ],
+        ],
+        'cta_teknotama'   => null,
+        'date_published'  => '2026-12-25',
+        'date_modified'   => '2026-12-25',
+        'card'            => [
+            'id' => [
+                'name'     => 'Undangan Pernikahan Digital',
+                'tagline'  => 'Buat undangan web elegan dengan 5 tema custom, musik, galeri, RSVP, amplop digital, & kamera disposable tamu.',
+                'keywords' => ['undangan pernikahan digital', 'undangan online gratis', 'website pernikahan', 'rsvp nikah', 'kamera disposable'],
+            ],
+            'en' => [
+                'name'     => 'Digital Wedding Invitation',
+                'tagline'  => 'Build elegant web wedding invites with 5 custom themes, music, gallery, RSVP, digital gift, & disposable guest camera.',
+                'keywords' => ['digital wedding invitation', 'online wedding invite', 'wedding website', 'rsvp', 'disposable camera'],
+            ],
+        ],
+    ],
 ];
