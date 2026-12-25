@@ -35,7 +35,11 @@
     html, body {
       width: 100%;
       height: 100%;
+      height: 100dvh;
       overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      -webkit-touch-callout: none;
       background: var(--bg-main);
       color: var(--text-main);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -44,13 +48,15 @@
     #app {
       width: 100%;
       height: 100%;
+      height: 100dvh;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: space-between;
       padding: 8px 10px;
+      padding-bottom: max(8px, env(safe-area-inset-bottom));
       background: radial-gradient(circle at 50% 10%, #131c36 0%, #0b0f19 60%, #060911 100%);
-      overflow-x: hidden;
+      overflow: hidden;
     }
 
     /* Top Bar */
@@ -131,6 +137,7 @@
       justify-content: center;
       gap: 10px;
       padding: 6px 0;
+      overflow: hidden;
     }
 
     .side-col {
@@ -138,7 +145,9 @@
       flex-direction: column;
       gap: 8px;
       width: 104px;
+      max-height: 100%;
       flex-shrink: 0;
+      overflow: hidden;
     }
 
     .box-card {
@@ -418,22 +427,53 @@
     }
 
     @media (max-width: 640px) {
-      .side-col {
-        width: 72px;
+      #app {
+        padding: 6px 6px;
+        padding-bottom: max(6px, env(safe-area-inset-bottom));
+      }
+      .brand-title {
+        font-size: 13px;
+        letter-spacing: 1px;
+      }
+      .icon-btn {
+        width: 32px;
+        height: 32px;
+      }
+      .arena {
         gap: 6px;
+        padding: 4px 0;
+      }
+      .side-col {
+        width: 60px;
+        gap: 5px;
       }
       .box-card {
-        padding: 6px 4px;
+        padding: 5px 3px;
+        border-radius: 8px;
       }
       .box-label {
-        font-size: 9px;
+        font-size: 8px;
+        letter-spacing: 0.6px;
+        margin-bottom: 3px;
+      }
+      .stat-block {
         margin-bottom: 4px;
       }
       .stat-val {
-        font-size: 12px;
+        font-size: 11px;
       }
       .touch-controls {
         display: flex;
+        gap: 5px;
+        padding-top: 2px;
+      }
+      .touch-row {
+        gap: 5px;
+      }
+      .touch-btn {
+        height: 38px;
+        font-size: 10px;
+        border-radius: 8px;
       }
     }
   </style>
@@ -542,7 +582,7 @@ html, body { overscroll-behavior: none; touch-action: manipulation; }
         <div style="font-size:10px; color:var(--text-muted); font-weight:800;">SKOR AKHIR</div>
         <div id="overlayFinalScore" style="font-family:monospace; font-size:26px; font-weight:900; color:var(--cyan);">0</div>
       </div>
-      <div class="controls-hint">
+      <div id="controlsHint" class="controls-hint">
         <strong>Kontrol Keyboard:</strong> Panah Kiri/Kanan (Geser), Bawah (Soft Drop), Atas/X (Putar CW), Z/Ctrl (CCW), A (180), Space (Hard Drop), C/Shift (Hold), R (Retry), P/Esc (Pause).
       </div>
       <button id="btnOverlayPrimary" type="button" class="btn-primary">MULAI BERMAIN</button>
@@ -598,12 +638,23 @@ html, body { overscroll-behavior: none; touch-action: manipulation; }
       try { isMuted = localStorage.getItem('teknogames_tetris_muted') === 'true'; } catch {}
 
       function ensureAudio() {
-        if (!audioCtx) {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          if (AC) audioCtx = new AC();
-        }
-        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        try {
+          if (!audioCtx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) audioCtx = new AC();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+          }
+        } catch {}
       }
+
+      // Unlock Web Audio API pada gestur sentuh pertama (wajib untuk Safari iOS & Webview)
+      const unlockAudioOnce = () => {
+        ensureAudio();
+      };
+      window.addEventListener('touchstart', unlockAudioOnce, { once: true, passive: true });
+      window.addEventListener('pointerdown', unlockAudioOnce, { once: true, passive: true });
 
       function playSfx(type, comboCount = 0) {
         if (isMuted) return;
@@ -1302,14 +1353,50 @@ html, body { overscroll-behavior: none; touch-action: manipulation; }
       const nextCanvas = document.getElementById('nextCanvas');
       const nextCtx = nextCanvas.getContext('2d');
 
+      let isCompactSide = false;
+
+      function syncControlsHint() {
+        const hintEl = document.getElementById('controlsHint');
+        if (!hintEl) return;
+        const isTouch =
+          window.matchMedia('(pointer: coarse)').matches ||
+          'ontouchstart' in window ||
+          window.innerWidth <= 640;
+        if (isTouch) {
+          hintEl.innerHTML =
+            '<strong>Kontrol Sentuh:</strong> Geser Kiri/Kanan di papan untuk memindahkan blok, Tap papan untuk putar, Swipe Bawah untuk Hard Drop, atau gunakan tombol kontrol virtual di bawah.';
+        } else {
+          hintEl.innerHTML =
+            '<strong>Kontrol Keyboard:</strong> Panah Kiri/Kanan (Geser), Bawah (Soft Drop), Atas/X (Putar CW), Z/Ctrl (CCW), A (180), Space (Hard Drop), C/Shift (Hold), R (Retry), P/Esc (Pause).';
+        }
+      }
+
       function resizeBoard() {
         const wrap = document.getElementById('boardWrap');
         if (!wrap) return;
-        const maxH = Math.max(240, wrap.clientHeight - 6);
-        const maxW = Math.max(120, wrap.clientWidth - 6);
-        const cellSize = Math.floor(Math.min(maxH / VISIBLE_ROWS, maxW / COLS));
+        const arena = document.querySelector('.arena');
+        const arenaH = arena ? arena.clientHeight : window.innerHeight;
+        isCompactSide = window.innerWidth <= 640 || arenaH < 430;
+
+        if (isCompactSide) {
+          holdCanvas.width = 52;
+          holdCanvas.height = 40;
+          nextCanvas.width = 52;
+          nextCanvas.height = arenaH < 360 ? 108 : 132;
+        } else {
+          holdCanvas.width = 76;
+          holdCanvas.height = 60;
+          nextCanvas.width = 76;
+          nextCanvas.height = 280;
+        }
+
+        const maxH = Math.max(200, wrap.clientHeight - 4);
+        const maxW = Math.max(120, wrap.clientWidth - 4);
+        const cellSize = Math.max(10, Math.floor(Math.min(maxH / VISIBLE_ROWS, maxW / COLS)));
         boardCanvas.width = cellSize * COLS;
         boardCanvas.height = cellSize * VISIBLE_ROWS;
+        drawHoldAndNext();
+        syncControlsHint();
       }
 
       function drawCell(c, x, y, size, color, alpha = 1) {
@@ -1333,15 +1420,22 @@ html, body { overscroll-behavior: none; touch-action: manipulation; }
       function drawHoldAndNext() {
         holdCtx.clearRect(0, 0, holdCanvas.width, holdCanvas.height);
         if (holdType) {
-          const cs = 15;
-          const ox = holdType === 'I' ? 8 : (holdType === 'O' ? 8 : 15);
-          drawMiniPiece(holdCtx, holdType, ox, 12, cs);
+          const cs = isCompactSide ? 11 : 15;
+          const ox = isCompactSide
+            ? (holdType === 'I' || holdType === 'O' ? 4 : 9)
+            : (holdType === 'I' || holdType === 'O' ? 8 : 15);
+          const oy = isCompactSide ? 7 : 12;
+          drawMiniPiece(holdCtx, holdType, ox, oy, cs);
         }
         nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
-        nextQueue.slice(0, 5).forEach((type, idx) => {
-          const cs = 13;
-          const ox = type === 'I' ? 12 : (type === 'O' ? 12 : 18);
-          drawMiniPiece(nextCtx, type, ox, 10 + idx * 54, cs);
+        const maxNext = isCompactSide ? 3 : 5;
+        const stepY = isCompactSide ? Math.floor(nextCanvas.height / maxNext) : 54;
+        const cs = isCompactSide ? 10 : 13;
+        nextQueue.slice(0, maxNext).forEach((type, idx) => {
+          const ox = isCompactSide
+            ? (type === 'I' || type === 'O' ? 6 : 11)
+            : (type === 'I' || type === 'O' ? 12 : 18);
+          drawMiniPiece(nextCtx, type, ox, (isCompactSide ? 6 : 10) + idx * stepY, cs);
         });
       }
 
@@ -1493,14 +1587,17 @@ html, body { overscroll-behavior: none; touch-action: manipulation; }
 
       boardCanvas.addEventListener('touchstart', (e) => {
         if (gameState !== 'playing' || !e.touches.length) return;
+        e.preventDefault();
+        ensureAudio();
         touchStartX = e.touches[0].clientX;
         touchStartY = e.touches[0].clientY;
         touchMovedX = touchStartX;
         touchStartTime = performance.now();
-      }, { passive: true });
+      }, { passive: false });
 
       boardCanvas.addEventListener('touchmove', (e) => {
         if (gameState !== 'playing' || !e.touches.length) return;
+        e.preventDefault();
         const cx = e.touches[0].clientX;
         const cy = e.touches[0].clientY;
         const cellPx = Math.max(18, boardCanvas.width / COLS);
@@ -1515,7 +1612,7 @@ html, body { overscroll-behavior: none; touch-action: manipulation; }
           tryMove(0, 1);
           touchStartY = cy;
         }
-      }, { passive: true });
+      }, { passive: false });
 
       boardCanvas.addEventListener('touchend', (e) => {
         if (gameState !== 'playing' || !e.changedTouches.length) return;
@@ -1533,21 +1630,31 @@ html, body { overscroll-behavior: none; touch-action: manipulation; }
       function bindHoldBtn(id, onDown, onUp) {
         const el = document.getElementById(id);
         if (!el) return;
-        el.addEventListener('pointerdown', (e) => { e.preventDefault(); onDown(); });
+        el.addEventListener('pointerdown', (e) => { e.preventDefault(); ensureAudio(); onDown(); });
         el.addEventListener('pointerup', onUp);
         el.addEventListener('pointercancel', onUp);
         el.addEventListener('pointerleave', onUp);
+      }
+
+      function bindTapBtn(id, onTap) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          ensureAudio();
+          onTap();
+        });
       }
 
       bindHoldBtn('tcLeft', () => { keysHeld.left = true; setHorizontalDir(-1); }, () => { keysHeld.left = false; setHorizontalDir(keysHeld.right ? 1 : 0); });
       bindHoldBtn('tcRight', () => { keysHeld.right = true; setHorizontalDir(1); }, () => { keysHeld.right = false; setHorizontalDir(keysHeld.left ? -1 : 0); });
       bindHoldBtn('tcSoft', () => { keysHeld.down = true; }, () => { keysHeld.down = false; });
 
-      document.getElementById('tcCW').onclick = () => { if (gameState === 'playing') tryRotate(1); };
-      document.getElementById('tcCCW').onclick = () => { if (gameState === 'playing') tryRotate(-1); };
-      document.getElementById('tc180').onclick = () => { if (gameState === 'playing') tryRotate(2); };
-      document.getElementById('tcHold').onclick = () => { if (gameState === 'playing') holdPiece(); };
-      document.getElementById('tcHard').onclick = () => { if (gameState === 'playing') hardDrop(); };
+      bindTapBtn('tcCW', () => { if (gameState === 'playing') tryRotate(1); });
+      bindTapBtn('tcCCW', () => { if (gameState === 'playing') tryRotate(-1); });
+      bindTapBtn('tc180', () => { if (gameState === 'playing') tryRotate(2); });
+      bindTapBtn('tcHold', () => { if (gameState === 'playing') holdPiece(); });
+      bindTapBtn('tcHard', () => { if (gameState === 'playing') hardDrop(); });
 
       // =====================================================
       // TOP BAR & HANDLING MODAL BINDINGS

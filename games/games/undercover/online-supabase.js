@@ -43,6 +43,7 @@
   let selectedVoteTargetId = null;
   let voteResultTransitionedAt = null;
   let gameOverCleanupRoom = null;
+  let lastReportedOverRoom = null;
 
   // Hitung deadline lokal agar perbedaan jam antar perangkat tidak menyebabkan fase ter-skip
   function resolveLocalEndsAt(state, defaultDurationMs) {
@@ -1742,7 +1743,11 @@
     });
 
     const score = state.players.filter(isPlayerAlive).length * 100 + (state.round || 1) * 50;
-    window.UndercoverApp.reportScoreToPortal(score);
+    const reportKey = currentRoomCode || 'online';
+    if (lastReportedOverRoom !== reportKey) {
+      lastReportedOverRoom = reportKey;
+      window.UndercoverApp.reportScoreToPortal(score);
+    }
 
     if (isHost && currentRoomCode && gameOverCleanupRoom !== currentRoomCode) {
       gameOverCleanupRoom = currentRoomCode;
@@ -1761,6 +1766,7 @@
     isLeavingRoom = true;
     try {
       clearAllTimers();
+      lastReportedOverRoom = null;
       if (maxPlayersDebounceTimer) { clearTimeout(maxPlayersDebounceTimer); maxPlayersDebounceTimer = null; }
       const leavingCode = currentRoomCode;
       const leavingId = myPlayerId;

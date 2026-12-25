@@ -363,8 +363,17 @@
         combatMgr.floatingTexts.push(new FloatingText(this.x + 24, this.y - 12, `-${rawDmg} ${label}`, color, 15));
       }
       if (this.hp <= 0) {
+        const wasDead = this.is_dead;
         this.is_dead = true;
         AudioMgr.playSound("gameover");
+        if (!wasDead) {
+          try {
+            if (window.parent && window.parent !== window) {
+              const score = Math.max(0, Math.floor((this.level || 1) * 100 + (this.gold || 0)));
+              window.parent.postMessage({ type: "GAME_COMPLETE", gameId: "ashes-of-oakhaven", score }, "*");
+            }
+          } catch (e) {}
+        }
       }
     }
 
@@ -473,8 +482,17 @@
       this.hurt_flash_timer = 0.2;
       AudioMgr.playSound(Math.random() < 0.5 ? "hit1" : "hit2");
       if (this.hp <= 0) {
+        const wasDead = this.is_dead;
         this.is_dead = true;
         AudioMgr.playSound("gameover");
+        if (!wasDead) {
+          try {
+            if (window.parent && window.parent !== window) {
+              const score = Math.max(0, Math.floor((this.level || 1) * 100 + (this.gold || 0)));
+              window.parent.postMessage({ type: "GAME_COMPLETE", gameId: "ashes-of-oakhaven", score }, "*");
+            }
+          } catch (e) {}
+        }
       }
       return eff;
     }

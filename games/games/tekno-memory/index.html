@@ -17,7 +17,11 @@
     html, body {
       width: 100%;
       height: 100%;
+      height: 100dvh;
       overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: manipulation;
+      -webkit-touch-callout: none;
       background: #060913;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       display: flex;
@@ -29,24 +33,25 @@
       position: relative;
       width: 100%;
       height: 100%;
+      height: 100dvh;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: 12px 14px;
+      padding-bottom: max(12px, env(safe-area-inset-bottom));
+      gap: 12px;
+      overflow: hidden;
     }
     #hud {
-      position: absolute;
-      top: 14px;
-      left: 14px;
-      right: 14px;
+      width: 100%;
+      max-width: 520px;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
       z-index: 10;
-      max-width: 520px;
-      margin: 0 auto;
-      pointer-events: none;
+      flex-shrink: 0;
     }
     .hud-left {
       display: flex;
@@ -103,14 +108,13 @@
       stroke-linejoin: round;
     }
     #grid-container {
-      width: 92vw;
+      width: 100%;
       max-width: 440px;
-      height: 62vh;
+      flex: 1;
+      min-height: 0;
       max-height: 480px;
       display: grid;
       gap: 10px;
-      margin-top: 40px;
-      perspective: 800px;
     }
     .card {
       background: #0d1527;
@@ -120,7 +124,8 @@
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      transition: transform 0.2s, border-color 0.2s, background-color 0.2s, box-shadow 0.2s;
+      touch-action: manipulation;
+      transition: transform 0.16s ease, border-color 0.2s, background-color 0.2s, box-shadow 0.2s;
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
       position: relative;
       overflow: hidden;
@@ -138,31 +143,30 @@
       opacity: 0.6;
     }
     .card:active {
-      transform: scale(0.96);
+      transform: scale(0.95);
     }
     .card.revealed {
       background: #13203c;
       border-color: #00f0ff;
       box-shadow: 0 0 18px rgba(0, 240, 255, 0.4);
-      transform: rotateY(180deg);
+      transform: scale(1.02);
     }
     .card.matched {
       background: rgba(16, 185, 129, 0.15);
       border-color: #10b981;
       box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);
       cursor: default;
-      transform: rotateY(180deg);
+      transform: scale(1);
     }
     .card-icon {
-      width: 44%;
-      height: 44%;
+      width: 46%;
+      height: 46%;
       fill: none;
       stroke: #00f0ff;
       stroke-width: 2;
       stroke-linecap: round;
       stroke-linejoin: round;
       display: none;
-      transform: rotateY(180deg);
       filter: drop-shadow(0 0 6px rgba(0, 240, 255, 0.6));
     }
     .card.revealed .card-icon,
@@ -320,18 +324,38 @@ html, body { overscroll-behavior: none; touch-action: manipulation; }
   </div>
 
   <script>
-    // Audio Synth Web Audio API
-    let audioCtx = null;
-    let isMuted = localStorage.getItem('teknogames_muted') === 'true';
-
-    function initAudio() {
-      if (!audioCtx) {
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      }
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume();
+    // Safe localStorage helpers (mencegah SecurityError di In-App Webview / Safari strict storage)
+    function safeGetStorage(key, fallback = null) {
+      try {
+        const val = localStorage.getItem(key);
+        return val !== null ? val : fallback;
+      } catch {
+        return fallback;
       }
     }
+    function safeSetStorage(key, value) {
+      try {
+        localStorage.setItem(key, String(value));
+      } catch {}
+    }
+
+    // Audio Synth Web Audio API
+    let audioCtx = null;
+    let isMuted = safeGetStorage('teknogames_muted', 'false') === 'true';
+
+    function initAudio() {
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      } catch {}
+    }
+    window.addEventListener('touchstart', () => initAudio(), { once: true, passive: true });
+    window.addEventListener('pointerdown', () => initAudio(), { once: true, passive: true });
 
     function playTone(freq, dur, type = 'sine') {
       if (isMuted) return;
@@ -380,14 +404,14 @@ html, body { overscroll-behavior: none; touch-action: manipulation; }
     audioBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       isMuted = !isMuted;
-      localStorage.setItem('teknogames_muted', isMuted);
+      safeSetStorage('teknogames_muted', isMuted);
       updateAudioUI();
     });
     updateAudioUI();
 
     // High Score System
     const HS_KEY = 'teknogames_tekno-memory_highscore';
-    let highScore = parseInt(localStorage.getItem(HS_KEY) || '0', 10);
+    let highScore = parseInt(safeGetStorage(HS_KEY, '0') || '0', 10) || 0;
     document.getElementById('highScoreVal').innerText = highScore;
     document.getElementById('startHighScore').innerText = highScore;
 
@@ -553,7 +577,7 @@ html, body { overscroll-behavior: none; touch-action: manipulation; }
 
       if (score > highScore) {
         highScore = score;
-        localStorage.setItem(HS_KEY, highScore.toString());
+        safeSetStorage(HS_KEY, highScore.toString());
       }
 
       document.getElementById('finalLevelVal').innerText = currentLevel + 1;

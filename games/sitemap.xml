@@ -2,49 +2,61 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://teknotama.com/games/</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>https://teknotama.com/games/category/action</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://teknotama.com/games/category/adventure</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://teknotama.com/games/category/arcade</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://teknotama.com/games/category/casual</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://teknotama.com/games/category/game-mabar-online</loc>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://teknotama.com/games/category/game-nusantara</loc>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://teknotama.com/games/category/puzzle</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://teknotama.com/games/category/sports</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://teknotama.com/games/play/angkringan-game</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -54,7 +66,7 @@
   </url>
   <url>
     <loc>https://teknotama.com/games/play/ashes-of-oakhaven</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -64,7 +76,7 @@
   </url>
   <url>
     <loc>https://teknotama.com/games/play/becak-drift</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -74,7 +86,7 @@
   </url>
   <url>
     <loc>https://teknotama.com/games/play/buah-nusantara-merge</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -84,7 +96,7 @@
   </url>
   <url>
     <loc>https://teknotama.com/games/play/cahik</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -94,7 +106,7 @@
   </url>
   <url>
     <loc>https://teknotama.com/games/play/candi-stacker</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -104,7 +116,7 @@
   </url>
   <url>
     <loc>https://teknotama.com/games/play/circuit-flow</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -114,7 +126,7 @@
   </url>
   <url>
     <loc>https://teknotama.com/games/play/cyber-bird</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -124,7 +136,7 @@
   </url>
   <url>
     <loc>https://teknotama.com/games/play/dervish</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -134,7 +146,7 @@
   </url>
   <url>
     <loc>https://teknotama.com/games/play/fruit-christmas</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -144,7 +156,7 @@
   </url>
   <url>
     <loc>https://teknotama.com/games/play/fruit-split</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -154,7 +166,7 @@
   </url>
   <url>
     <loc>https://teknotama.com/games/play/garuda-penalty</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -164,7 +176,7 @@
   </url>
   <url>
     <loc>https://teknotama.com/games/play/kapal-feri</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -174,7 +186,7 @@
   </url>
   <url>
     <loc>https://teknotama.com/games/play/kopi-klotok</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -184,7 +196,7 @@
   </url>
   <url>
     <loc>https://teknotama.com/games/play/layangan-sanur</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -194,7 +206,7 @@
   </url>
   <url>
     <loc>https://teknotama.com/games/play/mech-protocol-overdrive</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -204,7 +216,7 @@
   </url>
   <url>
     <loc>https://teknotama.com/games/play/nusantara-runner</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -214,7 +226,7 @@
   </url>
   <url>
     <loc>https://teknotama.com/games/play/packing-master</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -224,7 +236,7 @@
   </url>
   <url>
     <loc>https://teknotama.com/games/play/pasar-terapung</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -234,7 +246,7 @@
   </url>
   <url>
     <loc>https://teknotama.com/games/play/smash-badminton</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -244,7 +256,7 @@
   </url>
   <url>
     <loc>https://teknotama.com/games/play/tekno-block-blast</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -254,7 +266,7 @@
   </url>
   <url>
     <loc>https://teknotama.com/games/play/tekno-chess</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -264,7 +276,7 @@
   </url>
   <url>
     <loc>https://teknotama.com/games/play/tekno-memory</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -274,7 +286,7 @@
   </url>
   <url>
     <loc>https://teknotama.com/games/play/tetris</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -284,7 +296,7 @@
   </url>
   <url>
     <loc>https://teknotama.com/games/play/undercover</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -294,7 +306,7 @@
   </url>
   <url>
     <loc>https://teknotama.com/games/play/werewolf</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -304,25 +316,25 @@
   </url>
   <url>
     <loc>https://teknotama.com/games/about</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
     <loc>https://teknotama.com/games/privacy-policy</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
     <loc>https://teknotama.com/games/terms</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
     <loc>https://teknotama.com/games/contact</loc>
-    <lastmod>2026-12-24T21:55:06Z</lastmod>
+    <lastmod>2026-12-25T08:51:55Z</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>

@@ -28,17 +28,35 @@ window.cahikIncoming = [];          // antrean event realtime, dibaca+dikosongka
 window.cahikGameEvents = [];        // antrean event alur game (siang/malam), dibaca+dikosongkan Python
 
 let cahikChannel = null;
+let cahikActiveRoomId = null;
+let lastReportedCahikOverKey = null;
+
+function reportCahikMatchComplete(payload) {
+    try {
+        if (!payload || payload.e !== 'sync' || payload.phase !== 'over') return;
+        const overKey = `${cahikActiveRoomId || 'room'}:${payload.epoch != null ? payload.epoch : 0}`;
+        if (lastReportedCahikOverKey === overKey) return;
+        lastReportedCahikOverKey = overKey;
+        const score = Math.max(1, Number(payload.cycle) || 1) * 100;
+        if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'GAME_COMPLETE', gameId: 'cahik', score: score }, '*');
+        }
+    } catch (e) { }
+}
 
 // Dipanggil Python lewat platform.window.cahikJoinRoom(username, roomId)
 window.cahikJoinRoom = function (username, roomId) {
     if (cahikChannel) {
         sb.removeChannel(cahikChannel);
     }
+    cahikActiveRoomId = roomId;
+    lastReportedCahikOverKey = null;
     cahikChannel = sb.channel(`room_${roomId}`);
     cahikChannel.on('broadcast', { event: 'player_move' }, (msg) => {
         window.cahikIncoming.push(JSON.stringify(msg.payload));
     });
     cahikChannel.on('broadcast', { event: 'game_event' }, (msg) => {
+        reportCahikMatchComplete(msg && msg.payload);
         window.cahikGameEvents.push(JSON.stringify(msg.payload));
     });
     cahikChannel.subscribe();
@@ -49,6 +67,8 @@ window.cahikLeaveRoom = function () {
         sb.removeChannel(cahikChannel);
         cahikChannel = null;
     }
+    cahikActiveRoomId = null;
+    lastReportedCahikOverKey = null;
 };
 
 // Dipanggil Python lewat platform.window.cahikSendPosition(jsonString)
@@ -62,6 +82,7 @@ window.cahikSendPosition = function (jsonStr) {
 window.cahikSendEvent = function (jsonStr) {
     if (!cahikChannel) return;
     const payload = JSON.parse(jsonStr);
+    reportCahikMatchComplete(payload);
     cahikChannel.send({ type: 'broadcast', event: 'game_event', payload });
 };
 

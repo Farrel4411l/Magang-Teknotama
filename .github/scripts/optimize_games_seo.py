@@ -103,12 +103,12 @@ def build_game_seo_title(raw_title: str) -> str:
 def build_game_seo_desc(raw_desc: str) -> str:
     base = re.sub(r"\s+", " ", raw_desc).strip()
     suffix = " Main gratis langsung di browser HP & PC di TeknoGame."
-    if len(base) + len(suffix) <= 158:
+    if len(base) + len(suffix) <= 155:
         return base + suffix
     short_suffix = " Main gratis tanpa download di TeknoGame."
-    if len(base) + len(short_suffix) <= 158:
+    if len(base) + len(short_suffix) <= 155:
         return base + short_suffix
-    return shorten_sentence(base, 158)
+    return shorten_sentence(base, 155)
 
 
 def pick_game_image(slug: str) -> str:
@@ -549,13 +549,19 @@ def main() -> int:
     # 2. Category pages (/games/category/<cat>)
     active_categories: list[str] = []
     empty_categories: list[str] = []
+    COLLECTION_FALLBACK_OG = {
+        "game-mabar-online": "werewolf",
+        "game-nusantara": "nusantara-runner",
+    }
     cat_dir = GAMES_DIR / "category"
     for cat_html in sorted(cat_dir.glob("*.html")):
         cat_id = cat_html.stem
         cat_txt_raw = cat_html.read_text(encoding="utf-8", errors="replace")
         is_empty = "Belum Ada Permainan di Kategori" in cat_txt_raw
         cat_games = [g for g in games if g["category"] == cat_id]
-        cat_og = cat_games[0]["image"] if cat_games else hero_og
+        fallback_slug = COLLECTION_FALLBACK_OG.get(cat_id)
+        fallback_game = next((g for g in games if g["slug"] == fallback_slug), None) if fallback_slug else None
+        cat_og = cat_games[0]["image"] if cat_games else (fallback_game["image"] if fallback_game else hero_og)
         cat_url = f"{BASE_URL}/category/{cat_id}"
 
         # Extract generated label from title ("Permainan Kategori Arkade | TeknoGame")
@@ -581,7 +587,7 @@ def main() -> int:
             names = ", ".join(g["title"].split(":")[0].strip() for g in cat_games[:4])
             new_cat_desc = shorten_sentence(
                 f"Main game {cat_label.lower()} online gratis tanpa download di TeknoGame: {names}. Langsung main di browser HP & PC!",
-                158,
+                155,
             )
         else:
             new_cat_desc = f"Kategori game {cat_label} di TeknoGame sedang disiapkan. Jelajahi pilihan game HTML5 gratis kategori lain tanpa download."

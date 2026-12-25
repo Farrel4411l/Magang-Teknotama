@@ -445,6 +445,15 @@
     }
   }
 
+  function reportGameComplete(score) {
+    try {
+      const val = Math.max(0, Math.floor(Number(score) || 0));
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'GAME_COMPLETE', gameId: 'werewolf', score: val }, '*');
+      }
+    } catch { }
+  }
+
   window.WerewolfApp = {
     init: initApp,
     switchScreen,
@@ -452,7 +461,8 @@
     setHudStatusKey,
     setHudRole,
     showPrivacyScreen,
-    openLeaveRoomModal
+    openLeaveRoomModal,
+    reportGameComplete
   };
 
   // Jalankan saat DOM siap

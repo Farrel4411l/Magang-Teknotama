@@ -822,6 +822,11 @@
       `;
       rosterEl.appendChild(row);
     });
+
+    const aliveCount = players.filter(p => p.alive).length;
+    if (window.WerewolfApp && window.WerewolfApp.reportGameComplete) {
+      window.WerewolfApp.reportGameComplete(aliveCount * 100);
+    }
   }
 
   window.WerewolfOfflineEngine = {

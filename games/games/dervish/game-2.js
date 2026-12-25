@@ -1453,6 +1453,12 @@
     meta.bestKills = Math.max(meta.bestKills, R.kills);
     saveMeta();
     R.gain = gain;
+    try {
+      if (window.parent && window.parent !== window) {
+        const score = Math.max(0, Math.floor((R.kills || 0) * 25 + Math.max(0, (R.layer || 1) - 1) * 100 + (R.ess || 0)));
+        window.parent.postMessage({ type: "GAME_COMPLETE", gameId: "dervish", score }, "*");
+      }
+    } catch (e) {}
     return gain;
   }
   function rgStart() {

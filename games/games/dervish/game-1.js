@@ -6950,6 +6950,12 @@ document.addEventListener("visibilitychange", () => footsteps(null)); // game co
           ? "win"
           : "over",
       );
+      try {
+        if (window.parent && window.parent !== window) {
+          const score = Math.max(0, Math.floor((P && P.score) || 0));
+          window.parent.postMessage({ type: "GAME_OVER", gameId: "dervish", score }, "*");
+        }
+      } catch (e) {}
     }
   };
   newGame = function (...r) {

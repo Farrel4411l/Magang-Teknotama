@@ -464,5 +464,66 @@ frameborder="1"
   }
 })();
 </script>
+<script id="tg-game-complete-bridge">
+(function () {
+  try {
+    var SAVE_KEY = 'nightmarket_save';
+    var SESSION_KEY = 'nightmarket_session';
+    var origSetItem = Storage.prototype.setItem;
+    var lastSessionWriteAt = 0;
+    var lastReportedAt = 0;
+    var knownUsers = {};
+
+    function snapshotProfiles(raw) {
+      var parsed = {};
+      try {
+        parsed = JSON.parse(raw || '{}') || {};
+      } catch (e) {
+        return {};
+      }
+      var users = parsed.users && typeof parsed.users === 'object' ? parsed.users : parsed;
+      return users && typeof users === 'object' ? users : {};
+    }
+
+    function markKnown(users) {
+      Object.keys(users).forEach(function (k) { knownUsers[k] = true; });
+    }
+
+    try {
+      markKnown(snapshotProfiles(window.localStorage.getItem(SAVE_KEY)));
+    } catch (e) { }
+
+    Storage.prototype.setItem = function (key, value) {
+      origSetItem.apply(this, arguments);
+      try {
+        if (this !== window.localStorage) return;
+        var now = Date.now();
+        if (key === SESSION_KEY) {
+          lastSessionWriteAt = now;
+          markKnown(snapshotProfiles(window.localStorage.getItem(SAVE_KEY)));
+          return;
+        }
+        if (key !== SAVE_KEY) return;
+        var users = snapshotProfiles(value);
+        var keys = Object.keys(users);
+        var hasKnown = keys.some(function (k) { return knownUsers[k]; });
+        markKnown(users);
+        if (!hasKnown || (now - lastSessionWriteAt) <= 1500 || (now - lastReportedAt) < 2000) {
+          return;
+        }
+        var bestScore = 0;
+        keys.forEach(function (k) {
+          var hs = Number(users[k] && users[k].high_score) || 0;
+          if (hs > bestScore) bestScore = hs;
+        });
+        lastReportedAt = now;
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'GAME_COMPLETE', gameId: 'angkringan-game', score: Math.max(0, Math.floor(bestScore)) }, '*');
+        }
+      } catch (e) { }
+    };
+  } catch (e) { }
+})();
+</script>
 </body>
 </html>

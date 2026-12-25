@@ -2194,6 +2194,7 @@
   // 8. GAME OVER & AUTO-CLEANUP
   // ==========================================
   let gameOverCleanupRoom = null;
+  let lastReportedGameOverKey = null;
 
   function renderOnlineGameOver(state) {
     lastRenderedNightKey = null;
@@ -2238,6 +2239,15 @@
       `;
       rosterEl.appendChild(row);
     });
+
+    const overKey = `${currentRoomCode || 'room'}:${state.winner || ''}:${state.day || 0}`;
+    if (lastReportedGameOverKey !== overKey) {
+      lastReportedGameOverKey = overKey;
+      const aliveCount = state.players.filter(isPlayerAlive).length;
+      if (window.WerewolfApp && window.WerewolfApp.reportGameComplete) {
+        window.WerewolfApp.reportGameComplete(aliveCount * 100);
+      }
+    }
 
     // Auto-delete room di Supabase setelah 30 detik (sekali saja) agar semua pemain sempat menerima Game Over
     if (isHost && currentRoomCode && gameOverCleanupRoom !== currentRoomCode) {

@@ -450,6 +450,12 @@
           if (killedNow.length > 0 && this._processKillQuests(killedNow) === "trigger_ending") {
             this.endingScene = new EndingScene(this.player);
             this.gameState = "ENDING";
+            try {
+              if (window.parent && window.parent !== window) {
+                const score = Math.max(0, Math.floor(((this.player && this.player.level) || 1) * 200 + ((this.player && this.player.gold) || 0)));
+                window.parent.postMessage({ type: "GAME_COMPLETE", gameId: "ashes-of-oakhaven", score }, "*");
+              }
+            } catch (e) {}
           }
         }
       });

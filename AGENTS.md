@@ -48,7 +48,7 @@ Saat mengunggah pembaruan via FileZilla atau Ops Agent ke `/public_html/`, **DIL
 - Dikelola oleh tim developer game (`ImmanuelValentino/Teknogames`) via `.github/workflows/sync-games.yml`.
 - **Jangan edit isi `games/` secara manual** di repo ini agar tidak konflik dengan sinkronisasi CI.
 - **Cross-Portal Link & Isolasi SEO B2B:**
-  - Navigasi desktop (`Lainnya`), `#mobile-menu`, dan footer `Lainnya` di halaman Company Profile menautkan ke `/games/?ref=teknotamacom` menggunakan `rel="nofollow"` agar sinyal referral GA4 (`?ref=teknotamacom` vs Google Search) terbaca jelas tanpa mencampur otoritas kata kunci B2B utama.
+  - Navigasi desktop (`Lainnya`), `#mobile-menu`, dan footer `Lainnya` di halaman Company Profile menautkan ke `/games/?ref=teknotamacom` menggunakan anchor text bermerek **`Tekno Game`** (*dofollow*, **tanpa** `rel="nofollow"`, **tetap mempertahankan** parameter `?ref=teknotamacom`) agar sinyal referral GA4 (`?ref=teknotamacom` vs Google Search) tetap akurat sesuai arahan mentor sekaligus mengalirkan otoritas internal domain ke `/games/` (sementara `games/index.html` memiliki canonical bersih `/games/` dan `sitemap.xml` B2B tetap terpisah).
   - `sitemap.xml` root tetap hanya berisi URL Company Profile B2B murni (tanpa mencampur URL `/games/`), sementara `/games/` dibiarkan terindeks terpisah untuk pencarian TeknoGame (tanpa dipaksa `noindex` di `.htaccess` root).
 
 ### D. Sub-Portal Layanan (`/teknotools/` — TeknoTools)
