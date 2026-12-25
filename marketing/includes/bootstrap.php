@@ -470,6 +470,10 @@ function tkt_mkt_load_config()
         'analytics_mysql_dsn'        => '',
         'analytics_mysql_user'       => '',
         'analytics_mysql_pass'       => '',
+        'google_oauth_client_id'     => '',
+        'google_oauth_client_secret' => '',
+        'google_oauth_refresh_token' => '',
+        'google_oauth_account_email' => '',
     );
 
     // 1. Baca teknotama_secrets.php milik server utama (di /public_html/ atau 1 level di atasnya)
@@ -543,6 +547,8 @@ function tkt_mkt_load_config()
             'ga4_override_teknotaxai',
             'analytics_mysql_dsn',
             'analytics_mysql_user',
+            'google_oauth_client_id',
+            'google_oauth_account_email',
         );
         foreach ($plainUiKeys as $k) {
             if (isset($savedIntegrations[$k]) && $savedIntegrations[$k] !== '') {
@@ -557,6 +563,8 @@ function tkt_mkt_load_config()
             'cron_secret',
             'google_sa_json',
             'analytics_mysql_pass',
+            'google_oauth_client_secret',
+            'google_oauth_refresh_token',
         );
         foreach ($secretUiKeys as $sk) {
             if (!empty($savedIntegrations[$sk . '_enc'])) {

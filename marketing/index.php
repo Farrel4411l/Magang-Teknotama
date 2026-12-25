@@ -768,11 +768,11 @@ $esc = function ($val) {
                                 <div>
                                     <span class="text-[10px] font-bold uppercase tracking-wider text-sky-700">Workspace 2 &bull; Unified Analytics</span>
                                     <h2 class="text-sm font-extrabold text-slate-950">Google Search Console &amp; GA4 Data API (Read-Only)</h2>
-                                    <p class="text-xs text-slate-500">Kunci JSON Service Account dienkripsi AES-256-GCM (<code>v2:</code>) di server dan tidak pernah dikirim ulang ke browser.</p>
+                                    <p class="text-xs text-slate-500">Pilih <strong>OAuth2 Read-Only</strong> (disarankan — kebal bug validasi Service Account GSC/GA4) atau JSON Service Account. Seluruh kredensial dienkripsi AES-256-GCM (<code>v2:</code>) dan tidak pernah dikirim ulang ke browser.</p>
                                 </div>
                                 <button id="btn-test-google-analytics" type="button" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800">Tes Koneksi Google</button>
                             </div>
-                            <div id="an-sa-status-badge" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-700">Status: Menunggu JSON Service Account Read-Only (First-Party Conversion tetap aktif).</div>
+                            <div id="an-sa-status-badge" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-700">Status: Menunggu koneksi OAuth2 Read-Only atau JSON Service Account (First-Party Conversion tetap aktif).</div>
                             <div class="grid sm:grid-cols-2 gap-3">
                                 <div>
                                     <label for="an-gsc-site-url" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">GSC Site URL</label>
@@ -801,16 +801,53 @@ $esc = function ($val) {
                                     <input id="an-ga4-ov-tax" type="text" placeholder="Kosong = ikut Tekno Main" class="w-full px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono">
                                 </div>
                             </div>
-                            <div>
-                                <label for="an-sa-json" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">JSON Google Cloud Service Account (Kosongkan jika tetap)</label>
-                                <textarea id="an-sa-json" rows="3" readonly data-no-autofill="1" autocomplete="off" placeholder='{"type":"service_account","client_email":"...iam.gserviceaccount.com","private_key":"..."}' class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-mono"></textarea>
+                            <!-- Opsi Utama (Disarankan): Google OAuth2 Read-Only -->
+                            <div class="p-3.5 rounded-xl bg-sky-50 border border-sky-200 space-y-2.5">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-sky-900">Mode 1 (Disarankan): OAuth2 Read-Only</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-white border border-sky-200 text-[10px] font-bold text-sky-800">webmasters.readonly + analytics.readonly</span>
+                                </div>
+                                <div>
+                                    <label for="an-oauth-redirect-uri" class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Authorized Redirect URI (salin ke Google Cloud Console)</label>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <input id="an-oauth-redirect-uri" type="text" readonly value="https://teknotama.com/marketing/api.php?action=google_oauth_callback" class="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-[11px] font-mono text-slate-700">
+                                        <button id="btn-copy-oauth-uri" type="button" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-[11px] font-bold text-slate-800 flex-shrink-0">Salin URI</button>
+                                    </div>
+                                </div>
+                                <div class="grid sm:grid-cols-2 gap-2.5">
+                                    <div>
+                                        <label for="an-oauth-client-id" class="block text-[10px] font-bold uppercase text-slate-600 mb-1">OAuth 2.0 Client ID</label>
+                                        <input id="an-oauth-client-id" type="text" autocomplete="off" placeholder="771851861119-xxxx.apps.googleusercontent.com" class="w-full px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-mono">
+                                    </div>
+                                    <div>
+                                        <label for="an-oauth-client-secret" class="block text-[10px] font-bold uppercase text-slate-600 mb-1">OAuth 2.0 Client Secret (kosongkan jika tetap)</label>
+                                        <input id="an-oauth-client-secret" type="password" readonly data-no-autofill="1" autocomplete="new-password" placeholder="GOCSPX-..." class="w-full px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-mono">
+                                    </div>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button id="btn-google-oauth-connect" type="button" class="px-3.5 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold">Hubungkan Akun Google (OAuth2)</button>
+                                    <button id="btn-google-oauth-disconnect" type="button" class="hidden px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-bold">Putus OAuth2</button>
+                                </div>
+                                <details class="text-[11px] text-slate-600 pt-1">
+                                    <summary class="cursor-pointer font-bold text-slate-700">Input Manual Refresh Token (Opsional)</summary>
+                                    <input id="an-oauth-refresh-token" type="password" readonly data-no-autofill="1" autocomplete="new-password" placeholder="1//0g..." class="w-full mt-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-mono">
+                                </details>
                             </div>
+                            <!-- Opsi Alternatif: Service Account JSON -->
                             <details class="rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-[11px] text-slate-600">
-                                <summary class="cursor-pointer font-bold text-slate-800">Panduan 5 Menit Setup Service Account (Rp 0, Read-Only)</summary>
+                                <summary class="cursor-pointer font-bold text-slate-800">Mode 2 (Alternatif): JSON Google Cloud Service Account</summary>
+                                <div class="mt-2">
+                                    <label for="an-sa-json" class="block text-[10px] font-bold uppercase text-slate-700 mb-1">JSON Google Cloud Service Account (Kosongkan jika tetap)</label>
+                                    <textarea id="an-sa-json" rows="3" readonly data-no-autofill="1" autocomplete="off" placeholder='{"type":"service_account","client_email":"...iam.gserviceaccount.com","private_key":"..."}' class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-[11px] font-mono"></textarea>
+                                </div>
+                            </details>
+                            <details class="rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-[11px] text-slate-600">
+                                <summary class="cursor-pointer font-bold text-slate-800">Panduan 4 Langkah Setup OAuth2 Read-Only (Rp 0, Tanpa Undang Email)</summary>
                                 <ol class="list-decimal ml-4 mt-1.5 space-y-1">
-                                    <li>Buat proyek gratis di Google Cloud Console &amp; aktifkan <em>Google Search Console API</em> + <em>Google Analytics Data API</em>.</li>
-                                    <li>Buat Service Account &rarr; unduh file Key berformat JSON &rarr; tempel isinya di atas lalu simpan.</li>
-                                    <li>Undang alamat <code>client_email</code> tersebut sebagai <strong>Restricted/Viewer</strong> di GSC <code>https://teknotama.com/</code> dan GA4 <code>565390864</code>.</li>
+                                    <li>Di proyek <code>teknotama-analytics-hub</code>, pastikan <em>Google Search Console API</em> &amp; <em>Google Analytics Data API</em> aktif (sudah selesai).</li>
+                                    <li>Buka <em>APIs &amp; Services &rarr; OAuth consent screen</em> &rarr; pilih <strong>External</strong> &rarr; tambahkan email Anda sebagai <strong>Test user</strong> (atau <em>Publish app</em> agar refresh token tidak kedaluwarsa 7 hari).</li>
+                                    <li>Buka <em>Credentials &rarr; Create Credentials &rarr; OAuth client ID &rarr; Web application</em> &rarr; tempel <strong>Authorized Redirect URI</strong> di atas &rarr; salin <strong>Client ID</strong> &amp; <strong>Client Secret</strong>.</li>
+                                    <li>Tempel Client ID &amp; Client Secret di form atas &rarr; klik <strong>Hubungkan Akun Google (OAuth2)</strong> &rarr; izinkan akses baca-saja &rarr; klik <strong>Tes Koneksi Google</strong> &amp; <strong>Tarik Data 28 Hari</strong>.</li>
                                 </ol>
                             </details>
                             <div class="flex flex-wrap items-center gap-2">
@@ -2344,6 +2381,6 @@ $esc = function ($val) {
     <div id="toast-container" class="hidden fixed bottom-5 right-5 z-[60] bg-[#090d16] text-white border border-red-500/60 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold no-print"></div>
 
     <script src="./assets/app.js?v=20261225" defer></script>
-    <script src="./assets/analytics-hub.js?v=20261225" defer></script>
+    <script src="./assets/analytics-hub.js?v=20261225b" defer></script>
 </body>
 </html>

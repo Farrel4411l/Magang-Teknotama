@@ -137,6 +137,241 @@ function tkt_mkt_google_http_post_json($hardcodedUrl, $body, $headers = array(),
     return array('ok' => true, 'status' => $httpCode, 'data' => is_array($decoded) ? $decoded : array());
 }
 
+function tkt_mkt_google_http_get_json($hardcodedUrl, $headers = array(), $timeout = 12)
+{
+    $allowedExactHosts = array(
+        'oauth2.googleapis.com',
+        'www.googleapis.com',
+        'searchconsole.googleapis.com',
+        'analyticsdata.googleapis.com',
+    );
+    $parsed = @parse_url($hardcodedUrl);
+    $scheme = isset($parsed['scheme']) ? strtolower((string) $parsed['scheme']) : '';
+    $host = isset($parsed['host']) ? strtolower((string) $parsed['host']) : '';
+    if ($scheme !== 'https' || !in_array($host, $allowedExactHosts, true)) {
+        return array('ok' => false, 'status' => 0, 'error' => 'Host Google API tidak diizinkan.');
+    }
+    if (!function_exists('curl_init')) {
+        return array('ok' => false, 'status' => 0, 'error' => 'Ekstensi cURL PHP tidak aktif.');
+    }
+
+    $ch = curl_init($hardcodedUrl);
+    curl_setopt($ch, CURLOPT_HTTPGET, true);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_TIMEOUT, (int) $timeout);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 8);
+    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+    if (defined('CURLOPT_PROTOCOLS') && defined('CURLPROTO_HTTPS')) {
+        curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTPS);
+    }
+    if (!empty($headers)) {
+        curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+    }
+    $resp = curl_exec($ch);
+    $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $curlErr = curl_error($ch);
+    curl_close($ch);
+
+    if ($resp === false) {
+        return array('ok' => false, 'status' => 0, 'error' => 'Koneksi ke Google API gagal: ' . $curlErr);
+    }
+    $decoded = json_decode((string) $resp, true);
+    if ($httpCode < 200 || $httpCode >= 300) {
+        return array(
+            'ok'     => false,
+            'status' => $httpCode,
+            'error'  => 'Google API HTTP ' . $httpCode,
+            'data'   => is_array($decoded) ? $decoded : null,
+        );
+    }
+    return array('ok' => true, 'status' => $httpCode, 'data' => is_array($decoded) ? $decoded : array());
+}
+
+function tkt_mkt_google_active_auth_mode($config)
+{
+    $cid = isset($config['google_oauth_client_id']) ? trim((string) $config['google_oauth_client_id']) : '';
+    $csec = isset($config['google_oauth_client_secret']) ? trim((string) $config['google_oauth_client_secret']) : '';
+    $rtok = isset($config['google_oauth_refresh_token']) ? trim((string) $config['google_oauth_refresh_token']) : '';
+    if ($cid !== '' && $csec !== '' && $rtok !== '') {
+        return 'oauth';
+    }
+    $sa = isset($config['google_sa_json']) ? trim((string) $config['google_sa_json']) : '';
+    if ($sa !== '') {
+        return 'service_account';
+    }
+    return 'none';
+}
+
+function tkt_mkt_google_has_credentials($config)
+{
+    return tkt_mkt_google_active_auth_mode($config) !== 'none';
+}
+
+function tkt_mkt_google_oauth_redirect_uri()
+{
+    $httpHost = isset($_SERVER['HTTP_HOST']) ? trim((string) $_SERVER['HTTP_HOST']) : '';
+    if ($httpHost !== '' && preg_match('/^(127\.0\.0\.1|localhost)(:\d{2,5})?$/i', $httpHost)) {
+        return 'http://' . $httpHost . '/marketing/api.php?action=google_oauth_callback';
+    }
+    return 'https://teknotama.com/marketing/api.php?action=google_oauth_callback';
+}
+
+function tkt_mkt_google_oauth_build_auth_url($config, $state, $redirectUri = '')
+{
+    $cid = isset($config['google_oauth_client_id']) ? trim((string) $config['google_oauth_client_id']) : '';
+    if ($cid === '') {
+        return array('ok' => false, 'error' => 'OAuth 2.0 Client ID belum disimpan.');
+    }
+    $redir = $redirectUri !== '' ? $redirectUri : tkt_mkt_google_oauth_redirect_uri();
+    $scopes = array(
+        'https://www.googleapis.com/auth/webmasters.readonly',
+        'https://www.googleapis.com/auth/analytics.readonly',
+        'https://www.googleapis.com/auth/userinfo.email',
+    );
+    $params = array(
+        'client_id'              => $cid,
+        'redirect_uri'           => $redir,
+        'response_type'          => 'code',
+        'scope'                  => implode(' ', $scopes),
+        'access_type'            => 'offline',
+        'prompt'                 => 'consent',
+        'include_granted_scopes' => 'true',
+        'state'                  => (string) $state,
+    );
+    return array(
+        'ok'           => true,
+        'auth_url'     => 'https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query($params),
+        'redirect_uri' => $redir,
+    );
+}
+
+function tkt_mkt_google_oauth_exchange_code($config, $code, $redirectUri)
+{
+    $cid = isset($config['google_oauth_client_id']) ? trim((string) $config['google_oauth_client_id']) : '';
+    $csec = isset($config['google_oauth_client_secret']) ? trim((string) $config['google_oauth_client_secret']) : '';
+    if ($cid === '' || $csec === '') {
+        return array('ok' => false, 'error' => 'OAuth 2.0 Client ID / Secret belum lengkap.');
+    }
+    $postBody = http_build_query(array(
+        'code'          => (string) $code,
+        'client_id'     => $cid,
+        'client_secret' => $csec,
+        'redirect_uri'  => (string) $redirectUri,
+        'grant_type'    => 'authorization_code',
+    ));
+    $res = tkt_mkt_google_http_post_json(
+        'https://oauth2.googleapis.com/token',
+        $postBody,
+        array('Content-Type: application/x-www-form-urlencoded'),
+        15
+    );
+    if (empty($res['ok']) || empty($res['data']['access_token'])) {
+        return array('ok' => false, 'error' => isset($res['error']) ? $res['error'] : 'Gagal menukar kode OAuth2 dengan token Google.');
+    }
+    $accessToken = (string) $res['data']['access_token'];
+    $refreshToken = isset($res['data']['refresh_token']) ? trim((string) $res['data']['refresh_token']) : '';
+    $email = '';
+    $uInfo = tkt_mkt_google_http_get_json(
+        'https://www.googleapis.com/oauth2/v2/userinfo',
+        array('Authorization: Bearer ' . $accessToken),
+        10
+    );
+    if (!empty($uInfo['ok']) && !empty($uInfo['data']['email']) && filter_var($uInfo['data']['email'], FILTER_VALIDATE_EMAIL)) {
+        $email = (string) $uInfo['data']['email'];
+    }
+    return array(
+        'ok'            => true,
+        'access_token'  => $accessToken,
+        'refresh_token' => $refreshToken,
+        'expires_in'    => isset($res['data']['expires_in']) ? (int) $res['data']['expires_in'] : 3500,
+        'email'         => $email,
+    );
+}
+
+function tkt_mkt_google_get_oauth_access_token($config)
+{
+    $cid = isset($config['google_oauth_client_id']) ? trim((string) $config['google_oauth_client_id']) : '';
+    $csec = isset($config['google_oauth_client_secret']) ? trim((string) $config['google_oauth_client_secret']) : '';
+    $rtok = isset($config['google_oauth_refresh_token']) ? trim((string) $config['google_oauth_refresh_token']) : '';
+    if ($cid === '' || $csec === '' || $rtok === '') {
+        return array('ok' => false, 'error' => 'Kredensial OAuth2 Read-Only belum lengkap.');
+    }
+
+    $cacheKey = hash('sha256', 'oauth|' . $cid . '|' . substr(hash('sha256', $rtok), 0, 16));
+    $cacheFile = dirname(__DIR__) . '/data/google_oauth_cache.json';
+    if (is_file($cacheFile) && is_readable($cacheFile)) {
+        $raw = @file_get_contents($cacheFile);
+        $cached = is_string($raw) ? json_decode($raw, true) : null;
+        if (is_array($cached)
+            && isset($cached['key'], $cached['exp'], $cached['token_enc'])
+            && $cached['key'] === $cacheKey
+            && (int) $cached['exp'] > (time() + 120)) {
+            $tok = tkt_mkt_decrypt_secret((string) $cached['token_enc'], $config);
+            if ($tok !== '') {
+                return array('ok' => true, 'token' => $tok, 'cached' => true, 'auth_mode' => 'oauth');
+            }
+        }
+    }
+
+    $postBody = http_build_query(array(
+        'client_id'     => $cid,
+        'client_secret' => $csec,
+        'refresh_token' => $rtok,
+        'grant_type'    => 'refresh_token',
+    ));
+    $res = tkt_mkt_google_http_post_json(
+        'https://oauth2.googleapis.com/token',
+        $postBody,
+        array('Content-Type: application/x-www-form-urlencoded'),
+        15
+    );
+    if (empty($res['ok']) || empty($res['data']['access_token'])) {
+        $errTxt = isset($res['error']) ? (string) $res['error'] : 'Gagal memperbarui token OAuth2 Google.';
+        if (stripos($errTxt, 'invalid_grant') !== false) {
+            $errTxt = 'Token OAuth2 Google kedaluwarsa atau dicabut (invalid_grant). Klik "Hubungkan Akun Google (OAuth2)" untuk login ulang.';
+        }
+        return array('ok' => false, 'error' => $errTxt);
+    }
+
+    $accessToken = (string) $res['data']['access_token'];
+    $ttl = isset($res['data']['expires_in']) ? max(300, min(3600, (int) $res['data']['expires_in'])) : 3500;
+    tkt_mkt_ensure_deny_htaccess(dirname($cacheFile));
+    tkt_mkt_atomic_write_file($cacheFile, json_encode(array(
+        'key'       => $cacheKey,
+        'exp'       => time() + $ttl,
+        'token_enc' => tkt_mkt_encrypt_secret($accessToken, $config),
+    )));
+    return array('ok' => true, 'token' => $accessToken, 'cached' => false, 'auth_mode' => 'oauth');
+}
+
+function tkt_mkt_google_get_active_token($config)
+{
+    $mode = tkt_mkt_google_active_auth_mode($config);
+    if ($mode === 'oauth') {
+        $r = tkt_mkt_google_get_oauth_access_token($config);
+        if (!empty($r['ok'])) {
+            $r['auth_mode'] = 'oauth';
+            $r['account_email'] = isset($config['google_oauth_account_email']) ? (string) $config['google_oauth_account_email'] : '';
+        }
+        return $r;
+    }
+    if ($mode === 'service_account') {
+        $sa = tkt_mkt_google_parse_service_account((string) $config['google_sa_json']);
+        if (empty($sa['ok'])) {
+            return $sa;
+        }
+        $r = tkt_mkt_google_get_access_token($config, $sa);
+        if (!empty($r['ok'])) {
+            $r['auth_mode'] = 'service_account';
+            $r['account_email'] = $sa['client_email'];
+        }
+        return $r;
+    }
+    return array('ok' => false, 'error' => 'Belum ada kredensial Google (OAuth2 Read-Only maupun Service Account) yang dikonfigurasi.');
+}
+
 function tkt_mkt_google_get_access_token($config, $saArray)
 {
     $scopes = array(
@@ -488,21 +723,15 @@ function tkt_mkt_google_run_sync($config, $pdo, $days = 28, $triggeredBy = 'auto
     if (!($pdo instanceof PDO)) {
         return array('ok' => false, 'configured' => false, 'error' => 'Database PDO SQLite3 tidak tersedia di server.');
     }
-    $saJson = isset($config['google_sa_json']) ? trim((string) $config['google_sa_json']) : '';
-    if ($saJson === '') {
+    if (!tkt_mkt_google_has_credentials($config)) {
         return array(
             'ok'         => true,
             'configured' => false,
-            'message'    => 'Service Account Google belum dikonfigurasi. Data First-Party tetap aktif; unggah JSON Service Account Read-Only di Pengaturan Admin IT untuk menarik data GSC & GA4 otomatis.',
+            'message'    => 'Kredensial Google (OAuth2 Read-Only / Service Account) belum dikonfigurasi. Data First-Party tetap aktif; hubungkan akun Google di Pengaturan Admin IT untuk menarik data GSC & GA4 otomatis.',
         );
     }
 
-    $sa = tkt_mkt_google_parse_service_account($saJson);
-    if (empty($sa['ok'])) {
-        return array('ok' => false, 'configured' => true, 'error' => $sa['error']);
-    }
-
-    $tokRes = tkt_mkt_google_get_access_token($config, $sa);
+    $tokRes = tkt_mkt_google_get_active_token($config);
     if (empty($tokRes['ok'])) {
         tkt_mkt_analytics_log_sync($pdo, 'oauth', 'all', '', '', 0, 'error', $tokRes['error'], 0);
         return array('ok' => false, 'configured' => true, 'error' => $tokRes['error']);
@@ -584,22 +813,22 @@ function tkt_mkt_google_run_sync($config, $pdo, $days = 28, $triggeredBy = 'auto
 
 function tkt_mkt_google_test_connection($config)
 {
-    $saJson = isset($config['google_sa_json']) ? trim((string) $config['google_sa_json']) : '';
-    if ($saJson === '') {
-        return array('ok' => false, 'error' => 'Simpan JSON Service Account Google terlebih dahulu.');
+    if (!tkt_mkt_google_has_credentials($config)) {
+        return array('ok' => false, 'error' => 'Hubungkan Akun Google (OAuth2 Read-Only) atau simpan JSON Service Account terlebih dahulu.');
     }
-    $sa = tkt_mkt_google_parse_service_account($saJson);
-    if (empty($sa['ok'])) {
-        return $sa;
-    }
-    $tokRes = tkt_mkt_google_get_access_token($config, $sa);
+    $tokRes = tkt_mkt_google_get_active_token($config);
     if (empty($tokRes['ok'])) {
         return $tokRes;
     }
     $token = $tokRes['token'];
     $gscSite = !empty($config['gsc_site_url']) ? (string) $config['gsc_site_url'] : 'https://teknotama.com/';
     $ga4Main = !empty($config['ga4_main_property_id']) ? preg_replace('/[^0-9]/', '', (string) $config['ga4_main_property_id']) : '565390864';
-    $checks = array('service_account_email' => $sa['client_email']);
+    $ovTools = !empty($config['ga4_override_teknotools']) ? preg_replace('/[^0-9]/', '', (string) $config['ga4_override_teknotools']) : '';
+    $checks = array(
+        'auth_mode'             => isset($tokRes['auth_mode']) ? $tokRes['auth_mode'] : 'none',
+        'account_email'         => isset($tokRes['account_email']) ? $tokRes['account_email'] : '',
+        'service_account_email' => (isset($tokRes['auth_mode']) && $tokRes['auth_mode'] === 'service_account' && isset($tokRes['account_email'])) ? $tokRes['account_email'] : '',
+    );
 
     $yday = date('Y-m-d', strtotime('-2 days'));
     $gscChk = tkt_mkt_google_http_post_json(
@@ -624,6 +853,20 @@ function tkt_mkt_google_test_connection($config)
         $checks['ga4_main'] = !empty($gaChk['ok']) ? array('ok' => true, 'property_id' => $ga4Main) : array('ok' => false, 'error' => $gaChk['error']);
     }
 
+    if ($ovTools !== '' && $ovTools !== $ga4Main) {
+        $gaToolsChk = tkt_mkt_google_http_post_json(
+            'https://analyticsdata.googleapis.com/v1beta/properties/' . $ovTools . ':runReport',
+            json_encode(array(
+                'dateRanges' => array(array('startDate' => '7daysAgo', 'endDate' => 'today')),
+                'metrics'    => array(array('name' => 'activeUsers')),
+                'limit'      => 1,
+            )),
+            array('Authorization: Bearer ' . $token, 'Content-Type: application/json'),
+            12
+        );
+        $checks['ga4_override_teknotools'] = !empty($gaToolsChk['ok']) ? array('ok' => true, 'property_id' => $ovTools) : array('ok' => false, 'error' => $gaToolsChk['error']);
+    }
+
     return array('ok' => true, 'checks' => $checks);
 }
 
@@ -633,7 +876,7 @@ function tkt_mkt_google_test_connection($config)
  */
 function tkt_mkt_maybe_run_analytics_sync($config, $triggeredBy = 'auto_sync', $cooldownSeconds = 14400)
 {
-    if (empty($config['google_sa_json'])) {
+    if (!tkt_mkt_google_has_credentials($config)) {
         return array('ok' => true, 'ran' => false, 'reason' => 'not_configured');
     }
     $lockFile = tkt_mkt_lock_path('analytics_sync');

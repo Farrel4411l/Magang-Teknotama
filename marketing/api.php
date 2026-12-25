@@ -32,6 +32,50 @@ if ($action === 'doc_view' && $_SERVER['REQUEST_METHOD'] === 'GET') {
     exit;
 }
 
+// v9.0.1 Pre-auth Google OAuth2 Callback (Two-Hop SameSite=Strict & Zero Inline JS / Strict CSP)
+if ($action === 'google_oauth_callback' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    tkt_mkt_send_security_headers(false);
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    $emitOauthBounce = function ($targetHref, $msgText) {
+        $safeHref = htmlspecialchars($targetHref, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $safeMsg = htmlspecialchars($msgText, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        echo '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">'
+            . '<meta name="robots" content="noindex, nofollow, noarchive">'
+            . '<meta http-equiv="refresh" content="0;url=' . $safeHref . '">'
+            . '<title>Menghubungkan Google OAuth2...</title></head>'
+            . '<body><p>' . $safeMsg . ' <a href="' . $safeHref . '">Lanjutkan ke Pengaturan</a></p></body></html>';
+        exit;
+    };
+
+    $oauthErr = isset($_GET['error']) ? trim((string) $_GET['error']) : '';
+    if ($oauthErr !== '') {
+        $emitOauthBounce('./index.php?oauth_err=denied#settings', 'Otorisasi Google dibatalkan.');
+    }
+    $state = isset($_GET['state']) ? trim((string) $_GET['state']) : '';
+    $code = isset($_GET['code']) ? trim((string) $_GET['code']) : '';
+    if (!preg_match('/^[a-f0-9]{64}$/', $state) || $code === '' || strlen($code) > 2048) {
+        $emitOauthBounce('./index.php?oauth_err=invalid_state#settings', 'State atau kode OAuth2 tidak valid.');
+    }
+
+    $stateFile = __DIR__ . '/data/google_oauth_state.json';
+    $savedRaw = is_file($stateFile) && is_readable($stateFile) ? @file_get_contents($stateFile) : false;
+    $saved = is_string($savedRaw) ? json_decode($savedRaw, true) : null;
+    if (!is_array($saved)
+        || !isset($saved['state_hash'], $saved['exp'], $saved['stage'])
+        || $saved['stage'] !== 'pending'
+        || (int) $saved['exp'] < time()
+        || !hash_equals((string) $saved['state_hash'], hash('sha256', $state))) {
+        @unlink($stateFile);
+        $emitOauthBounce('./index.php?oauth_err=expired#settings', 'Sesi otorisasi OAuth2 kedaluwarsa.');
+    }
+
+    $saved['stage'] = 'code_received';
+    $saved['code_enc'] = tkt_mkt_encrypt_secret($code, $config);
+    $saved['code_exp'] = time() + 90;
+    tkt_mkt_atomic_write_file($stateFile, json_encode($saved));
+    $emitOauthBounce('./index.php?oauth_finish=' . $state . '#settings', 'Menyelesaikan koneksi Google OAuth2...');
+}
+
 tkt_mkt_send_security_headers(true);
 
 if ($action === 'health' && $_SERVER['REQUEST_METHOD'] === 'GET') {
@@ -261,7 +305,7 @@ if ($action === 'bootstrap' && $_SERVER['REQUEST_METHOD'] === 'GET') {
             'scopes'             => $userScopes,
             'allowed_properties' => $allowedProps,
             'scope_catalog'      => tkt_mkt_scope_catalog(),
-            'analytics_ready'    => !empty($config['google_sa_json']),
+            'analytics_ready'    => tkt_mkt_google_has_credentials($config),
             'analytics_last_at'  => isset($analyticsSyncState['last_run_at']) ? (string) $analyticsSyncState['last_run_at'] : '',
         ),
         'csrf_token'        => tkt_mkt_get_csrf_token(),
@@ -306,6 +350,12 @@ if ($action === 'bootstrap' && $_SERVER['REQUEST_METHOD'] === 'GET') {
             'alert_email_to'             => $isAdminOnly ? (string) $config['alert_email_to'] : '',
             'google_sa_configured'       => !empty($config['google_sa_json']),
             'google_sa_email'            => $isAdminOnly ? $saEmail : '',
+            'google_auth_mode'           => tkt_mkt_google_active_auth_mode($config),
+            'google_oauth_client_id'     => $isAdminOnly ? (string) $config['google_oauth_client_id'] : '',
+            'google_oauth_secret_set'    => $isAdminOnly ? !empty($config['google_oauth_client_secret']) : false,
+            'google_oauth_connected'     => (!empty($config['google_oauth_client_id']) && !empty($config['google_oauth_client_secret']) && !empty($config['google_oauth_refresh_token'])),
+            'google_oauth_email'         => $isAdminOnly ? (string) $config['google_oauth_account_email'] : '',
+            'google_oauth_redirect_uri'  => $isAdminOnly ? tkt_mkt_google_oauth_redirect_uri() : '',
             'gsc_site_url'               => $isAdminOnly ? (string) $config['gsc_site_url'] : '',
             'ga4_main_property_id'       => $isAdminOnly ? (string) $config['ga4_main_property_id'] : '',
             'ga4_override_teknogame'     => $isAdminOnly ? (string) $config['ga4_override_teknogame'] : '',
@@ -324,7 +374,7 @@ if ($action === 'bootstrap' && $_SERVER['REQUEST_METHOD'] === 'GET') {
         if ($canCrm) {
             tkt_mkt_maybe_run_auto_tasks($config, $business, 'auto_bootstrap', 180);
         }
-        if ($canHub && !empty($config['google_sa_json'])) {
+        if ($canHub && tkt_mkt_google_has_credentials($config)) {
             tkt_mkt_maybe_run_analytics_sync($config, 'auto_bootstrap', 14400);
         }
     }
@@ -734,6 +784,34 @@ if ($action === 'analytics_config_save') {
     }
     unset($current['google_sa_json']);
 
+    // v9.0.1 OAuth2 Read-Only Credentials (AES-256-GCM v2:)
+    if (array_key_exists('google_oauth_client_id', $input)) {
+        $oauthCid = trim((string) $input['google_oauth_client_id']);
+        if (strlen($oauthCid) > 200) {
+            tkt_mkt_send_json(array('ok' => false, 'error' => 'OAuth 2.0 Client ID terlalu panjang.'), 422);
+        }
+        $current['google_oauth_client_id'] = $oauthCid;
+    }
+    $oauthSec = isset($input['google_oauth_client_secret']) ? trim((string) $input['google_oauth_client_secret']) : '';
+    if ($oauthSec !== '') {
+        if (strlen($oauthSec) > 300) {
+            tkt_mkt_send_json(array('ok' => false, 'error' => 'OAuth 2.0 Client Secret terlalu panjang.'), 422);
+        }
+        $current['google_oauth_client_secret_enc'] = tkt_mkt_encrypt_secret($oauthSec, $config);
+    }
+    $oauthRef = isset($input['google_oauth_refresh_token']) ? trim((string) $input['google_oauth_refresh_token']) : '';
+    if ($oauthRef !== '') {
+        if (strlen($oauthRef) > 1024) {
+            tkt_mkt_send_json(array('ok' => false, 'error' => 'Refresh Token terlalu panjang.'), 422);
+        }
+        $current['google_oauth_refresh_token_enc'] = tkt_mkt_encrypt_secret($oauthRef, $config);
+    }
+    if (!empty($input['clear_google_oauth'])) {
+        $current['google_oauth_refresh_token_enc'] = '';
+        $current['google_oauth_account_email'] = '';
+    }
+    unset($current['google_oauth_client_secret'], $current['google_oauth_refresh_token']);
+
     $current['gsc_site_url'] = $gscValid;
     $current['ga4_main_property_id'] = (string) $ga4Main;
     $current['ga4_override_teknogame'] = (string) $ovGame;
@@ -741,8 +819,93 @@ if ($action === 'analytics_config_save') {
     $current['ga4_override_teknoresearch'] = (string) $ovRes;
     $current['ga4_override_teknotaxai'] = (string) $ovTax;
     tkt_mkt_write_json('integrations', $current);
+    $tokCache = __DIR__ . '/data/google_oauth_cache.json';
+    if (is_file($tokCache)) {
+        @unlink($tokCache);
+    }
     tkt_mkt_log('analytics', 'INFO', 'Konfigurasi integrasi Google Analytics & Search Console diperbarui', $user['username'], $config);
     tkt_mkt_send_json(array('ok' => true), 200);
+}
+
+if ($action === 'google_oauth_start') {
+    tkt_mkt_require_admin_only($user);
+    if (!tkt_mkt_check_rate_limit('google_oauth_start_' . $user['username'], 10, 600)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Terlalu banyak percobaan koneksi OAuth2. Tunggu beberapa menit.'), 429);
+    }
+    if (empty($config['google_oauth_client_id']) || empty($config['google_oauth_client_secret'])) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Simpan OAuth 2.0 Client ID dan Client Secret terlebih dahulu.'), 422);
+    }
+    $state = bin2hex(random_bytes(32));
+    $redirectUri = tkt_mkt_google_oauth_redirect_uri();
+    $built = tkt_mkt_google_oauth_build_auth_url($config, $state, $redirectUri);
+    if (empty($built['ok'])) {
+        tkt_mkt_send_json($built, 422);
+    }
+    $stateFile = __DIR__ . '/data/google_oauth_state.json';
+    tkt_mkt_ensure_deny_htaccess(dirname($stateFile));
+    tkt_mkt_atomic_write_file($stateFile, json_encode(array(
+        'state_hash'   => hash('sha256', $state),
+        'username'     => (string) $user['username'],
+        'redirect_uri' => $redirectUri,
+        'stage'        => 'pending',
+        'exp'          => time() + 600,
+    )));
+    tkt_mkt_log('analytics', 'INFO', 'Memulai otorisasi Google OAuth2 Read-Only', $user['username'], $config);
+    tkt_mkt_send_json(array('ok' => true, 'auth_url' => $built['auth_url'], 'redirect_uri' => $redirectUri), 200);
+}
+
+if ($action === 'google_oauth_finish') {
+    tkt_mkt_require_admin_only($user);
+    $state = isset($input['state']) ? trim((string) $input['state']) : '';
+    $stateFile = __DIR__ . '/data/google_oauth_state.json';
+    if (!preg_match('/^[a-f0-9]{64}$/', $state) || !is_file($stateFile) || !is_readable($stateFile)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Sesi OAuth2 tidak ditemukan atau sudah digunakan.'), 422);
+    }
+    $savedRaw = @file_get_contents($stateFile);
+    $saved = is_string($savedRaw) ? json_decode($savedRaw, true) : null;
+    @unlink($stateFile); // Single-use anti-replay
+    if (!is_array($saved)
+        || !isset($saved['state_hash'], $saved['stage'], $saved['code_enc'], $saved['code_exp'], $saved['username'])
+        || $saved['stage'] !== 'code_received'
+        || (int) $saved['code_exp'] < time()
+        || !hash_equals((string) $saved['state_hash'], hash('sha256', $state))) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Kode OAuth2 kedaluwarsa atau state tidak cocok. Silakan hubungkan ulang.'), 422);
+    }
+    if (!hash_equals((string) $saved['username'], (string) $user['username'])) {
+        tkt_mkt_log('analytics', 'SECURITY', 'Mismatch user pada google_oauth_finish ditolak', $user['username'], $config);
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Sesi pengguna tidak cocok dengan pemrakarsa OAuth2.'), 403);
+    }
+    $code = tkt_mkt_decrypt_secret((string) $saved['code_enc'], $config);
+    if ($code === '') {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Gagal mendekripsi kode otorisasi Google.'), 422);
+    }
+    $redirectUri = isset($saved['redirect_uri']) ? (string) $saved['redirect_uri'] : tkt_mkt_google_oauth_redirect_uri();
+    $ex = tkt_mkt_google_oauth_exchange_code($config, $code, $redirectUri);
+    if (empty($ex['ok'])) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => isset($ex['error']) ? $ex['error'] : 'Pertukaran kode OAuth2 gagal.'), 400);
+    }
+    $refreshTok = isset($ex['refresh_token']) ? trim((string) $ex['refresh_token']) : '';
+    if ($refreshTok === '' && empty($config['google_oauth_refresh_token'])) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Google tidak mengembalikan refresh_token. Cabut akses lama di Akun Google lalu coba hubungkan ulang.'), 400);
+    }
+    $current = tkt_mkt_read_json('integrations', array());
+    if (!is_array($current)) {
+        $current = array();
+    }
+    if ($refreshTok !== '') {
+        $current['google_oauth_refresh_token_enc'] = tkt_mkt_encrypt_secret($refreshTok, $config);
+    }
+    if (!empty($ex['email'])) {
+        $current['google_oauth_account_email'] = (string) $ex['email'];
+    }
+    unset($current['google_oauth_refresh_token']);
+    tkt_mkt_write_json('integrations', $current);
+    $tokCache = __DIR__ . '/data/google_oauth_cache.json';
+    if (is_file($tokCache)) {
+        @unlink($tokCache);
+    }
+    tkt_mkt_log('analytics', 'INFO', 'Google OAuth2 Read-Only berhasil terhubung' . (!empty($ex['email']) ? ' (' . $ex['email'] . ')' : ''), $user['username'], $config);
+    tkt_mkt_send_json(array('ok' => true, 'email' => isset($ex['email']) ? (string) $ex['email'] : ''), 200);
 }
 
 if ($action === 'analytics_test_connection') {

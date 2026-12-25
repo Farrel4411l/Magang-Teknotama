@@ -676,9 +676,17 @@
         const info = b.state.integrations || {};
         const badge = document.getElementById('an-sa-status-badge');
         if (badge) {
-            badge.innerHTML = info.google_sa_configured
-                ? ('Status: <strong class="text-emerald-700">Terhubung Read-Only</strong> &bull; Email: <code class="font-mono">' + b.escapeHtml(info.google_sa_email || '-') + '</code>')
-                : 'Status: <strong>Belum dikonfigurasi</strong> (First-Party Conversion lokal tetap berjalan; unggah JSON Service Account Read-Only untuk menarik data GSC &amp; GA4).';
+            if (info.google_oauth_connected) {
+                badge.innerHTML = 'Status: <strong class="text-emerald-700">Terhubung OAuth2 Read-Only</strong>'
+                    + (info.google_oauth_email ? ' &bull; Akun: <code class="font-mono">' + b.escapeHtml(info.google_oauth_email) + '</code>' : '')
+                    + ' &bull; <span class="text-slate-500">Refresh Token terenkripsi v2:</span>';
+            } else if (info.google_sa_configured) {
+                badge.innerHTML = 'Status: <strong class="text-emerald-700">Terhubung Service Account</strong> &bull; Email: <code class="font-mono">' + b.escapeHtml(info.google_sa_email || '-') + '</code>';
+            } else if (info.google_oauth_client_id && info.google_oauth_secret_set) {
+                badge.innerHTML = 'Status: <strong class="text-amber-700">OAuth2 Client Siap</strong> &mdash; klik <strong>Hubungkan Akun Google (OAuth2)</strong> untuk memberi izin baca-saja.';
+            } else {
+                badge.innerHTML = 'Status: <strong>Belum dikonfigurasi</strong> (First-Party Conversion lokal tetap berjalan; isi OAuth2 Read-Only atau Service Account untuk menarik data GSC &amp; GA4).';
+            }
         }
         const setIfIdle = function (id, val) {
             const el = document.getElementById(id);
@@ -690,6 +698,79 @@
         setIfIdle('an-ga4-ov-tools', info.ga4_override_teknotools || '');
         setIfIdle('an-ga4-ov-research', info.ga4_override_teknoresearch || '');
         setIfIdle('an-ga4-ov-tax', info.ga4_override_teknotaxai || '');
+        setIfIdle('an-oauth-client-id', info.google_oauth_client_id || '');
+        const redirEl = document.getElementById('an-oauth-redirect-uri');
+        if (redirEl && info.google_oauth_redirect_uri) {
+            redirEl.value = info.google_oauth_redirect_uri;
+        }
+        const secEl = document.getElementById('an-oauth-client-secret');
+        if (secEl) {
+            secEl.placeholder = info.google_oauth_secret_set ? 'Tersimpan terenkripsi v2: (kosongkan jika tetap)' : 'GOCSPX-...';
+        }
+        const refEl = document.getElementById('an-oauth-refresh-token');
+        if (refEl) {
+            refEl.placeholder = info.google_oauth_connected ? 'Tersimpan terenkripsi v2: (kosongkan jika tetap)' : '1//0g...';
+        }
+        const discBtn = document.getElementById('btn-google-oauth-disconnect');
+        if (discBtn) {
+            discBtn.classList.toggle('hidden', !info.google_oauth_connected);
+        }
+    }
+
+    function collectAnalyticsConfigPayload() {
+        return {
+            gsc_site_url: document.getElementById('an-gsc-site-url').value.trim(),
+            ga4_main_property_id: document.getElementById('an-ga4-main').value.trim(),
+            ga4_override_teknogame: document.getElementById('an-ga4-ov-game').value.trim(),
+            ga4_override_teknotools: document.getElementById('an-ga4-ov-tools').value.trim(),
+            ga4_override_teknoresearch: document.getElementById('an-ga4-ov-research').value.trim(),
+            ga4_override_teknotaxai: document.getElementById('an-ga4-ov-tax').value.trim(),
+            google_oauth_client_id: (document.getElementById('an-oauth-client-id') ? document.getElementById('an-oauth-client-id').value.trim() : ''),
+            google_oauth_client_secret: (document.getElementById('an-oauth-client-secret') ? document.getElementById('an-oauth-client-secret').value.trim() : ''),
+            google_oauth_refresh_token: (document.getElementById('an-oauth-refresh-token') ? document.getElementById('an-oauth-refresh-token').value.trim() : ''),
+            google_sa_json: (document.getElementById('an-sa-json') ? document.getElementById('an-sa-json').value.trim() : '')
+        };
+    }
+
+    function clearAnalyticsSecretInputs() {
+        ['an-oauth-client-secret', 'an-oauth-refresh-token', 'an-sa-json'].forEach(function (id) {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+    }
+
+    async function checkPendingOAuthCallback() {
+        const b = B();
+        if (!b || hubState.oauthChecking) return;
+        const qs = new URLSearchParams(window.location.search || '');
+        const oauthFinish = qs.get('oauth_finish') || '';
+        const oauthErr = qs.get('oauth_err') || '';
+        if (!oauthFinish && !oauthErr) return;
+        hubState.oauthChecking = true;
+
+        qs.delete('oauth_finish');
+        qs.delete('oauth_err');
+        const nextUrl = window.location.pathname + (qs.toString() ? '?' + qs.toString() : '') + (window.location.hash || '#settings');
+        try { window.history.replaceState({}, '', nextUrl); } catch (err) {}
+
+        if (oauthErr) {
+            b.switchView('settings');
+            const errMap = {
+                denied: 'Otorisasi Google OAuth2 dibatalkan.',
+                invalid_state: 'State OAuth2 tidak valid. Silakan coba lagi.',
+                expired: 'Sesi otorisasi OAuth2 kedaluwarsa. Silakan hubungkan ulang.'
+            };
+            b.showToast(errMap[oauthErr] || 'Otorisasi Google OAuth2 gagal.', true);
+            return;
+        }
+        try {
+            b.switchView('settings');
+            const res = await b.apiPost('google_oauth_finish', { state: oauthFinish });
+            await b.loadBootstrap();
+            b.showToast('Google OAuth2 Read-Only berhasil terhubung' + (res.email ? ' (' + res.email + ')' : '') + '!');
+        } catch (err) {
+            b.showToast(err.message || 'Gagal menyelesaikan otorisasi OAuth2.', true);
+        }
     }
 
     function bindHubEvents() {
@@ -851,23 +932,58 @@
             } catch (err) { b.showToast(err.message, true); }
         });
 
-        // Admin Analytics Integration Form
+        // Admin Analytics Integration Form (OAuth2 Read-Only + Service Account)
         const anForm = document.getElementById('analytics-integrations-form');
         if (anForm) anForm.addEventListener('submit', async function (e) {
             e.preventDefault();
             try {
-                await b.apiPost('analytics_config_save', {
-                    gsc_site_url: document.getElementById('an-gsc-site-url').value.trim(),
-                    ga4_main_property_id: document.getElementById('an-ga4-main').value.trim(),
-                    ga4_override_teknogame: document.getElementById('an-ga4-ov-game').value.trim(),
-                    ga4_override_teknotools: document.getElementById('an-ga4-ov-tools').value.trim(),
-                    ga4_override_teknoresearch: document.getElementById('an-ga4-ov-research').value.trim(),
-                    ga4_override_teknotaxai: document.getElementById('an-ga4-ov-tax').value.trim(),
-                    google_sa_json: document.getElementById('an-sa-json').value.trim()
-                });
-                document.getElementById('an-sa-json').value = '';
+                await b.apiPost('analytics_config_save', collectAnalyticsConfigPayload());
+                clearAnalyticsSecretInputs();
                 await b.loadBootstrap();
-                b.showToast('Konfigurasi Google Search Console & GA4 berhasil disimpan (AES-256-GCM).');
+                b.showToast('Konfigurasi Google Search Console & GA4 berhasil disimpan (AES-256-GCM v2:).');
+            } catch (err) { b.showToast(err.message, true); }
+        });
+        const btnCopyOauthUri = document.getElementById('btn-copy-oauth-uri');
+        if (btnCopyOauthUri) btnCopyOauthUri.addEventListener('click', async function () {
+            const uriEl = document.getElementById('an-oauth-redirect-uri');
+            const val = uriEl ? uriEl.value : '';
+            if (!val) return;
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(val);
+                    b.showToast('Redirect URI disalin ke clipboard.');
+                } else {
+                    uriEl.select();
+                    document.execCommand('copy');
+                    b.showToast('Redirect URI disalin.');
+                }
+            } catch (err) {
+                uriEl.select();
+                b.showToast('Tekan Ctrl+C untuk menyalin Redirect URI.');
+            }
+        });
+        const btnOauthConnect = document.getElementById('btn-google-oauth-connect');
+        if (btnOauthConnect) btnOauthConnect.addEventListener('click', async function () {
+            const restore = b.setBtnLoading(btnOauthConnect, 'Menyiapkan...');
+            try {
+                const payload = collectAnalyticsConfigPayload();
+                if (payload.google_oauth_client_id || payload.google_oauth_client_secret || payload.google_oauth_refresh_token) {
+                    await b.apiPost('analytics_config_save', payload);
+                    clearAnalyticsSecretInputs();
+                }
+                const res = await b.apiPost('google_oauth_start', {});
+                if (res.auth_url) {
+                    window.location.href = res.auth_url;
+                }
+            } catch (err) { b.showToast(err.message, true); restore(); }
+        });
+        const btnOauthDisc = document.getElementById('btn-google-oauth-disconnect');
+        if (btnOauthDisc) btnOauthDisc.addEventListener('click', async function () {
+            if (!window.confirm('Putus koneksi Google OAuth2 Read-Only?')) return;
+            try {
+                await b.apiPost('analytics_config_save', Object.assign(collectAnalyticsConfigPayload(), { clear_google_oauth: true }));
+                await b.loadBootstrap();
+                b.showToast('Koneksi Google OAuth2 diputus.');
             } catch (err) { b.showToast(err.message, true); }
         });
         const btnTestGa = document.getElementById('btn-test-google-analytics');
@@ -878,6 +994,17 @@
                 const chk = res.checks || {};
                 const okGsc = chk.gsc && chk.gsc.ok;
                 const okGa = chk.ga4_main && chk.ga4_main.ok;
+                const ovT = chk.ga4_override_teknotools;
+                const parts = [
+                    'Mode: <strong>' + b.escapeHtml(chk.auth_mode === 'oauth' ? 'OAuth2 Read-Only' : (chk.auth_mode === 'service_account' ? 'Service Account' : '-')) + '</strong>' + (chk.account_email ? ' (' + b.escapeHtml(chk.account_email) + ')' : ''),
+                    'GSC: ' + (okGsc ? '<strong class="text-emerald-700">OK</strong>' : '<strong class="text-red-700">Gagal</strong> (' + b.escapeHtml(chk.gsc ? chk.gsc.error : '-') + ')'),
+                    'GA4 Utama: ' + (okGa ? '<strong class="text-emerald-700">OK</strong>' : '<strong class="text-red-700">Gagal</strong> (' + b.escapeHtml(chk.ga4_main ? chk.ga4_main.error : '-') + ')')
+                ];
+                if (ovT) {
+                    parts.push('GA4 TeknoTools: ' + (ovT.ok ? '<strong class="text-emerald-700">OK</strong>' : '<strong class="text-red-700">Gagal</strong> (' + b.escapeHtml(ovT.error || '-') + ')'));
+                }
+                const badge = document.getElementById('an-sa-status-badge');
+                if (badge) badge.innerHTML = parts.join(' &bull; ');
                 b.showToast('Tes selesai — GSC: ' + (okGsc ? 'OK' : 'Gagal') + ' | GA4: ' + (okGa ? 'OK' : 'Gagal'), !(okGsc && okGa));
             } catch (err) { b.showToast(err.message, true); }
             finally { restore(); }
@@ -1048,6 +1175,7 @@
         bindHubEvents();
         hydrateAdminAnalyticsCard();
         renderScopePills();
+        checkPendingOAuthCallback();
     };
 
     window.__TKT_HUB_ON_VIEW__ = function (viewName) {
