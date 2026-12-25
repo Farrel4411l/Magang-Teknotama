@@ -13,6 +13,7 @@ require_once dirname(__DIR__, 2) . '/includes/request_repository.php';
 require_once dirname(__DIR__, 2) . '/api/dns-ssl.php';
 require_once dirname(__DIR__, 2) . '/api/requests.php';
 require_once dirname(__DIR__, 2) . '/api/pr-kol-dss.php';
+require_once dirname(__DIR__, 2) . '/api/auth.php';
 
 $passed = 0;
 $failed = 0;
@@ -184,7 +185,72 @@ for ($i = 0; $i < 7; $i++) {
 $dss9th = tkt_dss_handle_api('POST', ['action' => 'audit'], ['mode' => 'live', 'keyword' => 'BrandValid'], $freshTok, $pdo, $ipHashA, true, $mockTransport);
 tkt_assert($dssBurstOk === true && $dss9th['status_code'] === 429, 'DSS enforces 8 audits/15m rate limit and returns 429 on 9th request');
 
+// 6. Phase A + B: Smart AdSlot, Unified Auth DB, Google OAuth Link, Quota Gate (2x guest -> login -> 3 credits -> auto-refund), & Waitlist
+tkt_assert(tkt_should_show_ads(['noindex' => false, 'disable_ads' => false], null) === true, 'AdSlot allows ads for guest on public page');
+tkt_assert(tkt_should_show_ads(['noindex' => true], null) === false, 'AdSlot blocks ads on noindex page');
+tkt_assert(tkt_should_show_ads(['disable_ads' => true], null) === false, 'AdSlot blocks ads on pricing/auth page');
+tkt_assert(tkt_should_show_ads(['noindex' => false], ['id' => 1, 'is_pro' => true]) === false, 'AdSlot disables ads for active Pro user');
+tkt_assert(tkt_auth_sanitize_next_url('https://evil.example/phish', 'id') === '/teknotools/id/akun/', 'Blocks external open redirect in OAuth next');
+tkt_assert(tkt_auth_sanitize_next_url('/teknotools/id/strategi-pr-kol-ai/', 'id') === '/teknotools/id/strategi-pr-kol-ai/', 'Allows same-origin /teknotools/ redirect');
+
+$tmpAuthDb = sys_get_temp_dir() . '/tkt_auth_unit_' . bin2hex(random_bytes(4)) . '.sqlite3';
+$authPdo = tkt_auth_pdo($tmpAuthDb);
+$guestHash = tkt_hash_identifier('guest-cookie-unit-1');
+$guestIpHash = tkt_hash_identifier('guest-ip-unit-1');
+
+// Guest runs #1 and #2 pass -> #3 returns 401 LOGIN_REQUIRED
+$mockStatus = 200;
+$mockData = ['keyword_tracked' => 'BrandGuest', 'data' => []];
+$gRun1 = tkt_dss_handle_api('POST', ['action' => 'audit'], ['mode' => 'live', 'keyword' => 'BrandGuest'], $freshTok, $pdo, $guestIpHash, true, $mockTransport, $authPdo, null, $guestHash, true);
+$gRun2 = tkt_dss_handle_api('POST', ['action' => 'audit'], ['mode' => 'live', 'keyword' => 'BrandGuest'], $freshTok, $pdo, $guestIpHash, true, $mockTransport, $authPdo, null, $guestHash, true);
+$gRun3 = tkt_dss_handle_api('POST', ['action' => 'audit'], ['mode' => 'live', 'keyword' => 'BrandGuest'], $freshTok, $pdo, $guestIpHash, true, $mockTransport, $authPdo, null, $guestHash, true);
+tkt_assert($gRun1['status_code'] === 200 && $gRun2['status_code'] === 200 && $gRun3['status_code'] === 401 && ($gRun3['body']['code'] ?? '') === 'LOGIN_REQUIRED', 'Guest hits 401 LOGIN_REQUIRED on 3rd AI audit');
+
+// Guest upstream failure auto-refund check
+$guestIp2 = tkt_hash_identifier('guest-ip-unit-2');
+$guestC2 = tkt_hash_identifier('guest-cookie-unit-2');
+$mockStatus = 502;
+$gFail = tkt_dss_handle_api('POST', ['action' => 'audit'], ['mode' => 'live', 'keyword' => 'BrandFail'], $freshTok, $pdo, $guestIp2, true, $mockTransport, $authPdo, null, $guestC2, true);
+$gStatusAfterFail = tkt_quota_status($authPdo, 'ai-pr-kol-dss', null, $guestC2, $guestIp2);
+tkt_assert($gFail['status_code'] === 502 && $gStatusAfterFail['guest_used'] === 0, 'Guest quota auto-refunds on upstream 502 failure');
+
+// Email register grants +3 welcome credits; duplicate email returns 409
+$reg1 = tkt_auth_handle_api('POST', ['action' => 'register'], ['display_name' => 'Budi Santoso', 'email' => 'budi@example.com', 'password' => 'StrongPass123!'], $freshTok, $authPdo, $guestIp2, $guestC2, true);
+$regDup = tkt_auth_handle_api('POST', ['action' => 'register'], ['display_name' => 'Budi Dup', 'email' => 'budi@example.com', 'password' => 'StrongPass123!'], $freshTok, $authPdo, $guestIp2, $guestC2, true);
+tkt_assert($reg1['status_code'] === 201 && ($reg1['body']['user']['credits_balance'] ?? 0) === 3 && $regDup['status_code'] === 409, 'Email signup grants 3 credits and blocks duplicate email');
+
+// Member uses 3 credits -> upstream failure refunds -> 4th run hits 402 CREDITS_EXHAUSTED
+$memberUser = $reg1['body']['user'];
+$memberIp = tkt_hash_identifier('member-ip-unit-1');
+$mockStatus = 502;
+$mFail = tkt_dss_handle_api('POST', ['action' => 'audit'], ['mode' => 'live', 'keyword' => 'MemberFail'], $freshTok, $pdo, $memberIp, true, $mockTransport, $authPdo, $memberUser, '', true);
+tkt_assert($mFail['status_code'] === 502 && ($mFail['body']['quota']['credits_balance'] ?? -1) === 3, 'Member credit auto-refunds on upstream 502');
+
+$mockStatus = 200;
+$m1 = tkt_dss_handle_api('POST', ['action' => 'audit'], ['mode' => 'live', 'keyword' => 'MemberRun'], $freshTok, $pdo, $memberIp, true, $mockTransport, $authPdo, $memberUser, '', true);
+$m2 = tkt_dss_handle_api('POST', ['action' => 'audit'], ['mode' => 'live', 'keyword' => 'MemberRun'], $freshTok, $pdo, $memberIp, true, $mockTransport, $authPdo, $memberUser, '', true);
+$m3 = tkt_dss_handle_api('POST', ['action' => 'audit'], ['mode' => 'live', 'keyword' => 'MemberRun'], $freshTok, $pdo, $memberIp, true, $mockTransport, $authPdo, $memberUser, '', true);
+$m4 = tkt_dss_handle_api('POST', ['action' => 'audit'], ['mode' => 'live', 'keyword' => 'MemberRun'], $freshTok, $pdo, $memberIp, true, $mockTransport, $authPdo, $memberUser, '', true);
+tkt_assert(
+    $m1['status_code'] === 200 && $m2['status_code'] === 200 && $m3['status_code'] === 200
+    && $m4['status_code'] === 402 && ($m4['body']['code'] ?? '') === 'CREDITS_EXHAUSTED',
+    'Member consumes 3 welcome credits and hits 402 CREDITS_EXHAUSTED on 4th run'
+);
+
+// Google OAuth create + link existing email
+$gNew = tkt_auth_login_or_create_google($authPdo, 'google-sub-123', 'newgoogle@example.com', 'Google User', 'https://lh3.googleusercontent.com/a/test');
+$gLink = tkt_auth_login_or_create_google($authPdo, 'google-sub-456', 'budi@example.com', 'Budi Google', '');
+tkt_assert($gNew['ok'] === true && $gNew['is_new'] === true && ($gNew['user']['credits_balance'] ?? 0) === 3 && $gLink['ok'] === true && $gLink['is_new'] === false && (int) $gLink['user']['id'] === (int) $memberUser['id'], 'Google OAuth creates new +3 user and links existing email account');
+
+// Pro Waitlist API
+$wlRes = tkt_auth_handle_api('POST', ['action' => 'waitlist'], ['email' => 'budi@example.com', 'plan_code' => 'biz_yearly', 'source_tool' => 'pricing_page', 'note' => '2 cabang kafe'], $freshTok, $authPdo, $memberIp, '', true);
+tkt_assert($wlRes['status_code'] === 201 && ($wlRes['body']['plan_code'] ?? '') === 'biz_yearly', 'Pro waitlist saves early access lead cleanly');
+
 // Clean up temp sqlite
+$authPdo = null;
+@unlink($tmpAuthDb);
+@unlink($tmpAuthDb . '-wal');
+@unlink($tmpAuthDb . '-shm');
 $pdo = null;
 @unlink($tmpDb);
 @unlink($tmpDb . '-wal');

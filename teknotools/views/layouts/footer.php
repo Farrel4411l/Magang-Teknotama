@@ -62,6 +62,7 @@ $t    = $tktI18n[$lang];
                         <li><a href="<?php echo tkt_e(tkt_url($lang, tkt_trust_slug($lang, 'privacy-policy'))); ?>" class="hover:text-white transition-colors"><?php echo tkt_e($t['footer_privacy']); ?></a></li>
                         <li><a href="<?php echo tkt_e(tkt_url($lang, tkt_trust_slug($lang, 'terms'))); ?>" class="hover:text-white transition-colors"><?php echo tkt_e($t['footer_terms']); ?></a></li>
                         <li><a href="<?php echo tkt_e(tkt_url($lang, tkt_trust_slug($lang, 'contact'))); ?>" class="hover:text-white transition-colors"><?php echo tkt_e($t['footer_contact']); ?></a></li>
+                        <li><a href="<?php echo tkt_e(tkt_url($lang, tkt_auth_slug($lang, 'pricing'))); ?>" class="hover:text-white transition-colors"><?php echo tkt_e($t['nav_pricing']); ?></a></li>
                         <li><a href="<?php echo tkt_e(tkt_url($lang, 'request-tool')); ?>" class="hover:text-white transition-colors"><?php echo tkt_e($t['footer_request']); ?></a></li>
                     </ul>
                 </div>
@@ -90,6 +91,7 @@ $t    = $tktI18n[$lang];
     </footer>
 
     <?php require TKT_TOOLS_ROOT . '/views/partials/search_modal.php'; ?>
+    <?php require TKT_TOOLS_ROOT . '/views/partials/auth_gate_modal.php'; ?>
 
     <!-- Toast Notification -->
     <div id="tkt-toast" role="status" aria-live="polite" class="hidden opacity-0 fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] rounded-full bg-slate-900 dark:bg-slate-800 border border-brand-500/60 text-white text-xs font-semibold px-4 py-2.5 shadow-2xl transition-opacity duration-200 max-w-[90vw] text-center"></div>
@@ -108,6 +110,16 @@ $t    = $tktI18n[$lang];
         'badge_client'     => $t['badge_client_short'],
         'badge_server'     => $t['badge_server_short'],
         'badge_server_app' => $t['badge_server_app_short'],
+        'gate_title'       => $t['gate_title'],
+        'gate_desc'        => $t['gate_desc'],
+        'wl_title'         => $t['wl_title'],
+        'wl_desc'          => $t['wl_desc'],
+        'wl_ok'            => $t['wl_ok'],
+        'auth_btn_login'   => $t['auth_btn_login'],
+        'auth_btn_register'=> $t['auth_btn_register'],
+        'auth_ok_login'    => $t['auth_ok_login'],
+        'auth_ok_register' => $t['auth_ok_register'],
+        'auth_err_generic' => $t['auth_err_generic'],
     ]); ?>;
     window.__TKT_TOOLS__ = <?php echo tkt_json_encode_safe($searchIndex); ?>;
     </script>

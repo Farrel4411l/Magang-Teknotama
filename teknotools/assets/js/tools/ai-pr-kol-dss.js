@@ -188,6 +188,29 @@
     });
   }
 
+  function renderQuotaStatus(q) {
+    var txtEl = document.getElementById('dss-quota-text');
+    if (!q || !txtEl) return;
+    if (q.is_logged_in) {
+      var bal = Number(q.credits_balance || 0);
+      txtEl.textContent = isId
+        ? ('Saldo Anda: ' + bal + ' Kredit AI (1 kredit / audit)')
+        : ('Your Balance: ' + bal + ' AI Credits (1 credit / audit)');
+      if (bal === 1 && window.TktAnalytics) {
+        window.TktAnalytics.track('tkt_quota_warning', { used_count: 2, limit_count: 3 });
+      }
+    } else {
+      var rem = Number(q.guest_remaining || 0);
+      var lim = Number(q.guest_limit || 2);
+      txtEl.textContent = isId
+        ? ('Sisa coba tamu gratis: ' + rem + '/' + lim + ' • Daftar gratis dapat +3 Kredit AI')
+        : ('Free guest trials left: ' + rem + '/' + lim + ' • Sign up free for +3 AI credits');
+      if (rem === 1 && window.TktAnalytics) {
+        window.TktAnalytics.track('tkt_quota_warning', { used_count: lim - rem, limit_count: lim });
+      }
+    }
+  }
+
   function bootstrapApi() {
     return fetch(API_ENDPOINT + '?action=bootstrap', {
       method: 'GET',
@@ -209,6 +232,7 @@
         state.token = res.data.token || '';
         state.presets = res.data.presets || [];
         populatePresets(state.presets);
+        if (res.data.quota) renderQuotaStatus(res.data.quota);
 
         var hStatus = (res.data.health && res.data.health.status) || 'waking_up';
         if (hStatus === 'healthy') {
@@ -667,7 +691,17 @@
     startLoading();
     postAction('audit', payload)
       .then(function (res) {
+        if (res.data && res.data.quota) renderQuotaStatus(res.data.quota);
         if (!res.data || !res.data.ok || !res.data.result) {
+          var code = (res.data && res.data.code) || '';
+          if (code === 'LOGIN_REQUIRED' && window.TktAuthModal) {
+            window.TktAuthModal.open({ kind: 'auth', authMode: 'register', sourceTool: 'ai-pr-kol-dss', reason: 'guest_limit' });
+            return;
+          }
+          if (code === 'CREDITS_EXHAUSTED' && window.TktAuthModal) {
+            window.TktAuthModal.open({ kind: 'waitlist', planCode: 'credit_15', sourceTool: 'ai-pr-kol-dss' });
+            return;
+          }
           var errMsg = (res.data && res.data.error) || (isId ? 'Gagal menjalankan audit brand.' : 'Brand audit failed.');
           setError(errMsg);
           return;

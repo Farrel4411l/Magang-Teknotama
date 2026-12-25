@@ -203,6 +203,15 @@ async function main() {
   const rDssEx = await fetch(`${baseUrl}/teknotools/config/dss_secrets.example.php`, { redirect: 'manual' });
   assert(rDssEx.status === 403, 'config/dss_secrets.example.php returns 403');
 
+  const rAuthSec = await fetch(`${baseUrl}/teknotools/config/auth_secrets.php`, { redirect: 'manual' });
+  assert(rAuthSec.status === 403, 'config/auth_secrets.php returns 403');
+
+  const rAuthEx = await fetch(`${baseUrl}/teknotools/config/auth_secrets.example.php`, { redirect: 'manual' });
+  assert(rAuthEx.status === 403, 'config/auth_secrets.example.php returns 403');
+
+  const rAuthDb = await fetch(`${baseUrl}/teknotools/data/teknotools_auth.sqlite3`, { redirect: 'manual' });
+  assert(rAuthDb.status === 403, 'data/teknotools_auth.sqlite3 returns 403');
+
   const rData = await fetch(`${baseUrl}/teknotools/data/teknotools.sqlite3`, { redirect: 'manual' });
   assert(rData.status === 403, 'data/ returns 403');
 
@@ -252,6 +261,12 @@ async function main() {
     '/teknotools/en/listwedo-bucket-list/',
     '/teknotools/id/aplikasi-kasir-pos/',
     '/teknotools/en/pos-cashier-app/',
+    '/teknotools/id/harga/',
+    '/teknotools/en/pricing/',
+    '/teknotools/id/masuk/',
+    '/teknotools/en/login/',
+    '/teknotools/id/daftar/',
+    '/teknotools/en/register/',
     '/teknotools/id/request-tool/',
     '/teknotools/id/kebijakan-privasi/',
     '/teknotools/en/about/'
@@ -298,8 +313,12 @@ async function main() {
         if (ev.method === 'Runtime.exceptionThrown') return true;
         if (ev.method === 'Runtime.consoleAPICalled' && ev.params?.type === 'error') {
           const txt = JSON.stringify(ev.params?.args || []);
-          // Abaikan error network eksternal (GTM/fonts bila offline)
-          return !txt.includes('googletagmanager') && !txt.includes('fonts.googleapis');
+          // Abaikan error network eksternal (GTM/AdSense/fonts bila offline atau diblokir)
+          return !txt.includes('googletagmanager')
+            && !txt.includes('fonts.googleapis')
+            && !txt.includes('googlesyndication')
+            && !txt.includes('pagead')
+            && !txt.includes('google-analytics');
         }
         return false;
       });
@@ -685,6 +704,64 @@ async function main() {
     'KasirKu Tenant #2 gets its own isolated store separate from Tenant #1'
   );
 
+  // 14. Phase A + B: GA4 G-BLDXETL0LY, AdSense gating, Email Auth (+3 Credits), Quota Bar, & Waitlist
+  await navigateAndWait(`${baseUrl}/teknotools/id/`);
+  const phaseACheck = await cdp.eval(`({
+    hasGa4: document.documentElement.innerHTML.includes('G-BLDXETL0LY'),
+    hasAdSense: document.documentElement.innerHTML.includes('ca-pub-3146007647541379'),
+    emptyAdSlots: document.querySelectorAll('[data-ad-placement]').length
+  })`);
+  assert(phaseACheck.hasGa4 && phaseACheck.hasAdSense && phaseACheck.emptyAdSlots === 0, 'Hub loads GA4 G-BLDXETL0LY + AdSense script with zero empty placeholder boxes');
+
+  await navigateAndWait(`${baseUrl}/teknotools/id/harga/`);
+  const pricingAdOff = await cdp.eval(`!document.documentElement.innerHTML.includes('adsbygoogle.js')`);
+  assert(pricingAdOff === true, 'Pricing page disables AdSense script cleanly');
+
+  await navigateAndWait(`${baseUrl}/teknotools/id/daftar/`);
+  const authAdOff = await cdp.eval(`!document.documentElement.innerHTML.includes('adsbygoogle.js')`);
+  assert(authAdOff === true, 'Register page disables AdSense script cleanly');
+
+  await cdp.eval(`(function(){
+    document.getElementById('auth-name').value = 'E2E Member';
+    document.getElementById('auth-email').value = 'e2e_member@teknotama.test';
+    document.getElementById('auth-password').value = 'StrongPass123!';
+    document.getElementById('tkt-auth-page-form').requestSubmit();
+  })()`);
+  await new Promise((r) => setTimeout(r, 1200));
+  const accInfo = await cdp.eval(`({
+    url: window.location.href,
+    text: document.body.textContent || ''
+  })`);
+  assert(
+    accInfo.url.includes('/teknotools/id/akun/')
+      && accInfo.text.includes('E2E Member')
+      && accInfo.text.includes('Bonus Sambutan Daftar Akun')
+      && accInfo.text.includes('+3'),
+    'Register grants +3 welcome credits and renders ledger on /id/akun/'
+  );
+
+  await navigateAndWait(`${baseUrl}/teknotools/id/strategi-pr-kol-ai/`);
+  const dssQuotaTxt = await cdp.eval(`(document.getElementById('dss-quota-text') || {}).textContent || ''`);
+  assert(dssQuotaTxt.includes('3 Kredit AI'), 'Tool #8 quota bar shows member balance of 3 AI credits');
+
+  await navigateAndWait(`${baseUrl}/teknotools/id/harga/`);
+  await cdp.eval(`document.querySelector('[data-select-plan="pro_monthly"]').click()`);
+  await new Promise((r) => setTimeout(r, 300));
+  await cdp.eval(`(function(){
+    document.getElementById('tkt-modal-wl-email').value = 'e2e_member@teknotama.test';
+    document.getElementById('tkt-modal-wl-note').value = 'E2E Waitlist Check';
+    document.getElementById('tkt-modal-waitlist-form').requestSubmit();
+  })()`);
+  await new Promise((r) => setTimeout(r, 500));
+  const wlOkTxt = await cdp.eval(`(document.getElementById('tkt-modal-auth-ok') || {}).textContent || ''`);
+  assert(wlOkTxt.includes('prioritas'), 'Pricing waitlist modal saves early access lead cleanly');
+
+  await navigateAndWait(`${baseUrl}/teknotools/id/akun/`);
+  await cdp.eval(`document.getElementById('tkt-logout-btn').click()`);
+  await new Promise((r) => setTimeout(r, 900));
+  const postLogoutUrl = await cdp.eval('window.location.href');
+  assert(postLogoutUrl.endsWith('/teknotools/id/'), 'Logout clears session and returns to Hub');
+
   cdp.close();
   console.log(`E2E Browser Tests: ${passed} PASS, ${failed} FAIL`);
   if (failed > 0) process.exitCode = 1;
@@ -725,6 +802,18 @@ main().catch((err) => {
     }
     if (fs.existsSync(liveShipFile)) {
       fs.unlinkSync(liveShipFile);
+    }
+    // Bersihkan database auth & sesi E2E Fase B
+    for (const af of ['teknotools_auth.sqlite3', 'teknotools_auth.sqlite3-wal', 'teknotools_auth.sqlite3-shm']) {
+      const p = path.join(liveDataDir, af);
+      if (fs.existsSync(p)) fs.unlinkSync(p);
+    }
+    const tktSessDir = path.join(liveDataDir, 'sessions');
+    if (fs.existsSync(tktSessDir)) {
+      for (const name of fs.readdirSync(tktSessDir)) {
+        if (name === '.htaccess' || name === 'index.php') continue;
+        fs.rmSync(path.join(tktSessDir, name), { recursive: true, force: true });
+      }
     }
     // Bersihkan artefak runtime E2E KasirKu (pertahankan .htaccess & index.php)
     const kDataDir = path.join(kasirkuRoot, 'data');

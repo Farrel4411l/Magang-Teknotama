@@ -306,7 +306,11 @@ function tkt_dss_handle_api(
     PDO $pdo,
     string $ipHash,
     bool $bypassOriginCheck = false,
-    ?callable $transport = null
+    ?callable $transport = null,
+    ?PDO $authPdo = null,
+    ?array $currentUser = null,
+    string $guestCookieHash = '',
+    bool $enforceQuota = false
 ): array {
     if (!$bypassOriginCheck && !tkt_is_same_origin_request()) {
         return ['status_code' => 403, 'body' => ['ok' => false, 'error' => 'Cross-origin access is denied.']];
@@ -361,6 +365,10 @@ function tkt_dss_handle_api(
             }
         }
 
+        $quotaStatus = ($authPdo instanceof PDO)
+            ? tkt_quota_status($authPdo, 'ai-pr-kol-dss', $currentUser, $guestCookieHash, $ipHash)
+            : null;
+
         return [
             'status_code' => 200,
             'body'        => [
@@ -368,6 +376,7 @@ function tkt_dss_handle_api(
                 'token'   => tkt_issue_action_token(),
                 'presets' => $presets,
                 'health'  => $healthResp['ok'] ? ($healthResp['data'] ?? ['status' => 'healthy']) : ['status' => 'waking_up'],
+                'quota'   => $quotaStatus,
             ],
         ];
     }
@@ -407,6 +416,26 @@ function tkt_dss_handle_api(
             ];
         }
 
+        // Server-Authoritative Freemium Quota Gate (2x tamu gratis -> ke-3 wajib login -> kredit member)
+        $quotaReservation = null;
+        if ($enforceQuota && $authPdo instanceof PDO) {
+            $cost = defined('TKT_AI_AUDIT_COST') ? (int) TKT_AI_AUDIT_COST : 1;
+            $qRes = tkt_quota_reserve($authPdo, 'ai-pr-kol-dss', $currentUser, $guestCookieHash, $ipHash, $cost);
+            if (!$qRes['allowed']) {
+                return [
+                    'status_code' => (int) ($qRes['status_code'] ?? 402),
+                    'body'        => [
+                        'ok'    => false,
+                        'code'  => (string) ($qRes['code'] ?? 'QUOTA_EXCEEDED'),
+                        'error' => (string) ($qRes['error'] ?? 'Quota exceeded.'),
+                        'quota' => $qRes['quota'] ?? null,
+                        'token' => tkt_issue_action_token(),
+                    ],
+                ];
+            }
+            $quotaReservation = $qRes['reservation'] ?? null;
+        }
+
         @set_time_limit(65);
         $extraHeaders = [];
         if ($valid['gemini_key'] !== '') {
@@ -415,6 +444,9 @@ function tkt_dss_handle_api(
 
         $up = $callUpstream('POST', '/generate-campaign-auto', $valid['payload'], 58, $extraHeaders);
         if (!$up['ok']) {
+            if ($quotaReservation !== null && $authPdo instanceof PDO) {
+                tkt_quota_refund($authPdo, $quotaReservation);
+            }
             $rawDetail = is_array($up['data'] ?? null) ? ($up['data']['detail'] ?? '') : '';
             $detail = '';
             if (is_string($rawDetail)) {
@@ -429,6 +461,7 @@ function tkt_dss_handle_api(
                 'body'        => [
                     'ok'    => false,
                     'error' => $errMsg,
+                    'quota' => ($authPdo instanceof PDO) ? tkt_quota_status($authPdo, 'ai-pr-kol-dss', $currentUser, $guestCookieHash, $ipHash) : null,
                     'token' => tkt_issue_action_token(),
                 ],
             ];
@@ -439,6 +472,7 @@ function tkt_dss_handle_api(
             'body'        => [
                 'ok'     => true,
                 'result' => $up['data'],
+                'quota'  => ($authPdo instanceof PDO) ? tkt_quota_status($authPdo, 'ai-pr-kol-dss', $currentUser, $guestCookieHash, $ipHash) : null,
                 'token'  => tkt_issue_action_token(),
             ],
         ];
@@ -529,7 +563,10 @@ if (PHP_SAPI !== 'cli' && realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? ''))
 
     try {
         $pdo = tkt_pdo();
-        $res = tkt_dss_handle_api($method, $_GET, $body, $token, $pdo, tkt_get_ip_hash(), false);
+        $authPdo = tkt_auth_pdo();
+        $currentUser = tkt_auth_current_user($authPdo);
+        $guestHash = tkt_auth_guest_cookie_hash(true);
+        $res = tkt_dss_handle_api($method, $_GET, $body, $token, $pdo, tkt_get_ip_hash(), false, null, $authPdo, $currentUser, $guestHash, true);
         if (!empty($res['retry_after'])) {
             header('Retry-After: ' . (int) $res['retry_after']);
         }

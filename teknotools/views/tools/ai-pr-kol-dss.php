@@ -17,6 +17,35 @@ $niches = [
 ];
 ?>
 <div id="tkt-dss-tool" class="space-y-6">
+    <!-- Freemium Quota & Account Status Bar -->
+    <div id="dss-quota-bar" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-tech-card px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+        <div class="flex items-center gap-2 text-slate-700 dark:text-slate-200 font-semibold">
+            <?php echo tkt_icon('coins', 'w-4 h-4 text-amber-500 flex-shrink-0'); ?>
+            <span id="dss-quota-text">
+                <?php if (is_array($tktCurrentUser)): ?>
+                    <?php echo tkt_e($isId
+                        ? ('Saldo Anda: ' . (int) ($tktCurrentUser['credits_balance'] ?? 0) . ' Kredit AI (1 kredit / audit)')
+                        : ('Your Balance: ' . (int) ($tktCurrentUser['credits_balance'] ?? 0) . ' AI Credits (1 credit / audit)')); ?>
+                <?php else: ?>
+                    <?php echo tkt_e($isId
+                        ? 'Coba gratis 2x tanpa login • Daftar gratis dapat +3 Kredit AI'
+                        : '2 free guest trials • Sign up free for +3 bonus AI credits'); ?>
+                <?php endif; ?>
+            </span>
+        </div>
+        <div class="flex items-center gap-2 flex-shrink-0">
+            <?php if (!is_array($tktCurrentUser)): ?>
+            <a href="<?php echo tkt_e(tkt_url($lang, tkt_auth_slug($lang, 'register'))); ?>" class="font-bold text-brand-600 dark:text-brand-400 hover:underline">
+                <?php echo tkt_e($isId ? 'Daftar Gratis' : 'Sign Up Free'); ?>
+            </a>
+            <?php else: ?>
+            <a href="<?php echo tkt_e(tkt_url($lang, tkt_auth_slug($lang, 'pricing'))); ?>" class="font-bold text-brand-600 dark:text-brand-400 hover:underline">
+                <?php echo tkt_e($isId ? 'Upgrade / Isi Kredit' : 'Upgrade / Buy Credits'); ?>
+            </a>
+            <?php endif; ?>
+        </div>
+    </div>
+
     <!-- Top Control Panel -->
     <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-tech-dark/50 p-4 sm:p-5 space-y-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

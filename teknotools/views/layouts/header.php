@@ -38,10 +38,20 @@ foreach ($tktActiveTools as $tItem) {
 }
 
 $pageDataLayerContext = [
-    'lang'     => $lang,
-    'tool_id'  => $seo['tool_id'] ?? null,
-    'category' => isset($matchedTool) ? $matchedTool['category'] : (isset($matchedCategory) ? $matchedCategory['id'] : null),
+    'lang'            => $lang,
+    'tool_id'         => $seo['tool_id'] ?? null,
+    'category'        => isset($matchedTool) ? $matchedTool['category'] : (isset($matchedCategory) ? $matchedCategory['id'] : null),
+    'ga4_id'          => defined('TKT_GA4_ID') ? TKT_GA4_ID : '',
+    'is_logged_in'    => is_array($tktCurrentUser),
+    'user_tier'       => is_array($tktCurrentUser) ? ($tktCurrentUser['tier'] ?? 'free') : 'guest',
+    'credits_balance' => is_array($tktCurrentUser) ? (int) ($tktCurrentUser['credits_balance'] ?? 0) : 0,
+    'google_enabled'  => function_exists('tkt_auth_google_enabled') ? tkt_auth_google_enabled() : false,
+    'login_url'       => tkt_url($lang, tkt_auth_slug($lang, 'login')),
+    'register_url'    => tkt_url($lang, tkt_auth_slug($lang, 'register')),
+    'account_url'     => tkt_url($lang, tkt_auth_slug($lang, 'account')),
+    'pricing_url'     => tkt_url($lang, tkt_auth_slug($lang, 'pricing')),
 ];
+$tktShowAds = tkt_should_show_ads($seo, $tktCurrentUser);
 ?>
 <!DOCTYPE html>
 <html lang="<?php echo tkt_e($t['html_lang']); ?>" class="scroll-smooth">
@@ -54,6 +64,16 @@ $pageDataLayerContext = [
     </script>
     <!-- Google Tag Manager (Public Container GTM-K8MSKHH7) -->
     <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','<?php echo tkt_e(TKT_GTM_ID); ?>');</script>
+<?php if (defined('TKT_GA4_ID') && TKT_GA4_ID !== ''): ?>
+    <!-- Dedicated GA4 Property: TeknoTools (571573158 / IDR / GMT+7) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=<?php echo tkt_e(TKT_GA4_ID); ?>"></script>
+    <script>function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','<?php echo tkt_e(TKT_GA4_ID); ?>',{send_page_view:true,user_properties:{tkt_tier:'<?php echo tkt_e($pageDataLayerContext['user_tier']); ?>'}});</script>
+<?php endif; ?>
+<?php if ($tktShowAds): ?>
+    <!-- Google AdSense (Active on public non-POS pages for non-Pro visitors) -->
+    <meta name="google-adsense-account" content="<?php echo tkt_e(TKT_ADSENSE_CLIENT); ?>">
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=<?php echo tkt_e(TKT_ADSENSE_CLIENT); ?>" crossorigin="anonymous"></script>
+<?php endif; ?>
 
     <title><?php echo tkt_e($seo['title']); ?></title>
     <meta name="description" content="<?php echo tkt_e($seo['description']); ?>">
@@ -146,7 +166,7 @@ $pageDataLayerContext = [
             </div>
 
             <!-- Desktop Navigation (1:1 Parity dengan Mobile Drawer) -->
-            <nav aria-label="Primary Navigation" class="hidden lg:flex items-center gap-4 xl:gap-5 text-sm font-semibold text-slate-700 dark:text-slate-200">
+            <nav aria-label="Primary Navigation" class="hidden lg:flex items-center gap-3 xl:gap-5 text-[13px] xl:text-sm font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">
                 <a href="<?php echo tkt_e(tkt_url($lang)); ?>" class="<?php echo ($seo['active_nav'] === 'hub') ? 'text-brand-600 dark:text-brand-400 font-bold' : 'hover:text-brand-600 dark:hover:text-brand-400'; ?> transition-colors">
                     <?php echo tkt_e($t['nav_home']); ?>
                 </a>
@@ -169,6 +189,10 @@ $pageDataLayerContext = [
                     </div>
                 </div>
 
+                <a href="<?php echo tkt_e(tkt_url($lang, tkt_auth_slug($lang, 'pricing'))); ?>" class="<?php echo ($seo['active_nav'] === 'pricing') ? 'text-brand-600 dark:text-brand-400 font-bold' : 'hover:text-brand-600 dark:hover:text-brand-400'; ?> transition-colors">
+                    <?php echo tkt_e($t['nav_pricing']); ?>
+                </a>
+
                 <a href="<?php echo tkt_e(tkt_url($lang, 'request-tool')); ?>" class="<?php echo ($seo['active_nav'] === 'requests') ? 'text-brand-600 dark:text-brand-400 font-bold' : 'hover:text-brand-600 dark:hover:text-brand-400'; ?> transition-colors">
                     <?php echo tkt_e($t['nav_requests']); ?>
                 </a>
@@ -181,10 +205,10 @@ $pageDataLayerContext = [
             <!-- Action Controls (Desktop + Mobile Compact) -->
             <div class="flex items-center gap-1 sm:gap-2 flex-shrink-0">
                 <!-- Quick Search Button (Ctrl+K) -->
-                <button type="button" data-open-search class="inline-flex items-center justify-center gap-2 h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-tech-card hover:border-brand-400 text-slate-600 dark:text-slate-300 text-xs font-semibold transition-colors" aria-label="<?php echo tkt_e($t['nav_search_btn']); ?>">
+                <button type="button" data-open-search class="inline-flex items-center justify-center gap-1.5 h-9 sm:h-10 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-tech-card hover:border-brand-400 text-slate-600 dark:text-slate-300 text-xs font-semibold transition-colors" aria-label="<?php echo tkt_e($t['nav_search_btn']); ?>">
                     <?php echo tkt_icon('search', 'w-4 h-4'); ?>
-                    <span class="hidden md:inline"><?php echo tkt_e($t['nav_search_btn']); ?></span>
-                    <kbd class="hidden xl:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400"><?php echo tkt_e($t['nav_search_kbd']); ?></kbd>
+                    <span class="hidden xl:inline"><?php echo tkt_e($t['nav_search_btn']); ?></span>
+                    <kbd class="hidden 2xl:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400"><?php echo tkt_e($t['nav_search_kbd']); ?></kbd>
                 </button>
 
                 <!-- Theme Toggle -->
@@ -198,6 +222,20 @@ $pageDataLayerContext = [
                     <a href="<?php echo tkt_e($seo['alternates']['id']); ?>" hreflang="id" class="px-2 sm:px-2.5 py-1 rounded-lg transition-all <?php echo $lang === 'id' ? 'bg-white dark:bg-tech-card text-brand-600 dark:text-brand-400 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'; ?>">ID</a>
                     <a href="<?php echo tkt_e($seo['alternates']['en']); ?>" hreflang="en" class="px-2 sm:px-2.5 py-1 rounded-lg transition-all <?php echo $lang === 'en' ? 'bg-white dark:bg-tech-card text-brand-600 dark:text-brand-400 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'; ?>">EN</a>
                 </div>
+
+                <!-- Compact Auth Button (Tablet/Desktop; full block inside mobile drawer) -->
+                <?php if (is_array($tktCurrentUser)): ?>
+                <a href="<?php echo tkt_e(tkt_url($lang, tkt_auth_slug($lang, 'account'))); ?>" class="hidden sm:inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 text-xs font-bold hover:border-emerald-400 transition-colors whitespace-nowrap">
+                    <?php echo tkt_icon('coins', 'w-3.5 h-3.5'); ?>
+                    <span><?php echo (int) ($tktCurrentUser['credits_balance'] ?? 0); ?></span>
+                    <span class="hidden xl:inline max-w-[90px] truncate"><?php echo tkt_e($tktCurrentUser['display_name']); ?></span>
+                </a>
+                <?php else: ?>
+                <a href="<?php echo tkt_e(tkt_url($lang, tkt_auth_slug($lang, 'login'))); ?>" class="hidden sm:inline-flex items-center gap-1.5 h-10 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition-colors whitespace-nowrap">
+                    <?php echo tkt_icon('log-in', 'w-3.5 h-3.5'); ?>
+                    <span><?php echo tkt_e($t['nav_login']); ?></span>
+                </a>
+                <?php endif; ?>
 
                 <!-- Mobile Hamburger -->
                 <button type="button" id="tkt-mobile-menu-btn" aria-expanded="false" aria-controls="tkt-mobile-menu" class="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:text-brand-600" aria-label="Toggle Menu">
@@ -228,6 +266,10 @@ $pageDataLayerContext = [
                 </div>
             </div>
 
+            <a href="<?php echo tkt_e(tkt_url($lang, tkt_auth_slug($lang, 'pricing'))); ?>" class="flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold <?php echo ($seo['active_nav'] === 'pricing') ? 'bg-brand-50 dark:bg-brand-950/50 text-brand-600 dark:text-brand-400' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60'; ?>">
+                <?php echo tkt_e($t['nav_pricing']); ?>
+            </a>
+
             <a href="<?php echo tkt_e(tkt_url($lang, 'request-tool')); ?>" class="flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold <?php echo ($seo['active_nav'] === 'requests') ? 'bg-brand-50 dark:bg-brand-950/50 text-brand-600 dark:text-brand-400' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60'; ?>">
                 <?php echo tkt_e($t['nav_requests']); ?>
             </a>
@@ -235,6 +277,20 @@ $pageDataLayerContext = [
             <a href="<?php echo tkt_e(tkt_url($lang, tkt_trust_slug($lang, 'about'))); ?>" class="flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold <?php echo ($seo['active_nav'] === 'about') ? 'bg-brand-50 dark:bg-brand-950/50 text-brand-600 dark:text-brand-400' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60'; ?>">
                 <?php echo tkt_e($t['nav_about']); ?>
             </a>
+
+            <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-col gap-1.5">
+                <?php if (is_array($tktCurrentUser)): ?>
+                <a href="<?php echo tkt_e(tkt_url($lang, tkt_auth_slug($lang, 'account'))); ?>" class="flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300">
+                    <span class="flex items-center gap-2"><?php echo tkt_icon('user', 'w-4 h-4'); ?><span><?php echo tkt_e($tktCurrentUser['display_name']); ?></span></span>
+                    <span class="inline-flex items-center gap-1 text-xs"><?php echo tkt_icon('coins', 'w-3.5 h-3.5'); ?><?php echo (int) ($tktCurrentUser['credits_balance'] ?? 0); ?></span>
+                </a>
+                <?php else: ?>
+                <div class="grid grid-cols-2 gap-2">
+                    <a href="<?php echo tkt_e(tkt_url($lang, tkt_auth_slug($lang, 'login'))); ?>" class="tkt-btn-primary min-h-[42px] text-xs justify-center"><?php echo tkt_e($t['nav_login']); ?></a>
+                    <a href="<?php echo tkt_e(tkt_url($lang, tkt_auth_slug($lang, 'register'))); ?>" class="tkt-btn-secondary min-h-[42px] text-xs justify-center"><?php echo tkt_e($t['nav_register']); ?></a>
+                </div>
+                <?php endif; ?>
+            </div>
 
             <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
                 <a href="/" class="flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-brand-600">

@@ -11,7 +11,9 @@ $isClientTool = $execMode === 'client';
 $isServerAppTool = $execMode === 'server_app';
 $toolViewPath = TKT_TOOLS_ROOT . '/' . ltrim($matchedTool['view_partial'], '/');
 ?>
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8 relative">
+    <?php tkt_render_ad_slot('desktop_left', $lang, $tktI18n, $seo, $tktCurrentUser); ?>
+    <?php tkt_render_ad_slot('desktop_right', $lang, $tktI18n, $seo, $tktCurrentUser); ?>
     <!-- ZONA 1: Breadcrumb + H1 + Privacy Badge + Pin + Interactive Workbench -->
     <nav aria-label="Breadcrumb" class="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-1.5">
         <a href="/" class="hover:text-brand-600"><?php echo tkt_e($t['breadcrumb_home']); ?></a>
@@ -70,7 +72,7 @@ $toolViewPath = TKT_TOOLS_ROOT . '/' . ltrim($matchedTool['view_partial'], '/');
 
     <!-- ZONA 2: Contextual Workflow Chaining & AdSlot (ADS_ENABLED controlled) -->
     <?php require TKT_TOOLS_ROOT . '/views/partials/workflow_chain.php'; ?>
-    <?php tkt_render_ad_slot('after_result', $lang, $tktI18n); ?>
+    <?php tkt_render_ad_slot('after_result', $lang, $tktI18n, $seo, $tktCurrentUser); ?>
 
     <!-- ZONA 3: Unique Editorial & 1:1 FAQ -->
     <?php require TKT_TOOLS_ROOT . '/views/partials/editorial_block.php'; ?>

@@ -53,6 +53,7 @@ $seo = [
         'x_default' => tkt_url(TKT_X_DEFAULT_LANG, '', true),
     ],
     'noindex'        => false,
+    'disable_ads'    => false,
     'og_type'        => 'website',
     'og_image'       => TKT_CANONICAL_ORIGIN . TKT_BASE_PATH . '/assets/img/og-teknotools.webp',
     'schema'         => null,
@@ -121,6 +122,66 @@ if ($renderView === null && $route === 'request-tool') {
     ];
     $seo['schema'] = tkt_build_webpage_schema($lang, $seo['title'], $seo['description'], $canon, $t['nav_requests'], $tktI18n);
     $renderView    = TKT_TOOLS_ROOT . '/views/pages/request_board.php';
+}
+
+// 3b. Halaman Harga Hybrid (/id/harga/ atau /en/pricing/) — Publik, disable_ads = true
+if ($renderView === null && $route === tkt_auth_slug($lang, 'pricing')) {
+    $canon = tkt_url($lang, tkt_auth_slug($lang, 'pricing'), true);
+    $seo['title']        = $t['pricing_seo_title'];
+    $seo['description']  = $t['pricing_seo_desc'];
+    $seo['canonical']    = $canon;
+    $seo['active_nav']   = 'pricing';
+    $seo['disable_ads']  = true;
+    $seo['page_scripts'] = ['assets/js/pricing.js'];
+    $seo['alternates']   = [
+        'id'        => tkt_url('id', tkt_auth_slug('id', 'pricing')),
+        'en'        => tkt_url('en', tkt_auth_slug('en', 'pricing')),
+        'id_abs'    => tkt_url('id', tkt_auth_slug('id', 'pricing'), true),
+        'en_abs'    => tkt_url('en', tkt_auth_slug('en', 'pricing'), true),
+        'x_default' => tkt_url(TKT_X_DEFAULT_LANG, tkt_auth_slug(TKT_X_DEFAULT_LANG, 'pricing'), true),
+    ];
+    $seo['schema'] = tkt_build_webpage_schema($lang, $seo['title'], $seo['description'], $canon, $t['nav_pricing'], $tktI18n);
+    $renderView    = TKT_TOOLS_ROOT . '/views/pages/pricing.php';
+}
+
+// 3c. Halaman Auth & Akun (/id/masuk/, /id/daftar/, /id/akun/ & EN) — Privat noindex & bebas iklan
+if ($renderView === null) {
+    $authPageMap = [
+        'login'    => [tkt_auth_slug('id', 'login'), tkt_auth_slug('en', 'login')],
+        'register' => [tkt_auth_slug('id', 'register'), tkt_auth_slug('en', 'register')],
+        'account'  => [tkt_auth_slug('id', 'account'), tkt_auth_slug('en', 'account')],
+    ];
+    foreach ($authPageMap as $aKey => $slugs) {
+        if ($route === tkt_auth_slug($lang, $aKey)) {
+            if (($aKey === 'login' || $aKey === 'register') && is_array($tktCurrentUser)) {
+                header('Location: ' . tkt_url($lang, tkt_auth_slug($lang, 'account')), true, 302);
+                exit;
+            }
+            if ($aKey === 'account' && !is_array($tktCurrentUser)) {
+                header('Location: ' . tkt_url($lang, tkt_auth_slug($lang, 'login')), true, 302);
+                exit;
+            }
+            $seo['title']        = $aKey === 'login'
+                ? $t['auth_login_title']
+                : ($aKey === 'register' ? $t['auth_reg_title'] : $t['auth_acc_title']);
+            $seo['description']  = $t['pricing_seo_desc'];
+            $seo['canonical']    = tkt_url($lang, $slugs[$lang === 'id' ? 0 : 1], true);
+            $seo['noindex']      = true;
+            $seo['disable_ads']  = true;
+            $seo['active_nav']   = 'account';
+            $seo['page_scripts'] = ['assets/js/auth.js'];
+            $seo['alternates']   = [
+                'id'        => tkt_url('id', $slugs[0]),
+                'en'        => tkt_url('en', $slugs[1]),
+                'id_abs'    => tkt_url('id', $slugs[0], true),
+                'en_abs'    => tkt_url('en', $slugs[1], true),
+                'x_default' => tkt_url(TKT_X_DEFAULT_LANG, $slugs[1], true),
+            ];
+            $authViewMode = $aKey;
+            $renderView   = TKT_TOOLS_ROOT . '/views/pages/' . ($aKey === 'account' ? 'account.php' : 'auth.php');
+            break;
+        }
+    }
 }
 
 // 4. 4 Halaman Trust Pages Bilingual (about, privacy-policy, terms, contact)
@@ -260,6 +321,10 @@ if (!headers_sent()) {
     header('Content-Type: text/html; charset=utf-8');
     if (!empty($seo['noindex'])) {
         header('X-Robots-Tag: noindex, follow');
+    }
+    if (!empty($seo['noindex']) || !empty($seo['disable_ads']) || is_array($tktCurrentUser)) {
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        header('Pragma: no-cache');
     }
 }
 

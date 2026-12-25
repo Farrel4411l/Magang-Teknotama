@@ -22,7 +22,7 @@ $isId = ($lang === 'id');
                 <?php echo tkt_e($isId ? 'Kebijakan Privasi & Cookie' : 'Privacy Policy & Cookie Notice'); ?>
             </h1>
             <p class="text-xs text-slate-500 dark:text-slate-400">
-                <?php echo tkt_e($isId ? 'Pembaruan terakhir: 23 Desember 2026 • Pengelola: PT Teknotama Prakarsa Mulia' : 'Last updated: December 23, 2026 • Controller: PT Teknotama Prakarsa Mulia'); ?>
+                <?php echo tkt_e($isId ? 'Pembaruan terakhir: 25 Desember 2026 • Pengelola: PT Teknotama Prakarsa Mulia' : 'Last updated: December 25, 2026 • Controller: PT Teknotama Prakarsa Mulia'); ?>
             </p>
         </header>
 
@@ -58,9 +58,12 @@ $isId = ($lang === 'id');
         </section>
 
         <section class="space-y-2.5">
-            <h2 class="text-lg font-extrabold text-slate-950 dark:text-white">4. Cookie Iklan Pihak Ketiga (Google AdSense) &amp; Analitik</h2>
+            <h2 class="text-lg font-extrabold text-slate-950 dark:text-white">4. Akun TeknoTools, Cookie Iklan (Google AdSense), &amp; Analitik GA4</h2>
             <p>
-                Untuk mendukung keberlanjutan layanan gratis ini, TeknoTools menggunakan Google Tag Manager (analitik trafik agregat) dan dipersiapkan untuk menayangkan iklan dari jaringan pihak ketiga termasuk <strong>Google AdSense</strong>.
+                Jika Anda memilih membuat akun gratis (Email &amp; Password BCRYPT atau Google Sign-In 1-Klik), kami menyimpan nama tampilan, alamat email, saldo kredit AI, serta riwayat mutasi kuota secara aman untuk mengelola akses lintas perangkat. Sesi login (<code class="font-mono text-xs">TKT_AUTH_SESS</code>) disimpan terisolasi di server.
+            </p>
+            <p>
+                Untuk mendukung keberlanjutan layanan gratis, TeknoTools menggunakan Google Tag Manager (<code class="font-mono text-xs">GTM-K8MSKHH7</code>), properti Google Analytics 4 terpisah (<code class="font-mono text-xs">G-BLDXETL0LY</code>), dan jaringan iklan <strong>Google AdSense</strong> (<code class="font-mono text-xs">ca-pub-3146007647541379</code>) khusus pada halaman utilitas publik bagi pengunjung non-Pro (pelanggan Pro aktif otomatis bebas iklan). Iklan tidak ditampilkan pada halaman login, akun, harga, maupun dashboard aplikasi kasir POS.
             </p>
             <p>
                 Vendor pihak ketiga, termasuk Google, dapat menggunakan cookie untuk menayangkan iklan berdasarkan kunjungan pengguna sebelumnya ke situs ini maupun situs lain di internet. Penggunaan cookie iklan memungkinkan Google dan mitranya menayangkan iklan yang relevan kepada pengguna. Anda dapat menonaktifkan iklan yang dipersonalisasi kapan saja melalui <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer" class="text-brand-600 dark:text-brand-400 font-bold hover:underline">Pengaturan Iklan Google</a> atau membaca <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener noreferrer" class="text-brand-600 dark:text-brand-400 font-bold hover:underline">Kebijakan Teknologi Iklan Google</a>.
@@ -98,9 +101,12 @@ $isId = ($lang === 'id');
         </section>
 
         <section class="space-y-2.5">
-            <h2 class="text-lg font-extrabold text-slate-950 dark:text-white">4. Third-Party Advertising Cookies (Google AdSense) &amp; Analytics</h2>
+            <h2 class="text-lg font-extrabold text-slate-950 dark:text-white">4. TeknoTools Accounts, Advertising Cookies (Google AdSense), &amp; GA4 Analytics</h2>
             <p>
-                To keep these tools free, TeknoTools uses Google Tag Manager for aggregated usage measurement and may serve ads via third-party advertising networks including <strong>Google AdSense</strong>.
+                If you create a free account (BCRYPT Email &amp; Password or 1-Click Google Sign-In), we store your display name, email address, AI credit balance, and quota ledger solely to manage access across devices. Login sessions (<code class="font-mono text-xs">TKT_AUTH_SESS</code>) are stored in isolated server storage.
+            </p>
+            <p>
+                To keep these tools free, TeknoTools uses Google Tag Manager (<code class="font-mono text-xs">GTM-K8MSKHH7</code>), a dedicated Google Analytics 4 property (<code class="font-mono text-xs">G-BLDXETL0LY</code>), and <strong>Google AdSense</strong> (<code class="font-mono text-xs">ca-pub-3146007647541379</code>) strictly on public utility pages for non-Pro visitors (active Pro subscribers are automatically ad-free). Ads never load on login, account, pricing, or POS dashboard pages.
             </p>
             <p>
                 Third-party vendors, including Google, use cookies to serve ads based on a user's prior visits to this website or other websites. Google's use of advertising cookies enables it and its partners to serve relevant ads to users. You may opt out of personalized advertising anytime at <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer" class="text-brand-600 dark:text-brand-400 font-bold hover:underline">Google Ads Settings</a> or review <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener noreferrer" class="text-brand-600 dark:text-brand-400 font-bold hover:underline">Google Advertising Policies</a>.

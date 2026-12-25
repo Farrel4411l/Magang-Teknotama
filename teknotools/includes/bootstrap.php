@@ -18,8 +18,22 @@ require_once __DIR__ . '/../config/site.php';
 require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/seo.php';
 require_once __DIR__ . '/ad_slot.php';
+require_once __DIR__ . '/storage.php';
+require_once __DIR__ . '/auth_db.php';
+require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/quota.php';
 
-$tktI18n       = require TKT_TOOLS_ROOT . '/config/i18n.php';
-$tktCategories = require TKT_TOOLS_ROOT . '/config/categories.php';
-$tktTools      = require TKT_TOOLS_ROOT . '/config/tools.php';
+$tktI18n        = require TKT_TOOLS_ROOT . '/config/i18n.php';
+$tktCategories  = require TKT_TOOLS_ROOT . '/config/categories.php';
+$tktTools       = require TKT_TOOLS_ROOT . '/config/tools.php';
 $tktActiveTools = tkt_tools_active($tktTools);
+
+// Lazy auth lookup: tidak membuat file session bagi pengunjung anonim / Googlebot.
+$tktCurrentUser = null;
+if (PHP_SAPI !== 'cli') {
+    try {
+        $tktCurrentUser = tkt_auth_current_user();
+    } catch (Throwable $e) {
+        $tktCurrentUser = null;
+    }
+}

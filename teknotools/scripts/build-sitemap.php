@@ -48,13 +48,20 @@ foreach ($tktCategories as $cat) {
     ];
 }
 
-// 4. Request Board
+// 4. Request Board & Pricing Page
 $entries[] = [
     'id'         => tkt_url('id', 'request-tool', true),
     'en'         => tkt_url('en', 'request-tool', true),
     'lastmod'    => $today,
     'changefreq' => 'daily',
     'priority'   => '0.7',
+];
+$entries[] = [
+    'id'         => tkt_url('id', tkt_auth_slug('id', 'pricing'), true),
+    'en'         => tkt_url('en', tkt_auth_slug('en', 'pricing'), true),
+    'lastmod'    => $today,
+    'changefreq' => 'weekly',
+    'priority'   => '0.8',
 ];
 
 // 5. 4 Trust Pages

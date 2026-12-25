@@ -29,20 +29,42 @@
     }
   }
 
-  // 1. GTM Custom Event Helper
+  // 1. GTM + Dedicated GA4 (G-BLDXETL0LY) Event Helper
+  var GA4_EVENT_MAP = {
+    tool_open: 'tkt_tool_open',
+    tool_calculate: 'tkt_tool_execute',
+    tool_export: 'tkt_tool_export',
+    workflow_chain_click: 'tkt_workflow_chain',
+    cta_click: 'tkt_b2b_cta_click'
+  };
+  var GA4_STD_EVENTS = {
+    sign_up: true,
+    login: true,
+    view_item_list: true,
+    begin_checkout: true,
+    purchase: true
+  };
+
   window.TktAnalytics = {
     track: function (action, params) {
       try {
+        var name = String(action || 'interaction');
+        var base = {
+          tkt_lang: CTX.lang || I18N.lang || 'id',
+          tkt_tool_id: CTX.tool_id || '',
+          user_tier: CTX.user_tier || 'guest'
+        };
+        var merged = Object.assign({}, base, params || {});
+
         window.dataLayer = window.dataLayer || [];
-        var payload = Object.assign(
-          {
-            event: 'teknotools_' + String(action || 'interaction'),
-            tkt_lang: CTX.lang || I18N.lang || 'id',
-            tkt_tool_id: CTX.tool_id || ''
-          },
-          params || {}
-        );
-        window.dataLayer.push(payload);
+        window.dataLayer.push(Object.assign({ event: 'teknotools_' + name }, merged));
+
+        if (typeof window.gtag === 'function' && CTX.ga4_id) {
+          var gaName = GA4_STD_EVENTS[name]
+            ? name
+            : (name.indexOf('tkt_') === 0 ? name : (GA4_EVENT_MAP[name] || ('tkt_' + name)));
+          window.gtag('event', gaName, Object.assign({ send_to: CTX.ga4_id }, merged));
+        }
       } catch (e) {
         // Never block UI on analytics failure
       }
@@ -473,12 +495,254 @@
     });
   }
 
-  // 8. Wire Pin Buttons, Recent Tool Tracking, & Workflow/CTA Events
+  // 8. Ad Viewability Observer (fires once per rendered ad placement)
+  function initAdViewability() {
+    if (!('IntersectionObserver' in window)) return;
+    var slots = document.querySelectorAll('[data-ad-placement]');
+    if (!slots.length) return;
+    var seen = {};
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        var placement = entry.target.getAttribute('data-ad-placement') || 'unknown';
+        if (seen[placement]) return;
+        seen[placement] = true;
+        window.TktAnalytics.track('tkt_ad_slot_rendered', { placement: placement });
+        io.unobserve(entry.target);
+      });
+    }, { threshold: 0.25 });
+    slots.forEach(function (el) { io.observe(el); });
+  }
+
+  // 9. Global Auth Gate & Pro Waitlist Modal Controller
+  function initAuthGateModal() {
+    var modal = document.getElementById('tkt-auth-modal');
+    if (!modal) return;
+
+    var tabLogin = document.getElementById('tkt-modal-tab-login');
+    var tabRegister = document.getElementById('tkt-modal-tab-register');
+    var paneAuth = document.getElementById('tkt-modal-pane-auth');
+    var paneWaitlist = document.getElementById('tkt-modal-pane-waitlist');
+    var titleEl = document.getElementById('tkt-auth-modal-title');
+    var descEl = document.getElementById('tkt-auth-modal-desc');
+    var errorEl = document.getElementById('tkt-modal-auth-error');
+    var okEl = document.getElementById('tkt-modal-auth-ok');
+    var authForm = document.getElementById('tkt-modal-auth-form');
+    var nameWrap = document.getElementById('tkt-modal-name-wrap');
+    var nameInput = document.getElementById('tkt-modal-name');
+    var emailInput = document.getElementById('tkt-modal-email');
+    var pwdInput = document.getElementById('tkt-modal-password');
+    var submitBtn = document.getElementById('tkt-modal-auth-submit');
+    var googleLink = document.getElementById('tkt-modal-google-link');
+
+    var wlForm = document.getElementById('tkt-modal-waitlist-form');
+    var wlEmail = document.getElementById('tkt-modal-wl-email');
+    var wlPlan = document.getElementById('tkt-modal-wl-plan');
+    var wlNote = document.getElementById('tkt-modal-wl-note');
+    var wlSubmit = document.getElementById('tkt-modal-wl-submit');
+
+    var modalState = { mode: 'login', token: '', sourceTool: CTX.tool_id || '', onSuccess: null };
+
+    function setMsg(errMsg, okMsg) {
+      if (errorEl) {
+        errorEl.textContent = errMsg || '';
+        errorEl.classList.toggle('hidden', !errMsg);
+      }
+      if (okEl) {
+        okEl.textContent = okMsg || '';
+        okEl.classList.toggle('hidden', !okMsg);
+      }
+    }
+
+    function fetchToken() {
+      return fetch('/teknotools/api/auth.php?action=me', { method: 'GET', credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (d && d.token) modalState.token = d.token;
+          if (d && d.user && wlEmail && !wlEmail.value) wlEmail.value = d.user.email || '';
+          return d;
+        })
+        .catch(function () { return null; });
+    }
+
+    function setAuthMode(mode) {
+      modalState.mode = mode === 'register' ? 'register' : 'login';
+      var isReg = modalState.mode === 'register';
+      if (nameWrap) nameWrap.classList.toggle('hidden', !isReg);
+      if (nameInput) nameInput.required = isReg;
+      if (pwdInput) pwdInput.setAttribute('autocomplete', isReg ? 'new-password' : 'current-password');
+      if (submitBtn) submitBtn.textContent = isReg ? (I18N.auth_btn_register || 'Daftar Gratis') : (I18N.auth_btn_login || 'Masuk');
+      if (tabLogin) {
+        tabLogin.className = !isReg
+          ? 'flex-1 min-h-[40px] rounded-xl text-xs font-bold bg-brand-600 text-white'
+          : 'flex-1 min-h-[40px] rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300';
+      }
+      if (tabRegister) {
+        tabRegister.className = isReg
+          ? 'flex-1 min-h-[40px] rounded-xl text-xs font-bold bg-brand-600 text-white'
+          : 'flex-1 min-h-[40px] rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300';
+      }
+      setMsg('', '');
+    }
+
+    function close() {
+      modal.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    function open(opts) {
+      opts = opts || {};
+      var kind = opts.kind === 'waitlist' ? 'waitlist' : 'auth';
+      modalState.sourceTool = opts.sourceTool || CTX.tool_id || '';
+      modalState.onSuccess = typeof opts.onSuccess === 'function' ? opts.onSuccess : null;
+      setMsg('', '');
+
+      if (paneAuth) paneAuth.classList.toggle('hidden', kind !== 'auth');
+      if (paneWaitlist) paneWaitlist.classList.toggle('hidden', kind !== 'waitlist');
+      if (titleEl) titleEl.textContent = opts.title || (kind === 'waitlist' ? (I18N.wl_title || 'Kuota Gratis Habis') : (I18N.gate_title || 'Masuk Gratis untuk Melanjutkan'));
+      if (descEl) descEl.textContent = opts.desc || (kind === 'waitlist' ? (I18N.wl_desc || '') : (I18N.gate_desc || ''));
+
+      if (kind === 'auth') {
+        setAuthMode(opts.authMode || 'register');
+        if (googleLink) {
+          var nextPath = window.location.pathname || '/teknotools/id/';
+          googleLink.href = '/teknotools/api/auth-google.php?lang=' + encodeURIComponent(CTX.lang || 'id') + '&next=' + encodeURIComponent(nextPath);
+        }
+        window.TktAnalytics.track('tkt_login_gate_shown', { tool_id: modalState.sourceTool, trigger_reason: opts.reason || 'guest_limit' });
+      } else {
+        if (wlPlan && opts.planCode) wlPlan.value = opts.planCode;
+        window.TktAnalytics.track('tkt_paywall_shown', { tool_id: modalState.sourceTool, offers_shown: opts.planCode || 'all' });
+      }
+
+      modal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      fetchToken();
+    }
+
+    window.TktAuthModal = { open: open, close: close };
+
+    modal.querySelectorAll('[data-auth-modal-close]').forEach(function (btn) {
+      btn.addEventListener('click', close);
+    });
+    modal.addEventListener('click', function (ev) {
+      if (ev.target === modal) close();
+    });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && !modal.classList.contains('hidden')) close();
+    });
+    if (tabLogin) tabLogin.addEventListener('click', function () { setAuthMode('login'); });
+    if (tabRegister) tabRegister.addEventListener('click', function () { setAuthMode('register'); });
+
+    if (authForm) {
+      authForm.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        setMsg('', '');
+        if (submitBtn) submitBtn.disabled = true;
+        var act = modalState.mode === 'register' ? 'register' : 'login';
+        var doSubmit = function () {
+          return fetch('/teknotools/api/auth.php?action=' + act, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-TKT-TOKEN': modalState.token
+            },
+            body: JSON.stringify({
+              action: act,
+              display_name: nameInput ? nameInput.value.trim() : '',
+              email: emailInput ? emailInput.value.trim() : '',
+              password: pwdInput ? pwdInput.value : ''
+            })
+          }).then(function (r) { return r.json(); });
+        };
+
+        (modalState.token ? doSubmit() : fetchToken().then(doSubmit))
+          .then(function (res) {
+            if (res && res.token) modalState.token = res.token;
+            if (!res || !res.ok || !res.user) {
+              setMsg((res && res.error) || (I18N.auth_err_generic || 'Terjadi kesalahan. Coba lagi.'), '');
+              return;
+            }
+            CTX.is_logged_in = true;
+            CTX.user_tier = res.user.tier || 'free';
+            CTX.credits_balance = res.user.credits_balance || 0;
+            window.TktAnalytics.track(act === 'register' ? 'sign_up' : 'login', {
+              method: 'email',
+              source_tool: modalState.sourceTool
+            });
+            setMsg('', act === 'register' ? (I18N.auth_ok_register || 'Akun berhasil dibuat!') : (I18N.auth_ok_login || 'Berhasil masuk!'));
+            setTimeout(function () {
+              close();
+              if (modalState.onSuccess) modalState.onSuccess(res.user);
+              else window.location.reload();
+            }, 450);
+          })
+          .catch(function () {
+            setMsg(I18N.auth_err_generic || 'Koneksi gagal. Coba lagi.', '');
+          })
+          .finally(function () {
+            if (submitBtn) submitBtn.disabled = false;
+          });
+      });
+    }
+
+    if (wlForm) {
+      wlForm.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        setMsg('', '');
+        if (wlSubmit) wlSubmit.disabled = true;
+        var doWl = function () {
+          return fetch('/teknotools/api/auth.php?action=waitlist', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-TKT-TOKEN': modalState.token
+            },
+            body: JSON.stringify({
+              action: 'waitlist',
+              email: wlEmail ? wlEmail.value.trim() : '',
+              plan_code: wlPlan ? wlPlan.value : 'pro_monthly',
+              source_tool: modalState.sourceTool,
+              lang: CTX.lang || 'id',
+              note: wlNote ? wlNote.value.trim() : ''
+            })
+          }).then(function (r) { return r.json(); });
+        };
+
+        (modalState.token ? doWl() : fetchToken().then(doWl))
+          .then(function (res) {
+            if (res && res.token) modalState.token = res.token;
+            if (!res || !res.ok) {
+              setMsg((res && res.error) || (I18N.auth_err_generic || 'Gagal menyimpan permintaan.'), '');
+              return;
+            }
+            window.TktAnalytics.track('begin_checkout', {
+              currency: 'IDR',
+              plan_code: wlPlan ? wlPlan.value : 'pro_monthly',
+              value: 0
+            });
+            setMsg('', I18N.wl_ok || 'Terima kasih! Anda terdaftar di prioritas akses Pro.');
+            if (wlNote) wlNote.value = '';
+          })
+          .catch(function () {
+            setMsg(I18N.auth_err_generic || 'Koneksi gagal. Coba lagi.', '');
+          })
+          .finally(function () {
+            if (wlSubmit) wlSubmit.disabled = false;
+          });
+      });
+    }
+  }
+
+  // 10. Wire Pin Buttons, Recent Tool Tracking, & Workflow/CTA Events
   document.addEventListener('DOMContentLoaded', function () {
     initThemeToggle();
     initNavigation();
     initHubFilter();
     initSearchModal();
+    initAdViewability();
+    initAuthGateModal();
 
     document.addEventListener('click', function (ev) {
       var pinBtn = ev.target.closest ? ev.target.closest('[data-pin-tool]') : null;

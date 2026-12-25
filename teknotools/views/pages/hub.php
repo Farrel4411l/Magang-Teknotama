@@ -111,7 +111,7 @@ $t = $tktI18n[$lang];
         </p>
     </section>
 
-    <?php tkt_render_ad_slot('hub_mid', $lang, $tktI18n); ?>
+    <?php tkt_render_ad_slot('hub_mid', $lang, $tktI18n, $seo, $tktCurrentUser); ?>
 
     <!-- Editorial Context Block (Anti-Thin-Content Hub) -->
     <section class="tkt-card p-6 sm:p-8 space-y-4">

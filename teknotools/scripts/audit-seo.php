@@ -31,6 +31,7 @@ foreach (['id', 'en'] as $langKey) {
         ];
     }
     $routesToAudit[] = ['lang' => $langKey, 'route' => 'request-tool', 'kind' => 'request'];
+    $routesToAudit[] = ['lang' => $langKey, 'route' => tkt_auth_slug($langKey, 'pricing'), 'kind' => 'pricing'];
     foreach (['about', 'privacy-policy', 'terms', 'contact'] as $trustKey) {
         $routesToAudit[] = [
             'lang'  => $langKey,
@@ -101,11 +102,32 @@ foreach ($routesToAudit as $item) {
         }
     }
 
-    // 5. AdSlot must not render when ADS_ENABLED === false
+    // 5. Dedicated GA4 (G-BLDXETL0LY) + AdSlot checks
+    if (!str_contains($html, TKT_GA4_ID)) {
+        $failures[] = "{$label}: Missing GA4 Measurement ID " . TKT_GA4_ID;
+    }
+    if ($item['kind'] === 'pricing' && str_contains($html, 'adsbygoogle.js')) {
+        $failures[] = "{$label}: Pricing page must NOT load adsbygoogle.js";
+    }
     if (!ADS_ENABLED) {
         $adNodes = $xpath->query('//*[@data-ad-placement]');
         if ($adNodes && $adNodes->length > 0) {
             $failures[] = "{$label}: AdSlot rendered even though ADS_ENABLED is false";
+        }
+    } else {
+        $slotsCfg = defined('TKT_AD_SLOTS') && is_array(TKT_AD_SLOTS) ? TKT_AD_SLOTS : [];
+        $hasAnySlot = false;
+        foreach ($slotsCfg as $sVal) {
+            if (trim((string) $sVal) !== '') {
+                $hasAnySlot = true;
+                break;
+            }
+        }
+        if (!$hasAnySlot) {
+            $adNodes = $xpath->query('//*[@data-ad-placement]');
+            if ($adNodes && $adNodes->length > 0) {
+                $failures[] = "{$label}: Empty AdSlot placeholder rendered while TKT_AD_SLOTS are empty";
+            }
         }
     }
 
@@ -162,7 +184,7 @@ if (!is_file($sitemapPath)) {
     }
 }
 
-// 8. Check 404.php renders cleanly
+// 8. Check 404.php & Auth routes (noindex & zero AdSense)
 $_SERVER['REQUEST_URI'] = '/teknotools/en/does-not-exist/';
 ob_start();
 include TKT_TOOLS_ROOT . '/404.php';
@@ -170,8 +192,25 @@ $html404 = (string) ob_get_clean();
 if (!str_contains($html404, 'noindex, follow')) {
     $failures[] = '404.php missing noindex meta tag';
 }
+if (str_contains($html404, 'adsbygoogle.js')) {
+    $failures[] = '404.php must NOT load adsbygoogle.js';
+}
 
-echo 'Audited ' . count($routesToAudit) . ' public bilingual URLs + 404.php + sitemap.xml.' . PHP_EOL;
+foreach ([['id', 'masuk'], ['en', 'login'], ['id', 'daftar'], ['en', 'register']] as $ar) {
+    $_GET = ['lang' => $ar[0], 'route' => $ar[1]];
+    $_SERVER['REQUEST_URI'] = "/teknotools/{$ar[0]}/{$ar[1]}/";
+    ob_start();
+    include TKT_TOOLS_ROOT . '/router.php';
+    $aHtml = (string) ob_get_clean();
+    if (!str_contains($aHtml, 'noindex, follow')) {
+        $failures[] = "{$ar[0]}/{$ar[1]}: missing noindex meta tag";
+    }
+    if (str_contains($aHtml, 'adsbygoogle.js')) {
+        $failures[] = "{$ar[0]}/{$ar[1]}: auth route must NOT load adsbygoogle.js";
+    }
+}
+
+echo 'Audited ' . count($routesToAudit) . ' public bilingual URLs + 4 auth routes + 404.php + sitemap.xml.' . PHP_EOL;
 if (count($failures) > 0) {
     foreach ($failures as $f) {
         fwrite(STDERR, "[FAIL] {$f}" . PHP_EOL);

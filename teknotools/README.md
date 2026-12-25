@@ -13,7 +13,7 @@ Pusat utilitas web gratis, cepat, dan ramah privasi (*Lokal Browser & Live API T
 
 ---
 
-## Katalog Tool Aktif (`v1.13.0`)
+## Katalog Tool Aktif (`v1.14.0`)
 
 | # | Tool | URL Indonesia (`/id/`) | URL Inggris (`/en/`) | Mode Eksekusi |
 | :-: | :--- | :--- | :--- | :--- |
@@ -34,8 +34,9 @@ Pusat utilitas web gratis, cepat, dan ramah privasi (*Lokal Browser & Live API T
 - **Pin / Favorit** & **Terakhir Dipakai** berbasis `localStorage`
 - **Workflow Chaining** kontekstual di bawah hasil setiap tool
 - **Papan Request & Voting Tool** (`/id/request-tool/` ↔ `/en/request-tool/`) berbasis SQLite3 + HMAC Token
+- **Halaman Harga Hybrid** (`/id/harga/` ↔ `/en/pricing/`), **Akun & Dompet Kredit AI** (`/id/masuk/`, `/id/daftar/`, `/id/akun/` ↔ EN; Email+Password BCRYPT + siap Google Sign-In 1-Klik PKCE), & **Quota Gate Tool #8** (*2x tamu gratis → +3 kredit sambutan*)
 - **4 Halaman Trust AdSense-Ready Bilingual:** `tentang`/`about`, `kebijakan-privasi`/`privacy-policy`, `syarat-ketentuan`/`terms`, `kontak`/`contact`
-- Komponen `AdSlot` terpusat (`ADS_ENABLED = false` di `config/site.php`)
+- **GA4 Terpisah (`G-BLDXETL0LY`)** berdampingan dengan `GTM-K8MSKHH7` + **Smart `AdSlot`** (`ADS_ENABLED = true`, `ca-pub-3146007647541379`, bypass otomatis untuk halaman auth/pricing/POS/404 & member Pro, nol kotak kosong saat `TKT_AD_SLOTS` kosong)
 
 ---
 
@@ -45,7 +46,7 @@ Pusat utilitas web gratis, cepat, dan ramah privasi (*Lokal Browser & Live API T
 # 1. Kompilasi Tailwind CSS ter-minify (hanya aset hasil build yang diupload)
 npm run build:css
 
-# 2. Regenerasi sitemap.xml bilingual (44 URL + xhtml:link hreflang)
+# 2. Regenerasi sitemap.xml bilingual (46 URL + xhtml:link hreflang)
 php scripts/build-sitemap.php
 
 # 3. Verifikasi sintaks PHP & kompatibilitas ketat PHP 8.3 (ea-php83)
