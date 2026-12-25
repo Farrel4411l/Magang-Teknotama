@@ -91,7 +91,7 @@ final class MetaBuilder
             $jsonLd['@graph'][] = self::homeFaqSchema($code);
         }
 
-        return [
+        $result = [
             'route_key'   => $routeKey,
             'lang'        => $code,
             'html_lang'   => $code === 'en' ? 'en' : 'id',
@@ -105,6 +105,63 @@ final class MetaBuilder
             'hreflang_x'  => $altId,
             'json_ld'     => $jsonLd,
         ];
+        return self::applySeoHubOverride($result);
+    }
+
+    /**
+     * Thin read-only SEO Hub override hook (< 0.1 ms, zero effect when compiled file is absent).
+     * Strictly preserves canonical, hreflang, and skips noindex/404 routes.
+     *
+     * @param array<string, mixed> $meta
+     * @return array<string, mixed>
+     */
+    private static function applySeoHubOverride(array $meta): array
+    {
+        if (($meta['route_key'] ?? '') === 'error_404' || empty($meta['canonical'])) {
+            return $meta;
+        }
+        $compiledFile = dirname(__DIR__, 3) . '/marketing/data/seo_compiled/teknotaxai.json';
+        if (!is_file($compiledFile) || !is_readable($compiledFile)) {
+            return $meta;
+        }
+        $raw = @file_get_contents($compiledFile);
+        $map = is_string($raw) ? json_decode($raw, true) : null;
+        if (!is_array($map)) {
+            return $meta;
+        }
+        $path = (string) (parse_url((string) $meta['canonical'], PHP_URL_PATH) ?? '');
+        if ($path === '' || !isset($map[$path]) || !is_array($map[$path])) {
+            return $meta;
+        }
+        $ov = $map[$path];
+        if (!empty($ov['title']) && is_string($ov['title'])) {
+            $meta['title'] = $ov['title'];
+        }
+        if (!empty($ov['description']) && is_string($ov['description'])) {
+            $meta['description'] = $ov['description'];
+        }
+        if (!empty($ov['og_image']) && is_string($ov['og_image']) && str_starts_with($ov['og_image'], 'https://teknotama.com/')) {
+            $meta['og_image'] = $ov['og_image'];
+        }
+        if (!empty($ov['faqs']) && is_array($ov['faqs']) && !empty($meta['json_ld']['@graph']) && is_array($meta['json_ld']['@graph'])) {
+            $entities = [];
+            foreach ($ov['faqs'] as $faq) {
+                if (is_array($faq) && !empty($faq['q']) && !empty($faq['a'])) {
+                    $entities[] = [
+                        '@type'          => 'Question',
+                        'name'           => (string) $faq['q'],
+                        'acceptedAnswer' => ['@type' => 'Answer', 'text' => (string) $faq['a']],
+                    ];
+                }
+            }
+            if ($entities !== []) {
+                $meta['json_ld']['@graph'][] = [
+                    '@type'      => 'FAQPage',
+                    'mainEntity' => $entities,
+                ];
+            }
+        }
+        return $meta;
     }
 
     /**

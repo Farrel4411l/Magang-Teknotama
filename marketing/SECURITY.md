@@ -2,9 +2,9 @@
 
 **Proyek:** Portal Internal `https://teknotama.com/marketing/` & Integrasi Lintas-Batas Root `https://teknotama.com/`  
 **Organisasi:** PT Teknotama Prakarsa Mulia (`Magang-Teknotama`)  
-**Versi Baseline yang Diaudit:** `v8.0` (Commit `66096b7`) → **Telah Diperkeras pada Rilis `v8.1` (`2026-12-14`, PHP `8.3.37` `ea-php83` di `/marketing/` & PHP `7.2.34`–`8.3.37` di Root `/public_html/`)**
-**Tanggal Audit & Implementasi `v8.1`:** 14 Desember 2026
-**Status Implementasi:** Seluruh kontrol **P0 + P1 + P2 (`SEC-01`–`SEC-20`)** selesai diimplementasikan dan terverifikasi otomatis (`test_v81_security.php` `87/87 PASS`, `test_v81_security_e2e.mjs` `36/36 PASS`, 8 unit test backend + 4 suite Chrome E2E `0` error/CSP violation).
+**Versi Baseline yang Diaudit:** `v8.0` (Commit `66096b7`) → **Diperkeras pada `v8.1` (`2026-12-14`) & Diperluas dengan Kontrol Multi-Tenant / SEO CMS `v9.0` (`2026-12-25`, PHP `8.3.37` `ea-php83` di `/marketing/` & PHP `7.2.34`–`8.3.37` di Root `/public_html/`)**
+**Tanggal Audit & Implementasi:** 14 Des 2026 (`v8.1`) & 25 Des 2026 (`v9.0`)
+**Status Implementasi:** Seluruh kontrol **P0 + P1 + P2 (`SEC-01`–`SEC-20`)** serta addendum **`v9.0` (`SEC-V9-01`–`SEC-V9-07`)** selesai diimplementasikan dan terverifikasi otomatis (`test_v81_security.php` `87/87 PASS`, `test_v81_security_e2e.mjs` `36/36 PASS`, `test_v9_full.php` `77/77 PASS`, `test_v9_ui_e2e.mjs` `41/41 PASS`, `0` error/CSP violation).
 **Klasifikasi Dokumen:** Internal Engineering & Security Governance (Diblokir HTTP `403` oleh `.htaccess` dan dikecualikan dari unggahan produksi)  
 **Acuan Standar:** OWASP ASVS v5.0 (Target Level 2), OWASP Top 10:2025, OWASP WSTG v4.2, NIST SP 800-63B, & Mozilla HTTP Observatory
 
@@ -18,6 +18,7 @@
 5. [Temuan Audit Kerentanan & Kelemahan (`SEC-01` s.d. `SEC-20`)](#5-temuan-audit-kerentanan--kelemahan-sec-01-sd-sec-20)
 6. [Roadmap Hardening Cepat Pra-Tes Red Team (`v8.1 Security Hardening`)](#6-roadmap-hardening-cepat-pra-tes-red-team-v81-security-hardening)
 7. [SOP Keamanan Operasional, Persiapan Tes Red Team & Tanggap Insiden](#7-sop-keamanan-operasional-persiapan-tes-red-team--tanggap-insiden)
+8. [Addendum Pra-Implementasi `v9.0` — Pemodelan Ancaman Multi-Tenant Label, Gudang SQLite & SEO CMS](#8-addendum-pra-implementasi-v90--pemodelan-ancaman-multi-tenant-label-gudang-sqlite--seo-cms)
 
 ---
 
@@ -422,3 +423,27 @@ Dokumen standar ini juga menetapkan **Standard Operating Procedure (SOP)** wajib
 - [x] Login dengan akun peran `Marketing` (`staff`) lalu panggil paksa endpoint `integrations_save`, `business_save`, `user_save`, `trash_purge`, `pricing_save`, `sync_gas`, `rss_feed_*`, `rss_load_presets`, `funnel_traffic_save`, atau `export_csv&module=logs` → seluruhnya ditolak **HTTP `403`** di sisi server *(terverifikasi `v8.1`)*.
 - [x] Masukkan URL internal (`http://127.0.0.1`, `http://169.254.169.254`, `http://[::1]`, `http://[::ffff:7f00:1]`, `http://[64:ff9b::a9fe:a9fe]`, IP desimal/oktal/hex) pada Riset Website, RSS Feed, maupun Host SMTP → seluruhnya ditolak proteksi SSRF *(terverifikasi `v8.1` IPv4/IPv6/NAT64 + `CURL_IPRESOLVE_V4` + TLS-only SMTP port `465`/`587`)*.
 - [x] Pemindaian header HTTP di `/marketing/login.php` dan `/marketing/index.php` memiliki `Content-Security-Policy` ketat (tanpa `'unsafe-inline'`/`'unsafe-eval'` di `script-src`), `Strict-Transport-Security`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`, dan `Permissions-Policy` dengan Tailwind lokal (`tailwind.min.css`) & `vendor/lucide.min.js` v0.468.0 lokal tanpa CDN `@latest` *(terverifikasi `test_v81_security_e2e.mjs` `0` CSP violation)*.
+
+---
+
+## 8. Addendum `v9.0` — Pemodelan Ancaman Multi-Tenant Label, Gudang SQLite & SEO CMS (`STATUS: IMPLEMENTED & TERVERIFIKASI — 25 Des 2026`)
+
+Menindaklanjuti rencana ekspansi pada **[SEO_CMS_ANALYTICS_RFC.md](./SEO_CMS_ANALYTICS_RFC.md)** (25 Desember 2026), terdapat **3 batas kepercayaan baru (*Trust Boundaries* `TB-7` s.d. `TB-9`)** dan **7 persyaratan keamanan wajib (`SEC-V9-01` s.d. `SEC-V9-07`)** yang harus dipenuhi sejak baris kode pertama agar postur keamanan `OWASP ASVS v5.0 Level 2` (`v8.1`) tidak mengalami regresi:
+
+### 8.1 Tambahan Batas Kepercayaan Baru (`TB-7` s.d. `TB-9`)
+- **`TB-7` (Multi-Tenant Scope Boundary di Dalam `/marketing/`):** Ketika akun anggota non-sales (mis. berlabel `scopes: ["teknogame"]`) masuk melalui pintu login yang sama (`/marketing/login.php`), batas otorisasi kini berada **antar-label di dalam sesi terautentikasi**, bukan lagi sekadar *"sudah login vs belum login"*.
+- **`TB-8` (Relational Analytics Store & Google Cloud OAuth2 Boundary):** Koneksi server-side ke `data/analytics_hub.sqlite3` (atau MySQL) serta pertukaran JWT `RS256` Service Account ke API Google (`oauth2.googleapis.com`, `searchconsole.googleapis.com`, `analyticsdata.googleapis.com`).
+- **`TB-9` (Public Web Metadata Write Boundary — Fase 9B/9C):** Aliran data dari input form SEO CMS di `/marketing/` menuju `<head>` halaman publik (`/`, `/games/`, `/teknotools/`, `/teknoresearch/`, `/teknotaxai/`) yang dirender untuk seluruh pengunjung internet dan Googlebot.
+
+### 8.2 Daftar Kontrol Wajib Pra-Rilis `v9.x` (`SEC-V9-01` s.d. `SEC-V9-07`)
+| Kode Kontrol | Ancaman yang Dicegah (*OWASP Top 10 / ASVS*) | Aturan Implementasi & Verifikasi Wajib |
+| :--- | :--- | :--- |
+| **`SEC-V9-01`** | *Broken Object/Function Level Authorization (BOLA / IDOR)* lintas divisi | Partisi penuh `GET ?action=bootstrap` (jangan kirim JSON `leads`/`pricing`/`outbound`/`research_accounts`/`trash` bila user tidak punya scope `b2b_crm`/`*`), kunci seluruh 30+ action CRM dengan `tkt_mkt_require_scope('b2b_crm')`, dan kunci seluruh endpoint `analytics_*` / `seo_*` dengan filter `WHERE property_id IN (allowed_scopes)` di PHP (`HTTP 403` + log `SECURITY`). |
+| **`SEC-V9-02`** | *Stored XSS, Head/Meta Redirect Injection, & Canonical Hijacking* di web publik | Larang total input HTML/script mentah di SEO CMS; escape seluruh atribut teks (`ENT_QUOTES | ENT_SUBSTITUTE`); kunci host `canonical` & `og:image` hanya ke `https://teknotama.com/...`; encode JSON-LD dari array tervalidasi dengan `JSON_HEX_TAG`; kunci mati tag GTM, verifikasi GSC, AdSense, `hreflang`, & Scholar `citation_*`. |
+| **`SEC-V9-03`** | *SQL Injection* & pengunduhan langsung file database SQLite | Wajib `PDO::ATTR_EMULATE_PREPARES => false` + whitelist ketat nama kolom `ORDER BY`/dimensi; blokir eksplisit `*.sqlite*`, `*.db`, `*-wal`, `*-shm`, `*-journal` dengan `HTTP 403` di `marketing/.htaccess`. |
+| **`SEC-V9-04`** | Kebocoran kunci Google Cloud & *Authenticated SSRF* via konfigurasi API | Wajib gunakan Service Account khusus berizin **`Viewer` / `Restricted` (Read-Only)**; enkripsi private key JSON dengan `AES-256-GCM` (`v2:` `data/.app_key`) dan jangan pernah kirim balik ke browser; kunci *hardcoded* host tujuan hanya ke domain resmi `*.googleapis.com`. |
+| **`SEC-V9-05`** | *Quota Exhaustion / Application DoS* pada Google API & lock file | Query UI hanya membaca rollup SQLite lokal; sinkronisasi manual dibatasi `manager`+ dengan cooldown & rate-limit `HTTP 429`; worker otomatis memakai lock non-blocking terpisah `data/analytics_sync.lock` agar tidak mengganggu `auto_cron.lock`. |
+| **`SEC-V9-06`** | Sabotase SEO (`noindex` massal / salah edit) tanpa jejak pemulihan | Kunci `index, follow` pada *money pages* utama, buat backup otomatis sebelum tulis file statis, catat diff sebelum/sesudah + IP di `seo_revisions`, dan sediakan `1-Click Rollback`. |
+| **`SEC-V9-07`** | Regresi *Content-Security-Policy* atau *Supply-Chain Risk* dari library grafik | Render seluruh chart analitik memakai SVG/Canvas JS lokal (`assets/analytics-hub.js`) tanpa CDN eksternal dan tanpa inline JS sehingga header `Content-Security-Policy` `v8.1` tetap bebas `'unsafe-inline'`/`'unsafe-eval'`. |
+
+> **Hasil Verifikasi Keamanan `v9.0` (`25 Des 2026`):** Seluruh kontrol `TB-7`–`TB-9` dan `SEC-V9-01`–`SEC-V9-07` telah diimplementasikan dan terverifikasi otomatis tanpa regresi pada `v8.1`: `test_v81_security.php` **`87/87 PASS`**, `test_v81_security_e2e.mjs` **`36/36 PASS`**, `test_v9_full.php` **`77/77 PASS`** (isolasi `bootstrap` 0 byte CRM, cross-scope `403`, `viewer` `403`, CEO vs Admin `403`, `v2:` SA JSON tidak pernah dipantulkan balik, SQLi fuzz, XSS/OG/noindex guardrails, static HTML/RSC integrity & rollback), dan `test_v9_ui_e2e.mjs` **`41/41 PASS`** (`0` pelanggaran CSP / CDN eksternal).

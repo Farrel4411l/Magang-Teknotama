@@ -13,10 +13,68 @@ declare(strict_types=1);
 final class SeoBuilder
 {
     /**
+     * Thin read-only SEO Hub override hook (< 0.1 ms, zero effect when compiled file is absent).
+     * Strictly preserves canonical, hreflang, and Google Scholar citation_* tags.
+     *
+     * @param array<string, mixed> $seo
+     * @return array<string, mixed>
+     */
+    private static function applySeoHubOverride(array $seo): array
+    {
+        $robots = strtolower((string) ($seo['robots'] ?? 'index, follow'));
+        if (str_contains($robots, 'noindex') || empty($seo['canonical'])) {
+            return $seo;
+        }
+        $compiledFile = dirname(__DIR__, 2) . '/marketing/data/seo_compiled/teknoresearch.json';
+        if (!is_file($compiledFile) || !is_readable($compiledFile)) {
+            return $seo;
+        }
+        $raw = @file_get_contents($compiledFile);
+        $map = is_string($raw) ? json_decode($raw, true) : null;
+        if (!is_array($map)) {
+            return $seo;
+        }
+        $path = (string) (parse_url((string) $seo['canonical'], PHP_URL_PATH) ?? '');
+        if ($path === '' || !isset($map[$path]) || !is_array($map[$path])) {
+            return $seo;
+        }
+        $ov = $map[$path];
+        if (!empty($ov['title']) && is_string($ov['title'])) {
+            $seo['title'] = $ov['title'];
+        }
+        if (!empty($ov['description']) && is_string($ov['description'])) {
+            $seo['description'] = $ov['description'];
+        }
+        if (!empty($ov['og_image']) && is_string($ov['og_image']) && str_starts_with($ov['og_image'], 'https://teknotama.com/')) {
+            $seo['og_image'] = $ov['og_image'];
+        }
+        if (!empty($ov['faqs']) && is_array($ov['faqs']) && !empty($seo['json_ld']['@graph']) && is_array($seo['json_ld']['@graph'])) {
+            $entities = [];
+            foreach ($ov['faqs'] as $faq) {
+                if (is_array($faq) && !empty($faq['q']) && !empty($faq['a'])) {
+                    $entities[] = [
+                        '@type'          => 'Question',
+                        'name'           => (string) $faq['q'],
+                        'acceptedAnswer' => ['@type' => 'Answer', 'text' => (string) $faq['a']],
+                    ];
+                }
+            }
+            if ($entities !== []) {
+                $seo['json_ld']['@graph'][] = [
+                    '@type'      => 'FAQPage',
+                    'mainEntity' => $entities,
+                ];
+            }
+        }
+        return $seo;
+    }
+
+    /**
      * @param array<string, mixed> $seo
      */
     public static function renderHeadTags(array $seo): string
     {
+        $seo = self::applySeoHubOverride($seo);
         $title = tr_truncate((string) ($seo['title'] ?? 'TeknoResearch | PT Teknotama Prakarsa Mulia'), 60);
         $desc = tr_truncate((string) ($seo['description'] ?? 'Applied systems research, whitepapers, and benchmarks by PT Teknotama Prakarsa Mulia.'), 160);
         $canonical = (string) ($seo['canonical'] ?? tr_lang_url('en', '', true));

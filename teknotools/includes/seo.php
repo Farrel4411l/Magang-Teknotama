@@ -209,3 +209,56 @@ function tkt_build_webpage_schema(string $lang, string $title, string $descripti
         '@graph'   => [$page, $breadcrumbs],
     ];
 }
+
+/**
+ * Thin read-only SEO Hub override hook (< 0.1 ms, zero effect when compiled file is absent).
+ * Never mutates canonical, hreflang, GTM, GA4, AdSense, or noindex auth/404 pages.
+ */
+function tkt_apply_seo_hub_override(array $seo): array
+{
+    if (!empty($seo['noindex']) || empty($seo['canonical'])) {
+        return $seo;
+    }
+    $compiledFile = dirname(__DIR__, 2) . '/marketing/data/seo_compiled/teknotools.json';
+    if (!is_file($compiledFile) || !is_readable($compiledFile)) {
+        return $seo;
+    }
+    $raw = @file_get_contents($compiledFile);
+    $map = is_string($raw) ? json_decode($raw, true) : null;
+    if (!is_array($map)) {
+        return $seo;
+    }
+    $path = (string) (parse_url((string) $seo['canonical'], PHP_URL_PATH) ?? '');
+    if ($path === '' || !isset($map[$path]) || !is_array($map[$path])) {
+        return $seo;
+    }
+    $ov = $map[$path];
+    if (!empty($ov['title']) && is_string($ov['title'])) {
+        $seo['title'] = $ov['title'];
+    }
+    if (!empty($ov['description']) && is_string($ov['description'])) {
+        $seo['description'] = $ov['description'];
+    }
+    if (!empty($ov['og_image']) && is_string($ov['og_image']) && str_starts_with($ov['og_image'], 'https://teknotama.com/')) {
+        $seo['og_image'] = $ov['og_image'];
+    }
+    if (!empty($ov['faqs']) && is_array($ov['faqs']) && !empty($seo['schema']['@graph']) && is_array($seo['schema']['@graph'])) {
+        $entities = [];
+        foreach ($ov['faqs'] as $faq) {
+            if (is_array($faq) && !empty($faq['q']) && !empty($faq['a'])) {
+                $entities[] = [
+                    '@type'          => 'Question',
+                    'name'           => (string) $faq['q'],
+                    'acceptedAnswer' => ['@type' => 'Answer', 'text' => (string) $faq['a']],
+                ];
+            }
+        }
+        if ($entities !== []) {
+            $seo['schema']['@graph'][] = [
+                '@type'      => 'FAQPage',
+                'mainEntity' => $entities,
+            ];
+        }
+    }
+    return $seo;
+}

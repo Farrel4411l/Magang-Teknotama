@@ -3,8 +3,8 @@
 **Proyek:** Tekno AI Marketing (`https://teknotama.com/marketing/`)  
 **Perusahaan:** PT Teknotama Prakarsa Mulia  
 **Repository:** `Magang-Teknotama` (branch `main`)  
-**Status Dokumen:** Acuan Resmi Frontend, Arsitektur Informasi, Ergonomi Interaksi & QA Visual — **IMPLEMENTED & TERVERIFIKASI (`v8.0`, 13 Des 2026)**  
-**Dokumen Terkait:** [README.md](./README.md) &bull; [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) &bull; [LOGS.md](./LOGS.md) &bull; [../AGENTS.md](../AGENTS.md)
+**Status Dokumen:** Acuan Resmi Frontend, Arsitektur Informasi, Ergonomi Interaksi & QA Visual — **Baseline `v8.0` + `v9.0` Workspace 2 (`SEO & Analytics Hub`) IMPLEMENTED & TERVERIFIKASI (`25 Des 2026`)**  
+**Dokumen Terkait:** [README.md](./README.md) &bull; [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) &bull; [SECURITY.md](./SECURITY.md) &bull; [SEO_CMS_ANALYTICS_RFC.md](./SEO_CMS_ANALYTICS_RFC.md) &bull; [LOGS.md](./LOGS.md) &bull; [../AGENTS.md](../AGENTS.md)
 
 > Dokumen ini memisahkan secara khusus seluruh perencanaan, standar desain antarmuka (*User Interface*), dan rekayasa pengalaman pengguna (*User Experience*) dari arsitektur backend. Setiap penambahan fitur, tombol, modal, atau perubahan tata letak pada `/marketing/` **wajib** mematuhi aturan di dokumen ini agar portal selalu intuitif bagi staf marketing lapangan maupun direksi tanpa perlu bertanya cara memakainya.
 
@@ -209,3 +209,56 @@ Setiap perubahan UI pada `/marketing/` wajib diuji secara terukur (via headless 
 - [x] Tag `GTM-NK99NBN3` dan `<meta name="robots" content="noindex, nofollow, noarchive">` tetap utuh.
 - [x] Seluruh tampilan khusus `Admin IT` tersembunyi bersih saat login sebagai `CEO / Direksi`, `Ketua Marketing`, dan `Marketing` (lulus regresi `test_v6_ui_e2e.mjs`).
 - [x] Lulus pengujian `360×640`, `400×738`, `768×1024`, `1024×768`, dan `1440×900` tanpa *horizontal overflow* dan tanpa *card clipping* (`test_v8_ui_e2e.mjs` + `test_v6_ui_e2e.mjs` `offenders: []`).
+
+---
+
+## 8. Spesifikasi UI/UX Ekspansi `v9.0` — *Dual-Workspace Switcher* & `Workspace 2: SEO & Analytics Hub` (`STATUS: IMPLEMENTED & TERVERIFIKASI — 25 Des 2026`)
+
+Bagian ini mendefinisikan arsitektur informasi, tata letak visual, dan ergonomi interaksi untuk ekspansi [SEO_CMS_ANALYTICS_RFC.md](./SEO_CMS_ANALYTICS_RFC.md) agar penambahan fitur analitik multi-subfolder dan SEO CMS **sama sekali tidak mengotori kesederhanaan meja kerja sales B2B `v8.0`**, sekaligus langsung dipahami oleh PIC sub-portal (`teknogame`, `teknotools`, dll.), Mentor, maupun CEO (Pak Bram).
+
+### 8.1 Tambahan Persona Pengguna Baru (`v9.0`)
+| Persona Baru | Peran & Label Scope | Tujuan Utama & Aturan Isolasi Tampilan |
+| :--- | :--- | :--- |
+| **PIC / Lead Sub-Portal Produk** *(mis. Tim TeknoGame / TeknoTools)* | `manager` / `staff` + `scopes: ["teknogame"]` | Memantau jumlah pengunjung, kata kunci Google yang masuk ke `/games/`, mengoptimalkan judul/deskripsi game yang CTR-nya rendah, & melihat ide tren game. **Wajib memiliki tampilan bersih khusus produknya sendiri (0 menu CRM B2B, 0 tombol ganti ke subfolder lain).** |
+| **Growth / Mentor Multi-Produk** | `manager` + `scopes: [5 zona publik]` | Membandingkan performa trafik antar-subfolder, meninjau & menyetujui eksperimen CTR 14 hari, serta menjaga kualitas tag SEO tanpa harus membuka proyek BAST konstruksi kabel. |
+
+### 8.2 Desain *Adaptive Dual-Workspace Switcher* (Anti-Kebingungan Peran)
+Kontrol perpindahan ruang kerja di puncak sidebar (`w-64`) beradaptasi secara otomatis berdasarkan `user.scopes`:
+1. **Akun Sales Murni (`scopes: ["b2b_crm"]`):** *Workspace Switcher* **disembunyikan penuh**. Staf sales melihat sidebar 5-menu CRM `v8.0` yang identik 100% seperti hari ini (nol beban kognitif baru).
+2. **Akun Sub-Portal Murni (`scopes: ["teknogame"]`):** *Workspace Switcher* **disembunyikan penuh**, diganti badge identitas terkunci di bawah logo: **`Area Kerja: TeknoGame (/games/)`**. User langsung berada di Workspace 2 tanpa bisa tersesat ke menu lain.
+3. **Akun Eksekutif / Multi-Scope (`Pak Bram CEO`, `Admin IT`, `Mentor`):** Menampilkan **Segmented Workspace Switcher** kompak 2 tombol di puncak sidebar:
+   - `[ 💼 CRM B2B ]`  |  `[ 📈 SEO & Analitik ]`
+   - Saat `[ 📈 SEO & Analitik ]` aktif, header atas menampilkan **Bar Pill Pemilih Subfolder** (*Locality of Action*):
+     `Semua Ekosistem` • `Web Utama (/)` • `TeknoGame` • `TeknoTools` • `TeknoResearch` • `TeknoTax AI` *(hanya merender pill yang diizinkan di `user.scopes`, `flex-wrap` rapi di mobile `360×640`)*.
+
+### 8.3 Struktur 4 Menu Fokus di Sidebar `Workspace 2: SEO & Analytics Hub`
+Mengikuti aturan kesederhanaan `v6.0–v8.0`, sidebar Workspace 2 dibatasi ketat hanya **4 menu operasional + Pengaturan**:
+1. **`Trafik & Konversi` (`#view-hub-overview` — Fase 9A):**
+   - **Bar Kontrol Konteks (Sticky Top):** Pemilih Subfolder + Pemilih Rentang Waktu (`7 Hari`, `28 Hari`, `90 Hari`, `Custom`) + Toggle `Bandingkan Periode Sebelumnya` + Timestamp kesegaran data (*"Sinkron terakhir: 2 jam lalu"*) + tombol Secondary `Segarkan Data`.
+   - **Strip 6 Kartu KPI Ber-Delta (`▲ +14.2%` Emerald / `▼ -5.1%` Rose):**
+     1) *Tayangan Google (Impressions)*, 2) *Klik Pencarian Organik & CTR*, 3) *Posisi Rata-Rata Google*, 4) *Pengunjung Aktif (GA4)*, 5) *Engagement Rate & Durasi*, 6) *Konversi Bisnis Nyata (1st-Party)*.
+   - **Grafik Garis Ganda & Overlay Anotasi SEO (SVG Lokal Bebas CDN):** Memplot kurva *Klik Organik / Pengunjung Aktif* bersama **garis vertikal bertanda pin** setiap kali ada perubahan tag SEO pada subfolder tersebut, sehingga korelasi kenaikan/penurunan langsung terlihat mata.
+   - **Grid Bawah 3 Panel Ringkas:** *Corong Penuh (Tayang SERP → Klik → Sesi Engaged → Konversi Produk)*, *Sumber Akuisisi & Referral Internal (`?ref=teknotamacom`)*, serta *Perangkat & Kota Teratas*.
+2. **`Kata Kunci & Halaman` (`#view-hub-keywords` — Fase 9A):**
+   - Sub-tab `Kata Kunci Pencarian Google` vs `Halaman Terpopuler`.
+   - Chip filter cepat 1-klik: `Semua` • `Peluang Naik (Posisi 4–20)` • `CTR Rendah` • `Sedang Naik Daun (Rising)` • `Indikasi Bentrok (Cannibalization)`.
+   - Di setiap baris halaman tersedia tombol aksi langsung (*Locality of Action*): **`Optimasi SEO Halaman Ini →`** yang langsung membuka halaman tersebut di menu #3.
+3. **`Kelola Tag SEO` (`#view-hub-seo-cms` — Fase 9B & 9C):**
+   - Menggunakan pola **Sticky Master-Detail `4:8`** yang sudah terbukti ergonomis di `Cari Target Klien v8.0` (dengan tombol `↑ Kembali ke Daftar Halaman` pada mobile `< 1024px`):
+     - **Kolom Kiri (`lg:col-span-4`):** Daftar halaman dari `sitemap.xml` subfolder terpilih + pencarian path/judul + badge kesehatan (`SEO Optimal` Emerald, `Perlu Optimasi CTR` Amber, `Override Aktif` Sky).
+     - **Kolom Kanan (`lg:col-span-8`):**
+       1. **Live Google SERP Pixel Preview (Toggle `Mobile` / `Desktop`):** Menampilkan pratinjau hasil pencarian Google secara *real-time* saat mengetik lengkap dengan meter lebar piksel (`Title <= 580px`, `Description <= 920px`).
+       2. **Kartu Keselarasan `<h1>` & Tag Terkunci:** Menampilkan teks `<h1>` aktual halaman berdampingan dengan `<title>` + indikator kecocokan topik, serta deretan badge gembok hijau (*"GTM, Verifikasi GSC, Canonical & AdSense Terlindungi Sistem"*).
+       3. **Form Atribut Terstruktur:** Input `Judul SEO`, `Deskripsi Meta`, `Gambar Share OG`, builder tanya-jawab `FAQ Schema` (tanpa ketik JSON mentah), & catatan alasan perubahan.
+       4. **Aturan Ketat 1 Primary Brand CTA:** Tepat **1 tombol merah `#d9141d`** (`Terbitkan Perubahan SEO` untuk `Lead/CEO/Admin`, atau `Simpan Usulan Draf` untuk `Staff`), didampingi tombol Secondary `Riwayat & Kembalikan Versi Sebelumnya (1-Klik)`.
+4. **`Peluang & Tren AI` (`#view-hub-copilot` — Fase 9D):**
+   - **Tab 1 — `Peluang CTR Cepat (Posisi 4–20)`:** Kartu rekomendasi siap tinjau dari data nyata GSC + perbandingan *Judul Saat Ini vs Usulan AI* + tepat 1 Primary CTA **`Setujui & Mulai Uji 14 Hari`**, dilengkapi papan status eksperimen berjalan (`Running`, `Winner`, atau tombol `Kembalikan ke Judul Awal`).
+   - **Tab 2 — `Tangkap Tren Google (FAQ & Ide Konten)`:** Menampilkan topik *Rising/Breakout* yang relevan dengan subfolder terpilih beserta generator `Paket FAQ Schema Pendukung` atau `Content Brief Halaman Baru` (*0 mutasi otomatis tanpa persetujuan manusia*).
+5. **`Pengaturan` (`#view-settings` — Bersama):**
+   - Di Manajemen Anggota Tim (`CEO` & `Admin IT`), modal tambah/edit user dilengkapi **Pemilih Label Akses (`Checkboxes Scope`)** yang jelas: `CRM Sales B2B`, `Web Utama (/)`, `TeknoGame`, `TeknoTools`, `TeknoResearch`, `TeknoTax AI`, atau `Semua Ekosistem`.
+   - Khusus `Admin IT`: Kartu `Integrasi Google Search Console & GA4 (Read-Only Service Account)` dengan input ber-proteksi `data-no-autofill="1"` dan tombol `Tes Koneksi`.
+
+### 8.4 Tambahan Aturan QA Visual Khusus `Workspace 2` & Status Verifikasi (`25 Des 2026`)
+- **Grafik SVG Responsif & Patuh CSP:** Seluruh chart dirender memakai elemen `<svg viewBox="...">` responsif dengan `w-full h-auto` dan legenda `flex-wrap` sehingga **tidak pernah memicu horizontal overflow pada layar `360×640`** dan **0 ketergantungan script CDN eksternal**.
+- **Tabel Lebar di Mobile `360×640`:** Tabel kata kunci dan halaman wajib dibungkus kontainer `overflow-x-auto max-w-full` lokal (atau tampilan kartu ringkas pada `< 640px`) sehingga halaman utama tetap terkunci `scrollWidth <= innerWidth`.
+- **Hasil QA Otomatis `v9.0` (`test_v9_ui_e2e.mjs` — `41/41 PASS`):** *Adaptive Dual-Workspace Switcher* (Admin/CEO switcher, `gamepic` terkunci Workspace 2 tanpa menu CRM, `sales1` tanpa switcher), grafik SVG 2-seri + pin anotasi SEO, filter Kata Kunci, *Sticky Master-Detail SEO Editor* + *Live Desktop/Mobile SERP Pixel Preview*, tepat **1 Primary Brand CTA (`#d9141d`)** per view aktif, Copilot cards, modal `Label Akses`, **`20/20` cek overflow lintas `360×640`–`1440×900` × 4 view**, serta **`0` pelanggaran CSP / CDN / console error JS**. Regresi `v8.0` (`49/49 PASS`), `v6.0` (`33/33 PASS`, 9 view `offenders: []`), `v8.1` (`36/36 PASS`), dan `v4.0` (`20/20 PASS`) seluruhnya lulus.

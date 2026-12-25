@@ -78,6 +78,8 @@ if ($action === 'chat') {
     teknotama_handle_testimonials_save($config, $input);
 } elseif ($action === 'testimonials_delete') {
     teknotama_handle_testimonials_delete($config, $input);
+} elseif ($action === 'track_boq') {
+    teknotama_handle_track_boq($input);
 } else {
     teknotama_send_json(array(
         'ok' => false,
@@ -1049,6 +1051,72 @@ function teknotama_sanitize_sheet_cell($value)
     return $value;
 }
 
+function teknotama_record_fp_root_event($propertyId, $eventKey, $targetSlug)
+{
+    $marketingDir = __DIR__ . '/marketing';
+    if (!is_dir($marketingDir)) {
+        return false;
+    }
+    $dataDir = $marketingDir . '/data';
+    $locksDir = $dataDir . '/.locks';
+    if (!is_dir($dataDir)) {
+        @mkdir($dataDir, 0755, true);
+    }
+    if (!is_dir($locksDir)) {
+        @mkdir($locksDir, 0755, true);
+    }
+    $queueFile = $dataDir . '/fp_root_events.json';
+    $lockFile = $locksDir . '/fp_root_events.lock';
+    $fp = @fopen($lockFile, 'c+');
+    if (!$fp || !@flock($fp, LOCK_EX)) {
+        if ($fp) {
+            @fclose($fp);
+        }
+        return false;
+    }
+    $items = array();
+    if (is_file($queueFile) && is_readable($queueFile)) {
+        $dec = json_decode((string) @file_get_contents($queueFile), true);
+        if (is_array($dec)) {
+            $items = $dec;
+        }
+    }
+    $date = date('Y-m-d');
+    $safeSlug = substr(preg_replace('/[^a-zA-Z0-9._\-\/]/', '', (string) $targetSlug), 0, 100);
+    $key = $propertyId . '|' . $date . '|' . $eventKey . '|' . $safeSlug;
+    if (!isset($items[$key]) || !is_array($items[$key])) {
+        $items[$key] = array(
+            'property_id' => (string) $propertyId,
+            'event_key'   => (string) $eventKey,
+            'target_slug' => $safeSlug,
+            'date'        => $date,
+            'count'       => 0,
+        );
+    }
+    $items[$key]['count'] = (int) $items[$key]['count'] + 1;
+    if (count($items) > 400) {
+        $items = array_slice($items, -400, 400, true);
+    }
+    $ok = teknotama_atomic_write_json($lockFile, $queueFile, $items);
+    @flock($fp, LOCK_UN);
+    @fclose($fp);
+    return $ok;
+}
+
+function teknotama_handle_track_boq($input)
+{
+    if (!teknotama_check_rate_limit('fp_boq', 20, 600)) {
+        teknotama_send_json(array('ok' => false, 'error' => 'Rate limit tercapai.'), 429);
+    }
+    $ev = isset($input['event']) ? trim((string) $input['event']) : 'boq_calculated';
+    if ($ev !== 'boq_calculated' && $ev !== 'wa_click') {
+        teknotama_send_json(array('ok' => false, 'error' => 'Event tidak diizinkan.'), 400);
+    }
+    $slug = isset($input['page']) ? (string) $input['page'] : '/kalkulator-boq-it.html';
+    teknotama_record_fp_root_event('company_profile', $ev, $slug);
+    teknotama_send_json(array('ok' => true), 200);
+}
+
 function teknotama_sync_booking_to_marketing($config, $booking)
 {
     $marketingDir = __DIR__ . '/marketing';
@@ -1165,6 +1233,9 @@ function teknotama_sync_booking_to_marketing($config, $booking)
     if (!$written) {
         return false;
     }
+
+    // Catat konversi first-party ringan (non-blocking, PHP 7.2-safe) ke antrean analitik Hub
+    @teknotama_record_fp_root_event('company_profile', 'survey_booking', '/kontak.html');
 
     $logsFile = $dataDir . '/system_logs.json';
     $logsLockPath = $locksDir . '/logs.lock';

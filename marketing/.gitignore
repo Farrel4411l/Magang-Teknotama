@@ -9,6 +9,14 @@ data/.app_key
 data/.locks/
 data/*.lock
 data/*.txt
+data/*.sqlite*
+data/*.db
+data/*-wal
+data/*-shm
+data/*-journal
+data/seo_compiled/
+data/seo_backups/
+data/fp_root_events.json
 *.log
 .DS_Store
 Thumbs.db

@@ -496,6 +496,94 @@ def write_sitemap(games: list[dict], active_categories: list[str]) -> None:
     sitemap_path.write_text(build(now_iso), encoding="utf-8", newline="\n")
 
 
+def apply_seo_overrides(games: list[dict], active_categories: list[str]) -> int:
+    """Apply persistent SEO CMS overrides (games/seo_overrides.json or marketing compiled cache) across HTML & RSC."""
+    override_candidates = [
+        GAMES_DIR / "seo_overrides.json",
+        ROOT / "marketing" / "data" / "seo_compiled" / "teknogame.json",
+    ]
+    override_data = None
+    for cand in override_candidates:
+        if cand.is_file():
+            try:
+                loaded = json.loads(cand.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    override_data = loaded.get("pages", loaded) if "pages" in loaded else loaded
+                    break
+            except Exception:
+                continue
+
+    if not override_data or not isinstance(override_data, dict):
+        return 0
+
+    applied = 0
+    for url_path, entry in override_data.items():
+        if not isinstance(entry, dict):
+            continue
+        new_title = str(entry.get("title", "")).strip()
+        new_desc = str(entry.get("description", "")).strip()
+        if ("<" in new_title or ">" in new_title) or ("<" in new_desc or ">" in new_desc):
+            continue
+        if not new_title and not new_desc:
+            continue
+
+        norm_path = url_path.rstrip("/")
+        if norm_path in ("/games", "/games/index.html"):
+            targets = [
+                GAMES_DIR / "index.html",
+                GAMES_DIR / "index.txt",
+                GAMES_DIR / "__next._full.txt",
+                GAMES_DIR / "__next.__PAGE__.txt",
+            ]
+        elif norm_path.startswith("/games/play/"):
+            slug = norm_path.split("/games/play/", 1)[1].strip("/")
+            if not re.fullmatch(r"[a-z0-9\-]+", slug, flags=re.IGNORECASE):
+                continue
+            targets = [
+                GAMES_DIR / "play" / f"{slug}.html",
+                GAMES_DIR / "play" / f"{slug}.txt",
+                GAMES_DIR / "play" / slug / "__next._full.txt",
+                GAMES_DIR / "play" / slug / "__next.play" / "$d$slug" / "__PAGE__.txt",
+            ]
+        elif norm_path.startswith("/games/category/"):
+            cat = norm_path.split("/games/category/", 1)[1].strip("/")
+            if not re.fullmatch(r"[a-z0-9\-]+", cat, flags=re.IGNORECASE):
+                continue
+            targets = [
+                GAMES_DIR / "category" / f"{cat}.html",
+                GAMES_DIR / "category" / f"{cat}.txt",
+                GAMES_DIR / "category" / cat / "__next._full.txt",
+                GAMES_DIR / "category" / cat / "__next.category" / "$d$category" / "__PAGE__.txt",
+            ]
+        else:
+            continue
+
+        html_file = targets[0]
+        if not html_file.is_file():
+            continue
+        html_txt = html_file.read_text(encoding="utf-8")
+        old_title = ""
+        old_desc = ""
+        mt = re.search(r"<title[^>]*>(.*?)</title>", html_txt, flags=re.IGNORECASE | re.DOTALL)
+        if mt:
+            old_title = html_lib.unescape(mt.group(1).strip())
+        md = re.search(r'<meta[^>]+name=["\']description["\'][^>]+content=["\']([^"\']*)["\']', html_txt, flags=re.IGNORECASE)
+        if md:
+            old_desc = html_lib.unescape(md.group(1).strip())
+
+        def patch_override(txt: str, _is_html: bool, ot=old_title, od=old_desc, nt=new_title, nd=new_desc) -> str:
+            if nt and ot and nt != ot:
+                txt = replace_head_title_and_meta_only(txt, ot, nt)
+            if nd and od and nd != od:
+                txt = replace_head_title_and_meta_only(txt, od, nd)
+            return txt
+
+        optimize_companion_files(targets, patch_override)
+        applied += 1
+
+    return applied
+
+
 def main() -> int:
     if not (GAMES_DIR / "index.html").exists():
         print("games/index.html not found", file=sys.stderr)
@@ -718,13 +806,15 @@ def main() -> int:
         patch_manage,
     )
 
-    # 5. Raw HTML5 game iframes (/games/games/<slug>/index.html) + clean sitemap
+    # 5. Apply persistent SEO CMS overrides (if any), raw iframes & clean sitemap
+    ov_count = apply_seo_overrides(games, active_categories)
     raw_count = optimize_raw_game_iframes(games)
     write_sitemap(games, active_categories)
 
     print(
         f"TeknoGame SEO optimized: {len(games)} games, {len(active_categories)} active categories "
-        f"(noindexed empty: {empty_categories}), {raw_count} raw game iframes tagged noindex+canonical."
+        f"(noindexed empty: {empty_categories}), {raw_count} raw game iframes tagged noindex+canonical"
+        + (f", {ov_count} SEO overrides applied." if ov_count else ".")
     )
     return 0
 

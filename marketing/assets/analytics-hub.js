@@ -1,0 +1,1064 @@
+/**
+ * Tekno AI Marketing v9.0 - Workspace 2 Controller (SEO & Analytics Hub)
+ * Pure Vanilla ES6+, Zero CDN, Zero inline scripts, Pure-SVG Responsive Charts.
+ * Strictly compliant with OWASP ASVS v5.0 & v8.1 Strict CSP.
+ */
+(function () {
+    'use strict';
+
+    const hubState = {
+        selectedProperty: 'all',
+        seoProperty: '',
+        rangeDays: 28,
+        kwTab: 'queries',
+        kwFilter: 'all',
+        kwSearch: '',
+        copTab: 'ctr',
+        serpDevice: 'desktop',
+        dashboard: null,
+        seoPages: [],
+        seoSearch: '',
+        selectedPageKey: '',
+        selectedPageDetail: null,
+        selectedPageRevisions: [],
+        faqDraftItems: [],
+        copilotData: null,
+        initialized: false
+    };
+
+    function B() {
+        return window.__TKT_MKT_BRIDGE__ || null;
+    }
+
+    async function apiGetQuery(action, params) {
+        const qs = new URLSearchParams(Object.assign({ action: action }, params || {}));
+        const res = await fetch('./api.php?' + qs.toString(), {
+            method: 'GET',
+            credentials: 'same-origin'
+        });
+        if (res.status === 401) {
+            window.location.href = './login.php';
+            throw new Error('Unauthorized');
+        }
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+            throw new Error(data.error || 'Permintaan gagal (' + res.status + ')');
+        }
+        return data;
+    }
+
+    function fmtNum(n) {
+        return (Number(n) || 0).toLocaleString('id-ID');
+    }
+
+    function estimateSerpPx(text, isTitle) {
+        const s = String(text || '');
+        const scale = isTitle ? 1.0 : 0.72;
+        let px = 0;
+        for (let i = 0; i < s.length; i++) {
+            const ch = s[i];
+            if ('ilIjtf.,:;\'|! '.indexOf(ch) !== -1) px += 4.2 * scale;
+            else if ('MWQGO@%'.indexOf(ch) !== -1) px += 13.0 * scale;
+            else if (/[A-Z]/.test(ch)) px += 10.6 * scale;
+            else if (ch === 'm' || ch === 'w') px += 11.4 * scale;
+            else if (/[0-9]/.test(ch)) px += 8.6 * scale;
+            else px += 8.0 * scale;
+        }
+        return Math.round(px);
+    }
+
+    function formatDeltaHtml(val, suffix, invertLabel) {
+        const v = Number(val) || 0;
+        const unit = suffix || '%';
+        if (v === 0) {
+            return '<span class="text-slate-400">0' + unit + ' vs periode sblm</span>';
+        }
+        const pos = v > 0;
+        const cls = pos ? 'text-emerald-600' : 'text-[#d9141d]';
+        const arrow = pos ? '&#9650;' : '&#9660;';
+        return '<span class="' + cls + '">' + arrow + ' ' + (pos ? '+' : '') + v + unit + (invertLabel ? (' ' + invertLabel) : '') + '</span>';
+    }
+
+    function getAllowedProps() {
+        const b = B();
+        if (!b || !b.state || !b.state.workspace) return [];
+        return Array.isArray(b.state.workspace.allowed_properties) ? b.state.workspace.allowed_properties : [];
+    }
+
+    function getScopeLabel(pid) {
+        const b = B();
+        const cat = (b && b.state && b.state.workspace && b.state.workspace.scope_catalog) || {};
+        return (cat[pid] && cat[pid].short_label) || pid;
+    }
+
+    function renderScopePills() {
+        const b = B();
+        if (!b) return;
+        const allowed = getAllowedProps();
+        if (allowed.length === 0) return;
+
+        if (hubState.selectedProperty !== 'all' && allowed.indexOf(hubState.selectedProperty) === -1) {
+            hubState.selectedProperty = allowed.length === 1 ? allowed[0] : 'all';
+        }
+        if (allowed.length === 1) {
+            hubState.selectedProperty = allowed[0];
+        }
+        if (!hubState.seoProperty || allowed.indexOf(hubState.seoProperty) === -1) {
+            hubState.seoProperty = allowed[0];
+        }
+
+        const pillBox = document.getElementById('hub-scope-pills');
+        if (pillBox) {
+            let html = '';
+            if (allowed.length > 1) {
+                const actAll = hubState.selectedProperty === 'all';
+                html += '<button type="button" data-hub-scope="all" class="px-3 py-1.5 rounded-xl text-[11px] font-bold transition-colors '
+                    + (actAll ? 'bg-[#090d16] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200') + '">Semua Ekosistem</button>';
+            }
+            allowed.forEach(function (pid) {
+                const act = hubState.selectedProperty === pid;
+                html += '<button type="button" data-hub-scope="' + b.escapeHtml(pid) + '" class="px-3 py-1.5 rounded-xl text-[11px] font-bold transition-colors '
+                    + (act ? 'bg-[#090d16] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200') + '">' + b.escapeHtml(getScopeLabel(pid)) + '</button>';
+            });
+            pillBox.innerHTML = html;
+        }
+
+        const seoBox = document.getElementById('seo-scope-pills');
+        if (seoBox) {
+            seoBox.innerHTML = allowed.map(function (pid) {
+                const act = hubState.seoProperty === pid;
+                return '<button type="button" data-seo-scope="' + b.escapeHtml(pid) + '" class="px-3 py-1.5 rounded-xl text-[11px] font-bold transition-colors '
+                    + (act ? 'bg-[#090d16] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200') + '">' + b.escapeHtml(getScopeLabel(pid)) + '</button>';
+            }).join('');
+        }
+
+        const briefProp = document.getElementById('cop-brief-prop');
+        if (briefProp) {
+            briefProp.innerHTML = allowed.map(function (pid) {
+                return '<option value="' + b.escapeHtml(pid) + '">' + b.escapeHtml(getScopeLabel(pid)) + '</option>';
+            }).join('');
+        }
+    }
+
+    function computeDateWindow(days) {
+        const end = new Date();
+        const start = new Date(end.getTime() - (Math.max(1, days - 1) * 86400000));
+        return {
+            start: start.toISOString().slice(0, 10),
+            end: end.toISOString().slice(0, 10)
+        };
+    }
+
+    /* ------------------------------------------------------------------------
+     * PURE-SVG RESPONSIVE DUAL-LINE CHART WITH SEO ANNOTATION PINS (CSP-SAFE)
+     * ------------------------------------------------------------------------ */
+    function renderDualLineSvgChart(container, series, annotations) {
+        const b = B();
+        if (!container || !b) return;
+        const rows = Array.isArray(series) ? series : [];
+        if (rows.length === 0) {
+            container.innerHTML = '<div class="p-8 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-center text-xs text-slate-500">Belum ada data deret waktu untuk periode ini.</div>';
+            return;
+        }
+        const W = 720, H = 220;
+        const padL = 42, padR = 16, padT = 22, padB = 34;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+
+        let maxVal = 10;
+        rows.forEach(function (r) {
+            if (r.gsc_clicks > maxVal) maxVal = r.gsc_clicks;
+            if (r.ga4_active_users > maxVal) maxVal = r.ga4_active_users;
+        });
+        maxVal = Math.ceil(maxVal * 1.15);
+
+        const stepX = rows.length > 1 ? plotW / (rows.length - 1) : plotW;
+        const yPos = function (val) { return padT + plotH - ((val / maxVal) * plotH); };
+
+        const clkPts = rows.map(function (r, i) { return (padL + i * stepX).toFixed(1) + ',' + yPos(r.gsc_clicks).toFixed(1); }).join(' ');
+        const usrPts = rows.map(function (r, i) { return (padL + i * stepX).toFixed(1) + ',' + yPos(r.ga4_active_users).toFixed(1); }).join(' ');
+
+        let grid = '';
+        for (let g = 0; g <= 3; g++) {
+            const gv = Math.round((maxVal * g) / 3);
+            const gy = yPos(gv).toFixed(1);
+            grid += '<line x1="' + padL + '" y1="' + gy + '" x2="' + (W - padR) + '" y2="' + gy + '" stroke="#e2e8f0" stroke-width="1"/>';
+            grid += '<text x="' + (padL - 6) + '" y="' + (Number(gy) + 3) + '" text-anchor="end" font-size="10" fill="#64748b">' + gv + '</text>';
+        }
+
+        // Annotation pins
+        let pins = '';
+        const dateIdxMap = {};
+        rows.forEach(function (r, i) { dateIdxMap[r.date] = i; });
+        (annotations || []).forEach(function (an) {
+            const idx = dateIdxMap[an.change_date];
+            if (idx === undefined) return;
+            const px = (padL + idx * stepX).toFixed(1);
+            pins += '<line x1="' + px + '" y1="' + padT + '" x2="' + px + '" y2="' + (padT + plotH) + '" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="3,3"/>';
+            pins += '<circle cx="' + px + '" cy="' + (padT - 5) + '" r="4" fill="#f59e0b"><title>' + b.escapeHtml(an.change_date + ' • ' + (an.note || an.action_type)) + '</title></circle>';
+        });
+
+        // X-axis labels (first, middle, last)
+        const labelIdxs = rows.length > 2 ? [0, Math.floor(rows.length / 2), rows.length - 1] : [0, rows.length - 1];
+        let xLabels = '';
+        const seen = {};
+        labelIdxs.forEach(function (idx) {
+            if (!rows[idx] || seen[idx]) return;
+            seen[idx] = true;
+            const lx = (padL + idx * stepX).toFixed(1);
+            xLabels += '<text x="' + lx + '" y="' + (H - 10) + '" text-anchor="middle" font-size="10" fill="#64748b">' + b.escapeHtml(rows[idx].date.slice(5)) + '</text>';
+        });
+
+        container.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="w-full h-auto block select-none" role="img" aria-label="Grafik Tren Klik Organik dan Pengunjung Aktif">'
+            + grid + pins
+            + '<polyline fill="none" stroke="#0284c7" stroke-width="2.5" stroke-linejoin="round" points="' + usrPts + '"/>'
+            + '<polyline fill="none" stroke="#d9141d" stroke-width="2.5" stroke-linejoin="round" points="' + clkPts + '"/>'
+            + xLabels
+            + '</svg>';
+    }
+
+    async function loadDashboard() {
+        const b = B();
+        if (!b || !b.state.workspace || !b.state.workspace.can_access_hub) return;
+        renderScopePills();
+        const win = computeDateWindow(hubState.rangeDays);
+        const qs = 'analytics_dashboard&property_id=' + encodeURIComponent(hubState.selectedProperty)
+            + '&start_date=' + encodeURIComponent(win.start)
+            + '&end_date=' + encodeURIComponent(win.end);
+        const expLink = document.getElementById('btn-hub-export-csv');
+        if (expLink) {
+            expLink.href = './api.php?action=export_csv&module=analytics_overview&property_id=' + encodeURIComponent(hubState.selectedProperty)
+                + '&start_date=' + encodeURIComponent(win.start) + '&end_date=' + encodeURIComponent(win.end);
+        }
+        const kwExp = document.getElementById('btn-kw-export-csv');
+        if (kwExp) {
+            kwExp.href = './api.php?action=export_csv&module=' + (hubState.kwTab === 'pages' ? 'analytics_pages' : 'analytics_keywords')
+                + '&property_id=' + encodeURIComponent(hubState.selectedProperty)
+                + '&start_date=' + encodeURIComponent(win.start) + '&end_date=' + encodeURIComponent(win.end);
+        }
+
+        try {
+            const data = await apiGetQuery('analytics_dashboard', {
+                property_id: hubState.selectedProperty,
+                start_date: win.start,
+                end_date: win.end
+            });
+            hubState.dashboard = data;
+            renderDashboard();
+            renderKeywordsView();
+        } catch (err) {
+            b.showToast(err.message, true);
+        }
+    }
+
+    function renderDashboard() {
+        const b = B();
+        const d = hubState.dashboard;
+        if (!b || !d) return;
+        const k = d.kpis || {};
+        const dl = d.deltas || {};
+
+        const setText = function (id, txt) { const el = document.getElementById(id); if (el) el.textContent = txt; };
+        const setHtml = function (id, html) { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+
+        setText('hub-kpi-imp', fmtNum(k.gsc_impressions));
+        setHtml('hub-delta-imp', formatDeltaHtml(dl.gsc_impressions, '%'));
+        setText('hub-kpi-clk', fmtNum(k.gsc_clicks));
+        setHtml('hub-delta-clk', formatDeltaHtml(dl.gsc_clicks, '%'));
+        setText('hub-kpi-ctr', (Number(k.gsc_ctr) || 0) + '%');
+        setText('hub-delta-pos', 'Pos rata-rata ' + (Number(k.gsc_avg_position) || 0));
+        setText('hub-kpi-users', fmtNum(k.ga4_active_users));
+        setHtml('hub-delta-users', formatDeltaHtml(dl.ga4_active_users, '%'));
+        setText('hub-kpi-eng', (Number(k.ga4_engagement_rate) || 0) + '%');
+        setHtml('hub-delta-eng', formatDeltaHtml(dl.ga4_engagement_rate, ' pp'));
+        setText('hub-kpi-conv', fmtNum(k.fp_conversions));
+        setHtml('hub-delta-conv', formatDeltaHtml(dl.fp_conversions, '%'));
+
+        const ready = Boolean(b.state.integrations && b.state.integrations.google_sa_configured);
+        const lastSync = (d.sync_runs && d.sync_runs[0] && d.sync_runs[0].executed_at) || b.state.workspace.analytics_last_at || '';
+        setHtml('hub-sync-meta',
+            'Database: <strong class="uppercase">' + b.escapeHtml(d.driver || 'sqlite3') + '</strong>'
+            + ' &bull; Koneksi Google: ' + (ready ? '<span class="text-emerald-700 font-bold">Terhubung (Read-Only)</span>' : '<span class="text-amber-700 font-bold">Mode Konversi Lokal (Unggah SA JSON di Pengaturan Admin IT untuk data GSC/GA4 live)</span>')
+            + (lastSync ? (' &bull; Sinkron terakhir: <strong>' + b.escapeHtml(lastSync) + '</strong>') : '')
+            + ' &bull; Periode: ' + b.escapeHtml((d.period && d.period.start) + ' s.d. ' + (d.period && d.period.end))
+        );
+
+        renderDualLineSvgChart(document.getElementById('hub-trend-chart'), d.series, d.seo_annotations);
+
+        const pBody = document.getElementById('hub-property-table');
+        if (pBody) {
+            pBody.innerHTML = (d.property_breakdown || []).map(function (p) {
+                return '<tr class="hover:bg-slate-50">'
+                    + '<td class="py-2 pr-3 font-bold text-slate-900">' + b.escapeHtml(p.label) + ' <span class="text-[10px] font-mono text-slate-400">' + b.escapeHtml(p.path_prefix) + '</span></td>'
+                    + '<td class="py-2 px-2 text-right font-mono">' + fmtNum(p.gsc_impressions) + '</td>'
+                    + '<td class="py-2 px-2 text-right font-mono font-bold text-[#d9141d]">' + fmtNum(p.gsc_clicks) + '</td>'
+                    + '<td class="py-2 px-2 text-right font-mono">' + p.gsc_ctr + '%</td>'
+                    + '<td class="py-2 px-2 text-right font-mono">' + p.gsc_avg_position + '</td>'
+                    + '<td class="py-2 px-2 text-right font-mono text-sky-700">' + fmtNum(p.ga4_active_users) + '</td>'
+                    + '<td class="py-2 pl-2 text-right font-mono font-bold text-emerald-700">' + fmtNum(p.fp_conversions) + '</td>'
+                    + '</tr>';
+            }).join('') || '<tr><td colspan="7" class="py-4 text-center text-slate-400">Belum ada data subfolder.</td></tr>';
+        }
+
+        const fBox = document.getElementById('hub-funnel-box');
+        if (fBox) {
+            const stages = [
+                { lbl: '1. Tayang di Google (Impressions)', val: k.gsc_impressions || 0, cls: 'bg-slate-700' },
+                { lbl: '2. Klik Organik (SERP Clicks)', val: k.gsc_clicks || 0, cls: 'bg-[#d9141d]' },
+                { lbl: '3. Sesi Engaged (GA4)', val: k.ga4_engaged_sessions || 0, cls: 'bg-sky-600' },
+                { lbl: '4. Konversi Bisnis (1st-Party)', val: k.fp_conversions || 0, cls: 'bg-emerald-600' }
+            ];
+            const topVal = Math.max(1, stages[0].val, stages[1].val, stages[2].val, stages[3].val);
+            fBox.innerHTML = stages.map(function (st) {
+                const pct = Math.max(st.val > 0 ? 6 : 0, Math.round((st.val / topVal) * 100));
+                return '<div class="space-y-1">'
+                    + '<div class="flex justify-between text-[11px]"><span class="font-semibold text-slate-700">' + b.escapeHtml(st.lbl) + '</span><span class="font-extrabold font-mono text-slate-950">' + fmtNum(st.val) + '</span></div>'
+                    + '<div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full ' + st.cls + ' rounded-full" style="width:' + pct + '%"></div></div>'
+                    + '</div>';
+            }).join('');
+        }
+
+        const renderMiniList = function (elId, rows, labelFn, valFn, emptyMsg) {
+            const el = document.getElementById(elId);
+            if (!el) return;
+            if (!rows || rows.length === 0) {
+                el.innerHTML = '<p class="text-slate-400 text-[11px]">' + b.escapeHtml(emptyMsg) + '</p>';
+                return;
+            }
+            el.innerHTML = rows.slice(0, 8).map(function (r) {
+                return '<div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100 last:border-0">'
+                    + '<span class="truncate font-semibold text-slate-800">' + b.escapeHtml(labelFn(r)) + '</span>'
+                    + '<span class="font-mono font-bold text-slate-900 flex-shrink-0">' + b.escapeHtml(valFn(r)) + '</span>'
+                    + '</div>';
+            }).join('');
+        };
+
+        renderMiniList('hub-channels-box', (d.sources && d.sources.length ? d.sources : d.channels),
+            function (r) { return r.dim_key; },
+            function (r) { return fmtNum(r.sessions) + ' sesi'; },
+            'Menunggu sinkronisasi GA4.');
+        renderMiniList('hub-devices-box', d.devices,
+            function (r) { return r.dim_key; },
+            function (r) { return fmtNum(r.active_users) + ' user'; },
+            'Menunggu sinkronisasi GA4.');
+        renderMiniList('hub-conversions-box', d.conversions,
+            function (r) { return getScopeLabel(r.property_id) + ' • ' + r.event_key; },
+            function (r) { return fmtNum(r.total_hits); },
+            'Belum ada konversi internal tercatat.');
+    }
+
+    function renderKeywordsView() {
+        const b = B();
+        const d = hubState.dashboard;
+        if (!b || !d) return;
+        const thead = document.getElementById('hub-kw-thead');
+        const tbody = document.getElementById('hub-kw-tbody');
+        const chipsWrap = document.getElementById('hub-kw-filter-chips');
+        if (!thead || !tbody) return;
+
+        const q = hubState.kwSearch.toLowerCase().trim();
+        if (chipsWrap) chipsWrap.classList.toggle('hidden', hubState.kwTab !== 'queries');
+
+        if (hubState.kwTab === 'pages') {
+            thead.innerHTML = '<tr><th class="py-2 pr-2">Halaman</th><th class="py-2 px-2 text-right">Impresi</th><th class="py-2 px-2 text-right">Klik</th><th class="py-2 px-2 text-right">CTR</th><th class="py-2 px-2 text-right">Pos</th><th class="py-2 px-2 text-right">Views GA4</th><th class="py-2 pl-2 text-right">Aksi</th></tr>';
+            const rows = (d.top_pages || []).filter(function (p) {
+                return q === '' || String(p.page_path).toLowerCase().indexOf(q) !== -1 || String(p.property_id).toLowerCase().indexOf(q) !== -1;
+            });
+            tbody.innerHTML = rows.map(function (p) {
+                return '<tr class="hover:bg-slate-50">'
+                    + '<td class="py-2 pr-2"><span class="font-mono font-bold text-slate-900 break-all">' + b.escapeHtml(p.page_path) + '</span><span class="block text-[10px] text-slate-400">' + b.escapeHtml(getScopeLabel(p.property_id)) + '</span></td>'
+                    + '<td class="py-2 px-2 text-right font-mono">' + fmtNum(p.gsc_impressions) + '</td>'
+                    + '<td class="py-2 px-2 text-right font-mono font-bold text-[#d9141d]">' + fmtNum(p.gsc_clicks) + '</td>'
+                    + '<td class="py-2 px-2 text-right font-mono">' + p.gsc_ctr + '%</td>'
+                    + '<td class="py-2 px-2 text-right font-mono">' + p.gsc_avg_position + '</td>'
+                    + '<td class="py-2 px-2 text-right font-mono text-sky-700">' + fmtNum(p.ga4_pageviews) + '</td>'
+                    + '<td class="py-2 pl-2 text-right"><button type="button" data-hub-jump-seo="' + b.escapeHtml(p.property_id) + '" data-hub-jump-path="' + b.escapeHtml(p.page_path) + '" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-[#d9141d] text-white text-[10px] font-bold whitespace-nowrap">Optimasi SEO &rarr;</button></td>'
+                    + '</tr>';
+            }).join('') || '<tr><td colspan="7" class="py-6 text-center text-slate-400">Belum ada data halaman.</td></tr>';
+            return;
+        }
+
+        thead.innerHTML = '<tr><th class="py-2 pr-2">Kata Kunci Google</th><th class="py-2 px-2">Halaman</th><th class="py-2 px-2 text-right">Impresi</th><th class="py-2 px-2 text-right">Klik</th><th class="py-2 px-2 text-right">CTR</th><th class="py-2 px-2 text-right">Pos</th><th class="py-2 pl-2">Label</th></tr>';
+        const rows = (d.top_keywords || []).filter(function (kw) {
+            if (hubState.kwFilter !== 'all' && (!Array.isArray(kw.flags) || kw.flags.indexOf(hubState.kwFilter) === -1)) return false;
+            return q === '' || String(kw.query_text).toLowerCase().indexOf(q) !== -1 || String(kw.page_path).toLowerCase().indexOf(q) !== -1;
+        });
+        tbody.innerHTML = rows.map(function (kw) {
+            const flagBadges = (kw.flags || []).map(function (f) {
+                const cls = f === 'striking_distance' ? 'bg-amber-50 text-amber-900 border-amber-200'
+                    : (f === 'low_ctr' ? 'bg-red-50 text-red-700 border-red-200'
+                        : (f === 'rising' ? 'bg-sky-50 text-sky-900 border-sky-200' : 'bg-slate-100 text-slate-700 border-slate-200'));
+                const lbl = f === 'striking_distance' ? 'Pos 4–20' : (f === 'low_ctr' ? 'CTR Rendah' : (f === 'rising' ? 'Rising' : 'Bentrok'));
+                return '<span class="px-1.5 py-0.5 rounded border text-[9px] font-bold ' + cls + '">' + lbl + '</span>';
+            }).join(' ');
+            return '<tr class="hover:bg-slate-50">'
+                + '<td class="py-2 pr-2 font-bold text-slate-900">' + b.escapeHtml(kw.query_text) + '</td>'
+                + '<td class="py-2 px-2 font-mono text-[11px] text-slate-600 break-all">' + b.escapeHtml(kw.page_path) + '</td>'
+                + '<td class="py-2 px-2 text-right font-mono">' + fmtNum(kw.impressions) + '</td>'
+                + '<td class="py-2 px-2 text-right font-mono font-bold text-[#d9141d]">' + fmtNum(kw.clicks) + '</td>'
+                + '<td class="py-2 px-2 text-right font-mono">' + kw.ctr + '%</td>'
+                + '<td class="py-2 px-2 text-right font-mono">' + kw.avg_position + '</td>'
+                + '<td class="py-2 pl-2"><div class="flex flex-wrap gap-1">' + (flagBadges || '&mdash;') + '</div></td>'
+                + '</tr>';
+        }).join('') || '<tr><td colspan="7" class="py-6 text-center text-slate-400">Belum ada kata kunci GSC sesuai filter.</td></tr>';
+    }
+
+    /* ------------------------------------------------------------------------
+     * SEO CMS (PHASE 9B & 9C)
+     * ------------------------------------------------------------------------ */
+    async function loadSeoPages() {
+        const b = B();
+        if (!b || !hubState.seoProperty) return;
+        renderScopePills();
+        try {
+            const res = await apiGetQuery('seo_pages_list', { property_id: hubState.seoProperty });
+            hubState.seoPages = res.pages || [];
+            renderSeoPagesList();
+            if (!hubState.selectedPageKey && hubState.seoPages.length > 0) {
+                await selectSeoPage(hubState.seoPages[0].page_key);
+            }
+        } catch (err) {
+            b.showToast(err.message, true);
+        }
+    }
+
+    function renderSeoPagesList() {
+        const b = B();
+        const box = document.getElementById('seo-pages-list');
+        const cnt = document.getElementById('seo-page-count-badge');
+        if (!box || !b) return;
+        const q = hubState.seoSearch.toLowerCase().trim();
+        const filtered = hubState.seoPages.filter(function (p) {
+            return q === '' || String(p.url_path).toLowerCase().indexOf(q) !== -1 || String(p.baseline_title).toLowerCase().indexOf(q) !== -1;
+        });
+        if (cnt) cnt.textContent = String(filtered.length);
+        box.innerHTML = filtered.map(function (p) {
+            const act = p.page_key === hubState.selectedPageKey;
+            const stBadge = p.status === 'published'
+                ? '<span class="px-1.5 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200 text-[9px] font-bold">Override Aktif</span>'
+                : (p.status === 'draft' ? '<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[9px] font-bold">Draf</span>' : '');
+            return '<button type="button" data-seo-select-page="' + b.escapeHtml(p.page_key) + '" class="w-full text-left p-2.5 rounded-xl border transition-colors '
+                + (act ? 'bg-red-50/70 border-[#d9141d]/50' : 'bg-slate-50 border-slate-200 hover:bg-slate-100') + '">'
+                + '<span class="block text-xs font-mono font-bold text-slate-900 truncate">' + b.escapeHtml(p.url_path) + '</span>'
+                + '<div class="mt-1 flex flex-wrap items-center gap-1">'
+                + (Number(p.is_money_page) === 1 ? '<span class="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[9px] font-bold">Utama</span>' : '')
+                + stBadge
+                + '<span class="text-[10px] text-slate-500 ml-auto">H1: ' + (p.h1_score || 0) + '%</span>'
+                + '</div></button>';
+        }).join('') || '<p class="text-xs text-slate-400 p-3 text-center">Belum ada halaman di inventaris sitemap.</p>';
+    }
+
+    async function selectSeoPage(pageKey) {
+        const b = B();
+        if (!b || !pageKey) return;
+        hubState.selectedPageKey = pageKey;
+        renderSeoPagesList();
+        try {
+            const res = await apiGetQuery('seo_page_detail', { property_id: hubState.seoProperty, page_key: pageKey });
+            hubState.selectedPageDetail = res.page;
+            hubState.selectedPageRevisions = res.revisions || [];
+            fillSeoEditor();
+        } catch (err) {
+            b.showToast(err.message, true);
+        }
+    }
+
+    function fillSeoEditor() {
+        const b = B();
+        const p = hubState.selectedPageDetail;
+        if (!b || !p) return;
+        const empty = document.getElementById('seo-editor-empty');
+        const form = document.getElementById('seo-editor-form');
+        const backBar = document.getElementById('seo-mobile-back-bar');
+        if (empty) empty.classList.add('hidden');
+        if (form) form.classList.remove('hidden');
+        if (backBar) backBar.classList.remove('hidden');
+
+        document.getElementById('seo-ed-page-key').value = p.page_key;
+        document.getElementById('seo-ed-path').textContent = p.url_path;
+        document.getElementById('seo-ed-mode-badge').textContent = p.delivery_mode === 'static_html' ? 'Static HTML (Backup Auto)' : (p.delivery_mode === 'nextjs_rsc' ? 'Next.js 19 RSC Dual-Sync' : 'PHP 8.3 Hook (<0.1ms)');
+        document.getElementById('seo-ed-h1-text').textContent = p.detected_h1 || '(Tidak terdeteksi statis)';
+        document.getElementById('seo-ed-title').value = p.override_title || p.baseline_title || '';
+        document.getElementById('seo-ed-title-en').value = p.override_title_en || p.baseline_title_en || '';
+        document.getElementById('seo-ed-title-en-wrap').classList.toggle('hidden', p.property_id !== 'company_profile');
+        document.getElementById('seo-ed-desc').value = p.override_description || p.baseline_description || '';
+        document.getElementById('seo-ed-og').value = p.override_og_image || '';
+        document.getElementById('seo-ed-focus').value = p.focus_query || '';
+        document.getElementById('seo-ed-robots').value = p.override_robots || '';
+        document.getElementById('seo-ed-note').value = '';
+
+        let faqs = [];
+        try { if (p.faq_schema_json) faqs = JSON.parse(p.faq_schema_json) || []; } catch (_ignore) {}
+        hubState.faqDraftItems = Array.isArray(faqs) ? faqs : [];
+        renderFaqInputs();
+
+        const canPub = Boolean(b.state.permissions && b.state.permissions.can_publish_seo);
+        const canDraft = Boolean(b.state.permissions && b.state.permissions.can_edit_seo_draft);
+        const btnPub = document.getElementById('btn-seo-publish');
+        const btnDraft = document.getElementById('btn-seo-save-draft');
+        if (btnPub) btnPub.classList.toggle('hidden', !canPub);
+        if (btnDraft) btnDraft.classList.toggle('hidden', !canDraft);
+
+        updateSerpPreview();
+        renderSeoRevisions();
+    }
+
+    function updateSerpPreview() {
+        const p = hubState.selectedPageDetail;
+        const titleEl = document.getElementById('seo-ed-title');
+        const descEl = document.getElementById('seo-ed-desc');
+        if (!p || !titleEl || !descEl) return;
+        const t = titleEl.value || p.baseline_title || '';
+        const d = descEl.value || p.baseline_description || '';
+        const tPx = estimateSerpPx(t, true);
+        const dPx = estimateSerpPx(d, false);
+        document.getElementById('serp-prev-url').textContent = 'https://teknotama.com' + p.url_path;
+        document.getElementById('serp-prev-title').textContent = t || '(Kosong)';
+        document.getElementById('serp-prev-desc').textContent = d || '(Kosong)';
+        document.getElementById('seo-title-meter').textContent = t.length + ' char • ' + tPx + '/580px';
+        document.getElementById('seo-desc-meter').textContent = d.length + ' char • ' + dPx + '/920px';
+        document.getElementById('seo-title-meter').className = 'text-[10px] font-mono ' + (tPx > 580 || t.length > 60 ? 'text-[#d9141d] font-bold' : 'text-emerald-700');
+        document.getElementById('seo-desc-meter').className = 'text-[10px] font-mono ' + (dPx > 920 || d.length > 160 ? 'text-amber-700 font-bold' : 'text-emerald-700');
+        const prevBox = document.getElementById('seo-serp-preview-box');
+        if (prevBox) {
+            prevBox.className = hubState.serpDevice === 'mobile'
+                ? 'p-3 rounded-xl bg-white border border-slate-200 space-y-0.5 max-w-[340px]'
+                : 'p-3 rounded-xl bg-white border border-slate-200 space-y-0.5 max-w-[600px]';
+        }
+        const h1Score = (p.metrics && typeof p.metrics.h1_score === 'number') ? p.metrics.h1_score : 0;
+        const h1Badge = document.getElementById('seo-ed-h1-badge');
+        if (h1Badge) {
+            h1Badge.textContent = 'Selaras H1: ' + h1Score + '/100';
+            h1Badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold border ' + (h1Score >= 40 ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-amber-50 border-amber-200 text-amber-900');
+        }
+    }
+
+    function renderFaqInputs() {
+        const b = B();
+        const box = document.getElementById('seo-faq-items-box');
+        if (!box || !b) return;
+        if (hubState.faqDraftItems.length === 0) {
+            box.innerHTML = '<p class="text-[11px] text-slate-400">Belum ada FAQ tambahan.</p>';
+            return;
+        }
+        box.innerHTML = hubState.faqDraftItems.map(function (it, idx) {
+            return '<div class="p-2.5 rounded-xl bg-white border border-slate-200 space-y-1.5">'
+                + '<div class="flex items-center justify-between gap-2"><span class="text-[10px] font-bold text-slate-500">FAQ #' + (idx + 1) + '</span>'
+                + '<button type="button" data-seo-remove-faq="' + idx + '" class="text-[10px] font-bold text-red-700 hover:underline">Hapus</button></div>'
+                + '<input type="text" data-faq-q="' + idx + '" value="' + b.escapeHtml(it.q || '') + '" placeholder="Pertanyaan..." class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs">'
+                + '<textarea rows="2" data-faq-a="' + idx + '" placeholder="Jawaban akurat..." class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs">' + b.escapeHtml(it.a || '') + '</textarea>'
+                + '</div>';
+        }).join('');
+    }
+
+    function collectSeoPayload() {
+        const faqItems = [];
+        document.querySelectorAll('#seo-faq-items-box [data-faq-q]').forEach(function (qEl) {
+            const idx = qEl.getAttribute('data-faq-q');
+            const aEl = document.querySelector('#seo-faq-items-box [data-faq-a="' + idx + '"]');
+            const qVal = qEl.value.trim();
+            const aVal = aEl ? aEl.value.trim() : '';
+            if (qVal !== '' || aVal !== '') faqItems.push({ q: qVal, a: aVal });
+        });
+        return {
+            property_id: hubState.seoProperty,
+            page_key: document.getElementById('seo-ed-page-key').value,
+            override_title: document.getElementById('seo-ed-title').value.trim(),
+            override_title_en: document.getElementById('seo-ed-title-en').value.trim(),
+            override_description: document.getElementById('seo-ed-desc').value.trim(),
+            override_og_image: document.getElementById('seo-ed-og').value.trim(),
+            override_robots: document.getElementById('seo-ed-robots').value,
+            focus_query: document.getElementById('seo-ed-focus').value.trim(),
+            note: document.getElementById('seo-ed-note').value.trim(),
+            faq_items: faqItems
+        };
+    }
+
+    function renderSeoRevisions() {
+        const b = B();
+        const box = document.getElementById('seo-revisions-list');
+        if (!box || !b) return;
+        const canPub = Boolean(b.state.permissions && b.state.permissions.can_publish_seo);
+        if (!hubState.selectedPageRevisions || hubState.selectedPageRevisions.length === 0) {
+            box.innerHTML = '<p class="text-slate-400">Belum ada riwayat perubahan pada halaman ini.</p>';
+            return;
+        }
+        box.innerHTML = hubState.selectedPageRevisions.map(function (rv) {
+            return '<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2">'
+                + '<div class="min-w-0">'
+                + '<span class="font-bold text-slate-900">Rev #' + rv.revision_no + ' &bull; ' + b.escapeHtml(rv.action_type) + '</span>'
+                + '<span class="block text-[11px] text-slate-600">' + b.escapeHtml(rv.note || '-') + '</span>'
+                + '<span class="block text-[10px] text-slate-400">' + b.escapeHtml(rv.created_at) + ' oleh @' + b.escapeHtml(rv.actor_username) + '</span>'
+                + '</div>'
+                + (canPub && (rv.action_type === 'publish' || rv.action_type === 'experiment_start')
+                    ? '<button type="button" data-seo-rollback-id="' + rv.id + '" class="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-50 border border-slate-300 text-slate-800 text-[10px] font-bold">Kembalikan Versi Sebelumnya</button>'
+                    : '')
+                + '</div>';
+        }).join('');
+    }
+
+    /* ------------------------------------------------------------------------
+     * SMART HITL SEO COPILOT (PHASE 9D)
+     * ------------------------------------------------------------------------ */
+    async function loadCopilot() {
+        const b = B();
+        if (!b || !b.state.workspace || !b.state.workspace.can_access_hub) return;
+        renderScopePills();
+        try {
+            const res = await apiGetQuery('copilot_opportunities', { property_id: hubState.selectedProperty });
+            hubState.copilotData = res;
+            renderCopilot();
+        } catch (err) {
+            b.showToast(err.message, true);
+        }
+    }
+
+    function renderCopilot() {
+        const b = B();
+        const c = hubState.copilotData;
+        if (!b || !c) return;
+        const canPub = Boolean(b.state.permissions && b.state.permissions.can_publish_seo);
+
+        const sBox = document.getElementById('cop-striking-list');
+        if (sBox) {
+            const list = c.striking_distance || [];
+            sBox.innerHTML = list.map(function (it) {
+                return '<div class="tkt-card rounded-2xl p-4 space-y-2.5 min-w-0">'
+                    + '<div class="flex flex-wrap items-start justify-between gap-2">'
+                    + '<div class="min-w-0">'
+                    + '<span class="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-bold">' + b.escapeHtml(getScopeLabel(it.property_id)) + ' &bull; Pos ' + it.avg_position + ' &bull; +' + it.upside_clicks + ' potensi klik</span>'
+                    + '<h4 class="text-sm font-extrabold text-slate-950 mt-1 break-words">&ldquo;' + b.escapeHtml(it.query_text) + '&rdquo;</h4>'
+                    + '<span class="block text-[11px] font-mono text-slate-500 break-all">' + b.escapeHtml(it.page_path) + ' &bull; Imp: ' + fmtNum(it.impressions) + ' &bull; CTR: ' + it.ctr + '% (Target: ' + it.expected_ctr + '%)</span>'
+                    + '</div>'
+                    + '<button type="button" data-cop-gen-ctr="1" data-prop="' + b.escapeHtml(it.property_id) + '" data-page-key="' + b.escapeHtml(it.page_key) + '" data-query="' + b.escapeHtml(it.query_text) + '" class="px-3 py-1.5 rounded-xl bg-[#090d16] hover:bg-[#d9141d] text-white text-[11px] font-bold flex-shrink-0">Buat Saran AI</button>'
+                    + '</div>'
+                    + '<div id="cop-sugg-' + b.escapeHtml(it.page_key) + '" class="hidden space-y-2 pt-2 border-t border-slate-100"></div>'
+                    + '</div>';
+            }).join('') || '<div class="tkt-card rounded-2xl p-6 text-center text-slate-500">Belum ada query posisi 4–20 ber-CTR rendah pada periode ini. Hubungkan Google Search Console atau tunggu data 28 hari terisi.</div>';
+        }
+
+        const eBody = document.getElementById('cop-experiments-tbody');
+        if (eBody) {
+            const exps = c.experiments || [];
+            eBody.innerHTML = exps.map(function (ex) {
+                const vCls = ex.verdict === 'winner' ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : (ex.verdict === 'negative' ? 'bg-red-50 text-red-700 border-red-200'
+                        : (ex.verdict === 'reverted' ? 'bg-slate-200 text-slate-600 border-slate-300' : 'bg-sky-50 text-sky-800 border-sky-200'));
+                return '<tr>'
+                    + '<td class="py-2 pr-2"><span class="font-bold text-slate-900 block">&ldquo;' + b.escapeHtml(ex.target_query) + '&rdquo;</span><span class="font-mono text-[10px] text-slate-500">' + b.escapeHtml(ex.url_path || ex.property_id) + '</span></td>'
+                    + '<td class="py-2 px-2 font-mono text-[11px]">' + fmtNum(ex.pre_14d_clicks) + ' klik (' + ex.pre_14d_ctr + '%)</td>'
+                    + '<td class="py-2 px-2 font-mono text-[11px]">' + fmtNum(ex.post_14d_clicks) + ' klik (' + ex.post_14d_ctr + '%)</td>'
+                    + '<td class="py-2 px-2"><span class="px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase ' + vCls + '">' + b.escapeHtml(ex.verdict) + '</span></td>'
+                    + '<td class="py-2 pl-2 text-right">' + (canPub && ex.verdict !== 'reverted' ? '<button type="button" data-cop-revert-exp="' + ex.id + '" data-prop="' + b.escapeHtml(ex.property_id) + '" class="px-2.5 py-1 rounded-lg bg-white hover:bg-red-50 border border-slate-300 text-red-700 text-[10px] font-bold">Kembalikan</button>' : '&mdash;') + '</td>'
+                    + '</tr>';
+            }).join('') || '<tr><td colspan="5" class="py-5 text-center text-slate-400">Belum ada eksperimen CTR 14-hari aktif.</td></tr>';
+        }
+
+        const tBox = document.getElementById('cop-trends-list');
+        if (tBox) {
+            const tr = c.trends || [];
+            tBox.innerHTML = tr.map(function (t) {
+                return '<div class="tkt-card rounded-2xl p-4 flex flex-col justify-between gap-2">'
+                    + '<div>'
+                    + '<span class="px-2 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-sky-900 text-[10px] font-bold">' + b.escapeHtml(getScopeLabel(t.property_id)) + ' &bull; ' + (t.source === 'google_trends_id' ? 'Google Trends ID' : ('GSC +' + t.growth_pct + '%')) + '</span>'
+                    + '<h4 class="text-sm font-extrabold text-slate-950 mt-1">' + b.escapeHtml(t.topic) + '</h4>'
+                    + (t.page_path ? '<span class="block text-[10px] font-mono text-slate-500">' + b.escapeHtml(t.page_path) + '</span>' : '')
+                    + '</div>'
+                    + '<button type="button" data-cop-run-trend="1" data-prop="' + b.escapeHtml(t.property_id) + '" data-topic="' + b.escapeHtml(t.topic) + '" class="w-full py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold">Buat Paket FAQ &amp; Brief</button>'
+                    + '</div>';
+            }).join('') || '<div class="md:col-span-2 tkt-card rounded-2xl p-6 text-center text-slate-500">Belum ada sinyal tren baru otomatis. Anda tetap dapat mengetik topik manual di form atas.</div>';
+        }
+    }
+
+    function hydrateAdminAnalyticsCard() {
+        const b = B();
+        if (!b) return;
+        const info = b.state.integrations || {};
+        const badge = document.getElementById('an-sa-status-badge');
+        if (badge) {
+            badge.innerHTML = info.google_sa_configured
+                ? ('Status: <strong class="text-emerald-700">Terhubung Read-Only</strong> &bull; Email: <code class="font-mono">' + b.escapeHtml(info.google_sa_email || '-') + '</code>')
+                : 'Status: <strong>Belum dikonfigurasi</strong> (First-Party Conversion lokal tetap berjalan; unggah JSON Service Account Read-Only untuk menarik data GSC &amp; GA4).';
+        }
+        const setIfIdle = function (id, val) {
+            const el = document.getElementById(id);
+            if (el && document.activeElement !== el) el.value = val || '';
+        };
+        setIfIdle('an-gsc-site-url', info.gsc_site_url || 'https://teknotama.com/');
+        setIfIdle('an-ga4-main', info.ga4_main_property_id || '565390864');
+        setIfIdle('an-ga4-ov-game', info.ga4_override_teknogame || '');
+        setIfIdle('an-ga4-ov-tools', info.ga4_override_teknotools || '');
+        setIfIdle('an-ga4-ov-research', info.ga4_override_teknoresearch || '');
+        setIfIdle('an-ga4-ov-tax', info.ga4_override_teknotaxai || '');
+    }
+
+    function bindHubEvents() {
+        const b = B();
+        if (!b || hubState.initialized) return;
+        hubState.initialized = true;
+
+        // Workspace switcher buttons
+        const btnWsCrm = document.getElementById('btn-ws-crm');
+        const btnWsHub = document.getElementById('btn-ws-hub');
+        if (btnWsCrm) btnWsCrm.addEventListener('click', function () { b.applyWorkspaceChrome('crm'); b.switchView('overview'); });
+        if (btnWsHub) btnWsHub.addEventListener('click', function () { b.applyWorkspaceChrome('hub'); b.switchView('hub_overview'); });
+
+        // Range & Sync & Print
+        const rangeSel = document.getElementById('hub-range-select');
+        if (rangeSel) rangeSel.addEventListener('change', function () { hubState.rangeDays = parseInt(this.value, 10) || 28; loadDashboard(); });
+        const syncBtn = document.getElementById('btn-hub-sync-now');
+        if (syncBtn) syncBtn.addEventListener('click', async function () {
+            const restore = b.setBtnLoading(syncBtn, 'Menyinkronkan...');
+            try {
+                const res = await b.apiPost('analytics_sync_now', { days: hubState.rangeDays });
+                b.showToast(res.configured ? 'Sinkronisasi GSC/GA4 selesai.' : (res.message || 'Service Account belum diatur.'));
+                await loadDashboard();
+            } catch (err) { b.showToast(err.message, true); }
+            finally { restore(); }
+        });
+        const printBtn = document.getElementById('btn-hub-print');
+        if (printBtn) printBtn.addEventListener('click', function () { window.print(); });
+
+        // Keywords tabs & filters
+        const tabQ = document.getElementById('btn-kw-tab-queries');
+        const tabP = document.getElementById('btn-kw-tab-pages');
+        if (tabQ) tabQ.addEventListener('click', function () {
+            hubState.kwTab = 'queries';
+            tabQ.className = 'px-3 py-1.5 rounded-lg bg-[#090d16] text-white text-xs font-bold';
+            if (tabP) tabP.className = 'px-3 py-1.5 rounded-lg text-slate-700 text-xs font-bold';
+            loadDashboard();
+        });
+        if (tabP) tabP.addEventListener('click', function () {
+            hubState.kwTab = 'pages';
+            tabP.className = 'px-3 py-1.5 rounded-lg bg-[#090d16] text-white text-xs font-bold';
+            if (tabQ) tabQ.className = 'px-3 py-1.5 rounded-lg text-slate-700 text-xs font-bold';
+            loadDashboard();
+        });
+        const kwSearch = document.getElementById('hub-kw-search');
+        if (kwSearch) kwSearch.addEventListener('input', function () { hubState.kwSearch = this.value; renderKeywordsView(); });
+
+        // SEO CMS controls
+        const seoSearch = document.getElementById('seo-page-search');
+        if (seoSearch) seoSearch.addEventListener('input', function () { hubState.seoSearch = this.value; renderSeoPagesList(); });
+        ['seo-ed-title', 'seo-ed-desc'].forEach(function (id) {
+            const el = document.getElementById(id);
+            if (el) el.addEventListener('input', updateSerpPreview);
+        });
+        const btnDesk = document.getElementById('btn-serp-desktop');
+        const btnMob = document.getElementById('btn-serp-mobile');
+        if (btnDesk) btnDesk.addEventListener('click', function () { hubState.serpDevice = 'desktop'; btnDesk.className = 'px-2 py-0.5 rounded bg-slate-900 text-white'; if (btnMob) btnMob.className = 'px-2 py-0.5 rounded text-slate-600'; updateSerpPreview(); });
+        if (btnMob) btnMob.addEventListener('click', function () { hubState.serpDevice = 'mobile'; btnMob.className = 'px-2 py-0.5 rounded bg-slate-900 text-white'; if (btnDesk) btnDesk.className = 'px-2 py-0.5 rounded text-slate-600'; updateSerpPreview(); });
+        const btnAddFaq = document.getElementById('btn-seo-add-faq');
+        if (btnAddFaq) btnAddFaq.addEventListener('click', function () {
+            if (hubState.faqDraftItems.length >= 8) { b.showToast('Maksimal 8 item FAQ per halaman.', true); return; }
+            hubState.faqDraftItems.push({ q: '', a: '' });
+            renderFaqInputs();
+        });
+        const btnScrollList = document.getElementById('btn-seo-scroll-list');
+        if (btnScrollList) btnScrollList.addEventListener('click', function () {
+            const lc = document.getElementById('seo-list-col');
+            if (lc) lc.scrollIntoView({ behavior: 'smooth' });
+        });
+        const btnRescan = document.getElementById('btn-seo-rescan');
+        if (btnRescan) btnRescan.addEventListener('click', async function () {
+            const restore = b.setBtnLoading(btnRescan, 'Memindai...');
+            try {
+                const res = await b.apiPost('seo_inventory_scan', { property_id: hubState.seoProperty });
+                b.showToast('Sitemap dipindai: ' + (res.scanned || 0) + ' halaman.');
+                await loadSeoPages();
+            } catch (err) { b.showToast(err.message, true); }
+            finally { restore(); }
+        });
+        const btnPatch = document.getElementById('btn-seo-export-patch');
+        if (btnPatch) btnPatch.addEventListener('click', async function () {
+            try {
+                const res = await apiGetQuery('seo_export_git_patch', { property_id: hubState.seoProperty });
+                const blob = new Blob([JSON.stringify(res.bundle, null, 2)], { type: 'application/json' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = 'seo_overrides_' + hubState.seoProperty + '.json';
+                a.click();
+                b.showToast('Bundel patch SEO Git berhasil diunduh.');
+            } catch (err) { b.showToast(err.message, true); }
+        });
+        const btnDraft = document.getElementById('btn-seo-save-draft');
+        if (btnDraft) btnDraft.addEventListener('click', async function () {
+            try {
+                const res = await b.apiPost('seo_page_save_draft', collectSeoPayload());
+                const wEl = document.getElementById('seo-ed-warnings');
+                if (wEl) {
+                    const ws = res.warnings || [];
+                    wEl.classList.toggle('hidden', ws.length === 0);
+                    wEl.innerHTML = ws.map(function (w) { return '<p>&bull; ' + b.escapeHtml(w) + '</p>'; }).join('');
+                }
+                b.showToast('Draf SEO berhasil disimpan.');
+                await selectSeoPage(hubState.selectedPageKey);
+            } catch (err) { b.showToast(err.message, true); }
+        });
+        const seoForm = document.getElementById('seo-editor-form');
+        if (seoForm) seoForm.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            try {
+                const res = await b.apiPost('seo_page_publish', collectSeoPayload());
+                const wEl = document.getElementById('seo-ed-warnings');
+                if (wEl) {
+                    const ws = res.warnings || [];
+                    wEl.classList.toggle('hidden', ws.length === 0);
+                    wEl.innerHTML = ws.map(function (w) { return '<p>&bull; ' + b.escapeHtml(w) + '</p>'; }).join('');
+                }
+                b.showToast('Perubahan SEO diterbitkan (rev #' + res.revision_no + ').');
+                await loadSeoPages();
+                await selectSeoPage(hubState.selectedPageKey);
+            } catch (err) { b.showToast(err.message, true); }
+        });
+
+        // Copilot tabs & brief form
+        const cTabCtr = document.getElementById('btn-cop-tab-ctr');
+        const cTabTr = document.getElementById('btn-cop-tab-trends');
+        if (cTabCtr) cTabCtr.addEventListener('click', function () {
+            hubState.copTab = 'ctr';
+            cTabCtr.className = 'px-3 py-1.5 rounded-lg bg-[#090d16] text-white text-xs font-bold';
+            if (cTabTr) cTabTr.className = 'px-3 py-1.5 rounded-lg text-slate-700 text-xs font-bold';
+            document.getElementById('cop-panel-ctr').classList.remove('hidden');
+            document.getElementById('cop-panel-trends').classList.add('hidden');
+        });
+        if (cTabTr) cTabTr.addEventListener('click', function () {
+            hubState.copTab = 'trends';
+            cTabTr.className = 'px-3 py-1.5 rounded-lg bg-[#090d16] text-white text-xs font-bold';
+            if (cTabCtr) cTabCtr.className = 'px-3 py-1.5 rounded-lg text-slate-700 text-xs font-bold';
+            document.getElementById('cop-panel-trends').classList.remove('hidden');
+            document.getElementById('cop-panel-ctr').classList.add('hidden');
+        });
+        const briefForm = document.getElementById('cop-manual-brief-form');
+        if (briefForm) briefForm.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            try {
+                const res = await b.apiPost('copilot_trend_brief', {
+                    property_id: document.getElementById('cop-brief-prop').value,
+                    topic: document.getElementById('cop-brief-topic').value
+                });
+                const box = document.getElementById('cop-brief-result');
+                if (box) {
+                    box.classList.remove('hidden');
+                    box.innerHTML = '<div class="flex items-center justify-between gap-2"><h4 class="text-sm font-extrabold text-slate-950">Paket Brief &amp; FAQ: ' + b.escapeHtml(res.topic) + '</h4>'
+                        + '<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">' + (res.cached ? 'Tersimpan DB (0 Token)' : b.escapeHtml(res.engine || 'ai')) + '</span></div>'
+                        + '<div class="ai-markdown text-xs text-slate-700">' + b.renderSafeMarkdown(res.outline || '') + '</div>'
+                        + '<div class="space-y-1.5 pt-2 border-t border-slate-100">'
+                        + (res.faq_items || []).map(function (f) {
+                            return '<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200"><strong>Q: ' + b.escapeHtml(f.q) + '</strong><p class="mt-0.5 text-slate-600">A: ' + b.escapeHtml(f.a) + '</p></div>';
+                        }).join('') + '</div>';
+                }
+            } catch (err) { b.showToast(err.message, true); }
+        });
+
+        // Admin Analytics Integration Form
+        const anForm = document.getElementById('analytics-integrations-form');
+        if (anForm) anForm.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            try {
+                await b.apiPost('analytics_config_save', {
+                    gsc_site_url: document.getElementById('an-gsc-site-url').value.trim(),
+                    ga4_main_property_id: document.getElementById('an-ga4-main').value.trim(),
+                    ga4_override_teknogame: document.getElementById('an-ga4-ov-game').value.trim(),
+                    ga4_override_teknotools: document.getElementById('an-ga4-ov-tools').value.trim(),
+                    ga4_override_teknoresearch: document.getElementById('an-ga4-ov-research').value.trim(),
+                    ga4_override_teknotaxai: document.getElementById('an-ga4-ov-tax').value.trim(),
+                    google_sa_json: document.getElementById('an-sa-json').value.trim()
+                });
+                document.getElementById('an-sa-json').value = '';
+                await b.loadBootstrap();
+                b.showToast('Konfigurasi Google Search Console & GA4 berhasil disimpan (AES-256-GCM).');
+            } catch (err) { b.showToast(err.message, true); }
+        });
+        const btnTestGa = document.getElementById('btn-test-google-analytics');
+        if (btnTestGa) btnTestGa.addEventListener('click', async function () {
+            const restore = b.setBtnLoading(btnTestGa, 'Menguji...');
+            try {
+                const res = await b.apiPost('analytics_test_connection', {});
+                const chk = res.checks || {};
+                const okGsc = chk.gsc && chk.gsc.ok;
+                const okGa = chk.ga4_main && chk.ga4_main.ok;
+                b.showToast('Tes selesai — GSC: ' + (okGsc ? 'OK' : 'Gagal') + ' | GA4: ' + (okGa ? 'OK' : 'Gagal'), !(okGsc && okGa));
+            } catch (err) { b.showToast(err.message, true); }
+            finally { restore(); }
+        });
+        const btnInitSync = document.getElementById('btn-an-sync-initial');
+        if (btnInitSync) btnInitSync.addEventListener('click', async function () {
+            const restore = b.setBtnLoading(btnInitSync, 'Menarik...');
+            try {
+                const res = await b.apiPost('analytics_sync_now', { days: 28 });
+                b.showToast(res.configured ? 'Penarikan awal 28 hari selesai.' : res.message);
+            } catch (err) { b.showToast(err.message, true); }
+            finally { restore(); }
+        });
+
+        // Edit User Scopes Modal
+        const usForm = document.getElementById('user-scopes-form');
+        if (usForm) usForm.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            try {
+                const uid = document.getElementById('us-user-id').value;
+                const scopes = Array.from(document.querySelectorAll('input[name="edit_user_scopes"]:checked')).map(function (el) { return el.value; });
+                await b.apiPost('user_update_scopes', { user_id: uid, scopes: scopes });
+                b.closeModal('modal-user-scopes');
+                await b.loadBootstrap();
+                b.showToast('Label akses anggota berhasil diperbarui.');
+            } catch (err) { b.showToast(err.message, true); }
+        });
+
+        // Delegated Click Handlers for dynamic Hub elements
+        document.addEventListener('click', async function (e) {
+            const scopeBtn = e.target.closest('[data-hub-scope]');
+            if (scopeBtn) {
+                hubState.selectedProperty = scopeBtn.getAttribute('data-hub-scope');
+                await loadDashboard();
+                if (b.state.activeView === 'hub_copilot') await loadCopilot();
+                return;
+            }
+            const seoScopeBtn = e.target.closest('[data-seo-scope]');
+            if (seoScopeBtn) {
+                hubState.seoProperty = seoScopeBtn.getAttribute('data-seo-scope');
+                hubState.selectedPageKey = '';
+                await loadSeoPages();
+                return;
+            }
+            const kwChip = e.target.closest('[data-kw-filter]');
+            if (kwChip) {
+                hubState.kwFilter = kwChip.getAttribute('data-kw-filter');
+                document.querySelectorAll('[data-kw-filter]').forEach(function (c) {
+                    const act = c.getAttribute('data-kw-filter') === hubState.kwFilter;
+                    c.className = 'px-3 py-1 rounded-full text-[11px] font-bold ' + (act ? 'bg-[#090d16] text-white' : 'bg-slate-100 border border-slate-200 text-slate-700');
+                });
+                renderKeywordsView();
+                return;
+            }
+            const jumpBtn = e.target.closest('[data-hub-jump-seo]');
+            if (jumpBtn) {
+                hubState.seoProperty = jumpBtn.getAttribute('data-hub-jump-seo');
+                const jPath = jumpBtn.getAttribute('data-hub-jump-path');
+                hubState.selectedPageKey = '';
+                b.switchView('hub_seo_cms');
+                await loadSeoPages();
+                const hit = hubState.seoPages.find(function (p) { return p.url_path === jPath; });
+                if (hit) await selectSeoPage(hit.page_key);
+                return;
+            }
+            const pgBtn = e.target.closest('[data-seo-select-page]');
+            if (pgBtn) {
+                await selectSeoPage(pgBtn.getAttribute('data-seo-select-page'));
+                const ec = document.getElementById('seo-editor-col');
+                if (ec && window.innerWidth < 1024) ec.scrollIntoView({ behavior: 'smooth' });
+                return;
+            }
+            const rmFaq = e.target.closest('[data-seo-remove-faq]');
+            if (rmFaq) {
+                const idx = parseInt(rmFaq.getAttribute('data-seo-remove-faq'), 10);
+                hubState.faqDraftItems.splice(idx, 1);
+                renderFaqInputs();
+                return;
+            }
+            const rbBtn = e.target.closest('[data-seo-rollback-id]');
+            if (rbBtn) {
+                if (!window.confirm('Kembalikan tag SEO halaman ini ke kondisi sebelum revisi tersebut?')) return;
+                try {
+                    await b.apiPost('seo_page_rollback', {
+                        property_id: hubState.seoProperty,
+                        page_key: hubState.selectedPageKey,
+                        revision_id: parseInt(rbBtn.getAttribute('data-seo-rollback-id'), 10)
+                    });
+                    b.showToast('Rollback SEO berhasil dipulihkan.');
+                    await selectSeoPage(hubState.selectedPageKey);
+                } catch (err) { b.showToast(err.message, true); }
+                return;
+            }
+            const editScopeBtn = e.target.closest('[data-action="user-edit-scopes"]');
+            if (editScopeBtn) {
+                document.getElementById('us-user-id').value = editScopeBtn.getAttribute('data-id');
+                document.getElementById('us-user-label').textContent = 'Pilih label akses untuk ' + (editScopeBtn.getAttribute('data-name') || 'anggota') + '.';
+                const cur = (editScopeBtn.getAttribute('data-scopes') || '').split(',');
+                document.querySelectorAll('input[name="edit_user_scopes"]').forEach(function (cb) {
+                    cb.checked = cur.indexOf(cb.value) !== -1;
+                });
+                b.openModal('modal-user-scopes');
+                return;
+            }
+            const genCtrBtn = e.target.closest('[data-cop-gen-ctr]');
+            if (genCtrBtn) {
+                const restore = b.setBtnLoading(genCtrBtn, 'Menyusun...');
+                const prop = genCtrBtn.getAttribute('data-prop');
+                const pKey = genCtrBtn.getAttribute('data-page-key');
+                const qry = genCtrBtn.getAttribute('data-query');
+                try {
+                    const res = await b.apiPost('copilot_suggest_ctr', { property_id: prop, page_key: pKey, query_text: qry });
+                    const outBox = document.getElementById('cop-sugg-' + pKey);
+                    const canPub = Boolean(b.state.permissions && b.state.permissions.can_publish_seo);
+                    if (outBox) {
+                        outBox.classList.remove('hidden');
+                        outBox.innerHTML = (res.options || []).map(function (opt) {
+                            return '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">'
+                                + '<div class="flex items-center justify-between gap-2"><span class="text-xs font-extrabold text-blue-700">' + b.escapeHtml(opt.title) + '</span><span class="text-[10px] font-bold text-emerald-700">H1 ' + opt.h1_score + '/100</span></div>'
+                                + '<p class="text-[11px] text-slate-600">' + b.escapeHtml(opt.description) + '</p>'
+                                + '<p class="text-[10px] italic text-slate-500">' + b.escapeHtml(opt.rationale || '') + '</p>'
+                                + (canPub ? '<button type="button" data-cop-approve="1" data-prop="' + b.escapeHtml(prop) + '" data-page-key="' + b.escapeHtml(pKey) + '" data-query="' + b.escapeHtml(qry) + '" data-title="' + b.escapeHtml(opt.title) + '" data-desc="' + b.escapeHtml(opt.description) + '" class="px-3 py-1.5 rounded-lg bg-[#d9141d] hover:bg-[#b50e16] text-white text-[11px] font-bold">Setujui &amp; Mulai Uji 14 Hari</button>' : '')
+                                + '</div>';
+                        }).join('');
+                    }
+                } catch (err) { b.showToast(err.message, true); }
+                finally { restore(); }
+                return;
+            }
+            const apprBtn = e.target.closest('[data-cop-approve]');
+            if (apprBtn) {
+                try {
+                    await b.apiPost('copilot_approve_experiment', {
+                        property_id: apprBtn.getAttribute('data-prop'),
+                        page_key: apprBtn.getAttribute('data-page-key'),
+                        query_text: apprBtn.getAttribute('data-query'),
+                        title: apprBtn.getAttribute('data-title'),
+                        description: apprBtn.getAttribute('data-desc')
+                    });
+                    b.showToast('Eksperimen CTR 14 hari dimulai & tag SEO diterbitkan!');
+                    await loadCopilot();
+                } catch (err) { b.showToast(err.message, true); }
+                return;
+            }
+            const revExpBtn = e.target.closest('[data-cop-revert-exp]');
+            if (revExpBtn) {
+                if (!window.confirm('Kembalikan halaman ini ke judul/deskripsi sebelum eksperimen?')) return;
+                try {
+                    await b.apiPost('copilot_revert_experiment', {
+                        property_id: revExpBtn.getAttribute('data-prop'),
+                        experiment_id: parseInt(revExpBtn.getAttribute('data-cop-revert-exp'), 10)
+                    });
+                    b.showToast('Eksperimen dibatalkan & versi awal dipulihkan.');
+                    await loadCopilot();
+                } catch (err) { b.showToast(err.message, true); }
+                return;
+            }
+            const runTrBtn = e.target.closest('[data-cop-run-trend]');
+            if (runTrBtn) {
+                document.getElementById('cop-brief-prop').value = runTrBtn.getAttribute('data-prop');
+                document.getElementById('cop-brief-topic').value = runTrBtn.getAttribute('data-topic');
+                if (briefForm) briefForm.dispatchEvent(new Event('submit', { cancelable: true }));
+            }
+        });
+    }
+
+    window.__TKT_HUB_HYDRATE__ = function () {
+        bindHubEvents();
+        hydrateAdminAnalyticsCard();
+        renderScopePills();
+    };
+
+    window.__TKT_HUB_ON_VIEW__ = function (viewName) {
+        bindHubEvents();
+        renderScopePills();
+        if (viewName === 'hub_overview' || viewName === 'hub_keywords') {
+            loadDashboard();
+        } else if (viewName === 'hub_seo_cms') {
+            loadSeoPages();
+        } else if (viewName === 'hub_copilot') {
+            loadCopilot();
+        }
+    };
+})();

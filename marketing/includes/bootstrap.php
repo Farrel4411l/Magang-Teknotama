@@ -457,9 +457,19 @@ function tkt_mkt_load_config()
         'gas_webhook_url'      => '',
         'gas_shared_secret'    => '',
         'gdrive_folder_url'    => '',
-        'gsheet_url'           => '',
-        'outbound_daily_limit' => 25,
-        'parent_secrets_found' => false,
+        'gsheet_url'                 => '',
+        'outbound_daily_limit'       => 25,
+        'parent_secrets_found'       => false,
+        'gsc_site_url'               => 'https://teknotama.com/',
+        'ga4_main_property_id'       => '565390864',
+        'ga4_override_teknogame'     => '',
+        'ga4_override_teknotools'    => '',
+        'ga4_override_teknoresearch' => '',
+        'ga4_override_teknotaxai'    => '',
+        'google_sa_json'             => '',
+        'analytics_mysql_dsn'        => '',
+        'analytics_mysql_user'       => '',
+        'analytics_mysql_pass'       => '',
     );
 
     // 1. Baca teknotama_secrets.php milik server utama (di /public_html/ atau 1 level di atasnya)
@@ -525,6 +535,14 @@ function tkt_mkt_load_config()
             'outbound_daily_limit',
             'email_reply_to',
             'alert_email_to',
+            'gsc_site_url',
+            'ga4_main_property_id',
+            'ga4_override_teknogame',
+            'ga4_override_teknotools',
+            'ga4_override_teknoresearch',
+            'ga4_override_teknotaxai',
+            'analytics_mysql_dsn',
+            'analytics_mysql_user',
         );
         foreach ($plainUiKeys as $k) {
             if (isset($savedIntegrations[$k]) && $savedIntegrations[$k] !== '') {
@@ -537,6 +555,8 @@ function tkt_mkt_load_config()
             'tavily_api_key',
             'serper_api_key',
             'cron_secret',
+            'google_sa_json',
+            'analytics_mysql_pass',
         );
         foreach ($secretUiKeys as $sk) {
             if (!empty($savedIntegrations[$sk . '_enc'])) {

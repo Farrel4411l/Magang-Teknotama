@@ -119,7 +119,7 @@ function tkt_mkt_load_users()
 
 function tkt_mkt_allowed_roles()
 {
-    return array('admin', 'ceo', 'manager', 'staff');
+    return array('admin', 'ceo', 'manager', 'staff', 'viewer');
 }
 
 function tkt_mkt_normalize_role($role)
@@ -145,6 +145,12 @@ function tkt_mkt_is_supervisor_role($role)
     return $r === 'admin' || $r === 'ceo' || $r === 'manager';
 }
 
+function tkt_mkt_is_editor_role($role)
+{
+    $r = tkt_mkt_normalize_role($role);
+    return $r === 'admin' || $r === 'ceo' || $r === 'manager' || $r === 'staff';
+}
+
 function tkt_mkt_role_label($role)
 {
     $r = tkt_mkt_normalize_role($role);
@@ -153,6 +159,7 @@ function tkt_mkt_role_label($role)
         'ceo'     => 'CEO / Direksi',
         'manager' => 'Ketua Marketing',
         'staff'   => 'Marketing',
+        'viewer'  => 'Pengamat / Analis',
     );
     return isset($labels[$r]) ? $labels[$r] : 'Marketing';
 }
@@ -253,22 +260,33 @@ function tkt_mkt_extract_safe_user_profile($record, $loginAt = '')
         $enc = 'tls';
     }
     $mode = isset($record['smtp_mode']) && $record['smtp_mode'] === 'custom' ? 'custom' : 'system';
+    $normRole = tkt_mkt_normalize_role(isset($record['role']) ? $record['role'] : 'staff');
+    $scopes = function_exists('tkt_mkt_normalize_user_scopes') ? tkt_mkt_normalize_user_scopes($record) : array('*');
+    $allowedProps = function_exists('tkt_mkt_user_allowed_properties') ? tkt_mkt_user_allowed_properties(array('role' => $normRole, 'scopes' => $scopes)) : array();
+    $canCrm = function_exists('tkt_mkt_user_can_access_crm') ? tkt_mkt_user_can_access_crm(array('role' => $normRole, 'scopes' => $scopes)) : true;
+    $canHub = function_exists('tkt_mkt_user_can_access_hub') ? tkt_mkt_user_can_access_hub(array('role' => $normRole, 'scopes' => $scopes)) : false;
+    $defWs = function_exists('tkt_mkt_user_default_workspace') ? tkt_mkt_user_default_workspace(array('role' => $normRole, 'scopes' => $scopes)) : 'crm';
     return array(
-        'user_id'         => isset($record['user_id']) ? (string) $record['user_id'] : 'USR',
-        'username'        => isset($record['username']) ? (string) $record['username'] : '',
-        'full_name'       => (isset($record['full_name']) && $record['full_name'] !== '') ? (string) $record['full_name'] : (isset($record['username']) ? (string) $record['username'] : ''),
-        'email'           => isset($record['email']) ? (string) $record['email'] : '',
-        'phone_wa'        => isset($record['phone_wa']) ? (string) $record['phone_wa'] : '',
-        'job_title'       => isset($record['job_title']) ? (string) $record['job_title'] : '',
-        'email_signature' => isset($record['email_signature']) ? (string) $record['email_signature'] : '',
-        'smtp_mode'       => $mode,
-        'smtp_host'       => isset($record['smtp_host']) ? (string) $record['smtp_host'] : '',
-        'smtp_port'       => $port,
-        'smtp_encryption' => $enc,
-        'smtp_user'       => isset($record['smtp_user']) ? (string) $record['smtp_user'] : '',
-        'smtp_pass_set'   => !empty($record['smtp_pass_enc']),
-        'role'            => tkt_mkt_normalize_role(isset($record['role']) ? $record['role'] : 'staff'),
-        'login_at'        => $loginAt !== '' ? $loginAt : date('Y-m-d H:i:s'),
+        'user_id'            => isset($record['user_id']) ? (string) $record['user_id'] : 'USR',
+        'username'           => isset($record['username']) ? (string) $record['username'] : '',
+        'full_name'          => (isset($record['full_name']) && $record['full_name'] !== '') ? (string) $record['full_name'] : (isset($record['username']) ? (string) $record['username'] : ''),
+        'email'              => isset($record['email']) ? (string) $record['email'] : '',
+        'phone_wa'           => isset($record['phone_wa']) ? (string) $record['phone_wa'] : '',
+        'job_title'          => isset($record['job_title']) ? (string) $record['job_title'] : '',
+        'email_signature'    => isset($record['email_signature']) ? (string) $record['email_signature'] : '',
+        'smtp_mode'          => $mode,
+        'smtp_host'          => isset($record['smtp_host']) ? (string) $record['smtp_host'] : '',
+        'smtp_port'          => $port,
+        'smtp_encryption'    => $enc,
+        'smtp_user'          => isset($record['smtp_user']) ? (string) $record['smtp_user'] : '',
+        'smtp_pass_set'      => !empty($record['smtp_pass_enc']),
+        'role'               => $normRole,
+        'scopes'             => $scopes,
+        'allowed_properties' => $allowedProps,
+        'can_access_crm'     => $canCrm,
+        'can_access_hub'     => $canHub,
+        'default_workspace'  => $defWs,
+        'login_at'           => $loginAt !== '' ? $loginAt : date('Y-m-d H:i:s'),
     );
 }
 
@@ -338,6 +356,7 @@ function tkt_mkt_create_first_admin($config, $username, $fullName, $password, $s
         'username'      => $cleanUser,
         'full_name'     => $cleanName !== '' ? $cleanName : 'Admin Marketing',
         'role'          => 'admin',
+        'scopes'        => array('*'),
         'password_hash' => password_hash((string) $password, PASSWORD_BCRYPT),
         'session_nonce' => bin2hex(random_bytes(16)),
         'active'        => true,

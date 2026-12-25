@@ -20,7 +20,7 @@ Options -Indexes
   RewriteRule ^(.+?)/?$ /marketing/$1.php [L]
 </IfModule>
 
-<FilesMatch "^(\..*|.*config(\.example)?\.php|.*secret.*\.php|.*\.md|.*\.json|.*\.log|.*\.gs|.*\.bak|.*\.old|.*\.orig|.*\.swp|.*~|.*\.lock|.*\.sql|.*\.sqlite.*)$">
+<FilesMatch "^(\..*|.*config(\.example)?\.php|.*secret.*\.php|.*\.md|.*\.json|.*\.log|.*\.gs|.*\.bak|.*\.old|.*\.orig|.*\.swp|.*~|.*\.lock|.*\.sql|.*\.sqlite.*|.*\.db|.*-wal|.*-shm|.*-journal)$">
   <IfModule mod_authz_core.c>
     Require all denied
   </IfModule>

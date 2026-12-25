@@ -5,11 +5,16 @@
 define('TEKNOTAMA_MARKETING_INTERNAL', true);
 
 require_once __DIR__ . '/includes/bootstrap.php';
+require_once __DIR__ . '/includes/rbac_scopes.php';
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/mailer_notifier.php';
 require_once __DIR__ . '/includes/ai_proxy.php';
 require_once __DIR__ . '/includes/researcher.php';
 require_once __DIR__ . '/includes/projects.php';
+require_once __DIR__ . '/includes/analytics_store.php';
+require_once __DIR__ . '/includes/google_api_client.php';
+require_once __DIR__ . '/includes/seo_registry.php';
+require_once __DIR__ . '/includes/seo_copilot.php';
 
 $config = tkt_mkt_load_config();
 $action = isset($_GET['action']) ? trim((string) $_GET['action']) : '';
@@ -22,6 +27,7 @@ if ($action === 'export_csv' && $_SERVER['REQUEST_METHOD'] === 'GET') {
 
 if ($action === 'doc_view' && $_SERVER['REQUEST_METHOD'] === 'GET') {
     $user = tkt_mkt_require_auth(true);
+    tkt_mkt_require_scope($user, 'b2b_crm', $config);
     tkt_mkt_handle_doc_view($user);
     exit;
 }
@@ -53,20 +59,31 @@ $business = tkt_mkt_get_business_profile();
 
 if ($action === 'bootstrap' && $_SERVER['REQUEST_METHOD'] === 'GET') {
     $userRole = tkt_mkt_normalize_role(isset($user['role']) ? $user['role'] : 'staff');
+    $userScopes = tkt_mkt_normalize_user_scopes($user);
+    $canCrm = tkt_mkt_user_can_access_crm($user);
+    $allowedProps = tkt_mkt_user_allowed_properties($user);
+    $canHub = count($allowedProps) > 0;
     $isAdminOnly = tkt_mkt_is_admin_only($userRole);
     $canManageUsers = tkt_mkt_is_privileged_role($userRole);
     $canSupervisor = tkt_mkt_is_supervisor_role($userRole);
+    $canEditor = tkt_mkt_is_editor_role($userRole);
 
     $userOut = $user;
     $userOut['role'] = $userRole;
     $userOut['role_label'] = tkt_mkt_role_label($userRole);
+    $userOut['scopes'] = $userScopes;
+    $userOut['allowed_properties'] = $allowedProps;
+    $userOut['can_access_crm'] = $canCrm;
+    $userOut['can_access_hub'] = $canHub;
+    $userOut['default_workspace'] = tkt_mkt_user_default_workspace($user);
 
     $allUsers = tkt_mkt_load_users();
     $teamMembers = array();
     $safeUsers = array();
     foreach ($allUsers as $u) {
         $uRole = tkt_mkt_normalize_role(isset($u['role']) ? $u['role'] : 'staff');
-        if (!empty($u['active'])) {
+        $uScopes = tkt_mkt_normalize_user_scopes($u);
+        if ($canCrm && !empty($u['active']) && tkt_mkt_user_can_access_crm(array('role' => $uRole, 'scopes' => $uScopes))) {
             $teamMembers[] = array(
                 'username'   => isset($u['username']) ? $u['username'] : '',
                 'full_name'  => isset($u['full_name']) ? $u['full_name'] : '',
@@ -82,104 +99,144 @@ if ($action === 'bootstrap' && $_SERVER['REQUEST_METHOD'] === 'GET') {
                 'email'         => isset($u['email']) ? (string) $u['email'] : '',
                 'role'          => $uRole,
                 'role_label'    => tkt_mkt_role_label($uRole),
+                'scopes'        => $uScopes,
+                'scope_labels'  => tkt_mkt_scope_labels_summary($uScopes),
                 'active'        => !empty($u['active']),
                 'last_login_at' => isset($u['last_login_at']) ? $u['last_login_at'] : '',
             );
         }
     }
 
-    $rawLeads = tkt_mkt_read_json('leads', array());
+    // SEC-V9-01: Partisi ketat payload CRM — user non-CRM (mis. teknogame) menerima 0 byte data klien/harga/BAST B2B!
     $leads = array();
     $recentUpdates = array();
-    foreach ($rawLeads as $ld) {
-        $norm = tkt_mkt_normalize_lead($ld);
-        $waText = $norm['last_wa_draft'] !== ''
-            ? $norm['last_wa_draft']
-            : ('Halo Bapak/Ibu ' . $norm['pic_name'] . ' (' . $norm['company_name'] . '), saya dari tim ' . $business['company_name'] . ' menindaklanjuti kebutuhan ' . $norm['service_category'] . '.');
-        $norm['wa_url'] = tkt_mkt_build_wa_url($norm['whatsapp'], $waText);
-        $mapQuery = trim($norm['site_address'] !== '' ? $norm['site_address'] : ($norm['site_name'] !== '' ? $norm['site_name'] . ' ' . $norm['location'] : $norm['company_name'] . ' ' . $norm['location']));
-        $norm['maps_url'] = $mapQuery !== '' ? ('https://www.google.com/maps/search/?api=1&query=' . rawurlencode($mapQuery)) : '';
-        $leads[] = $norm;
+    $trashSummary = array();
+    $pricingOut = array();
+    $outbound = array();
+    $caseStudiesOut = array();
+    $researchAccounts = array();
+    $ignoredCompanies = array();
+    $rssFeeds = array();
+    $rssMeta = null;
+    $marketSignals = array();
+    $searchQuotaOut = array('total_used' => 0, 'monthly_limit' => 1000, 'remaining' => 1000);
+    $prospectorCatalog = null;
+    $funnelStats = null;
+    $funnelCoach = null;
+    $quotaOut = array('sent_count' => 0, 'daily_limit' => (int) $config['outbound_daily_limit'], 'remaining' => (int) $config['outbound_daily_limit']);
 
-        if (!empty($norm['timeline']) && is_array($norm['timeline'])) {
-            foreach (array_slice($norm['timeline'], 0, 3) as $tl) {
-                if (!is_array($tl) || empty($tl['reason'])) {
+    if ($canCrm) {
+        $rawLeads = tkt_mkt_read_json('leads', array());
+        foreach ($rawLeads as $ld) {
+            $norm = tkt_mkt_normalize_lead($ld);
+            $waText = $norm['last_wa_draft'] !== ''
+                ? $norm['last_wa_draft']
+                : ('Halo Bapak/Ibu ' . $norm['pic_name'] . ' (' . $norm['company_name'] . '), saya dari tim ' . $business['company_name'] . ' menindaklanjuti kebutuhan ' . $norm['service_category'] . '.');
+            $norm['wa_url'] = tkt_mkt_build_wa_url($norm['whatsapp'], $waText);
+            $mapQuery = trim($norm['site_address'] !== '' ? $norm['site_address'] : ($norm['site_name'] !== '' ? $norm['site_name'] . ' ' . $norm['location'] : $norm['company_name'] . ' ' . $norm['location']));
+            $norm['maps_url'] = $mapQuery !== '' ? ('https://www.google.com/maps/search/?api=1&query=' . rawurlencode($mapQuery)) : '';
+            $leads[] = $norm;
+
+            if (!empty($norm['timeline']) && is_array($norm['timeline'])) {
+                foreach (array_slice($norm['timeline'], 0, 3) as $tl) {
+                    if (!is_array($tl) || empty($tl['reason'])) {
+                        continue;
+                    }
+                    $recentUpdates[] = array(
+                        'lead_id'      => $norm['lead_id'],
+                        'company_name' => $norm['company_name'],
+                        'site_name'    => $norm['site_name'],
+                        'assigned_to'  => $norm['assigned_to'],
+                        'status'       => $norm['status'],
+                        'created_at'   => isset($tl['created_at']) ? (string) $tl['created_at'] : '',
+                        'actor'        => isset($tl['actor']) ? (string) $tl['actor'] : '',
+                        'type'         => isset($tl['type']) ? (string) $tl['type'] : 'followup',
+                        'reason'       => (string) $tl['reason'],
+                    );
+                }
+            }
+        }
+        usort($recentUpdates, function ($a, $b) {
+            return strcmp((string) $b['created_at'], (string) $a['created_at']);
+        });
+        if (count($recentUpdates) > 8) {
+            $recentUpdates = array_slice($recentUpdates, 0, 8);
+        }
+
+        $rawTrash = tkt_mkt_read_json('trash', array());
+        if (is_array($rawTrash)) {
+            foreach ($rawTrash as $tr) {
+                if (!is_array($tr) || empty($tr['trash_id'])) {
                     continue;
                 }
-                $recentUpdates[] = array(
-                    'lead_id'      => $norm['lead_id'],
-                    'company_name' => $norm['company_name'],
-                    'site_name'    => $norm['site_name'],
-                    'assigned_to'  => $norm['assigned_to'],
-                    'status'       => $norm['status'],
-                    'created_at'   => isset($tl['created_at']) ? (string) $tl['created_at'] : '',
-                    'actor'        => isset($tl['actor']) ? (string) $tl['actor'] : '',
-                    'type'         => isset($tl['type']) ? (string) $tl['type'] : 'followup',
-                    'reason'       => (string) $tl['reason'],
+                $trashSummary[] = array(
+                    'trash_id'   => (string) $tr['trash_id'],
+                    'item_type'  => isset($tr['item_type']) ? (string) $tr['item_type'] : 'lead',
+                    'lead_id'    => isset($tr['lead_id']) ? (string) $tr['lead_id'] : '',
+                    'lead_name'  => isset($tr['lead_name']) ? (string) $tr['lead_name'] : '',
+                    'doc_id'     => isset($tr['doc_id']) ? (string) $tr['doc_id'] : '',
+                    'label'      => isset($tr['label']) ? (string) $tr['label'] : '',
+                    'detail'     => isset($tr['detail']) ? (string) $tr['detail'] : '',
+                    'deleted_at' => isset($tr['deleted_at']) ? (string) $tr['deleted_at'] : '',
+                    'deleted_by' => isset($tr['deleted_by']) ? (string) $tr['deleted_by'] : '',
                 );
             }
         }
-    }
-    usort($recentUpdates, function ($a, $b) {
-        return strcmp((string) $b['created_at'], (string) $a['created_at']);
-    });
-    if (count($recentUpdates) > 8) {
-        $recentUpdates = array_slice($recentUpdates, 0, 8);
+
+        $pricingOut = tkt_mkt_read_json('pricing', array());
+        $outbound = tkt_mkt_read_json('outbound', array());
+        $caseStudiesOut = tkt_mkt_read_json('case_studies', array());
+        $rawResearchAccounts = tkt_mkt_read_json('research_accounts', array());
+        if (is_array($rawResearchAccounts)) {
+            foreach ($rawResearchAccounts as $ra) {
+                $researchAccounts[] = tkt_mkt_enrich_research_account($ra, $rawResearchAccounts);
+            }
+        }
+        $rssFeeds = tkt_mkt_read_json('rss_feeds', array());
+        $rawMarketSignals = tkt_mkt_read_json('market_signals', array());
+        $ignoredCompanies = tkt_mkt_load_ignored_companies();
+        if (is_array($rawMarketSignals)) {
+            foreach ($rawMarketSignals as $ms) {
+                if (!is_array($ms)) {
+                    continue;
+                }
+                $detComp = isset($ms['detected_company']) ? trim((string) $ms['detected_company']) : '';
+                if (empty($ms['signal_kind'])) {
+                    $ms['signal_kind'] = $detComp !== '' ? 'company_opportunity' : 'market_trend';
+                }
+                if ($detComp !== '') {
+                    $ms['collision'] = tkt_mkt_check_prospect_collision($detComp, '', $leads, $outbound, $researchAccounts, $ignoredCompanies);
+                } else {
+                    $ms['collision'] = array('status' => 'trend', 'label' => 'Info Tren', 'detail' => '');
+                }
+                $marketSignals[] = $ms;
+            }
+        }
+        $rssMeta = tkt_mkt_get_rss_meta($rssFeeds, $marketSignals);
+        $funnelTraffic = tkt_mkt_read_json('funnel_traffic', array('web_visits' => 0, 'boq_calculator_uses' => 0, 'period_label' => 'Bulan Berjalan'));
+        $funnelStats = tkt_mkt_compute_funnel_stats($leads, $outbound, $researchAccounts, $marketSignals, $funnelTraffic);
+        $funnelCoach = isset($funnelTraffic['last_coach']) && is_array($funnelTraffic['last_coach']) ? $funnelTraffic['last_coach'] : null;
+        $searchQuotaOut = tkt_mkt_get_search_quota();
+        $prospectorCatalog = tkt_mkt_prospector_catalog();
+        $quotaOut = tkt_mkt_get_outbound_quota($config);
     }
 
-    $rawTrash = tkt_mkt_read_json('trash', array());
-    $trashSummary = array();
-    if (is_array($rawTrash)) {
-        foreach ($rawTrash as $tr) {
-            if (!is_array($tr) || empty($tr['trash_id'])) {
-                continue;
-            }
-            $trashSummary[] = array(
-                'trash_id'   => (string) $tr['trash_id'],
-                'item_type'  => isset($tr['item_type']) ? (string) $tr['item_type'] : 'lead',
-                'lead_id'    => isset($tr['lead_id']) ? (string) $tr['lead_id'] : '',
-                'lead_name'  => isset($tr['lead_name']) ? (string) $tr['lead_name'] : '',
-                'doc_id'     => isset($tr['doc_id']) ? (string) $tr['doc_id'] : '',
-                'label'      => isset($tr['label']) ? (string) $tr['label'] : '',
-                'detail'     => isset($tr['detail']) ? (string) $tr['detail'] : '',
-                'deleted_at' => isset($tr['deleted_at']) ? (string) $tr['deleted_at'] : '',
-                'deleted_by' => isset($tr['deleted_by']) ? (string) $tr['deleted_by'] : '',
-            );
+    $saEmail = '';
+    if (!empty($config['google_sa_json'])) {
+        $parsedSa = tkt_mkt_google_parse_service_account($config['google_sa_json']);
+        if (!empty($parsedSa['ok'])) {
+            $saEmail = (string) $parsedSa['client_email'];
         }
     }
 
-    $outbound = tkt_mkt_read_json('outbound', array());
-    $rawResearchAccounts = tkt_mkt_read_json('research_accounts', array());
-    $researchAccounts = array();
-    if (is_array($rawResearchAccounts)) {
-        foreach ($rawResearchAccounts as $ra) {
-            $researchAccounts[] = tkt_mkt_enrich_research_account($ra, $rawResearchAccounts);
+    $analyticsSyncState = array();
+    $syncStateFile = __DIR__ . '/data/analytics_sync_state.json';
+    if (is_file($syncStateFile) && is_readable($syncStateFile)) {
+        $decSync = json_decode((string) @file_get_contents($syncStateFile), true);
+        if (is_array($decSync)) {
+            $analyticsSyncState = $decSync;
         }
     }
-    $rssFeeds = tkt_mkt_read_json('rss_feeds', array());
-    $rawMarketSignals = tkt_mkt_read_json('market_signals', array());
-    $ignoredCompanies = tkt_mkt_load_ignored_companies();
-    $marketSignals = array();
-    if (is_array($rawMarketSignals)) {
-        foreach ($rawMarketSignals as $ms) {
-            if (!is_array($ms)) {
-                continue;
-            }
-            $detComp = isset($ms['detected_company']) ? trim((string) $ms['detected_company']) : '';
-            if (empty($ms['signal_kind'])) {
-                $ms['signal_kind'] = $detComp !== '' ? 'company_opportunity' : 'market_trend';
-            }
-            if ($detComp !== '') {
-                $ms['collision'] = tkt_mkt_check_prospect_collision($detComp, '', $leads, $outbound, $researchAccounts, $ignoredCompanies);
-            } else {
-                $ms['collision'] = array('status' => 'trend', 'label' => 'Info Tren', 'detail' => '');
-            }
-            $marketSignals[] = $ms;
-        }
-    }
-    $rssMeta = tkt_mkt_get_rss_meta($rssFeeds, $marketSignals);
-    $funnelTraffic = tkt_mkt_read_json('funnel_traffic', array('web_visits' => 0, 'boq_calculator_uses' => 0, 'period_label' => 'Bulan Berjalan'));
-    $funnelStats = tkt_mkt_compute_funnel_stats($leads, $outbound, $researchAccounts, $marketSignals, $funnelTraffic);
 
     $bootstrapPayload = array(
         'ok'                => true,
@@ -187,9 +244,25 @@ if ($action === 'bootstrap' && $_SERVER['REQUEST_METHOD'] === 'GET') {
         'permissions'       => array(
             'can_manage_users'            => $canManageUsers,
             'can_manage_system'           => $isAdminOnly,
-            'can_manage_pricing'          => $canSupervisor,
-            'can_purge_trash'             => $canSupervisor,
-            'can_manage_workspace_config' => $canSupervisor,
+            'can_manage_pricing'          => $canCrm && $canSupervisor,
+            'can_purge_trash'             => $canCrm && $canSupervisor,
+            'can_manage_workspace_config' => $canCrm && $canSupervisor,
+            'can_access_crm'              => $canCrm,
+            'can_access_hub'              => $canHub,
+            'can_edit_seo_draft'          => $canHub && $canEditor,
+            'can_publish_seo'             => $canHub && $canSupervisor,
+            'can_sync_analytics'          => $canHub && $canSupervisor,
+            'can_manage_analytics_config' => $isAdminOnly,
+        ),
+        'workspace'         => array(
+            'default_workspace'  => $userOut['default_workspace'],
+            'can_access_crm'     => $canCrm,
+            'can_access_hub'     => $canHub,
+            'scopes'             => $userScopes,
+            'allowed_properties' => $allowedProps,
+            'scope_catalog'      => tkt_mkt_scope_catalog(),
+            'analytics_ready'    => !empty($config['google_sa_json']),
+            'analytics_last_at'  => isset($analyticsSyncState['last_run_at']) ? (string) $analyticsSyncState['last_run_at'] : '',
         ),
         'csrf_token'        => tkt_mkt_get_csrf_token(),
         'business'          => $business,
@@ -197,52 +270,173 @@ if ($action === 'bootstrap' && $_SERVER['REQUEST_METHOD'] === 'GET') {
         'recent_updates'    => $recentUpdates,
         'trash'             => $trashSummary,
         'trash_count'       => count($trashSummary),
-        'pricing'           => tkt_mkt_read_json('pricing', array()),
+        'pricing'           => $pricingOut,
         'outbound'          => $outbound,
-        'case_studies'      => tkt_mkt_read_json('case_studies', array()),
+        'case_studies'      => $caseStudiesOut,
         'research_accounts' => $researchAccounts,
         'ignored_companies' => $ignoredCompanies,
         'ignored_count'     => count($ignoredCompanies),
         'rss_feeds'         => $rssFeeds,
         'rss_meta'          => $rssMeta,
         'market_signals'    => $marketSignals,
-        'search_quota'      => tkt_mkt_get_search_quota(),
-        'prospector_catalog'=> tkt_mkt_prospector_catalog(),
+        'search_quota'      => $searchQuotaOut,
+        'prospector_catalog'=> $prospectorCatalog,
         'funnel_stats'      => $funnelStats,
-        'funnel_coach'      => isset($funnelTraffic['last_coach']) && is_array($funnelTraffic['last_coach']) ? $funnelTraffic['last_coach'] : null,
+        'funnel_coach'      => $funnelCoach,
         'logs'              => $isAdminOnly ? array_slice(tkt_mkt_read_json('logs', array()), 0, 80) : array(),
-        'quota'             => tkt_mkt_get_outbound_quota($config),
+        'quota'             => $quotaOut,
         'team_members'      => $teamMembers,
         'users'             => $safeUsers,
         'integrations'      => array(
-            'parent_secrets_found'  => $isAdminOnly ? !empty($config['parent_secrets_found']) : false,
-            'ai_groq_ready'         => !empty($config['groq_api_key']),
-            'ai_gemini_ready'       => !empty($config['gemini_api_key']),
-            'ai_openrouter_ready'   => !empty($config['openrouter_api_key']),
-            'search_tavily_ready'   => !empty($config['tavily_api_key']),
-            'search_serper_ready'   => !empty($config['serper_api_key']),
-            'cron_configured'       => !empty($config['cron_secret']),
-            'telegram_configured'   => !empty($config['telegram_bot_token']) && !empty($config['telegram_chat_id']),
-            'telegram_chat_id'      => $isAdminOnly && isset($config['telegram_chat_id']) ? (string) $config['telegram_chat_id'] : '',
-            'gas_configured'        => !empty($config['gas_webhook_url']),
-            'gas_webhook_url'       => $isAdminOnly && isset($config['gas_webhook_url']) ? (string) $config['gas_webhook_url'] : '',
-            'gdrive_folder_url'     => isset($config['gdrive_folder_url']) ? (string) $config['gdrive_folder_url'] : '',
-            'gsheet_url'            => isset($config['gsheet_url']) ? (string) $config['gsheet_url'] : '',
-            'outbound_daily_limit'  => (int) $config['outbound_daily_limit'],
-            'email_reply_to'        => $isAdminOnly ? (string) $config['email_reply_to'] : '',
-            'alert_email_to'        => $isAdminOnly ? (string) $config['alert_email_to'] : '',
+            'parent_secrets_found'       => $isAdminOnly ? !empty($config['parent_secrets_found']) : false,
+            'ai_groq_ready'              => !empty($config['groq_api_key']),
+            'ai_gemini_ready'            => !empty($config['gemini_api_key']),
+            'ai_openrouter_ready'        => !empty($config['openrouter_api_key']),
+            'search_tavily_ready'        => !empty($config['tavily_api_key']),
+            'search_serper_ready'        => !empty($config['serper_api_key']),
+            'cron_configured'            => !empty($config['cron_secret']),
+            'telegram_configured'        => !empty($config['telegram_bot_token']) && !empty($config['telegram_chat_id']),
+            'telegram_chat_id'           => $isAdminOnly && isset($config['telegram_chat_id']) ? (string) $config['telegram_chat_id'] : '',
+            'gas_configured'             => !empty($config['gas_webhook_url']),
+            'gas_webhook_url'            => $isAdminOnly && isset($config['gas_webhook_url']) ? (string) $config['gas_webhook_url'] : '',
+            'gdrive_folder_url'          => $canCrm && isset($config['gdrive_folder_url']) ? (string) $config['gdrive_folder_url'] : '',
+            'gsheet_url'                 => $canCrm && isset($config['gsheet_url']) ? (string) $config['gsheet_url'] : '',
+            'outbound_daily_limit'       => (int) $config['outbound_daily_limit'],
+            'email_reply_to'             => $isAdminOnly ? (string) $config['email_reply_to'] : '',
+            'alert_email_to'             => $isAdminOnly ? (string) $config['alert_email_to'] : '',
+            'google_sa_configured'       => !empty($config['google_sa_json']),
+            'google_sa_email'            => $isAdminOnly ? $saEmail : '',
+            'gsc_site_url'               => $isAdminOnly ? (string) $config['gsc_site_url'] : '',
+            'ga4_main_property_id'       => $isAdminOnly ? (string) $config['ga4_main_property_id'] : '',
+            'ga4_override_teknogame'     => $isAdminOnly ? (string) $config['ga4_override_teknogame'] : '',
+            'ga4_override_teknotools'    => $isAdminOnly ? (string) $config['ga4_override_teknotools'] : '',
+            'ga4_override_teknoresearch' => $isAdminOnly ? (string) $config['ga4_override_teknoresearch'] : '',
+            'ga4_override_teknotaxai'    => $isAdminOnly ? (string) $config['ga4_override_teknotaxai'] : '',
         ),
-        'auto_scheduler'    => tkt_mkt_read_auto_scheduler_status($config),
+        'auto_scheduler'    => $canCrm ? tkt_mkt_read_auto_scheduler_status($config) : null,
     );
     $bootstrapJson = json_encode($bootstrapPayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     http_response_code(200);
     echo $bootstrapJson !== false ? $bootstrapJson : '{"ok":true}';
     if (tkt_mkt_finish_http_request()) {
         @ignore_user_abort(true);
-        @set_time_limit(20);
-        tkt_mkt_maybe_run_auto_tasks($config, $business, 'auto_bootstrap', 180);
+        @set_time_limit(25);
+        if ($canCrm) {
+            tkt_mkt_maybe_run_auto_tasks($config, $business, 'auto_bootstrap', 180);
+        }
+        if ($canHub && !empty($config['google_sa_json'])) {
+            tkt_mkt_maybe_run_analytics_sync($config, 'auto_bootstrap', 14400);
+        }
     }
     exit;
+}
+
+// v9.0 Read-only GET endpoints (Analytics Hub, SEO CMS & Copilot)
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && in_array($action, array('analytics_dashboard', 'seo_pages_list', 'seo_page_detail', 'seo_export_git_patch', 'copilot_opportunities'), true)) {
+    $pdo = tkt_mkt_analytics_pdo($config);
+    if (!($pdo instanceof PDO)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Database PDO SQLite3 tidak aktif di server.'), 500);
+    }
+
+    if ($action === 'analytics_dashboard') {
+        $reqProp = isset($_GET['property_id']) ? (string) $_GET['property_id'] : 'all';
+        $targetProps = tkt_mkt_require_property_scope($user, $reqProp, $config);
+        $startDate = isset($_GET['start_date']) ? (string) $_GET['start_date'] : '';
+        $endDate = isset($_GET['end_date']) ? (string) $_GET['end_date'] : '';
+        $comparePrev = !isset($_GET['compare']) || $_GET['compare'] !== '0';
+        $data = tkt_mkt_analytics_query_dashboard($pdo, $targetProps, $startDate, $endDate, $comparePrev);
+        tkt_mkt_send_json($data, !empty($data['ok']) ? 200 : 500);
+    }
+
+    if ($action === 'seo_pages_list') {
+        $reqProp = isset($_GET['property_id']) ? (string) $_GET['property_id'] : '';
+        $targetProps = tkt_mkt_require_property_scope($user, $reqProp, $config);
+        $pid = $targetProps[0];
+
+        $cntStmt = $pdo->prepare('SELECT COUNT(*) AS c FROM seo_pages_registry WHERE property_id = ?');
+        $cntStmt->execute(array($pid));
+        $cntRow = $cntStmt->fetch();
+        if (!is_array($cntRow) || (int) $cntRow['c'] === 0) {
+            tkt_seo_scan_property_inventory($pdo, $pid);
+        }
+
+        $stmt = $pdo->prepare('SELECT * FROM seo_pages_registry WHERE property_id = ? ORDER BY is_money_page DESC, url_path ASC');
+        $stmt->execute(array($pid));
+        $rows = $stmt->fetchAll();
+
+        // Attach 28d GSC summary per page_path
+        $gStart = date('Y-m-d', strtotime('-27 days'));
+        $gEnd = date('Y-m-d');
+        $gStmt = $pdo->prepare('SELECT page_path, COALESCE(SUM(impressions),0) AS imp, COALESCE(SUM(clicks),0) AS clk, COALESCE(SUM(avg_position*impressions),0) AS pos_w FROM analytics_gsc_page_queries WHERE property_id = ? AND metric_date >= ? AND metric_date <= ? GROUP BY page_path');
+        $gStmt->execute(array($pid, $gStart, $gEnd));
+        $gMap = array();
+        foreach ($gStmt->fetchAll() as $gr) {
+            $imp = (int) $gr['imp'];
+            $clk = (int) $gr['clk'];
+            $gMap[$gr['page_path']] = array(
+                'impressions'  => $imp,
+                'clicks'       => $clk,
+                'ctr'          => $imp > 0 ? round(($clk / $imp) * 100, 2) : 0.0,
+                'avg_position' => $imp > 0 ? round(((float) $gr['pos_w']) / $imp, 1) : 0.0,
+            );
+        }
+        foreach ($rows as $idx => $r) {
+            $effTitle = $r['override_title'] !== '' ? (string) $r['override_title'] : (string) $r['baseline_title'];
+            $rows[$idx]['h1_score'] = tkt_seo_compute_h1_alignment($effTitle, (string) $r['detected_h1']);
+            $rows[$idx]['gsc_28d'] = isset($gMap[$r['url_path']]) ? $gMap[$r['url_path']] : array('impressions' => 0, 'clicks' => 0, 'ctr' => 0.0, 'avg_position' => 0.0);
+        }
+        tkt_mkt_send_json(array('ok' => true, 'property_id' => $pid, 'pages' => $rows), 200);
+    }
+
+    if ($action === 'seo_page_detail') {
+        $reqProp = isset($_GET['property_id']) ? (string) $_GET['property_id'] : '';
+        $pageKey = isset($_GET['page_key']) ? preg_replace('/[^a-f0-9]/i', '', (string) $_GET['page_key']) : '';
+        $targetProps = tkt_mkt_require_property_scope($user, $reqProp, $config);
+        $pid = $targetProps[0];
+        $page = tkt_seo_get_page_row($pdo, $pid, $pageKey);
+        if ($page === null) {
+            tkt_mkt_send_json(array('ok' => false, 'error' => 'Halaman tidak ditemukan.'), 404);
+        }
+        $revStmt = $pdo->prepare('SELECT id, revision_no, action_type, before_json, after_json, note, actor_username, created_at FROM seo_revisions WHERE property_id = ? AND page_key = ? ORDER BY id DESC LIMIT 30');
+        $revStmt->execute(array($pid, $pageKey));
+        $revs = $revStmt->fetchAll();
+
+        $effTitle = $page['override_title'] !== '' ? (string) $page['override_title'] : (string) $page['baseline_title'];
+        $effDesc = $page['override_description'] !== '' ? (string) $page['override_description'] : (string) $page['baseline_description'];
+        $page['metrics'] = array(
+            'title_len' => tkt_seo_utf8_len($effTitle),
+            'title_px'  => tkt_seo_estimate_serp_px($effTitle, true),
+            'desc_len'  => tkt_seo_utf8_len($effDesc),
+            'desc_px'   => tkt_seo_estimate_serp_px($effDesc, false),
+            'h1_score'  => tkt_seo_compute_h1_alignment($effTitle, (string) $page['detected_h1']),
+        );
+        tkt_mkt_send_json(array('ok' => true, 'page' => $page, 'revisions' => $revs), 200);
+    }
+
+    if ($action === 'seo_export_git_patch') {
+        if (!tkt_mkt_is_supervisor_role(isset($user['role']) ? $user['role'] : 'staff')) {
+            tkt_mkt_send_json(array('ok' => false, 'error' => 'Hanya Ketua Divisi, CEO, atau Admin IT yang dapat mengunduh patch Git.'), 403);
+        }
+        $reqProp = isset($_GET['property_id']) ? (string) $_GET['property_id'] : '';
+        $targetProps = tkt_mkt_require_property_scope($user, $reqProp, $config);
+        $bundle = tkt_seo_export_patch_bundle($pdo, $targetProps[0]);
+        tkt_mkt_send_json(array('ok' => true, 'bundle' => $bundle), 200);
+    }
+
+    if ($action === 'copilot_opportunities') {
+        $reqProp = isset($_GET['property_id']) ? (string) $_GET['property_id'] : 'all';
+        $targetProps = tkt_mkt_require_property_scope($user, $reqProp, $config);
+        $sd = tkt_copilot_find_striking_distance($pdo, $targetProps, 28);
+        $trends = tkt_copilot_fetch_trends($pdo, $targetProps, $config);
+        $exps = tkt_copilot_evaluate_experiments($pdo, $targetProps);
+        tkt_mkt_send_json(array(
+            'ok'                => true,
+            'properties'        => $targetProps,
+            'striking_distance' => $sd,
+            'trends'            => $trends,
+            'experiments'       => $exps,
+        ), 200);
+    }
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -251,6 +445,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 // Multipart upload untuk Dokumentasi Lapangan (Foto / PDF BAST / Video pendek <= 10MB)
 if ($action === 'doc_upload') {
+    tkt_mkt_require_scope($user, 'b2b_crm', $config);
     $csrfHeader = isset($_SERVER['HTTP_X_CSRF_TOKEN']) ? (string) $_SERVER['HTTP_X_CSRF_TOKEN'] : '';
     $csrfPost = isset($_POST['csrf_token']) ? (string) $_POST['csrf_token'] : '';
     if (!tkt_mkt_verify_csrf($csrfHeader !== '' ? $csrfHeader : $csrfPost)) {
@@ -478,8 +673,244 @@ function tkt_mkt_run_rss_scan($config, $business, $user, $autoQueueProspects)
 }
 
 /* ============================================================================
- * ROUTER ACTIONS
+ * ROUTER ACTIONS (v9.0: SEC-V9-01 Server-Side Scope Gate)
  * ============================================================================ */
+
+$tktCrmScopedPrefixes = array('lead_', 'trash_', 'doc_', 'pricing_', 'estimate_', 'outbound_', 'casestudy_', 'research_', 'rss_', 'funnel_');
+$tktCrmScopedExact = array('signal_delete', 'sync_gas', 'reminders_test_dispatch');
+$isCrmAction = in_array($action, $tktCrmScopedExact, true);
+if (!$isCrmAction) {
+    foreach ($tktCrmScopedPrefixes as $pref) {
+        if (strpos($action, $pref) === 0) {
+            $isCrmAction = true;
+            break;
+        }
+    }
+}
+if ($isCrmAction) {
+    tkt_mkt_require_scope($user, 'b2b_crm', $config);
+}
+
+// ============================================================================
+// v9.0 POST ACTIONS: ANALYTICS HUB, SEO CMS (9B/9C) & SMART COPILOT (9D)
+// ============================================================================
+if ($action === 'analytics_config_save') {
+    tkt_mkt_require_admin_only($user);
+    $current = tkt_mkt_read_json('integrations', array());
+    if (!is_array($current)) {
+        $current = array();
+    }
+    $gscRaw = trim((string) (isset($input['gsc_site_url']) ? $input['gsc_site_url'] : 'https://teknotama.com/'));
+    $gscValid = tkt_mkt_google_validate_gsc_site_url($gscRaw);
+    if ($gscValid === '') {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'GSC Site URL hanya mengizinkan domain teknotama.com (contoh: https://teknotama.com/).'), 422);
+    }
+
+    $validatePropNum = function ($val) {
+        $d = trim((string) $val);
+        if ($d === '') {
+            return '';
+        }
+        return preg_match('/^\d{5,15}$/', $d) ? $d : false;
+    };
+    $ga4Main = $validatePropNum(isset($input['ga4_main_property_id']) ? $input['ga4_main_property_id'] : '');
+    $ovGame = $validatePropNum(isset($input['ga4_override_teknogame']) ? $input['ga4_override_teknogame'] : '');
+    $ovTools = $validatePropNum(isset($input['ga4_override_teknotools']) ? $input['ga4_override_teknotools'] : '');
+    $ovRes = $validatePropNum(isset($input['ga4_override_teknoresearch']) ? $input['ga4_override_teknoresearch'] : '');
+    $ovTax = $validatePropNum(isset($input['ga4_override_teknotaxai']) ? $input['ga4_override_teknotaxai'] : '');
+    if ($ga4Main === false || $ovGame === false || $ovTools === false || $ovRes === false || $ovTax === false) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'GA4 Property ID harus berupa angka 5–15 digit (atau kosongkan bila belum ada).'), 422);
+    }
+
+    $saInput = isset($input['google_sa_json']) ? trim((string) $input['google_sa_json']) : '';
+    if (!empty($input['clear_google_sa_json'])) {
+        $current['google_sa_json_enc'] = '';
+    } elseif ($saInput !== '') {
+        $parsedSa = tkt_mkt_google_parse_service_account($saInput);
+        if (empty($parsedSa['ok'])) {
+            tkt_mkt_send_json(array('ok' => false, 'error' => $parsedSa['error']), 422);
+        }
+        $current['google_sa_json_enc'] = tkt_mkt_encrypt_secret($saInput, $config);
+    }
+    unset($current['google_sa_json']);
+
+    $current['gsc_site_url'] = $gscValid;
+    $current['ga4_main_property_id'] = (string) $ga4Main;
+    $current['ga4_override_teknogame'] = (string) $ovGame;
+    $current['ga4_override_teknotools'] = (string) $ovTools;
+    $current['ga4_override_teknoresearch'] = (string) $ovRes;
+    $current['ga4_override_teknotaxai'] = (string) $ovTax;
+    tkt_mkt_write_json('integrations', $current);
+    tkt_mkt_log('analytics', 'INFO', 'Konfigurasi integrasi Google Analytics & Search Console diperbarui', $user['username'], $config);
+    tkt_mkt_send_json(array('ok' => true), 200);
+}
+
+if ($action === 'analytics_test_connection') {
+    tkt_mkt_require_admin_only($user);
+    if (!tkt_mkt_check_rate_limit('analytics_test_' . $user['username'], 5, 600)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Batas tes koneksi Google tercapai. Tunggu beberapa menit.'), 429);
+    }
+    $res = tkt_mkt_google_test_connection($config);
+    tkt_mkt_send_json($res, !empty($res['ok']) ? 200 : 400);
+}
+
+if ($action === 'analytics_sync_now') {
+    if (!tkt_mkt_is_supervisor_role(isset($user['role']) ? $user['role'] : 'staff')) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Sinkronisasi manual khusus Ketua Divisi, CEO, atau Admin IT.'), 403);
+    }
+    if (!tkt_mkt_user_can_access_hub($user)) {
+        tkt_mkt_require_property_scope($user, 'all', $config);
+    }
+    if (!tkt_mkt_check_rate_limit('analytics_sync_' . $user['username'], 6, 3600)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Batas sinkronisasi manual tercapai (maks 6x/jam).'), 429);
+    }
+    $days = isset($input['days']) ? max(7, min(90, (int) $input['days'])) : 28;
+    $pdo = tkt_mkt_analytics_pdo($config);
+    $res = tkt_mkt_google_run_sync($config, $pdo, $days, $user['username']);
+    tkt_mkt_send_json($res, !empty($res['ok']) ? 200 : 400);
+}
+
+if ($action === 'analytics_fp_record') {
+    $pid = isset($input['property_id']) ? (string) $input['property_id'] : '';
+    tkt_mkt_require_property_scope($user, $pid, $config);
+    if (!tkt_mkt_is_editor_role(isset($user['role']) ? $user['role'] : 'viewer')) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Akun Pengamat bersifat read-only.'), 403);
+    }
+    $evKey = isset($input['event_key']) ? (string) $input['event_key'] : '';
+    $slug = isset($input['target_slug']) ? (string) $input['target_slug'] : '';
+    $pdo = tkt_mkt_analytics_pdo($config);
+    $ok = tkt_mkt_fp_record_event($pdo, $pid, $evKey, $slug, 1);
+    tkt_mkt_send_json(array('ok' => $ok), $ok ? 200 : 422);
+}
+
+if ($action === 'seo_inventory_scan') {
+    if (!tkt_mkt_is_supervisor_role(isset($user['role']) ? $user['role'] : 'staff')) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Pemindaian ulang sitemap khusus Ketua Divisi, CEO, atau Admin IT.'), 403);
+    }
+    $reqProp = isset($input['property_id']) ? (string) $input['property_id'] : '';
+    $targetProps = tkt_mkt_require_property_scope($user, $reqProp, $config);
+    $pdo = tkt_mkt_analytics_pdo($config);
+    $res = tkt_seo_scan_property_inventory($pdo, $targetProps[0]);
+    tkt_mkt_send_json($res, !empty($res['ok']) ? 200 : 500);
+}
+
+if ($action === 'seo_page_preview_validate') {
+    if (!tkt_mkt_is_editor_role(isset($user['role']) ? $user['role'] : 'viewer')) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Akun Pengamat bersifat read-only.'), 403);
+    }
+    $reqProp = isset($input['property_id']) ? (string) $input['property_id'] : '';
+    $pageKey = isset($input['page_key']) ? preg_replace('/[^a-f0-9]/i', '', (string) $input['page_key']) : '';
+    $targetProps = tkt_mkt_require_property_scope($user, $reqProp, $config);
+    $pdo = tkt_mkt_analytics_pdo($config);
+    $pageRow = tkt_seo_get_page_row($pdo, $targetProps[0], $pageKey);
+    if ($pageRow === null) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Halaman tidak ditemukan.'), 404);
+    }
+    $val = tkt_seo_validate_payload($targetProps[0], $pageRow, $input, $user);
+    tkt_mkt_send_json($val, 200);
+}
+
+if ($action === 'seo_page_save_draft') {
+    if (!tkt_mkt_is_editor_role(isset($user['role']) ? $user['role'] : 'viewer')) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Akun Pengamat tidak dapat menyimpan draf SEO.'), 403);
+    }
+    $reqProp = isset($input['property_id']) ? (string) $input['property_id'] : '';
+    $pageKey = isset($input['page_key']) ? preg_replace('/[^a-f0-9]/i', '', (string) $input['page_key']) : '';
+    $targetProps = tkt_mkt_require_property_scope($user, $reqProp, $config);
+    $pdo = tkt_mkt_analytics_pdo($config);
+    $res = tkt_seo_save_draft($pdo, $targetProps[0], $pageKey, $input, $user, $config);
+    tkt_mkt_send_json($res, !empty($res['ok']) ? 200 : (isset($res['status']) ? $res['status'] : 422));
+}
+
+if ($action === 'seo_page_publish') {
+    if (!tkt_mkt_is_supervisor_role(isset($user['role']) ? $user['role'] : 'staff')) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Hanya Ketua Divisi, CEO, atau Admin IT yang dapat menerbitkan perubahan SEO live.'), 403);
+    }
+    if (!tkt_mkt_check_rate_limit('seo_pub_' . $user['username'], 20, 600)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Batas publikasi SEO sementara tercapai. Tunggu beberapa menit.'), 429);
+    }
+    $reqProp = isset($input['property_id']) ? (string) $input['property_id'] : '';
+    $pageKey = isset($input['page_key']) ? preg_replace('/[^a-f0-9]/i', '', (string) $input['page_key']) : '';
+    $targetProps = tkt_mkt_require_property_scope($user, $reqProp, $config);
+    $pdo = tkt_mkt_analytics_pdo($config);
+    $res = tkt_seo_publish($pdo, $targetProps[0], $pageKey, $input, $user, $config);
+    tkt_mkt_send_json($res, !empty($res['ok']) ? 200 : (isset($res['status']) ? $res['status'] : 422));
+}
+
+if ($action === 'seo_page_rollback') {
+    if (!tkt_mkt_is_supervisor_role(isset($user['role']) ? $user['role'] : 'staff')) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Rollback SEO khusus Ketua Divisi, CEO, atau Admin IT.'), 403);
+    }
+    if (!tkt_mkt_check_rate_limit('seo_pub_' . $user['username'], 20, 600)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Batas perubahan SEO sementara tercapai.'), 429);
+    }
+    $reqProp = isset($input['property_id']) ? (string) $input['property_id'] : '';
+    $pageKey = isset($input['page_key']) ? preg_replace('/[^a-f0-9]/i', '', (string) $input['page_key']) : '';
+    $revId = isset($input['revision_id']) ? (int) $input['revision_id'] : 0;
+    $targetProps = tkt_mkt_require_property_scope($user, $reqProp, $config);
+    $pdo = tkt_mkt_analytics_pdo($config);
+    $res = tkt_seo_rollback($pdo, $targetProps[0], $pageKey, $revId, $user, $config);
+    tkt_mkt_send_json($res, !empty($res['ok']) ? 200 : (isset($res['status']) ? $res['status'] : 422));
+}
+
+if ($action === 'copilot_suggest_ctr') {
+    if (!tkt_mkt_is_editor_role(isset($user['role']) ? $user['role'] : 'viewer')) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Akun Pengamat bersifat read-only.'), 403);
+    }
+    if (!tkt_mkt_check_rate_limit('ai_copilot_' . $user['username'], 15, 600)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Batas permintaan AI Copilot tercapai. Tunggu beberapa menit.'), 429);
+    }
+    $reqProp = isset($input['property_id']) ? (string) $input['property_id'] : '';
+    $pageKey = isset($input['page_key']) ? preg_replace('/[^a-f0-9]/i', '', (string) $input['page_key']) : '';
+    $query = isset($input['query_text']) ? (string) $input['query_text'] : '';
+    $force = !empty($input['force_regenerate']);
+    $targetProps = tkt_mkt_require_property_scope($user, $reqProp, $config);
+    $pdo = tkt_mkt_analytics_pdo($config);
+    $res = tkt_copilot_generate_ctr_suggestion($config, $pdo, $targetProps[0], $pageKey, $query, $force);
+    tkt_mkt_send_json($res, !empty($res['ok']) ? 200 : (isset($res['status']) ? $res['status'] : 422));
+}
+
+if ($action === 'copilot_approve_experiment') {
+    if (!tkt_mkt_is_supervisor_role(isset($user['role']) ? $user['role'] : 'staff')) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Persetujuan eksperimen CTR 14 hari khusus Ketua Divisi, CEO, atau Admin IT.'), 403);
+    }
+    $reqProp = isset($input['property_id']) ? (string) $input['property_id'] : '';
+    $pageKey = isset($input['page_key']) ? preg_replace('/[^a-f0-9]/i', '', (string) $input['page_key']) : '';
+    $query = isset($input['query_text']) ? (string) $input['query_text'] : '';
+    $title = isset($input['title']) ? (string) $input['title'] : '';
+    $desc = isset($input['description']) ? (string) $input['description'] : '';
+    $targetProps = tkt_mkt_require_property_scope($user, $reqProp, $config);
+    $pdo = tkt_mkt_analytics_pdo($config);
+    $res = tkt_copilot_start_experiment($pdo, $targetProps[0], $pageKey, $query, $title, $desc, $user, $config);
+    tkt_mkt_send_json($res, !empty($res['ok']) ? 200 : (isset($res['status']) ? $res['status'] : 422));
+}
+
+if ($action === 'copilot_revert_experiment') {
+    if (!tkt_mkt_is_supervisor_role(isset($user['role']) ? $user['role'] : 'staff')) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Revert eksperimen khusus Ketua Divisi, CEO, atau Admin IT.'), 403);
+    }
+    $reqProp = isset($input['property_id']) ? (string) $input['property_id'] : '';
+    $expId = isset($input['experiment_id']) ? (int) $input['experiment_id'] : 0;
+    $targetProps = tkt_mkt_require_property_scope($user, $reqProp, $config);
+    $pdo = tkt_mkt_analytics_pdo($config);
+    $res = tkt_copilot_revert_experiment($pdo, $targetProps[0], $expId, $user, $config);
+    tkt_mkt_send_json($res, !empty($res['ok']) ? 200 : (isset($res['status']) ? $res['status'] : 422));
+}
+
+if ($action === 'copilot_trend_brief') {
+    if (!tkt_mkt_is_editor_role(isset($user['role']) ? $user['role'] : 'viewer')) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Akun Pengamat bersifat read-only.'), 403);
+    }
+    if (!tkt_mkt_check_rate_limit('ai_copilot_' . $user['username'], 15, 600)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Batas permintaan AI Copilot tercapai. Tunggu beberapa menit.'), 429);
+    }
+    $reqProp = isset($input['property_id']) ? (string) $input['property_id'] : '';
+    $topic = isset($input['topic']) ? (string) $input['topic'] : '';
+    $force = !empty($input['force_regenerate']);
+    $targetProps = tkt_mkt_require_property_scope($user, $reqProp, $config);
+    $res = tkt_copilot_generate_trend_brief($config, $targetProps[0], $topic, $force);
+    tkt_mkt_send_json($res, !empty($res['ok']) ? 200 : (isset($res['status']) ? $res['status'] : 422));
+}
 
 if ($action === 'lead_save') {
     $leadId = isset($input['lead_id']) ? tkt_mkt_clean_text($input['lead_id'], 40) : '';
@@ -808,6 +1239,12 @@ if ($action === 'lead_status_move') {
     tkt_mkt_append_timeline($lead, tkt_mkt_make_timeline_entry($actor, $tlType, $newStatus, $tlReason, $nextStep));
 
     tkt_mkt_upsert_item('leads', 'lead_id', $lead, false);
+    if (($newStatus === 'Won / Instalasi' || $newStatus === 'Dokumentasi & Selesai') && $prevStatus !== 'Won / Instalasi' && $prevStatus !== 'Dokumentasi & Selesai') {
+        $pdoFp = tkt_mkt_analytics_pdo($config);
+        if ($pdoFp instanceof PDO) {
+            tkt_mkt_fp_record_event($pdoFp, 'company_profile', 'crm_deal_won', $leadId, 1);
+        }
+    }
     tkt_mkt_log('leads', 'INFO', 'Tahap proyek ' . $leadId . ' -> ' . $newStatus, $user['username'], $config);
     tkt_mkt_push_gas_webhook($config, 'lead_upsert', $lead);
     tkt_mkt_send_json(array('ok' => true, 'item' => $lead), 200);
@@ -1664,11 +2101,17 @@ if ($action === 'reminders_test_dispatch') {
 }
 
 if ($action === 'auto_tick') {
-    $res = tkt_mkt_maybe_run_auto_tasks($config, $business, 'auto_heartbeat_' . $user['username'], 180);
+    $res = tkt_mkt_user_can_access_crm($user)
+        ? tkt_mkt_maybe_run_auto_tasks($config, $business, 'auto_heartbeat_' . $user['username'], 180)
+        : array('ok' => true, 'ran' => false);
+    $resAn = (tkt_mkt_user_can_access_hub($user) && !empty($config['google_sa_json']))
+        ? tkt_mkt_maybe_run_analytics_sync($config, 'auto_tick_' . $user['username'], 14400)
+        : array('ok' => true, 'ran' => false);
     tkt_mkt_send_json(array(
         'ok'             => true,
         'result'         => $res,
-        'auto_scheduler' => tkt_mkt_read_auto_scheduler_status($config),
+        'analytics_sync' => $resAn,
+        'auto_scheduler' => tkt_mkt_user_can_access_crm($user) ? tkt_mkt_read_auto_scheduler_status($config) : null,
     ), 200);
 }
 
@@ -2535,6 +2978,10 @@ if ($action === 'user_save') {
     $fullName = tkt_mkt_clean_text(isset($input['full_name']) ? $input['full_name'] : '', 80);
     $email = tkt_mkt_clean_text(isset($input['email']) ? $input['email'] : '', 120);
     $role = tkt_mkt_normalize_role(isset($input['role']) ? $input['role'] : 'staff');
+    $scopes = tkt_mkt_normalize_scopes_input(isset($input['scopes']) ? $input['scopes'] : array(), $role);
+    if (!tkt_mkt_is_admin_only(isset($user['role']) ? $user['role'] : 'staff') && in_array('*', $scopes, true) && $role !== 'ceo') {
+        $scopes = array('b2b_crm');
+    }
     $password = isset($input['password']) ? (string) $input['password'] : '';
 
     if ($role === 'admin' && !tkt_mkt_is_admin_only(isset($user['role']) ? $user['role'] : 'staff')) {
@@ -2557,6 +3004,7 @@ if ($action === 'user_save') {
         'full_name'     => $fullName !== '' ? $fullName : $username,
         'email'         => $email,
         'role'          => $role,
+        'scopes'        => $scopes,
         'password_hash' => password_hash($password, PASSWORD_BCRYPT),
         'session_nonce' => bin2hex(random_bytes(16)),
         'active'        => true,
@@ -2868,6 +3316,43 @@ if ($action === 'user_update_role') {
     tkt_mkt_send_json(array('ok' => true), 200);
 }
 
+if ($action === 'user_update_scopes') {
+    tkt_mkt_require_admin_role($user);
+    $uid = tkt_mkt_clean_text(isset($input['user_id']) ? $input['user_id'] : '', 40);
+    $rawScopes = isset($input['scopes']) ? $input['scopes'] : array();
+    $actorIsAdminOnly = tkt_mkt_is_admin_only(isset($user['role']) ? $user['role'] : 'staff');
+    $resSc = tkt_mkt_mutate_json('users', array(), function ($users) use ($uid, $rawScopes, $actorIsAdminOnly) {
+        if (!is_array($users)) {
+            $users = array();
+        }
+        $targetIdx = -1;
+        foreach ($users as $idx => $u) {
+            if (isset($u['user_id']) && $u['user_id'] === $uid) {
+                $targetIdx = $idx;
+                break;
+            }
+        }
+        if ($targetIdx < 0) {
+            return array('data' => $users, 'write' => false, 'result' => array('ok' => false, 'status' => 404, 'error' => 'Pengguna tidak ditemukan.'));
+        }
+        $tRole = tkt_mkt_normalize_role(isset($users[$targetIdx]['role']) ? $users[$targetIdx]['role'] : 'staff');
+        if ($tRole === 'admin' && !$actorIsAdminOnly) {
+            return array('data' => $users, 'write' => false, 'result' => array('ok' => false, 'status' => 403, 'error' => 'Hanya Admin IT yang dapat mengubah label akses akun Admin IT.'));
+        }
+        $newScopes = tkt_mkt_normalize_scopes_input($rawScopes, $tRole);
+        if (($tRole === 'admin' || $tRole === 'ceo') && !in_array('*', $newScopes, true)) {
+            $newScopes = array('*');
+        }
+        $users[$targetIdx]['scopes'] = $newScopes;
+        return array('data' => $users, 'write' => true, 'result' => array('ok' => true, 'username' => $users[$targetIdx]['username'], 'scopes' => $newScopes));
+    });
+    if (!is_array($resSc) || empty($resSc['ok'])) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => isset($resSc['error']) ? $resSc['error'] : 'Gagal mengubah label akses.'), isset($resSc['status']) ? $resSc['status'] : 500);
+    }
+    tkt_mkt_log('users', 'INFO', 'Label akses @' . $resSc['username'] . ' diperbarui: ' . implode(', ', $resSc['scopes']), $user['username'], $config);
+    tkt_mkt_send_json(array('ok' => true, 'scopes' => $resSc['scopes']), 200);
+}
+
 if ($action === 'user_toggle') {
     tkt_mkt_require_admin_role($user);
     $uid = tkt_mkt_clean_text(isset($input['user_id']) ? $input['user_id'] : '', 40);
@@ -2988,6 +3473,78 @@ function tkt_mkt_handle_export_csv($user)
     $module = isset($_GET['module']) ? trim((string) $_GET['module']) : 'leads';
     $period = isset($_GET['period']) ? preg_replace('/[^0-9\-]/', '', trim((string) $_GET['period'])) : '';
     $clientTypeFilter = isset($_GET['client_type']) ? trim((string) $_GET['client_type']) : '';
+
+    // v9.0 Analytics CSV exports (scope-filtered!)
+    if ($module === 'analytics_overview' || $module === 'analytics_keywords' || $module === 'analytics_pages') {
+        $reqProp = isset($_GET['property_id']) ? (string) $_GET['property_id'] : 'all';
+        $targetProps = tkt_mkt_require_property_scope($user, $reqProp, null);
+        $pdo = tkt_mkt_analytics_pdo(null);
+        $dash = tkt_mkt_analytics_query_dashboard($pdo, $targetProps, isset($_GET['start_date']) ? $_GET['start_date'] : '', isset($_GET['end_date']) ? $_GET['end_date'] : '', false);
+        if (empty($dash['ok'])) {
+            tkt_mkt_send_security_headers(true);
+            tkt_mkt_send_json(array('ok' => false, 'error' => 'Gagal memuat data analitik.'), 500);
+        }
+        $filename = 'teknotama_' . $module . '_' . date('Ymd_His') . '.csv';
+        header('X-Robots-Tag: noindex, nofollow, noarchive');
+        header('X-Content-Type-Options: nosniff');
+        header('X-Frame-Options: DENY');
+        header('Referrer-Policy: no-referrer');
+        header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
+        header('Content-Type: text/csv; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        $out = fopen('php://output', 'w');
+        fwrite($out, "\xEF\xBB\xBF");
+        if ($module === 'analytics_keywords') {
+            fputcsv($out, array('property_id', 'query_text', 'page_path', 'impressions', 'clicks', 'ctr_pct', 'avg_position', 'flags'));
+            foreach ($dash['top_keywords'] as $kw) {
+                fputcsv($out, array(
+                    tkt_mkt_csv_safe_cell($kw['property_id']),
+                    tkt_mkt_csv_safe_cell($kw['query_text']),
+                    tkt_mkt_csv_safe_cell($kw['page_path']),
+                    (int) $kw['impressions'],
+                    (int) $kw['clicks'],
+                    (float) $kw['ctr'],
+                    (float) $kw['avg_position'],
+                    tkt_mkt_csv_safe_cell(implode(';', $kw['flags'])),
+                ));
+            }
+        } elseif ($module === 'analytics_pages') {
+            fputcsv($out, array('property_id', 'page_path', 'gsc_impressions', 'gsc_clicks', 'gsc_ctr_pct', 'gsc_avg_position', 'ga4_active_users', 'ga4_pageviews'));
+            foreach ($dash['top_pages'] as $pg) {
+                fputcsv($out, array(
+                    tkt_mkt_csv_safe_cell($pg['property_id']),
+                    tkt_mkt_csv_safe_cell($pg['page_path']),
+                    (int) $pg['gsc_impressions'],
+                    (int) $pg['gsc_clicks'],
+                    (float) $pg['gsc_ctr'],
+                    (float) $pg['gsc_avg_position'],
+                    (int) $pg['ga4_active_users'],
+                    (int) $pg['ga4_pageviews'],
+                ));
+            }
+        } else {
+            fputcsv($out, array('date', 'gsc_impressions', 'gsc_clicks', 'ga4_active_users', 'ga4_sessions', 'ga4_pageviews', 'fp_conversions'));
+            foreach ($dash['series'] as $sr) {
+                fputcsv($out, array(
+                    $sr['date'],
+                    (int) $sr['gsc_impressions'],
+                    (int) $sr['gsc_clicks'],
+                    (int) $sr['ga4_active_users'],
+                    (int) $sr['ga4_sessions'],
+                    (int) $sr['ga4_pageviews'],
+                    (int) $sr['fp_conversions'],
+                ));
+            }
+        }
+        fclose($out);
+        tkt_mkt_log('export', 'INFO', 'Ekspor CSV analitik ' . $module, $user['username'], null);
+        return;
+    }
+
+    if ($module !== 'logs') {
+        tkt_mkt_require_scope($user, 'b2b_crm', null);
+    }
 
     $schemas = array(
         'leads' => array(

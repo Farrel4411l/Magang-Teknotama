@@ -32,11 +32,11 @@ $esc = function ($val) {
     <meta name="csrf-token" content="<?php echo $esc($csrfToken); ?>">
     <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
 
-    <link rel="stylesheet" href="./assets/tailwind.min.css?v=20261214">
+    <link rel="stylesheet" href="./assets/tailwind.min.css?v=20261225">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./assets/style.css?v=20261214">
+    <link rel="stylesheet" href="./assets/style.css?v=20261225">
     <script src="./assets/vendor/lucide.min.js?v=20261214" defer></script>
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
@@ -59,7 +59,22 @@ $esc = function ($val) {
             </button>
         </div>
 
+        <!-- Adaptive Dual-Workspace Switcher (v9.0 — tampil otomatis sesuai label user) -->
+        <div id="workspace-switcher-wrap" class="hidden px-3.5 pt-3 pb-1">
+            <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800">
+                <button id="btn-ws-crm" type="button" data-workspace="crm" class="px-2 py-1.5 rounded-lg text-[11px] font-bold bg-[#d9141d] text-white transition-colors truncate">CRM B2B</button>
+                <button id="btn-ws-hub" type="button" data-workspace="hub" class="px-2 py-1.5 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition-colors truncate">SEO &amp; Analitik</button>
+            </div>
+        </div>
+        <div id="workspace-locked-badge" class="hidden px-3.5 pt-3 pb-1">
+            <div class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-[10px] font-bold text-sky-300 uppercase tracking-wider truncate">
+                Area Kerja: <span id="workspace-locked-label">SEO &amp; Analitik</span>
+            </div>
+        </div>
+
         <nav class="flex-1 overflow-y-auto tkt-scroll p-3.5 space-y-1.5" aria-label="Menu Console">
+            <!-- WORKSPACE 1: CRM & PROSPEK B2B (v8.0 — utuh 100%) -->
+            <div id="nav-workspace-crm" class="space-y-1.5">
             <button type="button" data-view="overview" class="nav-pill active w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left">
                 <i data-lucide="layout-dashboard" class="w-4 h-4 flex-shrink-0"></i>
                 <span>Ringkasan</span>
@@ -81,10 +96,6 @@ $esc = function ($val) {
             <button type="button" data-view="reports" class="nav-pill w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left">
                 <i data-lucide="file-spreadsheet" class="w-4 h-4 flex-shrink-0"></i>
                 <span>Laporan Manajemen</span>
-            </button>
-            <button type="button" data-view="settings" class="nav-pill w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left">
-                <i data-lucide="sliders-horizontal" class="w-4 h-4 flex-shrink-0"></i>
-                <span>Pengaturan</span>
             </button>
 
             <details id="sidebar-tools-group" class="pt-2 mt-2 border-t border-slate-800/80 group">
@@ -114,10 +125,39 @@ $esc = function ($val) {
                     </button>
                 </div>
             </details>
+            </div>
+
+            <!-- WORKSPACE 2: SEO & ANALYTICS HUB (v9.0 — 4 menu fokus) -->
+            <div id="nav-workspace-hub" class="hidden space-y-1.5">
+                <button type="button" data-view="hub_overview" class="nav-pill w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4 flex-shrink-0"></i>
+                    <span>Trafik &amp; Konversi</span>
+                </button>
+                <button type="button" data-view="hub_keywords" class="nav-pill w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left">
+                    <i data-lucide="search" class="w-4 h-4 flex-shrink-0"></i>
+                    <span>Kata Kunci &amp; Halaman</span>
+                </button>
+                <button type="button" data-view="hub_seo_cms" class="nav-pill w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left">
+                    <i data-lucide="tags" class="w-4 h-4 flex-shrink-0"></i>
+                    <span>Kelola Tag SEO</span>
+                </button>
+                <button type="button" data-view="hub_copilot" class="nav-pill w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left">
+                    <i data-lucide="sparkles" class="w-4 h-4 flex-shrink-0"></i>
+                    <span>Peluang &amp; Tren AI</span>
+                </button>
+            </div>
+
+            <!-- Menu Bersama (Pengaturan) -->
+            <div class="pt-1.5 border-t border-slate-800/80">
+                <button type="button" data-view="settings" class="nav-pill w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left">
+                    <i data-lucide="sliders-horizontal" class="w-4 h-4 flex-shrink-0"></i>
+                    <span>Pengaturan</span>
+                </button>
+            </div>
         </nav>
 
         <div class="p-4 border-t border-slate-800/80 space-y-3">
-            <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 text-[11px] space-y-1">
+            <div id="sidebar-quota-box" class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 text-[11px] space-y-1">
                 <div class="flex items-center justify-between">
                     <span class="text-slate-400">Kuota Email Prospek Hari Ini</span>
                     <span id="sidebar-quota-label" class="font-bold text-emerald-400">0 / 25</span>
@@ -721,6 +761,63 @@ $esc = function ($val) {
                                 <button id="btn-test-reminders" type="button" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">Tes Kirim Pengingat Harian</button>
                             </div>
                         </form>
+
+                        <!-- v9.0 Admin IT: Integrasi Google Search Console & GA4 Data API (Read-Only Service Account) -->
+                        <form id="analytics-integrations-form" autocomplete="off" class="tkt-card rounded-2xl p-5 space-y-3.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <span class="text-[10px] font-bold uppercase tracking-wider text-sky-700">Workspace 2 &bull; Unified Analytics</span>
+                                    <h2 class="text-sm font-extrabold text-slate-950">Google Search Console &amp; GA4 Data API (Read-Only)</h2>
+                                    <p class="text-xs text-slate-500">Kunci JSON Service Account dienkripsi AES-256-GCM (<code>v2:</code>) di server dan tidak pernah dikirim ulang ke browser.</p>
+                                </div>
+                                <button id="btn-test-google-analytics" type="button" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800">Tes Koneksi Google</button>
+                            </div>
+                            <div id="an-sa-status-badge" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-700">Status: Menunggu JSON Service Account Read-Only (First-Party Conversion tetap aktif).</div>
+                            <div class="grid sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label for="an-gsc-site-url" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">GSC Site URL</label>
+                                    <input id="an-gsc-site-url" type="text" value="https://teknotama.com/" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono">
+                                </div>
+                                <div>
+                                    <label for="an-ga4-main" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">GA4 Property ID Utama (Tekno Main)</label>
+                                    <input id="an-ga4-main" type="text" value="565390864" placeholder="565390864" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono">
+                                </div>
+                            </div>
+                            <div class="grid sm:grid-cols-2 gap-2.5">
+                                <div>
+                                    <label for="an-ga4-ov-game" class="block text-[10px] font-bold uppercase text-slate-600 mb-1">GA4 Override TeknoGame (opsional)</label>
+                                    <input id="an-ga4-ov-game" type="text" placeholder="Kosong = ikut Tekno Main" class="w-full px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono">
+                                </div>
+                                <div>
+                                    <label for="an-ga4-ov-tools" class="block text-[10px] font-bold uppercase text-slate-600 mb-1">GA4 Override TeknoTools (opsional)</label>
+                                    <input id="an-ga4-ov-tools" type="text" placeholder="571573158" class="w-full px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono">
+                                </div>
+                                <div>
+                                    <label for="an-ga4-ov-research" class="block text-[10px] font-bold uppercase text-slate-600 mb-1">GA4 Override TeknoResearch (opsional)</label>
+                                    <input id="an-ga4-ov-research" type="text" placeholder="Kosong = ikut Tekno Main" class="w-full px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono">
+                                </div>
+                                <div>
+                                    <label for="an-ga4-ov-tax" class="block text-[10px] font-bold uppercase text-slate-600 mb-1">GA4 Override TeknoTax AI (opsional)</label>
+                                    <input id="an-ga4-ov-tax" type="text" placeholder="Kosong = ikut Tekno Main" class="w-full px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono">
+                                </div>
+                            </div>
+                            <div>
+                                <label for="an-sa-json" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">JSON Google Cloud Service Account (Kosongkan jika tetap)</label>
+                                <textarea id="an-sa-json" rows="3" readonly data-no-autofill="1" autocomplete="off" placeholder='{"type":"service_account","client_email":"...iam.gserviceaccount.com","private_key":"..."}' class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-mono"></textarea>
+                            </div>
+                            <details class="rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-[11px] text-slate-600">
+                                <summary class="cursor-pointer font-bold text-slate-800">Panduan 5 Menit Setup Service Account (Rp 0, Read-Only)</summary>
+                                <ol class="list-decimal ml-4 mt-1.5 space-y-1">
+                                    <li>Buat proyek gratis di Google Cloud Console &amp; aktifkan <em>Google Search Console API</em> + <em>Google Analytics Data API</em>.</li>
+                                    <li>Buat Service Account &rarr; unduh file Key berformat JSON &rarr; tempel isinya di atas lalu simpan.</li>
+                                    <li>Undang alamat <code>client_email</code> tersebut sebagai <strong>Restricted/Viewer</strong> di GSC <code>https://teknotama.com/</code> dan GA4 <code>565390864</code>.</li>
+                                </ol>
+                            </details>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="submit" class="px-4 py-2 rounded-xl bg-[#090d16] hover:bg-[#d9141d] text-white text-xs font-bold">Simpan Integrasi Analitik</button>
+                                <button id="btn-an-sync-initial" type="button" class="px-3.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-900 text-xs font-bold">Tarik Data 28 Hari</button>
+                            </div>
+                        </form>
                     </div>
 
                     <!-- Main Settings Column: Account Security, Team Management, Trash Bin, SOP & Admin Logs -->
@@ -852,10 +949,23 @@ $esc = function ($val) {
                                 <select id="new-user-role" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700">
                                     <option value="staff">Marketing</option>
                                     <option value="manager">Ketua Marketing</option>
+                                    <option value="viewer">Pengamat / Analis</option>
                                     <option value="ceo">CEO / Direksi</option>
                                     <option value="admin" data-admin-only="1">Admin IT</option>
                                 </select>
                                 <button type="submit" class="px-3 py-2 rounded-xl bg-[#090d16] hover:bg-[#d9141d] text-white text-xs font-bold">Tambah</button>
+                                <div id="new-user-scopes-box" class="sm:col-span-2 lg:col-span-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                                    <span class="block text-[10px] font-bold uppercase text-slate-600">Label Akses Area / Subfolder (Kosong = otomatis sesuai peran)</span>
+                                    <div class="flex flex-wrap gap-x-3 gap-y-1.5 text-[11px] text-slate-700">
+                                        <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" name="new_user_scopes" value="b2b_crm" checked class="rounded border-slate-300 text-[#d9141d]"> CRM B2B</label>
+                                        <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" name="new_user_scopes" value="company_profile" class="rounded border-slate-300 text-[#d9141d]"> Web Utama (/)</label>
+                                        <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" name="new_user_scopes" value="teknogame" class="rounded border-slate-300 text-[#d9141d]"> TeknoGame</label>
+                                        <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" name="new_user_scopes" value="teknotools" class="rounded border-slate-300 text-[#d9141d]"> TeknoTools</label>
+                                        <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" name="new_user_scopes" value="teknoresearch" class="rounded border-slate-300 text-[#d9141d]"> TeknoResearch</label>
+                                        <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" name="new_user_scopes" value="teknotaxai" class="rounded border-slate-300 text-[#d9141d]"> TeknoTax AI</label>
+                                        <label class="inline-flex items-center gap-1 cursor-pointer font-bold"><input type="checkbox" name="new_user_scopes" value="*" class="rounded border-slate-300 text-[#d9141d]"> Semua Ekosistem (*)</label>
+                                    </div>
+                                </div>
                             </form>
                             <div id="users-list-box" class="space-y-2 text-xs"></div>
                         </div>
@@ -1239,6 +1349,329 @@ $esc = function ($val) {
                             <div id="funnel-coach-output" class="ai-markdown ai-markdown-dark text-xs text-slate-200 leading-relaxed bg-slate-900/90 border border-slate-800 rounded-xl p-4">Klik "Analisa AI" untuk membaca bottleneck konversi funnel saat ini dan prioritas aksi minggu ini.</div>
                         </div>
                     </div>
+                </div>
+            </section>
+
+            <!-- ================================================================
+                 WORKSPACE 2: SEO & ANALYTICS HUB (v9.0 — Phases 9A, 9B, 9C, 9D)
+                 ================================================================ -->
+            <!-- HUB VIEW 1: TRAFIK & KONVERSI -->
+            <section id="view-hub_overview" class="portal-view hidden space-y-5 min-w-0">
+                <div class="tkt-card rounded-2xl p-4 space-y-3 min-w-0">
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 min-w-0">
+                        <div id="hub-scope-pills" class="flex flex-wrap items-center gap-1.5 min-w-0"></div>
+                        <div class="flex flex-wrap items-center gap-2 flex-shrink-0">
+                            <select id="hub-range-select" class="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800">
+                                <option value="7">7 Hari Terakhir</option>
+                                <option value="28" selected>28 Hari Terakhir</option>
+                                <option value="90">90 Hari Terakhir</option>
+                            </select>
+                            <button id="btn-hub-sync-now" type="button" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5">
+                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                                <span>Segarkan Data</span>
+                            </button>
+                            <a id="btn-hub-export-csv" href="./api.php?action=export_csv&module=analytics_overview" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Ekspor CSV</a>
+                            <button id="btn-hub-print" type="button" class="px-3 py-1.5 rounded-xl bg-[#090d16] hover:bg-[#d9141d] text-white text-xs font-bold no-print">Cetak PDF</button>
+                        </div>
+                    </div>
+                    <p id="hub-sync-meta" class="text-[11px] text-slate-500">Memuat status koneksi Google Search Console &amp; GA4...</p>
+                </div>
+
+                <!-- 6 KPI Cards -->
+                <div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
+                    <div class="tkt-card rounded-2xl p-4 min-w-0">
+                        <span class="text-[10px] font-bold uppercase text-slate-500 block">Tayangan Google</span>
+                        <span id="hub-kpi-imp" class="block text-xl font-extrabold text-slate-950 mt-1">0</span>
+                        <span id="hub-delta-imp" class="text-[10px] font-bold text-slate-400">&mdash;</span>
+                    </div>
+                    <div class="tkt-card rounded-2xl p-4 min-w-0">
+                        <span class="text-[10px] font-bold uppercase text-slate-500 block">Klik Organik</span>
+                        <span id="hub-kpi-clk" class="block text-xl font-extrabold text-[#d9141d] mt-1">0</span>
+                        <span id="hub-delta-clk" class="text-[10px] font-bold text-slate-400">&mdash;</span>
+                    </div>
+                    <div class="tkt-card rounded-2xl p-4 min-w-0">
+                        <span class="text-[10px] font-bold uppercase text-slate-500 block">CTR &amp; Posisi</span>
+                        <span id="hub-kpi-ctr" class="block text-xl font-extrabold text-slate-950 mt-1">0%</span>
+                        <span id="hub-delta-pos" class="text-[10px] font-bold text-slate-400">Pos &mdash;</span>
+                    </div>
+                    <div class="tkt-card rounded-2xl p-4 min-w-0">
+                        <span class="text-[10px] font-bold uppercase text-slate-500 block">Pengunjung Aktif</span>
+                        <span id="hub-kpi-users" class="block text-xl font-extrabold text-sky-700 mt-1">0</span>
+                        <span id="hub-delta-users" class="text-[10px] font-bold text-slate-400">&mdash;</span>
+                    </div>
+                    <div class="tkt-card rounded-2xl p-4 min-w-0">
+                        <span class="text-[10px] font-bold uppercase text-slate-500 block">Engagement Rate</span>
+                        <span id="hub-kpi-eng" class="block text-xl font-extrabold text-slate-950 mt-1">0%</span>
+                        <span id="hub-delta-eng" class="text-[10px] font-bold text-slate-400">&mdash;</span>
+                    </div>
+                    <div class="tkt-card rounded-2xl p-4 min-w-0">
+                        <span class="text-[10px] font-bold uppercase text-slate-500 block">Konversi 1st-Party</span>
+                        <span id="hub-kpi-conv" class="block text-xl font-extrabold text-emerald-600 mt-1">0</span>
+                        <span id="hub-delta-conv" class="text-[10px] font-bold text-slate-400">&mdash;</span>
+                    </div>
+                </div>
+
+                <!-- Pure Local SVG Dual-Line Chart + SEO Annotation Pins -->
+                <div class="tkt-card rounded-2xl p-4 sm:p-5 space-y-3 min-w-0">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-sm font-extrabold text-slate-950">Tren Klik Organik &amp; Pengunjung Aktif</h2>
+                            <p class="text-[11px] text-slate-500">Garis putus-putus vertikal menandai tanggal perubahan SEO yang diterbitkan dari CMS (bebas CDN, patuh CSP ketat).</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-3 text-[11px] font-bold">
+                            <span class="inline-flex items-center gap-1.5 text-[#d9141d]"><span class="w-2.5 h-2.5 rounded-full bg-[#d9141d]"></span>Klik Organik (GSC)</span>
+                            <span class="inline-flex items-center gap-1.5 text-sky-700"><span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span>Pengunjung Aktif (GA4)</span>
+                            <span class="inline-flex items-center gap-1.5 text-amber-700"><span class="w-2.5 h-2.5 rounded-sm bg-amber-400"></span>Perubahan SEO</span>
+                        </div>
+                    </div>
+                    <div id="hub-trend-chart" class="w-full min-w-0"></div>
+                </div>
+
+                <!-- Subfolder Breakdown + Full Funnel + Channels/Devices -->
+                <div class="grid lg:grid-cols-12 gap-4 items-start min-w-0">
+                    <div class="lg:col-span-7 tkt-card rounded-2xl p-4 sm:p-5 space-y-3 min-w-0">
+                        <h3 class="text-sm font-extrabold text-slate-950">Perbandingan Performa Subfolder</h3>
+                        <div class="overflow-x-auto max-w-full">
+                            <table class="w-full text-xs text-left min-w-[520px]">
+                                <thead class="text-[10px] uppercase text-slate-500 border-b border-slate-200">
+                                    <tr>
+                                        <th class="py-2 pr-3">Properti</th>
+                                        <th class="py-2 px-2 text-right">Impresi</th>
+                                        <th class="py-2 px-2 text-right">Klik</th>
+                                        <th class="py-2 px-2 text-right">CTR</th>
+                                        <th class="py-2 px-2 text-right">Pos</th>
+                                        <th class="py-2 px-2 text-right">Users</th>
+                                        <th class="py-2 pl-2 text-right">Konversi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="hub-property-table" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-5 tkt-card rounded-2xl p-4 sm:p-5 space-y-3 min-w-0">
+                        <h3 class="text-sm font-extrabold text-slate-950">Corong Lengkap (Pra-Klik &rarr; Konversi)</h3>
+                        <div id="hub-funnel-box" class="space-y-2.5 text-xs"></div>
+                    </div>
+                </div>
+
+                <div class="grid md:grid-cols-3 gap-4 min-w-0">
+                    <div class="tkt-card rounded-2xl p-4 space-y-2.5 min-w-0">
+                        <h3 class="text-xs font-extrabold uppercase text-slate-700">Sumber Akuisisi &amp; Referral</h3>
+                        <div id="hub-channels-box" class="space-y-1.5 text-xs"></div>
+                    </div>
+                    <div class="tkt-card rounded-2xl p-4 space-y-2.5 min-w-0">
+                        <h3 class="text-xs font-extrabold uppercase text-slate-700">Perangkat Pengunjung</h3>
+                        <div id="hub-devices-box" class="space-y-1.5 text-xs"></div>
+                    </div>
+                    <div class="tkt-card rounded-2xl p-4 space-y-2.5 min-w-0">
+                        <h3 class="text-xs font-extrabold uppercase text-slate-700">Konversi Internal (Kebal AdBlock)</h3>
+                        <div id="hub-conversions-box" class="space-y-1.5 text-xs"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- HUB VIEW 2: KATA KUNCI & HALAMAN -->
+            <section id="view-hub_keywords" class="portal-view hidden space-y-4 min-w-0">
+                <div class="tkt-card rounded-2xl p-4 space-y-3 min-w-0">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="inline-flex rounded-xl bg-slate-100 p-1 gap-1">
+                            <button id="btn-kw-tab-queries" type="button" class="px-3 py-1.5 rounded-lg bg-[#090d16] text-white text-xs font-bold">Kata Kunci Google</button>
+                            <button id="btn-kw-tab-pages" type="button" class="px-3 py-1.5 rounded-lg text-slate-700 text-xs font-bold">Halaman Terpopuler</button>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input id="hub-kw-search" type="search" placeholder="Cari kata kunci / path..." class="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs w-full sm:w-56">
+                            <a id="btn-kw-export-csv" href="./api.php?action=export_csv&module=analytics_keywords" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Ekspor CSV</a>
+                        </div>
+                    </div>
+                    <div id="hub-kw-filter-chips" class="flex flex-wrap gap-1.5">
+                        <button type="button" data-kw-filter="all" class="px-3 py-1 rounded-full bg-[#090d16] text-white text-[11px] font-bold">Semua</button>
+                        <button type="button" data-kw-filter="striking_distance" class="px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-bold">Peluang Naik (Pos 4–20)</button>
+                        <button type="button" data-kw-filter="low_ctr" class="px-3 py-1 rounded-full bg-red-50 border border-red-200 text-red-700 text-[11px] font-bold">CTR Rendah</button>
+                        <button type="button" data-kw-filter="rising" class="px-3 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-900 text-[11px] font-bold">Naik Daun (Rising)</button>
+                        <button type="button" data-kw-filter="cannibalized" class="px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-800 text-[11px] font-bold">Indikasi Bentrok</button>
+                    </div>
+                </div>
+                <div class="tkt-card rounded-2xl p-4 min-w-0">
+                    <div class="overflow-x-auto max-w-full">
+                        <table class="w-full text-xs text-left min-w-[640px]">
+                            <thead id="hub-kw-thead" class="text-[10px] uppercase text-slate-500 border-b border-slate-200"></thead>
+                            <tbody id="hub-kw-tbody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- HUB VIEW 3: KELOLA TAG SEO (STICKY MASTER-DETAIL 4:8) -->
+            <section id="view-hub_seo_cms" class="portal-view hidden space-y-4 min-w-0">
+                <div class="tkt-card rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2 min-w-0">
+                    <div id="seo-scope-pills" class="flex flex-wrap items-center gap-1.5 min-w-0"></div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button id="btn-seo-rescan" type="button" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-xs font-bold">Pindai Sitemap</button>
+                        <button id="btn-seo-export-patch" type="button" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Unduh Patch Git</button>
+                    </div>
+                </div>
+
+                <div class="grid lg:grid-cols-12 gap-5 items-start min-w-0">
+                    <div id="seo-list-col" class="lg:col-span-4 lg:sticky lg:top-20 min-w-0">
+                        <div class="tkt-card rounded-2xl p-4 space-y-3 min-w-0">
+                            <div class="flex items-center justify-between gap-2">
+                                <h2 class="text-sm font-extrabold text-slate-950 truncate">Daftar Halaman</h2>
+                                <span id="seo-page-count-badge" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">0</span>
+                            </div>
+                            <input id="seo-page-search" type="search" placeholder="Cari path atau judul..." class="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                            <div id="seo-pages-list" class="space-y-1.5 max-h-[58vh] overflow-y-auto tkt-scroll pr-0.5"></div>
+                        </div>
+                    </div>
+
+                    <div id="seo-editor-col" class="lg:col-span-8 min-w-0 space-y-4">
+                        <div id="seo-mobile-back-bar" class="hidden lg:hidden">
+                            <button type="button" id="btn-seo-scroll-list" class="w-full py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800">&uarr; Kembali ke Daftar Halaman</button>
+                        </div>
+
+                        <div id="seo-editor-card" class="tkt-card rounded-2xl p-4 sm:p-5 space-y-4 min-w-0">
+                            <div id="seo-editor-empty" class="py-10 text-center text-xs text-slate-500">Pilih halaman di sebelah kiri untuk mengoptimalkan judul, deskripsi meta, gambar OG, atau FAQ Schema.</div>
+                            <form id="seo-editor-form" class="hidden space-y-4 min-w-0">
+                                <input id="seo-ed-page-key" type="hidden">
+                                <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-100">
+                                    <div class="min-w-0">
+                                        <span id="seo-ed-mode-badge" class="inline-block px-2 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-sky-800 text-[10px] font-bold uppercase mb-1">PHP Hook</span>
+                                        <h3 id="seo-ed-path" class="text-sm font-extrabold font-mono text-slate-950 break-all">/</h3>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span id="seo-ed-h1-badge" class="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-bold">Selaras H1: &mdash;</span>
+                                    </div>
+                                </div>
+
+                                <!-- Live Google SERP Pixel Preview -->
+                                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 min-w-0">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <span class="text-[10px] font-bold uppercase text-slate-600">Pratinjau Google SERP (Real-Time)</span>
+                                        <div class="inline-flex rounded-lg bg-white border border-slate-200 p-0.5 text-[10px] font-bold">
+                                            <button type="button" id="btn-serp-desktop" class="px-2 py-0.5 rounded bg-slate-900 text-white">Desktop</button>
+                                            <button type="button" id="btn-serp-mobile" class="px-2 py-0.5 rounded text-slate-600">Mobile</button>
+                                        </div>
+                                    </div>
+                                    <div id="seo-serp-preview-box" class="p-3 rounded-xl bg-white border border-slate-200 space-y-0.5 max-w-[600px]">
+                                        <p class="text-[11px] text-emerald-800 truncate font-mono" id="serp-prev-url">https://teknotama.com/</p>
+                                        <p class="text-base font-semibold text-blue-700 leading-snug break-words" id="serp-prev-title">Judul Halaman</p>
+                                        <p class="text-xs text-slate-600 leading-relaxed break-words" id="serp-prev-desc">Deskripsi halaman akan tampil di sini...</p>
+                                    </div>
+                                    <div class="text-[11px] text-slate-600 flex flex-wrap gap-x-4 gap-y-1">
+                                        <span><strong>H1 Aktual:</strong> <span id="seo-ed-h1-text" class="italic">&mdash;</span></span>
+                                        <span class="text-emerald-700 font-semibold">&#128274; GTM, Verifikasi GSC, Canonical, AdSense &amp; Scholar Terkunci Sistem</span>
+                                    </div>
+                                </div>
+
+                                <div class="space-y-3">
+                                    <div>
+                                        <div class="flex flex-wrap items-center justify-between gap-1 mb-1">
+                                            <label for="seo-ed-title" class="text-[11px] font-bold uppercase text-slate-700">Judul SEO (&lt;title&gt;)</label>
+                                            <span id="seo-title-meter" class="text-[10px] font-mono text-slate-500">0 char &bull; 0/580px</span>
+                                        </div>
+                                        <input id="seo-ed-title" type="text" maxlength="90" placeholder="Judul menarik selaras H1 (50–60 karakter)..." class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d]">
+                                        <p class="text-[10px] text-slate-400 mt-0.5">Mendukung variabel otomatis aman: <code>{{year}}</code>, <code>{{tools_count}}</code>, <code>{{games_count}}</code>. Tanpa tag HTML.</p>
+                                    </div>
+                                    <div id="seo-ed-title-en-wrap" class="hidden">
+                                        <label for="seo-ed-title-en" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Judul Bahasa Inggris (i18n-title-en)</label>
+                                        <input id="seo-ed-title-en" type="text" maxlength="90" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                    </div>
+                                    <div>
+                                        <div class="flex flex-wrap items-center justify-between gap-1 mb-1">
+                                            <label for="seo-ed-desc" class="text-[11px] font-bold uppercase text-slate-700">Deskripsi Meta (&lt;meta description&gt;)</label>
+                                            <span id="seo-desc-meter" class="text-[10px] font-mono text-slate-500">0 char &bull; 0/920px</span>
+                                        </div>
+                                        <textarea id="seo-ed-desc" rows="2" maxlength="200" placeholder="Ringkasan yang mendorong klik dari hasil Google (120–158 karakter)..." class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#d9141d]"></textarea>
+                                    </div>
+                                    <div class="grid sm:grid-cols-2 gap-3">
+                                        <div>
+                                            <label for="seo-ed-og" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Gambar OG (khusus teknotama.com)</label>
+                                            <input id="seo-ed-og" type="text" placeholder="https://teknotama.com/..." class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono">
+                                        </div>
+                                        <div>
+                                            <label for="seo-ed-focus" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Kata Kunci Fokus (Pantau GSC)</label>
+                                            <input id="seo-ed-focus" type="text" placeholder="Mis: jasa instalasi fiber optic jakarta" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                        </div>
+                                    </div>
+                                    <div class="grid sm:grid-cols-2 gap-3">
+                                        <div>
+                                            <label for="seo-ed-robots" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Direktif Indeksasi (Robots)</label>
+                                            <select id="seo-ed-robots" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold">
+                                                <option value="">Default Sistem (index, follow)</option>
+                                                <option value="index, follow">index, follow</option>
+                                                <option value="noindex, follow">noindex, follow (Terkunci pada Money Page)</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label for="seo-ed-note" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Alasan / Hipotesis Perubahan</label>
+                                            <input id="seo-ed-note" type="text" placeholder="Mis: Tambah kata kunci CTR posisi 7" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                        </div>
+                                    </div>
+                                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                                        <div class="flex items-center justify-between">
+                                            <span class="text-[11px] font-bold uppercase text-slate-700">FAQPage Schema Terstruktur (Opsional)</span>
+                                            <button id="btn-seo-add-faq" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-[10px] font-bold text-slate-800">+ Tambah Tanya-Jawab</button>
+                                        </div>
+                                        <div id="seo-faq-items-box" class="space-y-2"></div>
+                                    </div>
+                                    <div id="seo-ed-warnings" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 space-y-1"></div>
+                                </div>
+
+                                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                                    <button id="btn-seo-save-draft" type="button" class="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-xs font-bold">Simpan Draf</button>
+                                    <button id="btn-seo-publish" type="submit" class="px-5 py-2.5 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold shadow-sm">Terbitkan Perubahan SEO</button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <!-- Revision History & 1-Click Rollback -->
+                        <div class="tkt-card rounded-2xl p-4 space-y-2.5 min-w-0">
+                            <h3 class="text-xs font-extrabold uppercase text-slate-700">Riwayat Revisi &amp; Rollback 1-Klik</h3>
+                            <div id="seo-revisions-list" class="space-y-2 text-xs text-slate-500">Pilih halaman untuk melihat riwayat perubahan SEO.</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- HUB VIEW 4: PELUANG & TREN AI (SMART HITL COPILOT — FASE 9D) -->
+            <section id="view-hub_copilot" class="portal-view hidden space-y-4 min-w-0">
+                <div class="tkt-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2 min-w-0">
+                    <div class="inline-flex rounded-xl bg-slate-100 p-1 gap-1">
+                        <button id="btn-cop-tab-ctr" type="button" class="px-3 py-1.5 rounded-lg bg-[#090d16] text-white text-xs font-bold">Peluang CTR (Posisi 4–20)</button>
+                        <button id="btn-cop-tab-trends" type="button" class="px-3 py-1.5 rounded-lg text-slate-700 text-xs font-bold">Tangkap Tren Google (FAQ &amp; Brief)</button>
+                    </div>
+                    <span class="text-[11px] text-slate-500">Zero-Auto-Risk: seluruh perubahan menunggu <strong>1-Click Approve</strong> &amp; dipantau 14 hari.</span>
+                </div>
+
+                <div id="cop-panel-ctr" class="space-y-4 min-w-0">
+                    <div id="cop-striking-list" class="space-y-3 text-xs"></div>
+                    <div class="tkt-card rounded-2xl p-4 sm:p-5 space-y-3 min-w-0">
+                        <h3 class="text-sm font-extrabold text-slate-950">Eksperimen CTR 14-Hari (Pre vs Post)</h3>
+                        <div class="overflow-x-auto max-w-full">
+                            <table class="w-full text-xs text-left min-w-[600px]">
+                                <thead class="text-[10px] uppercase text-slate-500 border-b border-slate-200">
+                                    <tr>
+                                        <th class="py-2 pr-2">Halaman &amp; Query</th>
+                                        <th class="py-2 px-2">Pre-14d</th>
+                                        <th class="py-2 px-2">Post-14d</th>
+                                        <th class="py-2 px-2">Status</th>
+                                        <th class="py-2 pl-2 text-right">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="cop-experiments-tbody" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="cop-panel-trends" class="hidden space-y-4 min-w-0">
+                    <form id="cop-manual-brief-form" class="tkt-card rounded-2xl p-4 flex flex-col sm:flex-row gap-2">
+                        <select id="cop-brief-prop" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold"></select>
+                        <input id="cop-brief-topic" type="text" required placeholder="Ketik topik tren (mis: Coretax 2026 / Wi-Fi 7 kantor)..." class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold flex-shrink-0">Buat FAQ &amp; Brief AI</button>
+                    </form>
+                    <div id="cop-trends-list" class="grid md:grid-cols-2 gap-3 text-xs"></div>
+                    <div id="cop-brief-result" class="hidden tkt-card rounded-2xl p-4 sm:p-5 space-y-3 text-xs"></div>
                 </div>
             </section>
         </main>
@@ -1883,9 +2316,34 @@ $esc = function ($val) {
         </div>
     </div>
 
+    <!-- MODAL: EDIT USER PROPERTY SCOPE LABELS (CEO / ADMIN IT — v9.0) -->
+    <div id="modal-user-scopes" class="hidden fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-extrabold text-slate-950">Atur Label Akses Properti</h3>
+                <button type="button" data-close-modal="modal-user-scopes" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <p id="us-user-label" class="text-xs text-slate-600">Pilih area kerja dan subfolder yang boleh diakses anggota ini.</p>
+            <form id="user-scopes-form" class="space-y-3">
+                <input id="us-user-id" type="hidden">
+                <div class="space-y-2 text-xs text-slate-800">
+                    <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" name="edit_user_scopes" value="b2b_crm"> <span><strong>CRM Sales B2B</strong> (Pipeline, Riset Klien, Harga, BAST)</span></label>
+                    <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" name="edit_user_scopes" value="company_profile"> <span><strong>Web Utama B2B (/)</strong></span></label>
+                    <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" name="edit_user_scopes" value="teknogame"> <span><strong>TeknoGame (/games/)</strong></span></label>
+                    <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" name="edit_user_scopes" value="teknotools"> <span><strong>TeknoTools (/teknotools/)</strong></span></label>
+                    <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" name="edit_user_scopes" value="teknoresearch"> <span><strong>TeknoResearch (/teknoresearch/)</strong></span></label>
+                    <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" name="edit_user_scopes" value="teknotaxai"> <span><strong>TeknoTax AI (/teknotaxai/)</strong></span></label>
+                    <label class="flex items-center gap-2 p-2 rounded-xl bg-red-50 border border-red-200 cursor-pointer font-bold"><input type="checkbox" name="edit_user_scopes" value="*"> <span>Semua Ekosistem (*)</span></label>
+                </div>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold">Simpan Label Akses</button>
+            </form>
+        </div>
+    </div>
+
     <!-- Toast Notification -->
     <div id="toast-container" class="hidden fixed bottom-5 right-5 z-[60] bg-[#090d16] text-white border border-red-500/60 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold no-print"></div>
 
-    <script src="./assets/app.js?v=20261214" defer></script>
+    <script src="./assets/app.js?v=20261225" defer></script>
+    <script src="./assets/analytics-hub.js?v=20261225" defer></script>
 </body>
 </html>

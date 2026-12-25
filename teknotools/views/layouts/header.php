@@ -7,6 +7,9 @@
 declare(strict_types=1);
 
 $lang = $seo['lang'] ?? TKT_DEFAULT_LANG;
+if (function_exists('tkt_apply_seo_hub_override')) {
+    $seo = tkt_apply_seo_hub_override($seo);
+}
 $t    = $tktI18n[$lang];
 $otherLang = $lang === 'id' ? 'en' : 'id';
 

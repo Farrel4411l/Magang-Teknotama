@@ -3,8 +3,8 @@
 **Proyek:** Tekno AI Marketing (`https://teknotama.com/marketing/`)  
 **Perusahaan:** PT Teknotama Prakarsa Mulia  
 **Repository:** `Magang-Teknotama` (branch `main`)  
-**Terakhir Diperbarui:** 2026-12-14 (Rilis `v8.1 Security Hardening` — Penutupan Lengkap `SEC-01`–`SEC-20`, Self-Hosted Tailwind+Lucide + Strict CSP, Atomic JSON Concurrency, SMTP SSRF/TLS Lockdown, Key Decoupling & GAS Fail-Closed)
-**Dokumen Terkait:** [README.md](./README.md) &bull; [DESIGN.md (Spesifikasi UI/UX & Frontend)](./DESIGN.md) &bull; [SECURITY.md (Audit Keamanan & SOP Red Team)](./SECURITY.md) &bull; [LOGS.md](./LOGS.md) &bull; [../AGENTS.md](../AGENTS.md)
+**Terakhir Diperbarui:** 2026-12-25 (`v9.0` Multi-Portal SEO Governance CMS, Smart HITL Trend/CTR Copilot, Unified Analytics Hub & RBAC 2-Dimensi — **IMPLEMENTED & TERVERIFIKASI LOKAL**, siap commit & Deployment Manifest; Produksi Aktif saat ini di `v8.1 Security Hardening`)
+**Dokumen Terkait:** [README.md](./README.md) &bull; [DESIGN.md (Spesifikasi UI/UX & Frontend)](./DESIGN.md) &bull; [SECURITY.md (Audit Keamanan & SOP Red Team)](./SECURITY.md) &bull; [SEO_CMS_ANALYTICS_RFC.md (RFC v9.0 SEO CMS & Multi-Portal Analytics)](./SEO_CMS_ANALYTICS_RFC.md) &bull; [LOGS.md](./LOGS.md) &bull; [../AGENTS.md](../AGENTS.md)
 
 > Dokumen ini berfungsi sebagai acuan resmi pengembangan, dokumentasi *thought process*, serta bahan pertanggungjawaban teknis dan bisnis selama program magang. Setiap perubahan arsitektur, hak akses, atau struktur menu wajib dicatat di sini dan dilogkan di `LOGS.md`.
 
@@ -515,3 +515,25 @@ Seluruh inventaris celah, pemetaan standar (`OWASP ASVS v5.0 Level 2`, `OWASP To
 4. **ADR-SEC-04 — Pencabutan Sesi Instan (`session_nonce`) & Lockdown Jaringan Outbound (`SMTP TLS` + `inet_pton` SSRF + GAS *Fail-Closed*):**
    - *Masalah:* Sesi aktif lama bertahan pasca reset password, `auto_tick` me-refresh idle window, SMTP kustom dapat diarahkan ke port internal atau plaintext, serta webhook `Code.gs` *fail-open* bila `SHARED_SECRET` kosong.
    - *Keputusan:* Pasang `session_nonce` per user + cek `password_updated_at > _auth_issued_at`, kecualikan `auto_tick` dari refresh `_last_activity`, tambah batas sesi absolut 16 jam (`57600`s), kunci SSRF biner `inet_pton` IPv4/IPv6/NAT64 (`CURL_IPRESOLVE_V4`), wajibkan SMTP TLS/SSL port `465`/`587` dengan wajib input ulang password bila host/port/user berubah, kunci `gas/Code.gs` fail-closed (`timingSafeEqual_`), dan bungkus input eksternal dengan sanitasi formula sel serta `<untrusted_data>` untuk LLM.
+
+---
+
+## 10. Ekspansi Arsitektur `v9.0` — Multi-Portal SEO Governance CMS, Smart Trend/CTR Copilot, & Unified Analytics Hub (`STATUS: IMPLEMENTED & TERVERIFIKASI LOKAL — 25 Des 2026`)
+
+> **Dokumen Riset & Blueprint Implementasi Lengkap:**
+> - **[SEO_CMS_ANALYTICS_RFC.md](./SEO_CMS_ANALYTICS_RFC.md)** — Evaluasi kritis 4 visi Mentor, benchmark kompetitor industri, hasil audit live GA4/GSC/GTM (Bagian 3.3), kontrak anti-regresi (Bagian 8.2), Blueprint Teknis Fase 9A–9D (Bagian 10), serta **Inventaris Implementasi & Hasil Verifikasi 15 Suite (Bagian 11)**.
+> - **[DESIGN.md (Bagian 8)](./DESIGN.md)** — Spesifikasi UI/UX *Adaptive Dual-Workspace Switcher*, 4 menu fokus `Workspace 2: SEO & Analytics Hub`, grafik SVG lokal bebas CDN, *Sticky Master-Detail SEO Editor* + *Live SERP Pixel Preview*, & verifikasi `20/20` responsif `360×640`–`1440×900`.
+> - **[SECURITY.md (Bagian 8)](./SECURITY.md)** — Addendum pemodelan ancaman `TB-7`..`TB-9` dan 7 kontrol keamanan wajib `SEC-V9-01`..`SEC-V9-07` (**terverifikasi**).
+> - *Status Saat Ini:* **Seluruh Fase `9A + 9B + 9C + 9D` telah diimplementasikan dan lulus `15/15` suite pengujian lokal (10 PHP + 5 Chrome E2E) + audit sibling portal — siap commit & pembuatan Deployment Manifest.**
+
+### Ringkasan Keputusan Arsitektur yang Diusulkan (`ADR-v9-Draft`)
+1. **ADR-09A — Pola *Dual-Workspace Switcher* & RBAC 2-Dimensi (`Role × Property Scope Labels`):**
+   - Memisahkan **`Workspace 1: CRM & Prospek B2B`** (5 menu sales lapangan eksisting `v8.0`) dari **`Workspace 2: SEO & Analytics Hub`** agar UI sales tidak kembali *overengineered*, sekaligus menerapkan filter otorisasi server-side ketat pada `user.scopes` (`["*"]` untuk CEO Pak Bram & Admin IT vs `["b2b_crm"]`, `["company_profile"]`, `["teknogame"]`, `["teknotools"]`, `["teknoresearch"]`, `["teknotaxai"]`) guna mencegah kebocoran data klien B2B/Master Harga/BAST lintas tim produk.
+2. **ADR-09B — *Structured SEO Override Registry + Immutable System Locks* vs Raw HTML `<head>` Editing:**
+   - Menolak pengeditan `<head>` mentah bebas demi mencegah *Stored XSS*, terhapusnya tag vital (`GTM-K8MSKHH7`, verifikasi GSC, AdSense, `hreflang`, Google Scholar `citation_*`), kesalahan `noindex`, atau tertimpanya `/games/` oleh CI `sync-games.yml` (`rsync --delete` + React 19 RSC `__next_f`). Menggunakan *Structured Registry* ber-riwayat versi (`1-Click Rollback`) dengan adapter spesifik per zona.
+3. **ADR-09C — *GSC Striking-Distance CTR Copilot (HITL + Uji 14 Hari) & Trend-to-FAQ Pipeline* vs *Full-Auto Blind Meta Rewriting*:**
+   - Mengganti mutasi `<title>`/`<meta>` otomatis buta (yang berisiko >60–70% di-rewrite paksa oleh Google, merusak keselarasan `<h1>`, memicu *pogo-sticking*, dan melanggar *Google Spam Policies*) dengan deteksi peluang nyata **GSC Posisi 4–20 ber-CTR rendah (`1-Click Approve` + evaluasi `14 hari pre vs post`)** serta pembuatan **FAQ Schema / Content Brief** dari tren Google yang relevan per taksonomi sub-portal.
+4. **ADR-09D — *Hybrid Medallion Analytics Warehouse (`GSC API + GA4 Data API + First-Party Conversion Rollup`)* di Atas `PDO` (`SQLite3` Zero-cPanel / `MySQL`):**
+   - Menghindari raw pageview hit tracker murni di PHP shared hosting (yang akan membebani *CloudLinux Entry Processes*/IOPS dan buta terhadap data pra-klik Google SERP). Sebagai gantinya, menyatukan data pra-klik **GSC API**, perilaku pasca-klik **GA4 Data API** lintas property (`GTM-K8MSKHH7`, `571573158` TeknoTools, `G-BB3GKDLTSQ` TeknoGame), dan counter konversi bisnis internal kebal AdBlocker ke tabel rollup harian berindeks `(property_id, metric_date)` menggunakan worker non-blocking `litespeed_finish_request()` dan grafik lokal bebas CDN (patuh Strict CSP `v8.1`).
+5. **ADR-09E — *Kontrak Anti-Regresi `v1.0–v8.1` & Isolasi Payload `bootstrap` Anti-BOLA* (`IMPLEMENTED & TERVERIFIKASI` 25 Des 2026):**
+   - Seluruh keputusan telah dieksekusi modular di `includes/{rbac_scopes,analytics_store,google_api_client,seo_registry,seo_copilot}.php`, `assets/analytics-hub.js`, hook `< 0.1 ms` pada `teknotools`/`teknoresearch`/`teknotaxai`, `teknotama_api.php` (kompatibel `7.2.34`), serta `apply_seo_overrides()` pada `.github/scripts/optimize_games_seo.py` (0 edit manual di `games/`). Label tampilan `Marketing` & `Ketua Marketing` dipertahankan utuh sambil menambahkan peran `viewer` (`Pengamat / Analis`). Seluruh **15/15 test suite** lulus (`test_v9_full.php` `77/77`, `test_v9_ui_e2e.mjs` `41/41`, `test_v81_security.php` `87/87`, `test_v81_security_e2e.mjs` `36/36`, `test_v8_prospecting.php` `48/48`, `test_v8_ui_e2e.mjs` `49/49`, `test_v7_automation.php` `50/50`, `test_v6_rbac_trash.php` `104/104`, `test_v6_ui_e2e.mjs` `33/33`, `test_v4_forgot_pw.mjs` `20/20`, & `test_research_unit`/`v2`/`v3`/`v4`/`v5` PASS).

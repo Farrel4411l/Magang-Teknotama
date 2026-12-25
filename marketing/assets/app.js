@@ -65,8 +65,14 @@
         outbound: 'Outbox & Antrean Email Prospek B2B',
         pricing: 'Master Harga Internal & Estimasi',
         casestudy: 'Draf Studi Kasus & Proposal AI',
-        settings: 'Pengaturan Akun & Tim'
+        settings: 'Pengaturan Akun & Tim',
+        hub_overview: 'Trafik & Konversi Ekosistem',
+        hub_keywords: 'Kata Kunci & Halaman Organik',
+        hub_seo_cms: 'Kelola Tag SEO & Rollback',
+        hub_copilot: 'Peluang CTR & Tren AI'
     };
+
+    const HUB_VIEWS = ['hub_overview', 'hub_keywords', 'hub_seo_cms', 'hub_copilot'];
 
     const OPTIONAL_TOOL_VIEWS = ['outbound', 'pricing', 'casestudy', 'funnel'];
 
@@ -74,7 +80,8 @@
         admin: { text: 'Admin IT', cls: 'bg-slate-900 text-white' },
         ceo: { text: 'CEO / Direksi', cls: 'bg-red-50 text-[#d9141d] border border-red-200' },
         manager: { text: 'Ketua Marketing', cls: 'bg-amber-50 text-amber-800 border border-amber-200' },
-        staff: { text: 'Marketing', cls: 'bg-slate-100 text-slate-700 border border-slate-200' }
+        staff: { text: 'Marketing', cls: 'bg-slate-100 text-slate-700 border border-slate-200' },
+        viewer: { text: 'Pengamat / Analis', cls: 'bg-sky-50 text-sky-800 border border-sky-200' }
     };
 
     const PIPELINE_STAGES = [
@@ -467,6 +474,10 @@
                 toolsGroup.open = true;
             }
         }
+        const isHubView = HUB_VIEWS.indexOf(viewName) !== -1;
+        if (viewName !== 'settings') {
+            applyWorkspaceChrome(isHubView ? 'hub' : 'crm');
+        }
         document.querySelectorAll('.portal-view').forEach(function (sec) {
             sec.classList.toggle('hidden', sec.id !== 'view-' + viewName);
         });
@@ -482,6 +493,56 @@
         closeMobileSidebar();
         trackEvent('tkt_mkt_view_change', viewName);
         refreshIcons();
+        if (isHubView && window.__TKT_HUB_ON_VIEW__) {
+            window.__TKT_HUB_ON_VIEW__(viewName);
+        }
+    }
+
+    function applyWorkspaceChrome(wsMode) {
+        const ws = state.workspace || {};
+        const canCrm = ws.can_access_crm !== false;
+        const canHub = Boolean(ws.can_access_hub);
+        const mode = (wsMode === 'hub' && canHub) ? 'hub' : (canCrm ? 'crm' : 'hub');
+        state.activeWorkspace = mode;
+
+        const swWrap = document.getElementById('workspace-switcher-wrap');
+        const lockBadge = document.getElementById('workspace-locked-badge');
+        const lockLbl = document.getElementById('workspace-locked-label');
+        const navCrm = document.getElementById('nav-workspace-crm');
+        const navHub = document.getElementById('nav-workspace-hub');
+        const btnCrm = document.getElementById('btn-ws-crm');
+        const btnHub = document.getElementById('btn-ws-hub');
+        const remBtn = document.getElementById('header-reminder-btn');
+        const quotaBox = document.getElementById('sidebar-quota-box');
+        const syncGas = document.getElementById('header-sync-gas-btn');
+
+        if (swWrap) { swWrap.classList.toggle('hidden', !(canCrm && canHub)); }
+        if (lockBadge) {
+            lockBadge.classList.toggle('hidden', canCrm || !canHub);
+            if (!canCrm && canHub && lockLbl) {
+                const cat = ws.scope_catalog || {};
+                const props = ws.allowed_properties || [];
+                lockLbl.textContent = props.map(function (p) { return (cat[p] && cat[p].short_label) || p; }).join(', ');
+            }
+        }
+        if (navCrm) { navCrm.classList.toggle('hidden', mode !== 'crm' || !canCrm); }
+        if (navHub) { navHub.classList.toggle('hidden', mode !== 'hub' || !canHub); }
+        if (btnCrm) {
+            btnCrm.className = mode === 'crm'
+                ? 'px-2 py-1.5 rounded-lg text-[11px] font-bold bg-[#d9141d] text-white transition-colors truncate'
+                : 'px-2 py-1.5 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition-colors truncate';
+        }
+        if (btnHub) {
+            btnHub.className = mode === 'hub'
+                ? 'px-2 py-1.5 rounded-lg text-[11px] font-bold bg-[#d9141d] text-white transition-colors truncate'
+                : 'px-2 py-1.5 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition-colors truncate';
+        }
+        if (remBtn) { remBtn.classList.toggle('hidden', !canCrm || mode === 'hub'); }
+        if (quotaBox) { quotaBox.classList.toggle('hidden', !canCrm || mode === 'hub'); }
+        if (syncGas && (!canCrm || mode === 'hub')) {
+            syncGas.classList.add('hidden');
+            syncGas.classList.remove('inline-flex');
+        }
     }
 
     function openMobileSidebar() {
@@ -1811,19 +1872,28 @@
                 const lockedByAdmin = uRole === 'admin' && !canManageSystem;
                 const roleOptionsHtml = '<option value="staff"' + (uRole === 'staff' ? ' selected' : '') + '>Marketing</option>'
                     + '<option value="manager"' + (uRole === 'manager' ? ' selected' : '') + '>Ketua Marketing</option>'
+                    + '<option value="viewer"' + (uRole === 'viewer' ? ' selected' : '') + '>Pengamat / Analis</option>'
                     + '<option value="ceo"' + (uRole === 'ceo' ? ' selected' : '') + '>CEO / Direksi</option>'
                     + ((canManageSystem || uRole === 'admin') ? '<option value="admin"' + (uRole === 'admin' ? ' selected' : '') + '>Admin IT</option>' : '');
+
+                const scopeLabelsArr = Array.isArray(u.scope_labels) ? u.scope_labels : [];
+                const scopesBadgesHtml = scopeLabelsArr.map(function (sl) {
+                    return '<span class="px-1.5 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200 text-[9px] font-bold">' + escapeHtml(sl) + '</span>';
+                }).join(' ');
+                const scopesCsv = Array.isArray(u.scopes) ? u.scopes.join(',') : '';
 
                 return '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">'
                     + '<div class="min-w-0">'
                     + '<div class="flex flex-wrap items-center gap-1.5">'
                     + '<span class="font-extrabold text-slate-950 truncate">' + escapeHtml(u.full_name) + '</span>'
                     + '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ' + rMeta.cls + '">' + escapeHtml(rMeta.text) + '</span>'
+                    + scopesBadgesHtml
                     + (isSelf ? '<span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[9px] font-bold">Anda</span>' : '')
                     + '</div>'
                     + '<span class="block text-[11px] text-slate-500 break-words">@' + escapeHtml(u.username)
                     + (u.email ? ' &bull; ' + escapeHtml(u.email) : ' &bull; <span class="text-amber-700 font-semibold">Email belum diatur</span>')
                     + (!lockedByAdmin ? ' <button type="button" data-action="user-edit-email" data-id="' + escapeHtml(u.user_id) + '" data-name="' + escapeHtml(u.full_name) + ' (@' + escapeHtml(u.username) + ')" data-email="' + escapeHtml(u.email || '') + '" class="ml-1 text-[#d9141d] font-bold hover:underline">' + (u.email ? 'Ubah Email' : '+ Email') + '</button>' : '')
+                    + (!lockedByAdmin ? ' <button type="button" data-action="user-edit-scopes" data-id="' + escapeHtml(u.user_id) + '" data-name="' + escapeHtml(u.full_name) + ' (@' + escapeHtml(u.username) + ')" data-scopes="' + escapeHtml(scopesCsv) + '" class="ml-1 text-sky-700 font-bold hover:underline">Label Akses</button>' : '')
                     + (u.last_login_at ? ' &bull; Login terakhir: ' + escapeHtml(u.last_login_at) : '') + '</span>'
                     + '</div>'
                     + '<div class="flex flex-wrap items-center gap-1.5 flex-shrink-0">'
@@ -2535,11 +2605,24 @@
         state.users = data.users || [];
         state.quota = data.quota || state.quota;
         state.integrations = data.integrations || {};
+        state.workspace = data.workspace || { default_workspace: 'crm', can_access_crm: true, can_access_hub: false, allowed_properties: [], scope_catalog: {} };
         state.autoScheduler = data.auto_scheduler || null;
         renderAll();
+        if (!state.activeWorkspace) {
+            const defWs = state.workspace.default_workspace === 'hub' ? 'hub' : 'crm';
+            applyWorkspaceChrome(defWs);
+            if (defWs === 'hub' && HUB_VIEWS.indexOf(state.activeView) === -1 && state.activeView !== 'settings') {
+                switchView('hub_overview');
+            }
+        } else {
+            applyWorkspaceChrome(state.activeWorkspace);
+        }
+        if (window.__TKT_HUB_HYDRATE__) {
+            window.__TKT_HUB_HYDRATE__();
+        }
         startAutoSchedulerHeartbeat();
 
-        if (!state.initialReminderNotified) {
+        if (state.workspace.can_access_crm !== false && !state.initialReminderNotified) {
             state.initialReminderNotified = true;
             const dueItems = getDueReminderItems();
             if (dueItems.length > 0) {
@@ -3466,12 +3549,14 @@
             try {
                 const roleEl = document.getElementById('new-user-role');
                 const emailEl = document.getElementById('new-user-email');
+                const selectedScopes = Array.from(document.querySelectorAll('input[name="new_user_scopes"]:checked')).map(function (el) { return el.value; });
                 await apiPost('user_save', {
                     full_name: document.getElementById('new-user-name').value,
                     username: document.getElementById('new-user-username').value,
                     email: emailEl ? emailEl.value.trim() : '',
                     password: document.getElementById('new-user-password').value,
-                    role: roleEl ? roleEl.value : 'staff'
+                    role: roleEl ? roleEl.value : 'staff',
+                    scopes: selectedScopes
                 });
                 document.getElementById('user-add-form').reset();
                 await loadBootstrap();
@@ -4388,6 +4473,22 @@
             runBackgroundAutoTick();
         }, 300000);
     }
+
+    window.__TKT_MKT_BRIDGE__ = {
+        state: state,
+        apiGet: apiGet,
+        apiPost: apiPost,
+        escapeHtml: escapeHtml,
+        showToast: showToast,
+        setBtnLoading: setBtnLoading,
+        switchView: switchView,
+        applyWorkspaceChrome: applyWorkspaceChrome,
+        refreshIcons: refreshIcons,
+        openModal: openModal,
+        closeModal: closeModal,
+        renderSafeMarkdown: renderSafeMarkdown,
+        loadBootstrap: loadBootstrap
+    };
 
     document.addEventListener('DOMContentLoaded', async function () {
         bindEvents();
