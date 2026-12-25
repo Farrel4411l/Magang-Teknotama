@@ -34,7 +34,7 @@ Berdasarkan pemeriksaan langsung pada dashboard Google Analytics yang terhubung 
 | **`Teknotama`** (`417137224`) | **`Tekno Main`** | `565390864` | `Teknotama` (`https://teknotama.com`)<br>`Tekno Game` (`https://teknotama.com/games/` — lama) | **`G-2ZLVTN857V`**<br>`G-C7DB0J5TH0` | **Aktif** (menerima trafik)<br>Tidak aktif (0 data 48 jam) |
 | **`Teknotama`** (`417137224`) | **`Tekno Game`** | `565380895` | `Tekno Game` (`https://teknotama.com/games/`) | **`G-BB3GKDLTSQ`** | **Aktif** (terpisah mandiri) |
 | **`Teknotama`** (`417137224`) | **`Tekno AI Marketing`** | `565696102` | `Tekno AI Marketing` (`https://teknotama.com/ai`) | **`G-3H3XCLJBVT`** | **Aktif** (terpisah mandiri) |
-| **`Teknotama`** (`417137224`) | **`TeknoTools`** | *(Belum Ada)* | *(Belum Ada)* | *(Belum Ada)* | Saat ini masih tercampur ke `Tekno Main` (`G-2ZLVTN857V`) lewat `GTM-K8MSKHH7` |
+| **`Teknotama`** (`417137224`) | **`TeknoTools`** | **`571573158`** | `TeknoTools` (`https://teknotama.com/teknotools/`, Stream ID `16624591291`) | **`G-BLDXETL0LY`** | **SUDAH DIBUAT (`25 Des 2026`, IDR, GMT+7 Jakarta)** — siap dipasang di Fase A |
 
 **Diagnosis Izin Akun Saat Ini:**
 - Di menu **Admin (`Setelan Admin`)** akun `Teknotama (417137224)`, tombol **`+ Buat → Properti`** dan **`Tambahkan aliran data`** pada akun email yang sedang login berstatus **nonaktif (*greyed out*)** karena level aksesnya saat ini masih **Viewer / Analyst** (bukan *Editor* atau *Administrator*).
@@ -58,9 +58,9 @@ Agar pola analitik TeknoTools sejajar rapi dengan `Tekno Game` (`565380895`) dan
        - **Pengukuran yang disempurnakan (*Enhanced Measurement*):** Aktif (*Page views, Scrolls, Outbound clicks, Site search*)
    - Catat **`ID Pengukuran` (`G-XXXXXXXXXX`)** yang dihasilkan dan serahkan ke Lead Developer.
 
-2. **Rancangan Integrasi Teknis di Kode TeknoTools (Fase A):**
-   - Tambahkan konstanta `TKT_GA4_ID` di `teknotools/config/site.php` (mis. `define('TKT_GA4_ID', 'G-XXXXXXXXXX');`).
-   - Muat `gtag.js?id=G-XXXXXXXXXX` secara async di `teknotools/views/layouts/header.php` (persis seperti pola ringan `Tekno Game` dengan `G-BB3GKDLTSQ`), sementara `GTM-K8MSKHH7` tetap dapat dipertahankan bila dibutuhkan korporat tanpa menggandakan tag.
+2. **Rancangan Integrasi Teknis di Kode TeknoTools (Fase A — Siap Eksekusi dengan `G-BLDXETL0LY`):**
+   - Tambahkan konstanta `TKT_GA4_ID` di `teknotools/config/site.php` (`define('TKT_GA4_ID', 'G-BLDXETL0LY');`).
+   - Muat `gtag.js?id=G-BLDXETL0LY` secara async di `teknotools/views/layouts/header.php` berdampingan dengan `GTM-K8MSKHH7` (sesuai aturan `AGENTS.md`), sehingga korporat tetap utuh sementara properti mandiri `TeknoTools` (`571573158`) menerima seluruh trafik dan *custom event* secara terpisah.
    - Perbarui `window.TktAnalytics.track()` di `teknotools/assets/js/core.js` agar otomatis menembakkan `gtag('event', ...)` langsung ke properti `TeknoTools` lengkap dengan parameter dimensi kustom (`tool_id`, `tkt_lang`, `execution_mode`, `user_tier`) serta event standar E-Commerce GA4 (`begin_checkout`, `purchase`).
 
 ### 1.3 Taksonomi 14 Event Analitik & Funnel Monetisasi GA4
@@ -372,7 +372,7 @@ Pembagian 3 fase ini memastikan kita bisa **mulai mengumpulkan data analitik & r
 
 Saat berdiskusi dengan Pak Bram, Anda sudah memegang seluruh data di atas dan cukup mengonfirmasi **5 lampu hijau eksekutif** berikut:
 
-1. **Google Analytics (`ID Akun: 417137224`):** Mohon dibuatkan Properti GA4 baru bernama **`TeknoTools`** (IDR, GMT+7 Jakarta, URL `https://teknotama.com/teknotools/`) atau naikkan akses email tim menjadi **Editor** agar tidak bercampur dengan `Tekno Main`.
+1. ~~**Google Analytics (`ID Akun: 417137224`):**~~ **SELESAI (`25 Des 2026`)** — Properti GA4 **`TeknoTools`** (`Property ID: 571573158`, `Stream ID: 16624591291`, **`Measurement ID: G-BLDXETL0LY`**, mata uang `IDR`, `GMT+07:00 Jakarta`) sudah aktif dan siap dipasang pada Fase A.
 2. **Google AdSense (`ca-pub-3146007647541379`):** Konfirmasi penggunaan akun AdSense utama dengan pembuatan **3 Unit Iklan Display khusus TeknoTools** + *URL Channel* `teknotama.com/teknotools/` agar laporan penghasilan iklannya terpisah rapi dari web utama & TeknoGames.
 3. **Pemilihan Payment Gateway Resmi PT:** Persetujuan memakai **Midtrans** atas nama **PT Teknotama Prakarsa Mulia** (QRIS `0,7%` bersih `99,3%`, VA Rp 4.000, mendukung Kartu Internasional & Auto-Recurring) serta penyiapan dokumen KYC PT (Akta, NIB, NPWP Badan, KTP Direktur, Rekening Bank PT).
 4. **Persetujuan Angka Harga Awal & Kuota:** Konfirmasi nominal paket awal (**Kredit mulai Rp 20.000 / 15 kredit**, **TeknoTools Pro Rp 49.000/bln**, **TeknoTools Business + KasirKu Unlimited Rp 79.000/bln**) dan batas *KasirKu Starter Gratis* (1 cabang, 35 produk, 1 kasir).
