@@ -50,7 +50,7 @@ return [
 
         'badge_client'      => '100% Diproses di Browser — Tanpa Upload',
         'badge_server'      => 'Live API (Server) — Input Tidak Disimpan',
-        'badge_server_app'  => 'Aplikasi Web (Server) — Akun & Data Toko Terisolasi',
+        'badge_server_app'  => 'Aplikasi Web (Server) — Akun & Data Terisolasi',
         'badge_client_short'=> 'Lokal Browser',
         'badge_server_short'=> 'Live API',
         'badge_server_app_short' => 'Aplikasi Web',
@@ -169,7 +169,7 @@ return [
 
         'badge_client'      => '100% Runs in Browser — No File Upload',
         'badge_server'      => 'Live Server API — Input Not Stored',
-        'badge_server_app'  => 'Web App (Server) — Isolated Store Accounts',
+        'badge_server_app'  => 'Web App (Server) — Isolated Account Data',
         'badge_client_short'=> 'Browser Local',
         'badge_server_short'=> 'Live API',
         'badge_server_app_short' => 'Web App',

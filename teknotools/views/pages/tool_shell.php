@@ -30,7 +30,7 @@ $toolViewPath = TKT_TOOLS_ROOT . '/' . ltrim($matchedTool['view_partial'], '/');
             <div class="flex flex-wrap items-center gap-2">
                 <?php if ($isServerAppTool): ?>
                 <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/70">
-                    <?php echo tkt_icon('store', 'w-3.5 h-3.5'); ?>
+                    <?php echo tkt_icon($matchedTool['icon'] ?? 'globe', 'w-3.5 h-3.5'); ?>
                     <span><?php echo tkt_e($t['badge_server_app']); ?></span>
                 </span>
                 <?php else: ?>

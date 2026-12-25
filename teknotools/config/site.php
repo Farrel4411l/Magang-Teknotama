@@ -109,5 +109,5 @@ if (!defined('TKT_X_DEFAULT_LANG')) {
 }
 
 if (!defined('TKT_APP_VERSION')) {
-    define('TKT_APP_VERSION', '1.15.0');
+    define('TKT_APP_VERSION', '1.15.1');
 }

@@ -29,7 +29,7 @@ $isServerApp = $execMode === 'server_app';
             <div class="flex items-center gap-1.5">
                 <?php if ($isServerApp): ?>
                 <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/70">
-                    <?php echo tkt_icon('store', 'w-3 h-3'); ?>
+                    <?php echo tkt_icon($toolCardItem['icon'] ?? 'globe', 'w-3 h-3'); ?>
                     <span><?php echo tkt_e($t['badge_server_app_short']); ?></span>
                 </span>
                 <?php else: ?>
