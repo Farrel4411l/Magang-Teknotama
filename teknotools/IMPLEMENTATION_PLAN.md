@@ -631,6 +631,8 @@ Untuk memaksimalkan kecepatan tim, pekerjaan dibagi ke dalam **4 Track Paralel**
 
 ## 9. Roadmap Fase 2 (Pasca-Sprint 2 Minggu — Disiapkan Sejak Hari 1)
 
+> **Blueprint Lengkap Fase 2 (Monetisasi, GA4 Terpisah, Auth, Kuota, & Payment Gateway):** Lihat dokumen khusus **[MONETIZATION_PLAN.md](./MONETIZATION_PLAN.md)** yang memuat hasil audit akun Google Analytics `Teknotama (417137224)`, strategi penempatan AdSense non-intrusif (`ca-pub-3146007647541379`), matriks tiering 11 tool, perbandingan mendalam 6 Payment Gateway Indonesia (Midtrans, Duitku, DOKU, Xendit, TriPay, Mayar), skema 9 tabel MySQL cPanel, serta tahapan eksekusi **Fase A → Fase B → Fase C**.
+
 Untuk menjaga fokus Sprint 2 Minggu tanpa *overengineering*, fitur berikut sengaja ditunda ke Fase 2 tetapi jalur ekstensinya sudah dipersiapkan:
 1. **Single-Intent Landing Page Expansion (Playbook Trafik Organik Kompetitor):** Memecah aksi bernilai pencarian tinggi menjadi halaman *single-intent* khusus (mis. `/id/gabung-pdf/` terpisah dari `/id/pisah-pdf/`, `/id/jpg-ke-webp/`, `/id/png-ke-webp/`, `/id/buat-link-whatsapp/`) yang berbagi mesin JS inti yang sama tetapi memiliki preset default, editorial, dan FAQ unik masing-masing (pola yang digunakan Smallpdf, Convertio, & 11zon).
 2. **Akun Pengguna, Langganan Pro, & Poin Keaktifan:** Memanfaatkan `includes/request_repository.php` sebagai pola abstraksi menuju **Supabase (Auth + PostgreSQL)** atau backend terisolasi (bila memakai PHP session lokal, wajib mengisolasi `session_save_path` ke `teknotools/data/sessions/` dengan HTTP `403`). Sinkronisasi *Pin/Favorit*, *Recent*, dan *Riwayat Invoice/Monitoring SSL* dapat dimigrasi mulus ke akun user saat login.

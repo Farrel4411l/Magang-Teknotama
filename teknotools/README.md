@@ -3,6 +3,7 @@
 Pusat utilitas web gratis, cepat, dan ramah privasi (*Lokal Browser & Live API Transparan*) milik **PT Teknotama Prakarsa Mulia**.
 
 > **Dokumentasi Lengkap & SOP:**
+> - **[MONETIZATION_PLAN.md](./MONETIZATION_PLAN.md)** — **Rencana Implementasi & Riset Monetisasi Hybrid v2.0** (audit GA4 terpisah, strategi AdSense non-intrusif, *Unified Auth & Quota Gate*, perbandingan mendalam 6 Payment Gateway Indonesia, skema MySQL ledger, & roadmap Fase A–C).
 > - **[TOOL_BUILDER_GUIDE.md](./TOOL_BUILDER_GUIDE.md)** — **Tool Builder Manifest** wajib untuk anggota tim & AI Agent pembuat tool baru (kontrak registry, i18n, CSS/JS, `GTM-K8MSKHH7`, SEO, & format handoff).
 > - **[GITHUB_INTAKE_SOP.md](./GITHUB_INTAKE_SOP.md)** — **SOP Pengecekan & Porting Link GitHub** dari kontributor (pola repositori, *safety audit* via `scripts/intake-audit.php`, konversi ke PHP `8.3.37`/Static Export, & QA gate).
 > - **[IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md)** — Blueprint arsitektur bilingual, skema *Tool Registry*, *Architecture Decision Records* (`ADR-01` s.d. `ADR-06`), keamanan micro-API PHP 8.3, dan ruang lingkup Sprint.
