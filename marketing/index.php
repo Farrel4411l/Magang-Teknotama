@@ -32,11 +32,11 @@ $esc = function ($val) {
     <meta name="csrf-token" content="<?php echo $esc($csrfToken); ?>">
     <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
 
-    <link rel="stylesheet" href="./assets/tailwind.min.css?v=20261225">
+    <link rel="stylesheet" href="./assets/tailwind.min.css?v=20261227">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./assets/style.css?v=20261225">
+    <link rel="stylesheet" href="./assets/style.css?v=20261227">
     <script src="./assets/vendor/lucide.min.js?v=20261214" defer></script>
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
@@ -1415,6 +1415,55 @@ $esc = function ($val) {
                     <div id="hub-ops-reminders" class="hidden space-y-2 pt-1"></div>
                 </div>
 
+                <!-- v9.1 AUGMENTED ANALYTICS & DECISION INTELLIGENCE (2-LAYER + MANDATORY CROSS-CHECK) -->
+                <div id="hub-di-panel" class="tkt-card rounded-2xl p-4 sm:p-5 space-y-4 min-w-0">
+                    <div class="flex flex-wrap items-start justify-between gap-3 min-w-0">
+                        <div class="min-w-0 space-y-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#d9141d]">Analis &amp; Data Scientist Otomatis</span>
+                                <span id="hub-di-health-badge" class="px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-800 text-[10px] font-bold">Skor: &mdash;/100</span>
+                                <span id="hub-di-sample-badge" class="px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-bold">Memuat sampel...</span>
+                            </div>
+                            <h2 id="hub-di-headline" class="text-sm sm:text-base font-extrabold text-slate-950 leading-snug break-words">Menganalisis tren, anomali, dan konversi produk lintas subfolder...</h2>
+                        </div>
+                        <button id="btn-hub-ai-brief" type="button" class="px-3 py-1.5 rounded-xl bg-[#090d16] hover:bg-slate-800 text-white text-xs font-bold flex-shrink-0 no-print">Ringkas Bahasa Rapat AI</button>
+                    </div>
+
+                    <div id="hub-di-ai-brief-box" class="hidden p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 space-y-1.5 min-w-0"></div>
+
+                    <!-- Layer 1: Bahasa Bisnis Eksekutif (3 Kolom) -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 min-w-0">
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 min-w-0">
+                            <h3 class="text-[11px] font-extrabold uppercase text-slate-700">1. Mengapa Angka Berubah?</h3>
+                            <div id="hub-di-rootcause-box" class="text-xs text-slate-700 space-y-1.5 break-words"></div>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 min-w-0">
+                            <h3 class="text-[11px] font-extrabold uppercase text-slate-700">2. Radar Anomali &amp; Konten Layu</h3>
+                            <div id="hub-di-anomaly-box" class="text-xs text-slate-700 space-y-1.5 break-words"></div>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 min-w-0">
+                            <h3 class="text-[11px] font-extrabold uppercase text-slate-700">3. Aksi Prioritas Minggu Ini</h3>
+                            <div id="hub-di-actions-box" class="text-xs text-slate-700 space-y-2 break-words"></div>
+                        </div>
+                    </div>
+
+                    <!-- Mandatory Non-Dismissible Cross-Check Governance Disclaimer (UI + PDF Print) -->
+                    <div id="hub-di-disclaimer" role="note" class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-[11px] text-amber-950 leading-relaxed break-words">
+                        <strong>Catatan Tata Kelola &amp; Wajib Cross-Check:</strong> <span id="hub-di-disclaimer-text">Kesimpulan otomatis, deteksi anomali, kuadran konversi, dan proyeksi 14 hari dihitung secara statistik dari data GSC (jeda finalisasi Google ~48 jam), GA4 (terpengaruh AdBlocker browser), serta agregat database internal. Data Analyst / PIC terkait wajib melakukan cross-check (verifikasi silang) terhadap tabel bukti hitungan mentah dan konteks operasional lapangan sebelum mengambil keputusan strategis, kampanye, atau anggaran.</span>
+                    </div>
+
+                    <!-- Layer 2: Meja Kerja Analis ("Show Your Work") -->
+                    <details id="hub-analyst-workbench" class="rounded-xl border border-slate-200 bg-white overflow-hidden min-w-0">
+                        <summary class="px-3.5 py-2.5 bg-slate-100/80 hover:bg-slate-100 cursor-pointer flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold text-slate-900 select-none">
+                            <span>Buka Meja Kerja Analis &amp; Bukti Hitungan Statistik Lengkap (Rumus, Sampel, &amp; Tabel Mentah)</span>
+                            <a id="btn-hub-export-workbench" href="./api.php?action=analytics_export_workbench" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-[10px] font-bold text-slate-800 no-print">Ekspor Bukti Hitungan (CSV)</a>
+                        </summary>
+                        <div id="hub-di-workbench-body" class="p-3.5 sm:p-4 space-y-4 text-xs text-slate-700 min-w-0">
+                            <p class="text-slate-400">Memuat tabel bukti hitungan matematis...</p>
+                        </div>
+                    </details>
+                </div>
+
                 <!-- 6 KPI Cards -->
                 <div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
                     <div class="tkt-card rounded-2xl p-4 min-w-0">
@@ -1459,10 +1508,44 @@ $esc = function ($val) {
                         <div class="flex flex-wrap items-center gap-3 text-[11px] font-bold">
                             <span class="inline-flex items-center gap-1.5 text-[#d9141d]"><span class="w-2.5 h-2.5 rounded-full bg-[#d9141d]"></span>Klik Organik (GSC)</span>
                             <span class="inline-flex items-center gap-1.5 text-sky-700"><span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span>Pengunjung Aktif (GA4)</span>
+                            <span class="inline-flex items-center gap-1.5 text-slate-600"><span class="w-3 h-0.5 border-t-2 border-dashed border-sky-600"></span>Proyeksi 14 Hari (Pita 80%)</span>
+                            <span class="inline-flex items-center gap-1.5 text-rose-700"><span class="w-2.5 h-2.5 rounded-full bg-rose-600"></span>Anomali</span>
                             <span class="inline-flex items-center gap-1.5 text-amber-700"><span class="w-2.5 h-2.5 rounded-sm bg-amber-400"></span>Perubahan SEO</span>
                         </div>
                     </div>
                     <div id="hub-trend-chart" class="w-full min-w-0"></div>
+                    <p id="hub-forecast-meta" class="text-[11px] text-slate-500"></p>
+                </div>
+
+                <!-- v9.1 4-Quadrant Product & Funnel Friction Matrix -->
+                <div id="hub-quadrant-panel" class="tkt-card rounded-2xl p-4 sm:p-5 space-y-3 min-w-0">
+                    <div class="flex flex-wrap items-start justify-between gap-2 min-w-0">
+                        <div class="min-w-0">
+                            <h3 class="text-sm font-extrabold text-slate-950">Matriks 4 Kuadran: Trafik vs Nilai Bisnis Nyata</h3>
+                            <p id="hub-quadrant-meta" class="text-[11px] text-slate-500">Memisahkan dengan tegas label <strong>[Konversi DB Riil]</strong> dan <strong>[Proksi Engagement GA4]</strong>.</p>
+                        </div>
+                        <div id="hub-quadrant-tabs" class="flex flex-wrap gap-1.5">
+                            <button type="button" data-di-quadrant="hidden_gems" class="px-2.5 py-1 rounded-full bg-[#090d16] text-white text-[10px] font-bold">Permata Tersembunyi (<span id="q-cnt-hidden_gems">0</span>)</button>
+                            <button type="button" data-di-quadrant="stars" class="px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-bold">Bintang Utama (<span id="q-cnt-stars">0</span>)</button>
+                            <button type="button" data-di-quadrant="leaky_bucket" class="px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-bold">Bocor / Friksi UX (<span id="q-cnt-leaky_bucket">0</span>)</button>
+                            <button type="button" data-di-quadrant="dormant" class="px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-bold">Halaman Pasif (<span id="q-cnt-dormant">0</span>)</button>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto max-w-full">
+                        <table class="w-full text-xs text-left min-w-[600px]">
+                            <thead class="text-[10px] uppercase text-slate-500 border-b border-slate-200">
+                                <tr>
+                                    <th class="py-2 pr-2">Halaman &amp; Subfolder</th>
+                                    <th class="py-2 px-2 text-right">Pengunjung</th>
+                                    <th class="py-2 px-2 text-right">Aksi DB</th>
+                                    <th class="py-2 px-2 text-right">Skor Aksi</th>
+                                    <th class="py-2 px-2">Sumber Aksi</th>
+                                    <th class="py-2 pl-2 text-right">Langkah</th>
+                                </tr>
+                            </thead>
+                            <tbody id="hub-quadrant-body" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
                 </div>
 
                 <!-- Subfolder Breakdown + Full Funnel + Channels/Devices -->
@@ -2382,6 +2465,6 @@ $esc = function ($val) {
     <div id="toast-container" class="hidden fixed bottom-5 right-5 z-[60] bg-[#090d16] text-white border border-red-500/60 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold no-print"></div>
 
     <script src="./assets/app.js?v=20261225" defer></script>
-    <script src="./assets/analytics-hub.js?v=20261225c" defer></script>
+    <script src="./assets/analytics-hub.js?v=20261227" defer></script>
 </body>
 </html>

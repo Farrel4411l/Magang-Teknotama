@@ -3,7 +3,7 @@
 **Proyek:** Tekno AI Marketing (`https://teknotama.com/marketing/`)  
 **Perusahaan:** PT Teknotama Prakarsa Mulia  
 **Repository:** `Magang-Teknotama` (branch `main`)  
-**Status Dokumen:** Acuan Resmi Frontend, Arsitektur Informasi, Ergonomi Interaksi & QA Visual — **Baseline `v8.0` + `v9.0` Workspace 2 (`SEO & Analytics Hub`) IMPLEMENTED & TERVERIFIKASI (`25 Des 2026`)**  
+**Status Dokumen:** Acuan Resmi Frontend, Arsitektur Informasi, Ergonomi Interaksi & QA Visual — **Baseline `v8.0` + `v9.0` Workspace 2 + `v9.1` Decision Intelligence 2-Lapis & Meja Kerja Analis IMPLEMENTED & TERVERIFIKASI (`27 Des 2026`)**  
 **Dokumen Terkait:** [README.md](./README.md) &bull; [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) &bull; [SECURITY.md](./SECURITY.md) &bull; [SEO_CMS_ANALYTICS_RFC.md](./SEO_CMS_ANALYTICS_RFC.md) &bull; [LOGS.md](./LOGS.md) &bull; [../AGENTS.md](../AGENTS.md)
 
 > Dokumen ini memisahkan secara khusus seluruh perencanaan, standar desain antarmuka (*User Interface*), dan rekayasa pengalaman pengguna (*User Experience*) dari arsitektur backend. Setiap penambahan fitur, tombol, modal, atau perubahan tata letak pada `/marketing/` **wajib** mematuhi aturan di dokumen ini agar portal selalu intuitif bagi staf marketing lapangan maupun direksi tanpa perlu bertanya cara memakainya.
@@ -262,3 +262,51 @@ Mengikuti aturan kesederhanaan `v6.0–v8.0`, sidebar Workspace 2 dibatasi ketat
 - **Grafik SVG Responsif & Patuh CSP:** Seluruh chart dirender memakai elemen `<svg viewBox="...">` responsif dengan `w-full h-auto` dan legenda `flex-wrap` sehingga **tidak pernah memicu horizontal overflow pada layar `360×640`** dan **0 ketergantungan script CDN eksternal**.
 - **Tabel Lebar di Mobile `360×640`:** Tabel kata kunci dan halaman wajib dibungkus kontainer `overflow-x-auto max-w-full` lokal (atau tampilan kartu ringkas pada `< 640px`) sehingga halaman utama tetap terkunci `scrollWidth <= innerWidth`.
 - **Hasil QA Otomatis `v9.0` (`test_v9_ui_e2e.mjs` — `41/41 PASS`):** *Adaptive Dual-Workspace Switcher* (Admin/CEO switcher, `gamepic` terkunci Workspace 2 tanpa menu CRM, `sales1` tanpa switcher), grafik SVG 2-seri + pin anotasi SEO, filter Kata Kunci, *Sticky Master-Detail SEO Editor* + *Live Desktop/Mobile SERP Pixel Preview*, tepat **1 Primary Brand CTA (`#d9141d`)** per view aktif, Copilot cards, modal `Label Akses`, **`20/20` cek overflow lintas `360×640`–`1440×900` × 4 view**, serta **`0` pelanggaran CSP / CDN / console error JS**. Regresi `v8.0` (`49/49 PASS`), `v6.0` (`33/33 PASS`, 9 view `offenders: []`), `v8.1` (`36/36 PASS`), dan `v4.0` (`20/20 PASS`) seluruhnya lulus.
+
+---
+
+## 9. Spesifikasi UI/UX `v9.1` — Arsitektur Penyajian 2-Lapis (*Bahasa Bisnis Eksekutif* + *Meja Kerja Analis "Show Your Work"*) & Disclaimer Verifikasi Silang (`STATUS: IMPLEMENTED & TERVERIFIKASI — 27 Des 2026`)
+
+Bagian ini mendefinisikan standar desain interaksi untuk fitur **Augmented Analytics & Decision Intelligence (`v9.1`)** pada `[SEO_CMS_ANALYTICS_RFC.md Bagian 12](./SEO_CMS_ANALYTICS_RFC.md)`.
+
+### 9.1 Masalah UX yang Diselesaikan: Menjembatani CEO/Mentor vs Data Analyst
+Dashboard tingkat lanjut sering gagal karena salah satu dari dua ekstrem:
+- **Terlalu teknis di permukaan** (penuh istilah *Z-Score*, *MAD*, *RMSE*, *Kitagawa-Oaxaca* yang membingungkan CEO/manajer bisnis), atau
+- **Kotak hitam tanpa bukti (*Black-Box Insight*)** (hanya kalimat klaim AI tanpa tabel pembuktian matematika, sehingga Data Analyst tidak berani memercayainya).
+
+Solusi `v9.1` menggunakan pola **2-Layer Progressive Disclosure**:
+1. **Lapis 1 — Bahasa Bisnis Eksekutif (*Tampil Terbuka Secara Default*):**
+   - Menjawab dalam 5 detik memakai Bahasa Indonesia bisnis polos tanpa jargon statistik: **(a) Kesimpulan Kesehatan & Arah Tren**, **(b) Mengapa Berubah (Penyumbang Terbesar)**, **(c) Peringatan Anomali / Kebocoran Halaman**, dan **(d) 3 Rekomendasi Prioritas Berdampak Tertinggi** lengkap dengan tombol aksi 1-klik.
+2. **Lapis 2 — Meja Kerja Analis (*"Lihat Bukti Hitungan & Meja Kerja Analis"* — Laci `<details>` / Tabular Workbench):**
+   - Tepat di bawah kartu kesimpulan tersedia pengungkit **`Buka Meja Kerja Analis & Bukti Hitungan Lengkap`**.
+   - Ketika dibuka oleh Data Analyst / Mentor, menampilkan **meja kerja statistik utuh**: rumus matematis eksplisit, parameter model ($N$ hari observasi, median strata $\tilde{x}_G$, $\text{MAD}_G$, skor $M_t$, komponen Kitagawa $\Delta C_{\text{demand}}$ vs $\Delta C_{\text{rank/ctr}}$, parameter Holt $\alpha, \beta, \phi, \hat{\sigma}_e$), asal sumber tabel (`GSC` / `GA4` / `SQLite Produk Riil` vs `[Proksi Engagement GA4]`), tabel angka mentah periode berjalan vs pembanding, serta tombol Secondary **`Ekspor Bukti Hitungan (CSV)`** untuk diaudit ulang di Excel/Python/R.
+
+### 9.2 Desain Wajib Tata Kelola Verifikasi: *Mandatory Cross-Check Disclaimer*
+Sesuai arahan tata kelola analitik perusahaan, sistem analitik otomatis berfungsi sebagai **asisten triase awal (*first-pass analyst*)**, bukan pengganti verifikasi manusia. Oleh karena itu:
+1. **Banner Permanen Tidak Dapat Ditutup (*Non-Dismissible Governance Notice*):**
+   - Diletakkan langsung di footer/header kartu **Analisa & Rekomendasi Otomatis** (dan wajib ikut tercetak saat pengguna menekan **`Cetak PDF`** maupun baris header **`Ekspor Bukti Hitungan (CSV)`**):
+   > **Catatan Tata Kelola & Wajib Cross-Check:** *Kesimpulan otomatis, deteksi anomali, kuadran konversi, dan proyeksi 14 hari dihitung secara statistik dari data GSC (jeda finalisasi Google ~48 jam), GA4 (terpengaruh AdBlocker browser), serta agregat database internal. **Data Analyst / PIC terkait wajib melakukan cross-check (verifikasi silang) terhadap tabel bukti hitungan mentah dan konteks operasional lapangan sebelum mengambil keputusan strategis, kampanye, atau anggaran.***
+2. **Badge Kepercayaan Sampel (*Sample-Confidence Pill*):**
+   - Setiap kartu insight wajib menyertakan indikator kejujuran sampel:
+     - `Kepercayaan Tinggi (N >= 28 hari)` — Emerald
+     - `Indikasi Awal (14 <= N < 28 hari)` — Sky
+     - `Sampel Terbatas — Perlu Cross-Check Ekstra (N < 14 hari, Proyeksi Dinonaktifkan)` — Amber.
+
+### 9.3 Tata Letak Spasial di `#view-hub_overview` & Aturan Responsif `360×640`
+Urutan vertikal pada tab **`Trafik & Konversi`** diatur agar alur berpikir mengalir dari *Keputusan $\rightarrow$ Angka Utama $\rightarrow$ Tren & Proyeksi $\rightarrow$ Kuadran Halaman $\rightarrow$ Bukti Analis*:
+1. **Bar Filter Konteks & Pengingat Operasional** *(eksisting `v9.0.2`: Subfolder Pills, Rentang Waktu, `#hub-sync-meta`, `#hub-ops-reminders`)*.
+2. **Panel `Ringkasan Analis Otomatis` (Lapis 1 + Lapis 2 + Disclaimer Cross-Check):**
+   - Header: Kalimat utama bahasa bisnis + badge **Skor Kesehatan Subfolder (`0–100`)** + badge **Kepercayaan Sampel ($N$)**.
+   - Grid 3 Kolom (`grid-cols-1 lg:grid-cols-3 gap-3 min-w-0`):
+     1) *Mengapa Angka Berubah? ( Penyumbang Utama )*,
+     2) *Radar Anomali & Halaman Mulai Layu*,
+     3) *3 Aksi Prioritas Minggu Ini* (maksimal 1 tombol merah `#d9141d` di seluruh view aktif sesuai aturan Design System; aksi kartu memakai *Secondary Dark/Outline*).
+   - Banner **Wajib Cross-Check** (`bg-amber-50/70 border-amber-200 text-[11px]`).
+   - Laci lipat `<details id="hub-analyst-workbench">`: **Meja Kerja Analis & Bukti Hitungan Statistik** (4 sub-tabel ber-`overflow-x-auto max-w-full` + tombol `Ekspor Bukti Hitungan CSV`).
+3. **Strip 6 Kartu KPI + Grafik SVG Tren & Proyeksi 14 Hari:**
+   - Grafik SVG lokal (`<svg viewBox="...">`) diperluas di sisi kanan dengan **garis putus-putus proyeksi 14 hari** + **poligon bayangan pita kepercayaan 80% (`fill-opacity="0.12"`)** + **titik penanda anomali** (tanpa library chart CDN eksternal, `0` pelanggaran CSP).
+4. **Panel `Matriks 4 Kuadran: Trafik vs Nilai Bisnis Nyata`:**
+   - 4 tab/kartu kuadran (*Bintang Utama*, *Permata Tersembunyi — Prioritas SEO*, *Bocor / Friksi UX*, *Halaman Pasif*) dengan pembeda visual tegas antara **`[Konversi DB Riil]`** dan **`[Proksi Engagement GA4]`**.
+5. **Aturan Anti-Overflow Mobile `360×640` & Hasil QA (`27 Des 2026`):**
+   - Seluruh tabel pembuktian statistik di dalam *Meja Kerja Analis* dibungkus `overflow-x-auto max-w-full` dengan kolom rumus memakai `break-words`, sehingga `document.documentElement.scrollWidth <= window.innerWidth` terjaga di seluruh 5 ukuran layar (`360×640` s.d. `1440×900`).
+   - Terverifikasi di `test_v9_ui_e2e.mjs` **`47/47 PASS`** (termasuk saat `<details id="hub-analyst-workbench">` terbuka penuh, grafik SVG tetap 2 `<polyline>` + `<polygon>`/`<path>` proyeksi 14 hari, banner disclaimer permanen `#hub-di-disclaimer`, `0` pelanggaran CSP / CDN / error JS).

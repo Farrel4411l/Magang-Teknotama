@@ -635,7 +635,7 @@ function tkt_mkt_analytics_period_totals($pdo, $targetProps, $startDate, $endDat
     );
 }
 
-function tkt_mkt_analytics_query_dashboard($pdo, $targetProps, $startDate, $endDate, $comparePrev = true)
+function tkt_mkt_analytics_query_dashboard($pdo, $targetProps, $startDate, $endDate, $comparePrev = true, $options = array())
 {
     if (!($pdo instanceof PDO) || empty($targetProps)) {
         return array('ok' => false, 'error' => 'Database analitik belum tersedia.');
@@ -893,6 +893,8 @@ function tkt_mkt_analytics_query_dashboard($pdo, $targetProps, $startDate, $endD
     $stmtPagesGa4 = $pdo->prepare(
         "SELECT property_id, dim_key AS page_path,
                 COALESCE(SUM(active_users), 0) AS active_users,
+                COALESCE(SUM(sessions), 0) AS sessions,
+                COALESCE(SUM(engaged_sessions), 0) AS engaged_sessions,
                 COALESCE(SUM(pageviews), 0) AS pageviews
          FROM analytics_ga4_dimensions
          WHERE property_id IN ({$ph}) AND dim_type = 'page_path' AND metric_date >= ? AND metric_date <= ?
@@ -903,17 +905,21 @@ function tkt_mkt_analytics_query_dashboard($pdo, $targetProps, $startDate, $endD
         $mk = $pg4['property_id'] . '|' . $pg4['page_path'];
         if (!isset($pagesMerged[$mk])) {
             $pagesMerged[$mk] = array(
-                'property_id'      => $pg4['property_id'],
-                'page_path'        => $pg4['page_path'],
-                'gsc_impressions'  => 0,
-                'gsc_clicks'       => 0,
-                'gsc_ctr'          => 0.0,
-                'gsc_avg_position' => 0.0,
-                'ga4_active_users' => 0,
-                'ga4_pageviews'    => 0,
+                'property_id'          => $pg4['property_id'],
+                'page_path'            => $pg4['page_path'],
+                'gsc_impressions'      => 0,
+                'gsc_clicks'           => 0,
+                'gsc_ctr'              => 0.0,
+                'gsc_avg_position'     => 0.0,
+                'ga4_active_users'     => 0,
+                'ga4_sessions'         => 0,
+                'ga4_engaged_sessions' => 0,
+                'ga4_pageviews'        => 0,
             );
         }
         $pagesMerged[$mk]['ga4_active_users'] = (int) $pg4['active_users'];
+        $pagesMerged[$mk]['ga4_sessions'] = (int) $pg4['sessions'];
+        $pagesMerged[$mk]['ga4_engaged_sessions'] = (int) $pg4['engaged_sessions'];
         $pagesMerged[$mk]['ga4_pageviews'] = (int) $pg4['pageviews'];
     }
     $topPages = array_values($pagesMerged);
@@ -961,7 +967,7 @@ function tkt_mkt_analytics_query_dashboard($pdo, $targetProps, $startDate, $endD
     $stmtSync = $pdo->query('SELECT source_type, property_id, status, rows_upserted, message, duration_ms, executed_at FROM analytics_sync_runs ORDER BY id DESC LIMIT 12');
     $syncRuns = $stmtSync ? $stmtSync->fetchAll() : array();
 
-    return array(
+    $result = array(
         'ok'                 => true,
         'period'             => array(
             'start'      => $start,
@@ -987,6 +993,13 @@ function tkt_mkt_analytics_query_dashboard($pdo, $targetProps, $startDate, $endD
         'sync_runs'          => $syncRuns,
         'driver'             => tkt_mkt_analytics_is_mysql($pdo) ? 'mysql' : 'sqlite3',
     );
+
+    $opts = is_array($options) ? $options : array();
+    if (empty($opts['skip_di']) && function_exists('tkt_mkt_decision_intelligence_build')) {
+        $result['decision_intelligence'] = tkt_mkt_decision_intelligence_build($pdo, $result, $targetProps, $opts);
+    }
+
+    return $result;
 }
 
 function tkt_mkt_analytics_expected_ctr($avgPosition)

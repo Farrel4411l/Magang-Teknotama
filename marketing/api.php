@@ -12,6 +12,7 @@ require_once __DIR__ . '/includes/ai_proxy.php';
 require_once __DIR__ . '/includes/researcher.php';
 require_once __DIR__ . '/includes/projects.php';
 require_once __DIR__ . '/includes/analytics_store.php';
+require_once __DIR__ . '/includes/decision_intelligence.php';
 require_once __DIR__ . '/includes/google_api_client.php';
 require_once __DIR__ . '/includes/seo_registry.php';
 require_once __DIR__ . '/includes/seo_copilot.php';
@@ -21,6 +22,13 @@ $action = isset($_GET['action']) ? trim((string) $_GET['action']) : '';
 
 if ($action === 'export_csv' && $_SERVER['REQUEST_METHOD'] === 'GET') {
     $user = tkt_mkt_require_auth(true);
+    tkt_mkt_handle_export_csv($user);
+    exit;
+}
+
+if ($action === 'analytics_export_workbench' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    $user = tkt_mkt_require_auth(true);
+    $_GET['module'] = 'analytics_workbench';
     tkt_mkt_handle_export_csv($user);
     exit;
 }
@@ -395,7 +403,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && in_array($action, array('analytics_d
         $startDate = isset($_GET['start_date']) ? (string) $_GET['start_date'] : '';
         $endDate = isset($_GET['end_date']) ? (string) $_GET['end_date'] : '';
         $comparePrev = !isset($_GET['compare']) || $_GET['compare'] !== '0';
-        $data = tkt_mkt_analytics_query_dashboard($pdo, $targetProps, $startDate, $endDate, $comparePrev);
+        $data = tkt_mkt_analytics_query_dashboard($pdo, $targetProps, $startDate, $endDate, $comparePrev, array(
+            'include_crm_stages' => tkt_mkt_user_can_access_crm($user),
+        ));
         tkt_mkt_send_json($data, !empty($data['ok']) ? 200 : 500);
     }
 
@@ -956,6 +966,34 @@ if ($action === 'analytics_fp_record') {
     $pdo = tkt_mkt_analytics_pdo($config);
     $ok = tkt_mkt_fp_record_event($pdo, $pid, $evKey, $slug, 1);
     tkt_mkt_send_json(array('ok' => $ok), $ok ? 200 : 422);
+}
+
+if ($action === 'analytics_ai_brief') {
+    if (!tkt_mkt_is_editor_role(isset($user['role']) ? $user['role'] : 'viewer')) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Akun Pengamat bersifat read-only.'), 403);
+    }
+    if (!tkt_mkt_check_rate_limit('ai_analyst_brief_' . $user['username'], 12, 600)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Batas permintaan ringkasan AI tercapai. Tunggu beberapa menit.'), 429);
+    }
+    $reqProp = isset($input['property_id']) ? (string) $input['property_id'] : 'all';
+    $targetProps = tkt_mkt_require_property_scope($user, $reqProp, $config);
+    $startDate = isset($input['start_date']) ? (string) $input['start_date'] : '';
+    $endDate = isset($input['end_date']) ? (string) $input['end_date'] : '';
+    $forceRegen = !empty($input['force_regenerate']);
+    $includeCrm = tkt_mkt_user_can_access_crm($user);
+    $pdo = tkt_mkt_analytics_pdo($config);
+    if (!($pdo instanceof PDO)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Database PDO SQLite3 tidak aktif di server.'), 500);
+    }
+    $dash = tkt_mkt_analytics_query_dashboard($pdo, $targetProps, $startDate, $endDate, true, array(
+        'include_crm_stages' => $includeCrm,
+    ));
+    if (empty($dash['ok'])) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Gagal memuat data analitik.'), 500);
+    }
+    $brief = tkt_mkt_di_ai_executive_brief($config, $dash, $targetProps, $includeCrm, $forceRegen);
+    tkt_mkt_log('analytics', 'INFO', 'Ringkasan AI Analis v9.1 (' . $brief['engine'] . ($brief['cached'] ? ', cache' : '') . ')', $user['username'], $config);
+    tkt_mkt_send_json($brief, 200);
 }
 
 if ($action === 'seo_inventory_scan') {
@@ -3649,12 +3687,15 @@ function tkt_mkt_handle_export_csv($user)
     $period = isset($_GET['period']) ? preg_replace('/[^0-9\-]/', '', trim((string) $_GET['period'])) : '';
     $clientTypeFilter = isset($_GET['client_type']) ? trim((string) $_GET['client_type']) : '';
 
-    // v9.0 Analytics CSV exports (scope-filtered!)
-    if ($module === 'analytics_overview' || $module === 'analytics_keywords' || $module === 'analytics_pages') {
+    // v9.0 / v9.1 Analytics CSV exports (scope-filtered!)
+    if ($module === 'analytics_overview' || $module === 'analytics_keywords' || $module === 'analytics_pages' || $module === 'analytics_workbench') {
         $reqProp = isset($_GET['property_id']) ? (string) $_GET['property_id'] : 'all';
         $targetProps = tkt_mkt_require_property_scope($user, $reqProp, null);
         $pdo = tkt_mkt_analytics_pdo(null);
-        $dash = tkt_mkt_analytics_query_dashboard($pdo, $targetProps, isset($_GET['start_date']) ? $_GET['start_date'] : '', isset($_GET['end_date']) ? $_GET['end_date'] : '', false);
+        $dash = tkt_mkt_analytics_query_dashboard($pdo, $targetProps, isset($_GET['start_date']) ? $_GET['start_date'] : '', isset($_GET['end_date']) ? $_GET['end_date'] : '', ($module === 'analytics_workbench'), array(
+            'include_crm_stages' => tkt_mkt_user_can_access_crm($user),
+            'skip_di'            => ($module !== 'analytics_workbench'),
+        ));
         if (empty($dash['ok'])) {
             tkt_mkt_send_security_headers(true);
             tkt_mkt_send_json(array('ok' => false, 'error' => 'Gagal memuat data analitik.'), 500);
@@ -3664,13 +3705,18 @@ function tkt_mkt_handle_export_csv($user)
         header('X-Content-Type-Options: nosniff');
         header('X-Frame-Options: DENY');
         header('Referrer-Policy: no-referrer');
+        header('Cross-Origin-Resource-Policy: same-origin');
         header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
         header('Content-Type: text/csv; charset=UTF-8');
         header('Content-Disposition: attachment; filename="' . $filename . '"');
         header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
         $out = fopen('php://output', 'w');
         fwrite($out, "\xEF\xBB\xBF");
-        if ($module === 'analytics_keywords') {
+        if ($module === 'analytics_workbench') {
+            foreach (tkt_mkt_di_build_workbench_csv_rows($dash) as $wbRow) {
+                fputcsv($out, $wbRow);
+            }
+        } elseif ($module === 'analytics_keywords') {
             fputcsv($out, array('property_id', 'query_text', 'page_path', 'impressions', 'clicks', 'ctr_pct', 'avg_position', 'flags'));
             foreach ($dash['top_keywords'] as $kw) {
                 fputcsv($out, array(

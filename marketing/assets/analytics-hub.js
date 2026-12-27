@@ -16,6 +16,7 @@
         copTab: 'ctr',
         serpDevice: 'desktop',
         dashboard: null,
+        selectedQuadrant: 'hidden_gems',
         seoPages: [],
         seoSearch: '',
         selectedPageKey: '',
@@ -150,9 +151,10 @@
     }
 
     /* ------------------------------------------------------------------------
-     * PURE-SVG RESPONSIVE DUAL-LINE CHART WITH SEO ANNOTATION PINS (CSP-SAFE)
+     * PURE-SVG RESPONSIVE DUAL-LINE CHART + 14D FORECAST BAND + ANOMALIES (CSP-SAFE)
+     * Keeps strictly 2 <polyline> series for historical regression parity.
      * ------------------------------------------------------------------------ */
-    function renderDualLineSvgChart(container, series, annotations) {
+    function renderDualLineSvgChart(container, series, annotations, forecastData, anomaliesList) {
         const b = B();
         if (!container || !b) return;
         const rows = Array.isArray(series) ? series : [];
@@ -160,7 +162,12 @@
             container.innerHTML = '<div class="p-8 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-center text-xs text-slate-500">Belum ada data deret waktu untuk periode ini.</div>';
             return;
         }
-        const W = 720, H = 220;
+        const fcOk = forecastData && forecastData.status === 'ok' && Array.isArray(forecastData.forecast) && forecastData.forecast.length > 0;
+        const fcRows = fcOk ? forecastData.forecast : [];
+        const fcMetric = fcOk ? (forecastData.metric || 'ga4_active_users') : 'ga4_active_users';
+        const totalPoints = rows.length + fcRows.length;
+
+        const W = 720, H = 228;
         const padL = 42, padR = 16, padT = 22, padB = 34;
         const plotW = W - padL - padR;
         const plotH = H - padT - padB;
@@ -170,13 +177,17 @@
             if (r.gsc_clicks > maxVal) maxVal = r.gsc_clicks;
             if (r.ga4_active_users > maxVal) maxVal = r.ga4_active_users;
         });
+        fcRows.forEach(function (f) {
+            if (Number(f.upper_80) > maxVal) maxVal = Number(f.upper_80);
+        });
         maxVal = Math.ceil(maxVal * 1.15);
 
-        const stepX = rows.length > 1 ? plotW / (rows.length - 1) : plotW;
+        const stepX = totalPoints > 1 ? plotW / (totalPoints - 1) : plotW;
+        const xPos = function (idx) { return padL + (idx * stepX); };
         const yPos = function (val) { return padT + plotH - ((val / maxVal) * plotH); };
 
-        const clkPts = rows.map(function (r, i) { return (padL + i * stepX).toFixed(1) + ',' + yPos(r.gsc_clicks).toFixed(1); }).join(' ');
-        const usrPts = rows.map(function (r, i) { return (padL + i * stepX).toFixed(1) + ',' + yPos(r.ga4_active_users).toFixed(1); }).join(' ');
+        const clkPts = rows.map(function (r, i) { return xPos(i).toFixed(1) + ',' + yPos(r.gsc_clicks).toFixed(1); }).join(' ');
+        const usrPts = rows.map(function (r, i) { return xPos(i).toFixed(1) + ',' + yPos(r.ga4_active_users).toFixed(1); }).join(' ');
 
         let grid = '';
         for (let g = 0; g <= 3; g++) {
@@ -186,6 +197,28 @@
             grid += '<text x="' + (padL - 6) + '" y="' + (Number(gy) + 3) + '" text-anchor="end" font-size="10" fill="#64748b">' + gv + '</text>';
         }
 
+        // Forecast 80% confidence band (<polygon>) & dashed forecast line (<path>)
+        let fcSvg = '';
+        if (fcOk) {
+            const lastIdx = rows.length - 1;
+            const anchorVal = Number(rows[lastIdx][fcMetric]) || 0;
+            const divX = xPos(lastIdx).toFixed(1);
+            const fcColor = fcMetric === 'gsc_clicks' ? '#d9141d' : '#0284c7';
+            fcSvg += '<line x1="' + divX + '" y1="' + padT + '" x2="' + divX + '" y2="' + (padT + plotH) + '" stroke="#94a3b8" stroke-width="1" stroke-dasharray="2,3"/>';
+
+            const upperPts = [xPos(lastIdx).toFixed(1) + ',' + yPos(anchorVal).toFixed(1)];
+            const lowerPts = [xPos(lastIdx).toFixed(1) + ',' + yPos(anchorVal).toFixed(1)];
+            let pathD = 'M ' + xPos(lastIdx).toFixed(1) + ' ' + yPos(anchorVal).toFixed(1);
+            fcRows.forEach(function (f, fi) {
+                const ix = lastIdx + 1 + fi;
+                upperPts.push(xPos(ix).toFixed(1) + ',' + yPos(Number(f.upper_80) || 0).toFixed(1));
+                lowerPts.unshift(xPos(ix).toFixed(1) + ',' + yPos(Number(f.lower_80) || 0).toFixed(1));
+                pathD += ' L ' + xPos(ix).toFixed(1) + ' ' + yPos(Number(f.point) || 0).toFixed(1);
+            });
+            fcSvg += '<polygon points="' + upperPts.concat(lowerPts).join(' ') + '" fill="' + fcColor + '" fill-opacity="0.12"/>';
+            fcSvg += '<path d="' + pathD + '" fill="none" stroke="' + fcColor + '" stroke-width="2" stroke-dasharray="5,4"/>';
+        }
+
         // Annotation pins
         let pins = '';
         const dateIdxMap = {};
@@ -193,26 +226,37 @@
         (annotations || []).forEach(function (an) {
             const idx = dateIdxMap[an.change_date];
             if (idx === undefined) return;
-            const px = (padL + idx * stepX).toFixed(1);
+            const px = xPos(idx).toFixed(1);
             pins += '<line x1="' + px + '" y1="' + padT + '" x2="' + px + '" y2="' + (padT + plotH) + '" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="3,3"/>';
             pins += '<circle cx="' + px + '" cy="' + (padT - 5) + '" r="4" fill="#f59e0b"><title>' + b.escapeHtml(an.change_date + ' • ' + (an.note || an.action_type)) + '</title></circle>';
         });
 
-        // X-axis labels (first, middle, last)
-        const labelIdxs = rows.length > 2 ? [0, Math.floor(rows.length / 2), rows.length - 1] : [0, rows.length - 1];
+        // Anomaly dots
+        let anomalySvg = '';
+        (anomaliesList || []).forEach(function (an) {
+            const idx = dateIdxMap[an.date];
+            if (idx === undefined) return;
+            const val = Number(an.value) || 0;
+            const dotFill = an.type === 'drop' ? '#e11d48' : '#059669';
+            anomalySvg += '<circle cx="' + xPos(idx).toFixed(1) + '" cy="' + yPos(val).toFixed(1) + '" r="4.2" fill="' + dotFill + '" stroke="#ffffff" stroke-width="1.5"><title>' + b.escapeHtml(an.date + ' • ' + an.metric_lbl + ' (' + an.type.toUpperCase() + ' M=' + an.modified_z + ')') + '</title></circle>';
+        });
+
+        // X-axis labels
+        const allDates = rows.map(function (r) { return r.date; }).concat(fcRows.map(function (f) { return f.date; }));
+        const labelIdxs = allDates.length > 3 ? [0, Math.floor(rows.length / 2), rows.length - 1, allDates.length - 1] : [0, allDates.length - 1];
         let xLabels = '';
         const seen = {};
         labelIdxs.forEach(function (idx) {
-            if (!rows[idx] || seen[idx]) return;
+            if (!allDates[idx] || seen[idx]) return;
             seen[idx] = true;
-            const lx = (padL + idx * stepX).toFixed(1);
-            xLabels += '<text x="' + lx + '" y="' + (H - 10) + '" text-anchor="middle" font-size="10" fill="#64748b">' + b.escapeHtml(rows[idx].date.slice(5)) + '</text>';
+            xLabels += '<text x="' + xPos(idx).toFixed(1) + '" y="' + (H - 10) + '" text-anchor="middle" font-size="10" fill="#64748b">' + b.escapeHtml(allDates[idx].slice(5)) + '</text>';
         });
 
-        container.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="w-full h-auto block select-none" role="img" aria-label="Grafik Tren Klik Organik dan Pengunjung Aktif">'
-            + grid + pins
+        container.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="w-full h-auto block select-none" role="img" aria-label="Grafik Tren Klik Organik, Pengunjung Aktif, dan Proyeksi 14 Hari">'
+            + grid + pins + fcSvg
             + '<polyline fill="none" stroke="#0284c7" stroke-width="2.5" stroke-linejoin="round" points="' + usrPts + '"/>'
             + '<polyline fill="none" stroke="#d9141d" stroke-width="2.5" stroke-linejoin="round" points="' + clkPts + '"/>'
+            + anomalySvg
             + xLabels
             + '</svg>';
     }
@@ -228,6 +272,11 @@
         const expLink = document.getElementById('btn-hub-export-csv');
         if (expLink) {
             expLink.href = './api.php?action=export_csv&module=analytics_overview&property_id=' + encodeURIComponent(hubState.selectedProperty)
+                + '&start_date=' + encodeURIComponent(win.start) + '&end_date=' + encodeURIComponent(win.end);
+        }
+        const wbExpLink = document.getElementById('btn-hub-export-workbench');
+        if (wbExpLink) {
+            wbExpLink.href = './api.php?action=analytics_export_workbench&property_id=' + encodeURIComponent(hubState.selectedProperty)
                 + '&start_date=' + encodeURIComponent(win.start) + '&end_date=' + encodeURIComponent(win.end);
         }
         const kwExp = document.getElementById('btn-kw-export-csv');
@@ -316,7 +365,15 @@
             remBox.innerHTML = rems.join('');
         }
 
-        renderDualLineSvgChart(document.getElementById('hub-trend-chart'), d.series, d.seo_annotations);
+        const di = d.decision_intelligence || null;
+        renderDualLineSvgChart(
+            document.getElementById('hub-trend-chart'),
+            d.series,
+            d.seo_annotations,
+            di ? di.forecast_14d : null,
+            di && di.anomalies_decay ? di.anomalies_decay.anomalies : []
+        );
+        renderDecisionIntelligence(di);
 
         const pBody = document.getElementById('hub-property-table');
         if (pBody) {
@@ -378,6 +435,216 @@
             function (r) { return getScopeLabel(r.property_id) + ' • ' + r.event_key; },
             function (r) { return fmtNum(r.total_hits); },
             'Belum ada konversi internal tercatat.');
+    }
+
+    function renderDecisionIntelligence(di) {
+        const b = B();
+        if (!b || !di) return;
+        const setText = function (id, txt) { const el = document.getElementById(id); if (el) el.textContent = txt; };
+        const exec = di.executive_summary || {};
+        const sc = di.sample_confidence || {};
+        const hs = di.health_scores || {};
+        const rc = di.root_cause || {};
+        const ko = rc.kitagawa_oaxaca || {};
+        const ad = di.anomalies_decay || {};
+        const fc = di.forecast_14d || {};
+
+        setText('hub-di-headline', exec.headline || 'Menunggu data analitik.');
+        if (di.disclaimer_text) {
+            setText('hub-di-disclaimer-text', di.disclaimer_text);
+        }
+
+        const healthEl = document.getElementById('hub-di-health-badge');
+        if (healthEl) {
+            const hScore = Number(hs.overall_score) || 0;
+            const hCls = hScore >= 75 ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : (hScore >= 55 ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-red-50 border-red-200 text-red-700');
+            healthEl.className = 'px-2.5 py-0.5 rounded-full border text-[10px] font-bold ' + hCls;
+            healthEl.textContent = 'Skor Kesehatan: ' + hScore + '/100 (' + (hs.overall_tier_label || '-') + ')';
+        }
+        const sampleEl = document.getElementById('hub-di-sample-badge');
+        if (sampleEl) {
+            sampleEl.className = 'px-2.5 py-0.5 rounded-full border text-[10px] font-bold ' + (sc.badge_cls || 'bg-slate-100 border-slate-200 text-slate-700');
+            sampleEl.textContent = sc.label || 'Sampel';
+        }
+
+        // Layer 1 Card 1: Root Cause
+        const rcBox = document.getElementById('hub-di-rootcause-box');
+        if (rcBox) {
+            const topSub = (rc.by_subfolder_users && rc.by_subfolder_users.rows) ? rc.by_subfolder_users.rows.slice(0, 2) : [];
+            let rcHtml = '<p class="text-slate-800 font-medium">' + b.escapeHtml(ko.business_summary || 'Belum ada perbandingan periode sebelumnya.') + '</p>';
+            if (topSub.length > 0) {
+                rcHtml += '<div class="space-y-1 pt-1 border-t border-slate-200/70">';
+                topSub.forEach(function (sr) {
+                    const pos = Number(sr.delta) >= 0;
+                    rcHtml += '<div class="flex items-center justify-between gap-2 text-[11px]"><span class="truncate font-semibold">' + b.escapeHtml(getScopeLabel(sr.key)) + '</span>'
+                        + '<span class="font-mono font-bold flex-shrink-0 ' + (pos ? 'text-emerald-700' : 'text-[#d9141d]') + '">' + (pos ? '+' : '') + sr.delta + ' (' + sr.abs_weight_pct + '%)</span></div>';
+                });
+                rcHtml += '</div>';
+            }
+            rcBox.innerHTML = rcHtml;
+        }
+
+        // Layer 1 Card 2: Anomalies & Content Decay
+        const anBox = document.getElementById('hub-di-anomaly-box');
+        if (anBox) {
+            const items = [];
+            (ad.tracking_gaps || []).forEach(function (tg) {
+                items.push('<p class="text-[11px] text-sky-900 bg-sky-50 border border-sky-200 rounded-lg px-2 py-1"><strong>Tracking Gap:</strong> ' + b.escapeHtml(tg.message) + '</p>');
+            });
+            (ad.anomalies || []).slice(0, 2).forEach(function (an) {
+                const drop = an.type === 'drop';
+                items.push('<p class="text-[11px] ' + (drop ? 'text-rose-800 bg-rose-50 border-rose-200' : 'text-emerald-800 bg-emerald-50 border-emerald-200') + ' border rounded-lg px-2 py-1">'
+                    + '<strong>' + (drop ? 'Penurunan' : 'Lonjakan') + ' ' + b.escapeHtml(an.date) + ':</strong> '
+                    + b.escapeHtml(an.metric_lbl) + ' = ' + an.value + ' (normal ' + b.escapeHtml(an.stratum_lbl) + ' ~' + an.median + ').</p>');
+            });
+            (ad.content_decay || []).slice(0, 2).forEach(function (cd) {
+                items.push('<p class="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">'
+                    + '<strong>Mulai Layu:</strong> <span class="font-mono break-all">' + b.escapeHtml(cd.page_path) + '</span> (' + cd.imp_w1 + '&rarr;' + cd.imp_w2 + '&rarr;' + cd.imp_w3 + ', -' + cd.drop_pct + '%).</p>');
+            });
+            anBox.innerHTML = items.length > 0 ? items.join('') : '<p class="text-[11px] text-emerald-700 font-semibold">Tidak ditemukan anomali ekstrem maupun penurunan konten monotonik pada periode ini.</p>';
+        }
+
+        // Layer 1 Card 3: Action Queue (Secondary dark buttons, zero extra #d9141d CTA)
+        const actBox = document.getElementById('hub-di-actions-box');
+        if (actBox) {
+            const acts = (hs.action_queue || []).slice(0, 3);
+            actBox.innerHTML = acts.map(function (a) {
+                return '<div class="p-2 rounded-lg bg-white border border-slate-200 space-y-1 min-w-0">'
+                    + '<div class="flex items-start justify-between gap-2">'
+                    + '<span class="text-[11px] font-bold text-slate-900 break-words">' + b.escapeHtml(a.title) + '</span>'
+                    + '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[9px] font-mono font-bold flex-shrink-0">' + a.impact_score + '</span>'
+                    + '</div>'
+                    + '<p class="text-[10px] text-slate-600">' + b.escapeHtml(a.business_reason) + '</p>'
+                    + '<button type="button" data-di-jump-view="' + b.escapeHtml(a.jump_view) + '" data-di-jump-prop="' + b.escapeHtml(a.property_id || '') + '" data-di-jump-path="' + b.escapeHtml(a.page_path || '') + '" class="px-2 py-1 rounded-lg bg-[#090d16] hover:bg-slate-800 text-white text-[10px] font-bold">' + b.escapeHtml(a.jump_label || 'Tindak Lanjuti') + ' &rarr;</button>'
+                    + '</div>';
+            }).join('') || '<p class="text-[11px] text-slate-500">Belum ada rekomendasi prioritas mendesak. Pertahankan ritme pemantauan.</p>';
+        }
+
+        // Forecast meta line below chart
+        const fcMeta = document.getElementById('hub-forecast-meta');
+        if (fcMeta) {
+            if (fc.status === 'ok') {
+                const pos = Number(fc.delta_pct) >= 0;
+                fcMeta.innerHTML = 'Proyeksi 14 Hari (' + b.escapeHtml(fc.metric_lbl) + ', Damped Holt): estimasi <strong>' + fmtNum(fc.total_14d) + '</strong> vs 14 hari terakhir ' + fmtNum(fc.recent_14d)
+                    + ' (<span class="font-bold ' + (pos ? 'text-emerald-700' : 'text-[#d9141d]') + '">' + (pos ? '+' : '') + fc.delta_pct + '%</span>) &bull; Pita kepercayaan 80%, &sigma;&#770;_e=' + (fc.parameters ? fc.parameters.sigma_e : '-') + '.';
+            } else {
+                fcMeta.textContent = fc.message || 'Proyeksi 14 hari memerlukan minimal 14 hari data historis.';
+            }
+        }
+
+        renderQuadrants(di.quadrant_matrix || null);
+        renderAnalystWorkbench(di);
+    }
+
+    function renderQuadrants(qm) {
+        const b = B();
+        const body = document.getElementById('hub-quadrant-body');
+        if (!b || !body || !qm) return;
+        const cnts = qm.counts || {};
+        ['hidden_gems', 'stars', 'leaky_bucket', 'dormant'].forEach(function (k) {
+            const cEl = document.getElementById('q-cnt-' + k);
+            if (cEl) cEl.textContent = String(cnts[k] || 0);
+        });
+        document.querySelectorAll('[data-di-quadrant]').forEach(function (btn) {
+            const act = btn.getAttribute('data-di-quadrant') === hubState.selectedQuadrant;
+            btn.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold transition-colors '
+                + (act ? 'bg-[#090d16] text-white' : 'bg-slate-100 border border-slate-200 text-slate-700 hover:bg-slate-200');
+        });
+        const meta = document.getElementById('hub-quadrant-meta');
+        if (meta && qm.medians) {
+            meta.innerHTML = 'Batas Median Aktif: <strong>~' + fmtNum(qm.medians.visitors_approx) + ' pengunjung</strong> (L&#771;=' + qm.medians.log_traffic + ') &bull; <strong>' + qm.medians.action_rate_pct + '% skor aksi</strong>. Label memisahkan <strong>[Konversi DB Riil]</strong> dan <strong>[Proksi Engagement GA4]</strong>.';
+        }
+        const rows = (qm.quadrants && qm.quadrants[hubState.selectedQuadrant]) || [];
+        body.innerHTML = rows.map(function (p) {
+            const isTierA = p.action_tier === 'tier_a_db';
+            const badgeCls = isTierA ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-sky-50 text-sky-900 border-sky-200';
+            return '<tr class="hover:bg-slate-50">'
+                + '<td class="py-2 pr-2"><span class="font-mono font-bold text-slate-900 break-all">' + b.escapeHtml(p.page_path) + '</span><span class="block text-[10px] text-slate-500">' + b.escapeHtml(getScopeLabel(p.property_id)) + ' &bull; ' + b.escapeHtml(p.sub_status || '') + '</span></td>'
+                + '<td class="py-2 px-2 text-right font-mono">' + fmtNum(p.visitors) + '</td>'
+                + '<td class="py-2 px-2 text-right font-mono font-bold">' + fmtNum(p.db_actions) + '</td>'
+                + '<td class="py-2 px-2 text-right font-mono font-bold">' + p.action_rate + '%</td>'
+                + '<td class="py-2 px-2"><span class="px-1.5 py-0.5 rounded border text-[9px] font-bold ' + badgeCls + '">' + b.escapeHtml(p.action_badge) + '</span></td>'
+                + '<td class="py-2 pl-2 text-right"><button type="button" data-hub-jump-seo="' + b.escapeHtml(p.property_id) + '" data-hub-jump-path="' + b.escapeHtml(p.page_path) + '" class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-[10px] font-bold whitespace-nowrap">Optimasi SEO &rarr;</button></td>'
+                + '</tr>';
+        }).join('') || '<tr><td colspan="6" class="py-5 text-center text-slate-400">Belum ada halaman di kuadran ini.</td></tr>';
+    }
+
+    function renderAnalystWorkbench(di) {
+        const b = B();
+        const box = document.getElementById('hub-di-workbench-body');
+        if (!b || !box || !di) return;
+        const rc = di.root_cause || {};
+        const ko = rc.kitagawa_oaxaca || {};
+        const ad = di.anomalies_decay || {};
+        const fc = di.forecast_14d || {};
+        const fp = fc.parameters || {};
+        const hs = di.health_scores || {};
+        const st = (di.sibling_truth && di.sibling_truth.sources_status) || {};
+
+        let html = '';
+        // Section 1: Kitagawa-Oaxaca & Contribution proof
+        html += '<div class="space-y-2 min-w-0">'
+            + '<h4 class="font-extrabold text-slate-900">A. Dekomposisi Dua-Faktor Kitagawa-Oaxaca (GSC Clicks)</h4>'
+            + '<p class="text-[11px] font-mono bg-slate-50 border border-slate-200 rounded-lg p-2 break-words">' + b.escapeHtml(ko.formula || '') + '</p>'
+            + '<div class="overflow-x-auto max-w-full"><table class="w-full text-[11px] text-left min-w-[540px]">'
+            + '<thead class="text-[10px] uppercase text-slate-500 border-b border-slate-200"><tr><th class="py-1.5 pr-2">Impresi Cur/Prev</th><th class="py-1.5 px-2">Klik Cur/Prev</th><th class="py-1.5 px-2">CTR Cur/Prev</th><th class="py-1.5 px-2 text-right">Efek Pasar</th><th class="py-1.5 px-2 text-right">Efek CTR/Rank</th><th class="py-1.5 pl-2 text-right">Residu</th></tr></thead>'
+            + '<tbody><tr><td class="py-1.5 pr-2 font-mono">' + fmtNum(ko.impressions_cur) + ' / ' + fmtNum(ko.impressions_prev) + '</td>'
+            + '<td class="py-1.5 px-2 font-mono">' + fmtNum(ko.clicks_cur) + ' / ' + fmtNum(ko.clicks_prev) + '</td>'
+            + '<td class="py-1.5 px-2 font-mono">' + (ko.ctr_cur_pct || 0) + '% / ' + (ko.ctr_prev_pct || 0) + '%</td>'
+            + '<td class="py-1.5 px-2 text-right font-mono font-bold">' + (ko.demand_effect >= 0 ? '+' : '') + (ko.demand_effect || 0) + '</td>'
+            + '<td class="py-1.5 px-2 text-right font-mono font-bold">' + (ko.ctr_rank_effect >= 0 ? '+' : '') + (ko.ctr_rank_effect || 0) + '</td>'
+            + '<td class="py-1.5 pl-2 text-right font-mono">' + (ko.identity_residual || 0) + '</td></tr></tbody></table></div>'
+            + '</div>';
+
+        // Section 2: MAD strata & Content Decay
+        const ga4St = (ad.ga4_mad && ad.ga4_mad.strata) || {};
+        const guarded = (ad.gsc_h2_guarded_dates || []).join(', ') || 'Tidak ada';
+        html += '<div class="space-y-2 min-w-0">'
+            + '<h4 class="font-extrabold text-slate-900">B. Bukti Statistik Anomali Modified Z-Score (MAD Strata) &amp; Content Decay</h4>'
+            + '<p class="text-[11px] font-mono bg-slate-50 border border-slate-200 rounded-lg p-2 break-words">' + b.escapeHtml((ad.ga4_mad && ad.ga4_mad.formula) || '') + ' | GSC H-2 Guarded: ' + b.escapeHtml(guarded) + '</p>'
+            + '<div class="grid sm:grid-cols-2 gap-2 text-[11px]">'
+            + '<div class="p-2 rounded-lg bg-slate-50 border border-slate-200"><strong>Hari Kerja (GA4):</strong> N=' + ((ga4St.weekday && ga4St.weekday.n) || 0) + ', Median=' + ((ga4St.weekday && ga4St.weekday.median) || 0) + ', MAD=' + ((ga4St.weekday && ga4St.weekday.mad) || 0) + ', &sigma;_min=' + ((ga4St.weekday && ga4St.weekday.sigma_min) || 0) + '</div>'
+            + '<div class="p-2 rounded-lg bg-slate-50 border border-slate-200"><strong>Akhir Pekan (GA4):</strong> N=' + ((ga4St.weekend && ga4St.weekend.n) || 0) + ', Median=' + ((ga4St.weekend && ga4St.weekend.median) || 0) + ', MAD=' + ((ga4St.weekend && ga4St.weekend.mad) || 0) + ', &sigma;_min=' + ((ga4St.weekend && ga4St.weekend.sigma_min) || 0) + '</div>'
+            + '</div>';
+        if ((ad.content_decay || []).length > 0) {
+            html += '<div class="overflow-x-auto max-w-full"><table class="w-full text-[11px] text-left min-w-[500px]"><thead class="text-[10px] uppercase text-slate-500 border-b border-slate-200"><tr><th class="py-1 pr-2">Halaman</th><th class="py-1 px-2 text-right">W1</th><th class="py-1 px-2 text-right">W2</th><th class="py-1 px-2 text-right">W3</th><th class="py-1 px-2 text-right">Turun</th><th class="py-1 pl-2 text-right">Pos W1&rarr;W3</th></tr></thead><tbody>'
+                + ad.content_decay.map(function (cd) {
+                    return '<tr><td class="py-1 pr-2 font-mono break-all">' + b.escapeHtml(cd.page_path) + '</td><td class="py-1 px-2 text-right font-mono">' + cd.imp_w1 + '</td><td class="py-1 px-2 text-right font-mono">' + cd.imp_w2 + '</td><td class="py-1 px-2 text-right font-mono">' + cd.imp_w3 + '</td><td class="py-1 px-2 text-right font-mono text-rose-700">-' + cd.drop_pct + '%</td><td class="py-1 pl-2 text-right font-mono">' + cd.pos_w1 + '&rarr;' + cd.pos_w3 + '</td></tr>';
+                }).join('') + '</tbody></table></div>';
+        }
+        html += '</div>';
+
+        // Section 3: Damped Holt 14d forecast proof
+        html += '<div class="space-y-2 min-w-0">'
+            + '<h4 class="font-extrabold text-slate-900">C. Parameter Proyeksi 14 Hari Damped Holt Seasonal</h4>'
+            + '<p class="text-[11px] font-mono bg-slate-50 border border-slate-200 rounded-lg p-2 break-words">Status=' + b.escapeHtml(fc.status || '-') + ' | N=' + (fc.n_days || 0) + ' | &alpha;=' + (fp.alpha || 0.35) + ' | &beta;=' + (fp.beta || 0.15) + ' | &phi;=' + (fp.phi || 0.90)
+            + (fp.rmse !== undefined ? (' | RMSE=' + fp.rmse + ' | MAD_res=' + fp.mad_residual + ' | &sigma;&#770;_e=' + fp.sigma_e) : '') + '</p>';
+        if (fc.status === 'ok' && Array.isArray(fc.forecast) && fc.forecast.length > 0) {
+            html += '<div class="overflow-x-auto max-w-full"><table class="w-full text-[11px] text-left min-w-[440px]"><thead class="text-[10px] uppercase text-slate-500 border-b border-slate-200"><tr><th class="py-1 pr-2">Tanggal</th><th class="py-1 px-2">h</th><th class="py-1 px-2 text-right">Prediksi</th><th class="py-1 px-2 text-right">Bawah 80%</th><th class="py-1 pl-2 text-right">Atas 80%</th></tr></thead><tbody>'
+                + fc.forecast.map(function (fr) {
+                    return '<tr><td class="py-1 pr-2 font-mono">' + b.escapeHtml(fr.date) + '</td><td class="py-1 px-2 font-mono">+' + fr.h + '</td><td class="py-1 px-2 text-right font-mono font-bold">' + fr.point + '</td><td class="py-1 px-2 text-right font-mono">' + fr.lower_80 + '</td><td class="py-1 pl-2 text-right font-mono">' + fr.upper_80 + '</td></tr>';
+                }).join('') + '</tbody></table></div>';
+        }
+        html += '</div>';
+
+        // Section 4: Health Score & Sibling Read-Only Sources
+        const stRows = Object.keys(st).map(function (k) {
+            const s = st[k];
+            const ok = s.status === 'available';
+            return '<span class="px-2 py-0.5 rounded border text-[10px] font-mono ' + (ok ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-slate-100 border-slate-200 text-slate-600') + '">' + b.escapeHtml(getScopeLabel(k)) + ': ' + b.escapeHtml(s.status) + '</span>';
+        }).join(' ');
+        html += '<div class="space-y-2 min-w-0">'
+            + '<h4 class="font-extrabold text-slate-900">D. Rincian Skor Kesehatan &amp; Sumber Read-Only Lintas-Database</h4>'
+            + '<div class="flex flex-wrap gap-1.5">' + (stRows || '<span class="text-slate-400 text-[11px]">-</span>') + '</div>'
+            + '<p class="text-[10px] font-mono text-slate-500 break-words">' + b.escapeHtml(hs.formula || '') + '</p>'
+            + '<div class="overflow-x-auto max-w-full"><table class="w-full text-[11px] text-left min-w-[500px]"><thead class="text-[10px] uppercase text-slate-500 border-b border-slate-200"><tr><th class="py-1 pr-2">Subfolder</th><th class="py-1 px-2 text-right">Skor</th><th class="py-1 px-2 text-right">Momentum (30%)</th><th class="py-1 px-2 text-right">CTR (25%)</th><th class="py-1 px-2 text-right">Aksi (25%)</th><th class="py-1 pl-2 text-right">Stabilitas (20%)</th></tr></thead><tbody>'
+            + (hs.by_property || []).map(function (hp) {
+                return '<tr><td class="py-1 pr-2 font-bold">' + b.escapeHtml(hp.label) + '</td><td class="py-1 px-2 text-right font-mono font-bold">' + hp.score + '</td><td class="py-1 px-2 text-right font-mono">' + hp.momentum + '</td><td class="py-1 px-2 text-right font-mono">' + hp.serp_ctr + '</td><td class="py-1 px-2 text-right font-mono">' + hp.engagement_action + '</td><td class="py-1 pl-2 text-right font-mono">' + hp.stability + '</td></tr>';
+            }).join('') + '</tbody></table></div>'
+            + '</div>';
+
+        box.innerHTML = html;
     }
 
     function renderKeywordsView() {
@@ -832,6 +1099,30 @@
         });
         const printBtn = document.getElementById('btn-hub-print');
         if (printBtn) printBtn.addEventListener('click', function () { window.print(); });
+        const wbExpBtn = document.getElementById('btn-hub-export-workbench');
+        if (wbExpBtn) wbExpBtn.addEventListener('click', function (e) { e.stopPropagation(); });
+        const aiBriefBtn = document.getElementById('btn-hub-ai-brief');
+        if (aiBriefBtn) aiBriefBtn.addEventListener('click', async function () {
+            const win = computeDateWindow(hubState.rangeDays);
+            const restore = b.setBtnLoading(aiBriefBtn, 'Merangkum...');
+            try {
+                const res = await b.apiPost('analytics_ai_brief', {
+                    property_id: hubState.selectedProperty,
+                    start_date: win.start,
+                    end_date: win.end
+                });
+                const box = document.getElementById('hub-di-ai-brief-box');
+                if (box) {
+                    box.classList.remove('hidden');
+                    box.innerHTML = '<div class="flex flex-wrap items-center justify-between gap-2">'
+                        + '<strong class="text-[11px] uppercase text-slate-700">Ringkasan Bahasa Rapat AI</strong>'
+                        + '<span class="px-2 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-bold text-slate-600">' + (res.cached ? 'Tersimpan Cache (0 Token)' : b.escapeHtml(res.engine || 'deterministic')) + '</span>'
+                        + '</div>'
+                        + '<div class="ai-markdown text-xs text-slate-800">' + b.renderSafeMarkdown(res.brief || '') + '</div>';
+                }
+            } catch (err) { b.showToast(err.message, true); }
+            finally { restore(); }
+        });
 
         // Keywords tabs & filters
         const tabQ = document.getElementById('btn-kw-tab-queries');
@@ -1078,6 +1369,33 @@
                     b.showToast('Pengingat Publish OAuth2 ditandai selesai.');
                 } catch (err) { b.showToast(err.message, true); }
                 finally { restore(); }
+                return;
+            }
+            const qTabBtn = e.target.closest('[data-di-quadrant]');
+            if (qTabBtn) {
+                hubState.selectedQuadrant = qTabBtn.getAttribute('data-di-quadrant');
+                if (hubState.dashboard && hubState.dashboard.decision_intelligence) {
+                    renderQuadrants(hubState.dashboard.decision_intelligence.quadrant_matrix);
+                }
+                return;
+            }
+            const diJumpBtn = e.target.closest('[data-di-jump-view]');
+            if (diJumpBtn) {
+                const jView = diJumpBtn.getAttribute('data-di-jump-view');
+                const jProp = diJumpBtn.getAttribute('data-di-jump-prop');
+                const jPath = diJumpBtn.getAttribute('data-di-jump-path');
+                if (jView === 'hub_seo_cms' && jProp) {
+                    hubState.seoProperty = jProp;
+                    hubState.selectedPageKey = '';
+                    b.switchView('hub_seo_cms');
+                    await loadSeoPages();
+                    if (jPath) {
+                        const hit = hubState.seoPages.find(function (p) { return p.url_path === jPath; });
+                        if (hit) await selectSeoPage(hit.page_key);
+                    }
+                } else if (jView && jView !== 'hub_overview') {
+                    b.switchView(jView);
+                }
                 return;
             }
             const scopeBtn = e.target.closest('[data-hub-scope]');

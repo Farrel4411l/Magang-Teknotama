@@ -202,6 +202,17 @@ html, body {
         display: block !important;
     }
 
+    #hub-di-disclaimer {
+        display: block !important;
+        border: 1px solid #d97706 !important;
+        background: #fffbeb !important;
+        break-inside: avoid;
+    }
+
+    #hub-analyst-workbench {
+        break-inside: auto;
+    }
+
     table {
         page-break-inside: auto;
     }

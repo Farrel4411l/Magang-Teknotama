@@ -18,7 +18,8 @@
 5. [Temuan Audit Kerentanan & Kelemahan (`SEC-01` s.d. `SEC-20`)](#5-temuan-audit-kerentanan--kelemahan-sec-01-sd-sec-20)
 6. [Roadmap Hardening Cepat Pra-Tes Red Team (`v8.1 Security Hardening`)](#6-roadmap-hardening-cepat-pra-tes-red-team-v81-security-hardening)
 7. [SOP Keamanan Operasional, Persiapan Tes Red Team & Tanggap Insiden](#7-sop-keamanan-operasional-persiapan-tes-red-team--tanggap-insiden)
-8. [Addendum Pra-Implementasi `v9.0` — Pemodelan Ancaman Multi-Tenant Label, Gudang SQLite & SEO CMS](#8-addendum-pra-implementasi-v90--pemodelan-ancaman-multi-tenant-label-gudang-sqlite--seo-cms)
+8. [Addendum `v9.0` — Pemodelan Ancaman Multi-Tenant Label, Gudang SQLite & SEO CMS](#8-addendum-v90--pemodelan-ancaman-multi-tenant-label-gudang-sqlite--seo-cms-status-implemented--terverifikasi--25-des-2026)
+9. [Addendum Pra-Implementasi `v9.1` — Jembatan Baca-Saja Lintas-Database (`TB-10`) & Guardrail Anti-Data-Leakage (`SEC-V91-01`..`05`)](#9-addendum-pra-implementasi-v91--jembatan-baca-saja-lintas-database-tb-10--guardrail-anti-data-leakage-sec-v91-01-sd-sec-v91-05)
 
 ---
 
@@ -447,3 +448,30 @@ Menindaklanjuti rencana ekspansi pada **[SEO_CMS_ANALYTICS_RFC.md](./SEO_CMS_ANA
 | **`SEC-V9-07`** | Regresi *Content-Security-Policy* atau *Supply-Chain Risk* dari library grafik | Render seluruh chart analitik memakai SVG/Canvas JS lokal (`assets/analytics-hub.js`) tanpa CDN eksternal dan tanpa inline JS sehingga header `Content-Security-Policy` `v8.1` tetap bebas `'unsafe-inline'`/`'unsafe-eval'`. |
 
 > **Hasil Verifikasi Keamanan `v9.0` & `v9.0.1` (`25 Des 2026`):** Seluruh kontrol `TB-7`–`TB-9` dan `SEC-V9-01`–`SEC-V9-07` telah diimplementasikan dan terverifikasi otomatis tanpa regresi pada `v8.1`: `test_v81_security.php` **`87/87 PASS`**, `test_v81_security_e2e.mjs` **`36/36 PASS`**, `test_v9_full.php` **`77/77 PASS`**, `test_v9_ui_e2e.mjs` **`41/41 PASS`** (`0` pelanggaran CSP / CDN eksternal), serta **`v9.0.1` OAuth2 Read-Only** (`test_v901_oauth.php` **`28/28 PASS`**: enkripsi `v2:` secret/refresh_token/code, redirect URI terkunci anti Host-header poisoning, two-hop `SameSite=Strict` tanpa inline `<script>`, `hash_equals` user-binding `403`, single-use anti-replay `422`, & fallback Service Account utuh).
+
+---
+
+## 9. Addendum Pra-Implementasi `v9.1` — Jembatan Baca-Saja Lintas-Database (`TB-10`) & Guardrail Anti-Data-Leakage (`SEC-V91-01` s.d. `SEC-V91-05`)
+
+**Tanggal Penyusunan:** 27 Desember 2026  
+**Status:** `IMPLEMENTED & TERVERIFIKASI LOKAL (27 Des 2026 — test_v91_decision_intelligence.php 35/35 PASS)`  
+**Rujukan Arsitektur:** [SEO_CMS_ANALYTICS_RFC.md (Bagian 12)](./SEO_CMS_ANALYTICS_RFC.md)
+
+Untuk menjawab kebutuhan fusi data bisnis lintas-produk pada `v9.1` (*Decision Intelligence Engine*) tanpa menimbulkan kebocoran data (*data leakage*) antar-divisi maupun risiko korupsi/penguncian database pada aplikasi publik yang sedang berjalan, ditetapkan batas kepercayaan baru **`TB-10`** beserta **5 kontrol wajib (`SEC-V91-01` s.d. `SEC-V91-05`)**:
+
+### 9.1 Batas Kepercayaan Baru: `TB-10` (*Cross-Subfolder First-Party Database Read Boundary*)
+- **Definisi:** Pembacaan metrik konversi bisnis internal oleh proses PHP `/marketing/` dari penyimpanan milik zona lain di `/public_html/`:
+  1. `marketing/data/leads.json` (data sensitif CRM B2B),
+  2. `teknotools/data/teknotools.sqlite3` & `teknotools/data/teknotools_auth.sqlite3` (akun user publik, dompet kredit, kuota tool, waitlist Pro),
+  3. `teknotaxai/data/teknotaxai.sqlite3` (telemetri harian simulator & kuota AI pajak — wajib patuh UU PDP No. 27/2022),
+  4. `teknoresearch/content/` & `teknoresearch/data/store/` (metadata publikasi riset).
+
+### 9.2 Kontrol Keamanan Wajib `v9.1` (`SEC-V91-01` s.d. `SEC-V91-05`)
+
+| Kode Kontrol | Risiko / Ancaman yang Dicegah | Aturan Implementasi & Kriteria Uji Wajib |
+| :--- | :--- | :--- |
+| **`SEC-V91-01`** | **Kebocoran PII & Data Rahasia Klien (*PII / Confidential Data Leakage*)** lewat payload analitik atau Meja Kerja Analis | **Aggregate-Only Projection:** Query SQL & pembaca JSON di `decision_intelligence.php` **DILARANG KERAS** membaca atau mengembalikan kolom `email`, `display_name`, `password_hash`, `avatar_url`, `ip_hash`, `note`, `company_name`, `pic_name`, `whatsapp`, `boq_summary`, maupun nilai Rupiah penawaran. Hanya boleh mengekstrak angka bulat agregat (`COUNT`/`SUM`/`AVG`) per `(property_id, metric_date, slug_or_event)`. |
+| **`SEC-V91-02`** | **Penguncian File (*SQLite Lock Contention*), Pembuatan DB Kosong Tak Sengaja, atau Kerusakan Transaksi Portal Sibling** | **Strict Read-Only & Non-Intrusive Access:** Wajib cek `is_file($db) && is_readable($db)` sebelum membuka file; buka database sibling menggunakan mode **Read-Only ketat (`SQLITE3_OPEN_READONLY` / `mode=ro`)** + `busyTimeout(2000)`; **dilarang** mengeksekusi DDL, `INSERT/UPDATE/DELETE`, atau `PRAGMA journal_mode` pada DB sibling; bungkus dalam `try/catch` *fail-safe* sehingga hash `SHA-256` file DB sibling terbukti **tidak berubah 1 bit pun** setelah dashboard diakses. |
+| **`SEC-V91-03`** | **Kebocoran Inferensi Lintas-Divisi (*Cross-Tenant Inference Leakage*)** pada kalimat Root-Cause / Kesehatan Ekosistem | **Pre-Compute Scope Filtering:** Seluruh 5 mesin statistik wajib menerima hanya irisan `$targetProps` hasil `tkt_mkt_require_property_scope($user, ...)`. Jembatan DB untuk suatu subfolder **tidak boleh dipanggil sama sekali** jika subfolder tersebut tidak ada di `$targetProps` user. Bahkan user dengan `scopes: ["company_profile"]` (tanpa `b2b_crm`) hanya boleh melihat agregat konversi anonim web (`boq_calculated`, `survey_booking`, jumlah lead web), bukan rincian pipeline sales. |
+| **`SEC-V91-04`** | **Indirect Prompt Injection & Halusinasi Angka** dari query pencarian Google liar saat merangkum narasi AI opsional | **Numeric-Grounded Prompting:** Endpoint narasi AI opsional hanya mengirim struktur angka statistik yang sudah selesai dihitung PHP; string keyword dari luar dibatasi panjangnya, disanitasi karakter kontrolnya, dibungkus tag `<untrusted_data>`, dan dilarang mengubah angka deterministik di kartu bukti. |
+| **`SEC-V91-05`** | **CSV / Spreadsheet Formula Injection** saat Data Analyst mengunduh `Ekspor Bukti Hitungan (CSV)` | Seluruh string dimensi (`query_text`, `page_path`, `source_medium`, catatan revisi SEO) pada ekspor CSV Meja Kerja Analis wajib melewati `tkt_mkt_csv_safe_cell()` dan dikirim dengan header `X-Content-Type-Options: nosniff` + `Content-Security-Policy: default-src 'none'`. |

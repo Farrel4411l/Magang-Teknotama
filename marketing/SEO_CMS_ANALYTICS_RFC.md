@@ -1,9 +1,9 @@
-# RFC Arsitektur & Riset Industri (`v9.0 Proposal`): Transformasi Menuju Multi-Portal SEO Governance CMS, Smart Trend/CTR Copilot, & Unified Analytics Hub
+# RFC Arsitektur & Riset Industri (`v9.0` Live + Blueprint `v9.1` Decision Intelligence): Multi-Portal SEO Governance CMS, Smart Trend/CTR Copilot, Unified Analytics Hub & Augmented Analytics Engine
 
 **Proyek:** Ekosistem `teknotama.com` (`/`, `/marketing/`, `/games/`, `/teknotools/`, `/teknoresearch/`, `/teknotaxai/`)  
 **Perusahaan:** PT Teknotama Prakarsa Mulia  
-**Status Dokumen:** `IMPLEMENTED & TERVERIFIKASI (v9.0 — Fase 9A + 9B + 9C + 9D Selesai Lokal, Siap Commit & Deployment Manifest)`  
-**Tanggal Penyusunan:** 25 Desember 2026 (Eksekusi & Verifikasi Penuh: 25 Desember 2026)  
+**Status Dokumen:** `v9.0–v9.1 IMPLEMENTED & TERVERIFIKASI LOKAL` (`v9.0–v9.0.1` Live, `v9.0.2` Siap Deploy, `v9.1` Siap Commit & Deploy)  
+**Tanggal Penyusunan:** 25 Desember 2026 (Diperbarui: 27 Desember 2026 — Implementasi & Verifikasi `v9.1` Decision Intelligence)  
 **Dokumen Terkait:** [README.md](./README.md) &bull; [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) &bull; [DESIGN.md](./DESIGN.md) &bull; [SECURITY.md](./SECURITY.md) &bull; [LOGS.md](./LOGS.md) &bull; [../AGENTS.md](../AGENTS.md)
 
 > [!IMPORTANT]
@@ -22,6 +22,8 @@
 8. [Analisis Keamanan AppSec Baru & Kontrak Anti-Regresi (`v1.0–v8.1` Utuh)](#8-analisis-keamanan-appsec-baru--kontrak-anti-regresi-v10v81-utuh)
 9. [Peta Jalan Implementasi Bertahap & Status Keputusan Arsitektur](#9-peta-jalan-implementasi-bertahap--status-keputusan-arsitektur)
 10. [Blueprint Implementasi Teknis Menyeluruh (`Fase 9A → 9B → 9C → 9D`)](#10-blueprint-implementasi-teknis-menyeluruh-fase-9a--9b--9c--9d)
+11. [Ringkasan Implementasi, Inventaris File & Hasil Verifikasi (`v9.0`–`v9.0.2`)](#11-ringkasan-implementasi-inventaris-file--hasil-verifikasi-v90--25-des-2026)
+12. [Blueprint Arsitektur `v9.1` — Augmented Analytics & Decision Intelligence Engine (*Automated Data Analyst & Data Scientist*)](#12-blueprint-arsitektur-v91--augmented-analytics--decision-intelligence-engine-automated-data-analyst--data-scientist)
 
 ---
 
@@ -609,3 +611,168 @@ Seluruh **Fase 9A, 9B, 9C, dan 9D** telah selesai diimplementasikan dan diverifi
 
 ### 11.4 Patch `v9.0.1` — Mode Utama Google OAuth2 Read-Only (`25 Des 2026`)
 Karena GSC/GA4 menolak penambahan Service Account baru (`*.iam.gserviceaccount.com` → `"email tidak ditemukan"`), `v9.0.1` menambahkan autentikasi **OAuth2 Read-Only (`webmasters.readonly` + `analytics.readonly` + `userinfo.email`)** sebagai mode utama (tanpa perlu mengundang email ke GSC/GA4), sambil mempertahankan Service Account sebagai fallback. Menggunakan alur *two-hop* kompatibel `SameSite=Strict` & Strict CSP (0 inline `<script>`), enkripsi `AES-256-GCM v2:` untuk `client_secret`/`refresh_token`/`code`, user-binding anti Login CSRF, & single-use state (`test_v901_oauth.php` **`28/28 PASS`**, `test_v9_full.php` **`77/77 PASS`**, `test_v9_ui_e2e.mjs` **`41/41 PASS`**, `test_v81_security.php` **`87/87 PASS`**, `test_v81_security_e2e.mjs` **`36/36 PASS`**).
+
+---
+
+## 12. Blueprint Arsitektur `v9.1` — Augmented Analytics & Decision Intelligence Engine (*Automated Data Analyst & Data Scientist*)
+
+**Tanggal Perencanaan:** 27 Desember 2026  
+**Status:** `IMPLEMENTED & TERVERIFIKASI LOKAL (27 Des 2026 — SIAP COMMIT & DEPLOY FTPS)`  
+**Dokumen Pendamping:** [DESIGN.md (Bagian 9 — UI/UX 2-Lapis & Meja Kerja Analis)](./DESIGN.md) &bull; [SECURITY.md (Bagian 9 — `TB-10` & `SEC-V91-01`..`05`)](./SECURITY.md) &bull; [IMPLEMENTATION_PLAN.md (Bagian 11)](./IMPLEMENTATION_PLAN.md)
+
+### 12.1 Evaluasi Umpan Balik Mentor & Pemetaan Kematangan Analitik (*Gartner Maturity Model*)
+
+Evaluasi Mentor Magang pada rilis awal `v9.0` menyoroti bahwa tampilan `Trafik & Konversi` **masih terasa seperti memindahkan (*copy-paste*) tabel dari GA4**, belum menghasilkan pengetahuan/keputusan baru yang secara nyata meringankan beban kerja **Data Analyst** perusahaan.
+
+Evaluasi tersebut selaras penuh dengan literatur industri (*Gartner Augmented Analytics*, *Amplitude Automated Insights*, *Mixpanel Root-Cause*, *Adobe Contribution Analysis*): dashboard analitik konvensional berhenti di **Tingkat 1 (*Descriptive* — "Apa yang terjadi?")**, sehingga manusia masih dipaksa melakukan perhitungan silang manual untuk menemukan penyebab, anomali, proyeksi, dan prioritas tindakan.
+
+Pada `v9.1`, portal ditingkatkan ke **Tingkat 2, 3, dan 4** melalui pemisahan peran komputasi yang tegas:
+
+| Tingkat Kematangan | Pertanyaan Bisnis yang Dijawab Otomatis | Disiplin Ilmu | Implementasi pada `Tekno AI Marketing v9.1` |
+| :--- | :--- | :--- | :--- |
+| **1. Descriptive** *(v9.0 Eksisting)* | *"Berapa tayangan, klik, dan pengunjung 28 hari terakhir?"* | Reporting / BI Dasar | 6 Kartu KPI, grafik deret waktu GSC + GA4, tabel keyword & dimensi. |
+| **2. Diagnostic** *(Baru — v9.1)* | *"Mengapa trafik/klik minggu ini naik atau turun? Subfolder, perangkat, channel, atau halaman mana penyebab utamanya?"* | **Automated Data Analyst** | **Variance Contribution Decomposition** & **Dekomposisi Dua-Faktor Kitagawa-Oaxaca** ($\Delta \text{Volume Impresi}$ vs $\Delta \text{Daya Tarik CTR/Posisi}$). |
+| **3. Predictive** *(Baru — v9.1)* | *"Apakah lonjakan/penurunan hari ini normal atau anomali statistik? Halaman mana yang diam-diam mulai layu? Berapa proyeksi 14 hari ke depan?"* | **Automated Data Scientist** | **Day-of-Week Stratified Modified Z-Score (MAD)**, **3-Window Monotonic SEO Content Decay**, & **Damped Holt Seasonal Forecasting (14 Hari + 80% Confidence Band)**. |
+| **4. Prescriptive** *(Baru — v9.1)* | *"Halaman mana yang konversi produknya tinggi tapi kurang trafik? Aksi mana yang memberi dampak bisnis terbesar minggu ini?"* | **Decision Intelligence** | **Cross-Database 4-Quadrant Product & Funnel Friction Matrix** (mengawinkan GSC + GA4 + DB Produk Riil) & **Impact-Scored Action Queue**. |
+
+> [!IMPORTANT]
+> **Prinsip Emas Industri (*Deterministic Math First, AI Narrative Second*):**
+> Mesin LLM **dilarang keras** diminta menebak tren atau menghitung statistik dari tabel mentah. Seluruh angka varians, skor anomali, kuadran konversi, dan interval prediksi **dihitung 100% secara deterministik oleh modul matematika murni PHP (`< 15 ms`)** lengkap dengan tabel bukti hitungannya (*"Show Your Work"*). LLM (opsional, dengan *Zero-Waste Cache*) hanya berperan menerjemahkan objek hasil matematika valid ke ringkasan eksekutif, disertai **Disclaimer Verifikasi Silang (*Mandatory Human Cross-Check*)** yang permanen.
+
+---
+
+### 12.2 Arsitektur Fusi Data 3-Lapis & Jembatan Baca-Saja Lintas-Database (*Zero-Mutation, Zero-Leakage*)
+
+Keunggulan struktural portal internal `/marketing/` dibanding Google Analytics 4 adalah posisinya di server yang sama (`/public_html/`) dengan database operasional seluruh sub-portal PT Teknotama. `v9.1` menyatukan **3 lapis kebenaran data** tanpa mengubah satu pun skema atau file database produk sibling:
+
+```mermaid
+flowchart TB
+    subgraph L1["Lapis 1 & 2: Gudang Rollup Lokal (marketing/data/analytics_hub.sqlite3)"]
+        GSC["GSC Pre-Click\nImpressions, Clicks, CTR, Position\nper Subfolder x Halaman x Keyword"]
+        GA4["GA4 Post-Click (hostName == teknotama.com)\nActive Users, Engaged Sessions,\nChannel, Device, City, PagePath"]
+        FP["First-Party Events Queue\nboq_calculated, survey_booking,\ncrm_deal_won"]
+    end
+
+    subgraph L3["Lapis 3: Read-Only Aggregate Product Truth Bridge (Zero PII, Zero Write/Lock)"]
+        CRM["marketing/data/leads.json\nHanya agregat anonim per tanggal:\ninbound_leads, quoted_leads, won_deals"]
+        TT["teknotools/data/{teknotools,teknotools_auth}.sqlite3\nPDO SQLite Read-Only (mode=ro):\ntkt_usage_counters per tool_id,\ntkt_users delta, tkt_pro_waitlist, tool_votes"]
+        TX["teknotaxai/data/teknotaxai.sqlite3\nPDO SQLite Read-Only (mode=ro):\ntelemetry_daily hits & avg_latency_ms,\ndaily_ai_usage requests"]
+        TR["teknoresearch/content + data/store\nRead-only JSON:\npublished_papers_count & PDF hits"]
+    end
+
+    subgraph Engine["Mesin Decision Intelligence PHP 8.3 (includes/decision_intelligence.php)"]
+        SCOPE["Filter Ketat RBAC 2D\nWHERE property_id IN (user.allowed_properties)"]
+        MATH["5 Mesin Statistik Deterministik (< 15 ms)\n1. Contribution & Kitagawa Decomposition\n2. Weekday/Weekend MAD Anomaly & Decay\n3. 4-Quadrant Traffic vs Business Value\n4. Damped Holt 14-Day Forecast + RMSE Band\n5. Subfolder Health Score & ICE Action Queue"]
+    end
+
+    subgraph UI["Penyajian 2-Lapis + Tata Kelola Verifikasi (assets/analytics-hub.js)"]
+        BIZ["Lapis 1: Bahasa Bisnis Eksekutif\nKesimpulan Utama, 3 Kartu Prioritas,\nGrafik Proyeksi SVG, & Tombol Aksi 1-Klik"]
+        WB["Lapis 2: Meja Kerja Analis ('Show Your Work')\nRumus, Parameter (N, Median, MAD, RMSE),\nTabel Bukti Mentah & Ekspor CSV"]
+        DISC["Banner & Footer Permanen:\nDisclaimer Wajib Cross-Check Data Analyst"]
+    end
+
+    GSC --> SCOPE
+    GA4 --> SCOPE
+    FP --> SCOPE
+    CRM --> SCOPE
+    TT --> SCOPE
+    TX --> SCOPE
+    TR --> SCOPE
+    SCOPE --> MATH
+    MATH --> BIZ
+    MATH --> WB
+    BIZ --> DISC
+    WB --> DISC
+```
+
+#### Kontrak Teknis Jembatan Baca-Saja Lintas-Subfolder (*Non-Destructive Sibling Contract*)
+1. **Koneksi SQLite Sibling Murni Read-Only (`mode=ro` / `SQLITE_OPEN_READONLY`):**
+   - Saat membaca `teknotools/data/teknotools.sqlite3`, `teknotools/data/teknotools_auth.sqlite3`, dan `teknotaxai/data/teknotaxai.sqlite3`, adapter wajib memeriksa `is_file($dbPath) && is_readable($dbPath)` terlebih dahulu (agar tidak pernah membuat file SQLite kosong baru!), membuka koneksi dengan flag **`SQLITE3_OPEN_READONLY`** (ekstensi `SQLite3` native atau `PDO` `sqlite:file:...?mode=ro` dengan fallback aman), menyetel `busyTimeout(2000)`, dan **dilarang keras** menjalankan `PRAGMA journal_mode`, `CREATE`, `INSERT`, `UPDATE`, atau `DELETE`.
+   - Seluruh pembacaan dibungkus `try { ... } catch (Throwable $e) { ... }` sehingga jika suatu sub-portal sedang dalam perawatan atau tabelnya belum diinisialisasi di lingkungan uji, dashboard tetap berjalan `100%` normal dengan nilai fallback `0` dan status sumber transparan (`source_status: "unavailable"`).
+2. **Agregasi Murni Tanpa PII (*Strict Zero-PII Projection*):**
+   - Query `SELECT` ke database sibling hanya boleh mengambil `COUNT(*)`, `SUM(...)`, tanggal (`YYYY-MM-DD`), dan `tool_id` / `event_type` — **tidak pernah** memilih kolom `email`, `display_name`, `password_hash`, `ip_hash`, `note`, `company_name`, `pic_name`, atau `whatsapp`.
+3. **Isolasi Penuh `user.scopes` (Anti-Data-Leakage Antar-Label):**
+   - Jembatan `leads.json` hanya dipanggil bila `company_profile` ada di dalam `$targetProps` yang sudah lolos `tkt_mkt_require_property_scope($user, ...)`, dan hanya mengembalikan **angka agregat tahap corong** (0 nama perusahaan/nilai proyek).
+   - Jembatan `teknotools` hanya dipanggil bila `teknotools` $\in$ `$targetProps`; jembatan `teknotaxai` hanya dipanggil bila `teknotaxai` $\in$ `$targetProps`. Akun PIC `teknogame` mustahil memicu pembacaan maupun menerima satu angka pun dari `teknotools`, `teknotaxai`, atau `company_profile`!
+
+---
+
+### 12.3 Spesifikasi Matematika Eksak 5 Mesin Analitik (*"Show Your Work" Specification*)
+
+Seluruh kelima mesin diimplementasikan di `marketing/includes/decision_intelligence.php` memakai fungsi PHP murni yang kompatibel `PHP 7.2+` s.d. `PHP 8.3.37` (tanpa ekstensi C eksternal maupun daemon Python):
+
+#### Mesin 1 — Automated Root-Cause & Variance Contribution Decomposition (*Ranah Data Analyst*)
+- **Tujuan:** Menjelaskan secara otomatis *mengapa* metrik utama (Pengunjung Aktif GA4, Klik Organik GSC, dan Konversi Produk) berubah antara periode berjalan ($[t_1, t_2]$) dan periode pembanding sebelumnya ($[p_1, p_2]$).
+- **Rumus Dekomposisi Aditif Lintas-Dimensi ($d \in \{\text{Subfolder}, \text{Channel}, \text{Device}, \text{Halaman}, \text{Keyword}\}$):**
+  $$\Delta Y = Y_{\text{cur}} - Y_{\text{prev}} = \sum_{i=1}^{K} (y_{i,\text{cur}} - y_{i,\text{prev}}) = \sum_{i=1}^{K} \Delta y_i$$
+  $$\text{Share Kontribusi Arah } (s_i) = \frac{\Delta y_i}{\Delta Y} \times 100\%, \qquad \text{Bobot Dampak Absolut } (w_i) = \frac{|\Delta y_i|}{\sum_{j=1}^{K} |\Delta y_j|} \times 100\%$$
+  *(Menggunakan $w_i$ selain $s_i$ mencegah pembagian nol ketika $\Delta Y \approx 0$ akibat dua subfolder yang saling meniadakan, misalnya `TeknoTools +50` sementara `Web Utama -48`!)*
+- **Rumus Dekomposisi Dua-Faktor Kitagawa-Oaxaca pada Klik Pencarian Organik ($C = I \times r$, di mana $r = \text{CTR}$):**
+  $$\Delta C = C_{\text{cur}} - C_{\text{prev}} = \underbrace{(I_{\text{cur}} - I_{\text{prev}}) \cdot \frac{r_{\text{cur}} + r_{\text{prev}}}{2}}_{\Delta C_{\text{demand}} \text{ (Efek Volume Pencarian Pasar)}} + \underbrace{\frac{I_{\text{cur}} + I_{\text{prev}}}{2} \cdot (r_{\text{cur}} - r_{\text{prev}})}_{\Delta C_{\text{rank/ctr}} \text{ (Efek Posisi Ranking / Daya Tarik Judul)}}$$
+  - **Nilai Tambah Analis:** Membedakan secara matematis apakah klik turun karena *permintaan pasar di Google sedang sepi* ($\Delta C_{\text{demand}} < 0$, bukan salah website) atau karena *judul/ranking halaman kita kalah bersaing* ($\Delta C_{\text{rank/ctr}} < 0$, harus segera dioptimasi di SEO CMS).
+
+#### Mesin 2 — Day-of-Week Stratified Anomaly & SEO Content Decay Radar (*Ranah Data Scientist*)
+- **Tujuan:** Mendeteksi lonjakan/penurunan tak wajar tanpa tertipu pola rutin akhir pekan B2B (Sabtu–Minggu trafik kantor turun alami) serta menangkap penurunan halaman perlahan sebelum terlambat.
+- **Rumus Modified Z-Score Berbasis MAD (*Median Absolute Deviation*) Ber-Stratifikasi (`Hari Kerja Sen–Jum` vs `Akhir Pekan Sab–Min`):**
+  - Untuk setiap titik harian $x_t$ dalam kelompok stratanya $G(t) \in \{\text{weekday}, \text{weekend}\}$ (minimal sampel strata $N_G \ge 5$):
+    $$\tilde{x}_G = \text{median}(X_G), \qquad \text{MAD}_G = \text{median}\big(|X_G - \tilde{x}_G|\big)$$
+    $$M_t = \frac{0.6745 \cdot (x_t - \tilde{x}_G)}{\max(\text{MAD}_G, \sigma_{\min})}, \qquad \sigma_{\min} = \max(1.0, 0.10 \cdot \tilde{x}_G)$$
+  - **Ambang Deteksi:** Anomali positif (**Lonjakan / Spike**) jika $M_t \ge +2.80$ dan $|x_t - \tilde{x}_G| \ge 5$; anomali negatif (**Penurunan Tajam / Drop**) jika $M_t \le -2.80$ dan $|x_t - \tilde{x}_G| \ge 5$. *(Catatan GSC Latency Guard: 2 hari terakhir `H-0` dan `H-1` pada seri GSC otomatis dikecualikan dari alarm Drop negatif karena data GSC memiliki jeda finalisasi alami 48 jam dari Google!)*
+- **Detektor *Instrumentation / Tracking Gap*:** Menandai peringatan integritas data apabila pada subfolder yang sama dalam rentang $\ge 3$ hari tercatat $\sum \text{GSC Clicks} \ge 10$ namun $\sum \text{GA4 Active Users} = 0$ (seperti kasus `/games/` saat ini, atau jika suatu saat tag GTM terlepas).
+- **Detektor *3-Window Monotonic SEO Content Decay*:** Membagi jendela 21–28 hari menjadi 3 blok berurutan ($W_1, W_2, W_3$). Halaman dengan total impresi $\ge 40$ ditandai **Mulai Layu (*Content Decay*)** bila $I(W_1) > I(W_2) > I(W_3)$ dengan penurunan kumulatif $\ge 30\%$ atau perburukan posisi rata-rata $\ge +2.0$ peringkat.
+
+#### Mesin 3 — Cross-Database 4-Quadrant Product & Funnel Friction Matrix (*Mustahil Dilakukan GA4 Standar*)
+- **Tujuan:** Memetakan setiap halaman/sub-fitur berdasarkan **Volume Kunjungan ($T_i$)** vs **Tingkat Aksi / Nilai Bisnis Nyata ($A_i$)**.
+- **Definisi Skor Nilai/Aksi ($A_i$) Berjenjang Transparan:**
+  1. **Tier A (*Hard First-Party DB Action Rate* — Bukti Konversi Nyata):** Rasio aksi database riil terhadap pengunjung/sesi halaman terkait, misalnya:
+     - `teknotools`: eksekusi tool (`tkt_usage_counters.used_count`) + pendaftaran waitlist Pro (`tkt_pro_waitlist`) per halaman tool.
+     - `teknotaxai`: eksekusi kalkulasi pajak & AI planner (`telemetry_daily.hits` + `daily_ai_usage.requests_count`).
+     - `company_profile`: perhitungan BOQ (`boq_calculated`) + pengajuan survei (`survey_booking`) + lead masuk CRM (`leads.json`).
+  2. **Tier B (*Behavioral Engagement Depth Proxy* — Bila Halaman Bersifat Edukasi/Game Tanpa DB Counter Langsung):** Menggunakan $\text{Engaged Session Rate} = \frac{\text{Engaged Sessions}}{\max(1, \text{Sessions})} \times 100\%$, dengan badge transparan **`[Proksi Engagement GA4]`** agar analis tidak pernah mencampuradukkan *baca artikel* dengan *lead penjualan*!
+- **Klasifikasi 4 Kuadran (Median-Split pada Log-Traffic $L_i = \ln(1 + \text{Visitors}_i)$ terhadap $\tilde{L}$ dan Yield $A_i$ terhadap $\tilde{A}$ untuk halaman aktif):**
+  - **Kuadran I — Bintang Utama (*Stars*, $L_i \ge \tilde{L}, A_i \ge \tilde{A}$):** Trafik tinggi & konversi/aksi tinggi $\rightarrow$ *Jaga stabilitas posisi & kecepatan halaman*.
+  - **Kuadran II — Permata Tersembunyi (*Hidden Gems*, $L_i < \tilde{L}, A_i \ge \tilde{A}$):** Jarang dikunjungi dari Google, namun konversi/pemakaiannya sangat tinggi saat dikunjungi $\rightarrow$ **Prioritas #1 optimasi judul SEO, FAQ Schema, & internal link!**
+  - **Kuadran III — Bocor / Friksi UX (*Leaky Bucket*, $L_i \ge \tilde{L}, A_i < \tilde{A}$):** Pengunjung ramai, namun langsung keluar / minim aksi $\rightarrow$ **Audit kesesuaian ekspektasi judul vs isi halaman, kecepatan muat, atau tata letak CTA di layar HP**.
+  - **Kuadran IV — Halaman Pasif (*Dormant*, $\text{Impressions}_{28d} < 10 \land \text{Visitors}_{28d} = 0$):** Halaman terindeks di inventaris SEO tetapi belum menghasilkan visibilitas organik.
+
+#### Mesin 4 — Damped Holt Seasonal Time-Series Forecasting (14 Hari) & Confidence Band (*Ranah Data Scientist*)
+- **Tujuan:** Memberikan estimasi laju 14 hari ke depan yang realistis, memperhitungkan pola mingguan, dan tidak "meledak" secara naif pada sampel pendek.
+- **Syarat Kelayakan Sampel (*Sample-Size Guardrail*):** Wajib memiliki minimal **$N \ge 14$ hari observasi** dalam deret waktu. Bila $N < 14$, mesin menolak melakukan ekstrapolasi dan mengembalikan status `insufficient_sample` (*"Butuh minimal 14 hari data historis untuk proyeksi statistik yang bertanggung jawab"*).
+- **Rumus Damped Holt Linear Trend + Indeks Musiman Hari-dalam-Minggu ($d = \text{day\_of\_week} \in \{0\dots 6\}$):**
+  1. Hitung indeks faktor hari-dalam-minggu aditif terpusat $s_d = \bar{y}_d - \bar{y}$ ($\sum_{d=0}^{6} s_d = 0$) pada data deseasonalized $z_t = y_t - s_{d(t)}$.
+  2. Jalankan *Damped Trend Exponential Smoothing* ($\alpha = 0.35$, $\beta = 0.15$, faktor redaman $\phi = 0.90$):
+     $$\ell_t = \alpha z_t + (1 - \alpha)(\ell_{t-1} + \phi b_{t-1})$$
+     $$b_t = \beta (\ell_t - \ell_{t-1}) + (1 - \beta)\phi b_{t-1}$$
+  3. Proyeksi $h$ hari ke depan ($h = 1 \dots 14$) beserta pita kepercayaan **80% ($\pm 1.28 \hat{\sigma}_e$)**:
+     $$\hat{y}_{T+h} = \max\left(0,\; \ell_T + b_T \sum_{k=1}^{h} \phi^k + s_{d(T+h)}\right)$$
+     $$\text{Band}_{80\%}(T+h) = \hat{y}_{T+h} \pm 1.28 \cdot \hat{\sigma}_e \sqrt{1 + \alpha^2 \sum_{k=1}^{h-1} \left(1 + \beta \sum_{j=1}^{k} \phi^j\right)^2}$$
+     di mana $\hat{\sigma}_e = \max\big(1.4826 \cdot \text{MAD}(e), \text{RMSE}(e)\big)$ dari residual 1-langkah $e_t = y_t - \hat{y}_{t|t-1}$.
+
+#### Mesin 5 — Skor Kesehatan Subfolder (`0–100`) & Antrean Rekomendasi Berbobot Dampak (*ICE / Impact Queue*)
+- **Skor Kesehatan Transparan per Subfolder:**
+  $$\text{Health Score} = 0.30 S_{\text{momentum}} + 0.25 S_{\text{serp\_ctr}} + 0.25 S_{\text{engagement\_action}} + 0.20 S_{\text{stability}}$$
+  Setiap komponen bernilai `0–100` dengan rincian bobot terbuka di Meja Kerja Analis.
+- **Prioritas Rekomendasi Preskriptif:** Menggabungkan temuan Mesin 1–4 menjadi daftar aksi terurut berdasarkan **Estimasi Tambahan Klik / Konversi Bulanan** lengkap dengan tombol loncatan 1-klik (`Buka Halaman di SEO CMS`, `Buka di Peluang CTR`, `Filter Keyword Cannibalized`).
+
+---
+
+### 12.4 Peta File `v9.1`, Kontrak Endpoint API & Anggaran Performa Shared Hosting
+
+| Path File | Aksi | Ukuran Lokal | Tanggung Jawab & Isolasi Anti-Regresi |
+| :--- | :---: | ---: | :--- |
+| `marketing/includes/decision_intelligence.php` | **UPLOAD** | `85.821 B` | Seluruh fungsi murni 5 mesin statistik deterministik + jembatan agregat baca-saja `SQLITE3_OPEN_READONLY` ke `leads.json`, `teknotools*.sqlite3`, `teknotaxai.sqlite3`, & `teknoresearch` + CSV Meja Kerja Analis + AI Brief cache 12 jam. **0 mutasi ke file sibling.** |
+| `marketing/includes/analytics_store.php` | `UPDATE` | `44.789 B` | Menambah `ga4_sessions`/`ga4_engaged_sessions` pada `$topPages` & menyertakan blok `decision_intelligence` di `tkt_mkt_analytics_query_dashboard()` secara backward-compatible. |
+| `marketing/api.php` | `UPDATE` | `221.884 B` | Endpoint `GET ?action=analytics_export_workbench` (dan `module=analytics_workbench` di `export_csv`, `nosniff` + `default-src 'none'` + `tkt_mkt_csv_safe_cell()`) serta `POST ?action=analytics_ai_brief` (`viewer` `403`, rate limit `12/10m`, cache 12 jam). |
+| `marketing/index.php` & `marketing/assets/analytics-hub.js` | `UPDATE` | `222.552 B` / `100.893 B` | **UI 2-Lapis** di `#view-hub_overview` (`#hub-di-panel`, banner `#hub-di-disclaimer` permanen, `<details id="hub-analyst-workbench">`, grafik SVG tetap 2 `<polyline>` + `<polygon>` pita 80% + `<path>` proyeksi 14 hari, `#hub-quadrant-panel`, cache-buster `?v=20261227`). |
+| `marketing/assets/style.css` & `marketing/assets/tailwind.min.css` | `UPDATE` | `4.148 B` / `39.676 B` | Aturan `@media print` `#hub-di-disclaimer` & `#hub-analyst-workbench` + rebuild lokal Tailwind CSS v3.4.17. |
+
+- **Anggaran Beban Server Shared Hosting (`baciro.idweb.host`):**
+  - Ukuran dataset input per request dashboard: `28–90` titik harian + `<= 250` baris keyword + `<= 100` baris halaman + `3` query agregat `SELECT COUNT/SUM` SQLite lokal $\rightarrow$ waktu komputasi total di PHP 8.3 **`~4 – 12 ms`**, puncak RAM **`< 4 MB`**, **`0` proses background baru**, dan **`0` beban tambahan pada pengunjung web publik**!
+
+---
+
+### 12.5 Hasil Pengujian `v9.1` (`27 Des 2026 — SEMUA GERBANG LULUS 100%`)
+1. **Lint & Kompatibilitas Runtime Server:** `18/18` file PHP `marketing/` lulus `php -l`; `check_mkt_php83.php` (`19` file) & `verify_php72_all.php` (`14` file) **PASS** bebas sintaks PHP `8.4`/`8.5`; `node --check` pada `analytics-hub.js` & `app.js` **PASS**.
+2. **Suite Unit Matematika & Keamanan Baru (`test_v91_decision_intelligence.php`):** **`35/35 PASS`** — identitas Kitagawa-Oaxaca & driver `demand`/`ctr_rank`, `abs_weight_pct`, MAD weekday vs weekend (Sabtu/Minggu normal aman, Selasa drop & Kamis spike terdeteksi), GSC H-2 latency guard, Tracking Gap TeknoGame, Content Decay 3-window, Damped Holt (`N < 14` ditolak, `N = 28` 14 langkah pita 80% non-negatif), bukti **`SHA-256` 100% identik** sebelum/sesudah baca (`SEC-V91-02`), graceful degradation saat DB sibling dihapus, **`0` byte kebocoran lintas-scope/PII** (`SEC-V91-01`/`03`), `viewer` `403` pada `analytics_ai_brief`, cache 12 jam, serta netralisasi CSV `=cmd|` & header `nosniff`/`default-src 'none'` (`SEC-V91-05`).
+3. **Chrome Headless E2E & 5-Viewport (`test_v9_ui_e2e.mjs` Diperluas):** **`47/47 PASS`** — Lapis 1 Bahasa Bisnis, Banner `#hub-di-disclaimer` non-dismissible, `<details id="hub-analyst-workbench">` terbuka penuh, tautan CSV workbench, 4 tab kuadran, grafik SVG tepat **2 `<polyline>`** + `<polygon>` pita 80% + `<path>` proyeksi 14 hari, **`0px` horizontal overflow** di seluruh `360×640`–`1440×900`, `0` pelanggaran CSP / CDN / console error JS.
+4. **Regresi Penuh Suite Eksisting:** `test_v9_full.php` (**77/77**), `test_v901_oauth.php` (**28/28**), `test_v902_fixes.php` (**10/10**), `test_v81_security.php` (**87/87**), `test_v81_security_e2e.mjs` (**36/36**), `test_v8_prospecting.php` (**48/48**), `test_v8_ui_e2e.mjs` (**49/49**), `test_v7_automation.php` (**50/50**), `test_v6_rbac_trash.php` (**104/104**), `test_v6_ui_e2e.mjs` (**33/33**), plus `test_research_unit`, `test_v2_backend`, `test_v3_backend`, `test_v4_unit`, & `test_v5_session` seluruhnya **PASS**. *(Perbaikan kecil harness `scratch/test_v4_forgot_pw.mjs`: tambahkan `-t SIM_ROOT` & tunggu `readyState === 'complete'` agar aset lokal `login.js` termuat di PHP built-in server.)*
