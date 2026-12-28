@@ -122,14 +122,14 @@
       '#tkt-holiday-ribbon{position:relative;z-index:60;width:100%;max-width:100%;color:#ffffff;padding:8px 12px;border-bottom-width:1px;border-bottom-style:solid;}',
       '.tkt-hb-rib-in{max-width:1280px;margin:0 auto;display:flex;align-items:center;justify-content:center;gap:10px;min-width:0;}',
       '.tkt-hb-rib-txt{margin:0;font-size:12px;line-height:1.35;font-weight:600;text-align:center;flex:1 1 auto;min-width:0;word-break:break-word;}',
-      '.tkt-hb-close{appearance:none;-webkit-appearance:none;border:1px solid rgba(255,255,255,0.28);background:rgba(15,23,42,0.45);color:#fff;border-radius:9999px;min-width:32px;min-height:32px;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;font-size:18px;line-height:1;cursor:pointer;flex:0 0 auto;transition:background .15s ease;}',
+      '.tkt-hb-close{appearance:none;-webkit-appearance:none;padding:0;border:1px solid rgba(255,255,255,0.28);background:rgba(15,23,42,0.45);color:#fff;border-radius:9999px;min-width:32px;min-height:32px;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;line-height:0;cursor:pointer;flex:0 0 auto;transition:background .15s ease;}',
       '.tkt-hb-close:hover{background:rgba(217,20,29,0.85);border-color:rgba(255,255,255,0.55);}',
       '#tkt-holiday-hero-card{position:relative;overflow:hidden;border-radius:20px;margin:16px 0 12px 0;border:1px solid rgba(251,191,36,0.35);box-shadow:0 16px 40px -16px rgba(15,23,42,0.55);color:#fff;min-height:168px;max-width:100%;}',
       '.tkt-hb-card-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:right center;pointer-events:none;z-index:0;}',
       '.tkt-hb-card-ov{position:absolute;inset:0;pointer-events:none;z-index:1;}',
       '.tkt-hb-card-body{position:relative;z-index:2;padding:20px 52px 20px 22px;display:flex;flex-direction:column;gap:8px;max-width:680px;}',
       '.tkt-hb-brand-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;}',
-      '.tkt-hb-logo{height:24px;width:auto;border-radius:6px;background:#fff;padding:2px 4px;object-fit:contain;display:block;flex:0 0 auto;}',
+      '.tkt-hb-logo{height:26px;width:auto;border-radius:6px;object-fit:cover;display:block;flex:0 0 auto;border:1px solid rgba(255,255,255,0.18);box-shadow:0 2px 8px rgba(0,0,0,0.35);}',
       '.tkt-hb-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:9999px;font-size:11px;font-weight:700;letter-spacing:0.03em;border-width:1px;border-style:solid;line-height:1.2;}',
       '.tkt-hb-title{margin:0;font-size:clamp(18px,2.5vw,26px);line-height:1.2;font-weight:800;letter-spacing:-0.015em;color:#fff;word-break:break-word;}',
       '.tkt-hb-msg{margin:0;font-size:13px;line-height:1.5;color:rgba(241,245,249,0.92);max-width:580px;word-break:break-word;}',
@@ -142,6 +142,27 @@
     style.id = 'tkt-holiday-banner-css';
     style.textContent = css;
     (document.head || document.documentElement).appendChild(style);
+  }
+
+  function createCloseSvg() {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('width', '14');
+    svg.setAttribute('height', '14');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2.5');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.style.display = 'block';
+    ['M18 6 6 18', 'm6 6 12 12'].forEach(function (d) {
+      var path = document.createElementNS(ns, 'path');
+      path.setAttribute('d', d);
+      svg.appendChild(path);
+    });
+    return svg;
   }
 
   function removeExisting(id) {
@@ -182,7 +203,7 @@
       btn.type = 'button';
       btn.className = 'tkt-hb-close';
       btn.setAttribute('aria-label', lang === 'en' ? 'Close announcement' : 'Tutup pengumuman');
-      btn.textContent = '\u00D7';
+      btn.appendChild(createCloseSvg());
       btn.addEventListener('click', function () {
         setHidden(key);
         removeExisting('tkt-holiday-ribbon');
@@ -287,7 +308,7 @@
       closeBtn.type = 'button';
       closeBtn.className = 'tkt-hb-close tkt-hb-card-close';
       closeBtn.setAttribute('aria-label', lang === 'en' ? 'Close greeting card' : 'Tutup kartu ucapan');
-      closeBtn.textContent = '\u00D7';
+      closeBtn.appendChild(createCloseSvg());
       closeBtn.addEventListener('click', function () {
         setHidden(key);
         removeExisting('tkt-holiday-hero-card');

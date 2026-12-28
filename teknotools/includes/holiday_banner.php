@@ -150,7 +150,7 @@ function tkt_render_promo_ribbon(array $banner, string $lang): void
                 <?php echo tkt_e($text); ?>
             </p>
             <?php if ($dismissible): ?>
-            <button type="button" data-tkt-banner-close="tkt-promo-ribbon" data-tkt-banner-key="<?php echo tkt_e($key); ?>" aria-label="<?php echo tkt_e($closeLabel); ?>" class="w-8 h-8 min-w-[32px] min-h-[32px] rounded-full bg-slate-950/45 hover:bg-brand-600 border border-white/25 text-white text-lg leading-none inline-flex items-center justify-center flex-shrink-0 transition-colors">&times;</button>
+            <button type="button" data-tkt-banner-close="tkt-promo-ribbon" data-tkt-banner-key="<?php echo tkt_e($key); ?>" aria-label="<?php echo tkt_e($closeLabel); ?>" class="w-8 h-8 min-w-[32px] min-h-[32px] p-0 rounded-full bg-slate-950/45 hover:bg-brand-600 border border-white/25 text-white leading-none inline-flex items-center justify-center flex-shrink-0 transition-colors"><svg class="w-3.5 h-3.5 block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
             <?php endif; ?>
         </div>
     </div>
@@ -186,11 +186,11 @@ function tkt_render_promo_hero_card(array $banner, string $lang): void
         <?php endif; ?>
         <div aria-hidden="true" style="background:<?php echo tkt_e($theme['overlay']); ?>;" class="absolute inset-0 pointer-events-none"></div>
         <?php if ($dismissible): ?>
-        <button type="button" data-tkt-banner-close="tkt-promo-hero-card" data-tkt-banner-key="<?php echo tkt_e($key); ?>" aria-label="<?php echo tkt_e($closeLabel); ?>" class="absolute top-3 right-3 z-10 w-8 h-8 min-w-[32px] min-h-[32px] rounded-full bg-slate-950/50 hover:bg-brand-600 border border-white/25 text-white text-lg leading-none inline-flex items-center justify-center transition-colors">&times;</button>
+        <button type="button" data-tkt-banner-close="tkt-promo-hero-card" data-tkt-banner-key="<?php echo tkt_e($key); ?>" aria-label="<?php echo tkt_e($closeLabel); ?>" class="absolute top-3 right-3 z-10 w-8 h-8 min-w-[32px] min-h-[32px] p-0 rounded-full bg-slate-950/50 hover:bg-brand-600 border border-white/25 text-white leading-none inline-flex items-center justify-center transition-colors"><svg class="w-3.5 h-3.5 block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         <?php endif; ?>
         <div class="relative z-[2] p-4 pr-12 sm:p-6 sm:pr-14 space-y-2 max-w-2xl">
             <div class="flex flex-wrap items-center gap-2">
-                <img src="/img/teknotama_logo.jpeg" alt="PT Teknotama Prakarsa Mulia" width="96" height="28" decoding="async" class="h-6 w-auto rounded bg-white px-1 py-0.5 object-contain block flex-shrink-0">
+                <img src="/img/teknotama_logo.jpeg" alt="PT Teknotama Prakarsa Mulia" width="96" height="28" decoding="async" class="h-6 sm:h-[26px] w-auto rounded-md ring-1 ring-white/20 shadow-sm object-cover block flex-shrink-0">
                 <?php if (trim($badge) !== ''): ?>
                 <span style="background:<?php echo tkt_e($theme['badge_bg']); ?>;border:1px solid <?php echo tkt_e($theme['badge_border']); ?>;color:<?php echo tkt_e($theme['badge_text']); ?>;" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide leading-tight"><?php echo tkt_e($badge); ?></span>
                 <?php endif; ?>

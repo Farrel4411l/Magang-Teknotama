@@ -498,7 +498,7 @@ def write_sitemap(games: list[dict], active_categories: list[str]) -> None:
 
 def inject_holiday_banner_script(games: list[dict], active_categories: list[str]) -> int:
     """Idempotently inject Teknotama holiday banner loader script on public TeknoGame HTML pages."""
-    banner_src = "/assets/banners/holiday-banner.js?v=20261228"
+    banner_src = "/assets/banners/holiday-banner.js?v=20261228b"
     script_tag = f'<script defer src="{banner_src}"></script>'
     old_re = re.compile(r'<script[^>]+src=["\']/assets/banners/holiday-banner\.js(?:\?[^"\']*)?["\'][^>]*></script>', flags=re.IGNORECASE)
 
