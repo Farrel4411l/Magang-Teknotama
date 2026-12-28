@@ -745,6 +745,19 @@
     initAuthGateModal();
 
     document.addEventListener('click', function (ev) {
+      var bannerClose = ev.target.closest ? ev.target.closest('[data-tkt-banner-close]') : null;
+      if (bannerClose) {
+        ev.preventDefault();
+        var targetId = bannerClose.getAttribute('data-tkt-banner-close');
+        var hideKey = bannerClose.getAttribute('data-tkt-banner-key');
+        if (hideKey) {
+          try { window.localStorage.setItem(hideKey, '1'); } catch (e) {}
+        }
+        var targetEl = targetId ? document.getElementById(targetId) : null;
+        if (targetEl) targetEl.style.display = 'none';
+        return;
+      }
+
       var pinBtn = ev.target.closest ? ev.target.closest('[data-pin-tool]') : null;
       if (pinBtn) {
         ev.preventDefault();

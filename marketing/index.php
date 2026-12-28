@@ -32,11 +32,11 @@ $esc = function ($val) {
     <meta name="csrf-token" content="<?php echo $esc($csrfToken); ?>">
     <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
 
-    <link rel="stylesheet" href="./assets/tailwind.min.css?v=20261227">
+    <link rel="stylesheet" href="./assets/tailwind.min.css?v=20261228">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./assets/style.css?v=20261227">
+    <link rel="stylesheet" href="./assets/style.css?v=20261228">
     <script src="./assets/vendor/lucide.min.js?v=20261214" defer></script>
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
@@ -1623,8 +1623,17 @@ $esc = function ($val) {
                 </div>
             </section>
 
-            <!-- HUB VIEW 3: KELOLA TAG SEO (STICKY MASTER-DETAIL 4:8) -->
+            <!-- HUB VIEW 3: KELOLA TAG SEO & BANNER HARI RAYA (STICKY MASTER-DETAIL 4:8) -->
             <section id="view-hub_seo_cms" class="portal-view hidden space-y-4 min-w-0">
+                <div class="tkt-card rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 min-w-0">
+                    <div class="inline-flex rounded-xl bg-slate-100 p-1 gap-1">
+                        <button id="btn-seo-subtab-tags" type="button" class="px-3 py-1.5 rounded-lg bg-[#090d16] text-white text-xs font-bold">Tag SEO Halaman</button>
+                        <button id="btn-seo-subtab-banners" type="button" class="px-3 py-1.5 rounded-lg text-slate-700 text-xs font-bold">Banner Hari Raya &amp; Promo</button>
+                    </div>
+                    <span class="text-[11px] text-slate-500">Atur metadata SEO atau banner musiman lintas subfolder tanpa mengedit kode.</span>
+                </div>
+
+                <div id="seo-panel-tags" class="space-y-4 min-w-0">
                 <div class="tkt-card rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2 min-w-0">
                     <div id="seo-scope-pills" class="flex flex-wrap items-center gap-1.5 min-w-0"></div>
                     <div class="flex flex-wrap items-center gap-2">
@@ -1749,6 +1758,151 @@ $esc = function ($val) {
                         <div class="tkt-card rounded-2xl p-4 space-y-2.5 min-w-0">
                             <h3 class="text-xs font-extrabold uppercase text-slate-700">Riwayat Revisi &amp; Rollback 1-Klik</h3>
                             <div id="seo-revisions-list" class="space-y-2 text-xs text-slate-500">Pilih halaman untuk melihat riwayat perubahan SEO.</div>
+                        </div>
+                    </div>
+                </div>
+                </div>
+
+                <!-- SUB-TAB 2: KELOLA BANNER HARI RAYA & PROMO (v9.2) -->
+                <div id="seo-panel-banners" class="hidden space-y-4 min-w-0">
+                    <div class="grid lg:grid-cols-12 gap-5 items-start min-w-0">
+                        <div class="lg:col-span-4 lg:sticky lg:top-20 min-w-0">
+                            <div class="tkt-card rounded-2xl p-4 space-y-3 min-w-0">
+                                <div class="flex items-center justify-between gap-2">
+                                    <h2 class="text-sm font-extrabold text-slate-950 truncate">Daftar Banner</h2>
+                                    <button id="btn-banner-new" type="button" class="px-2.5 py-1 rounded-lg bg-[#090d16] hover:bg-slate-800 text-white text-[10px] font-bold flex-shrink-0">+ Baru</button>
+                                </div>
+                                <p class="text-[11px] text-slate-500">Setiap perubahan tersimpan langsung ke manifest publik <code>/assets/banners/active_banners.json</code> (hanya untuk subfolder sesuai label izin Anda).</p>
+                                <div id="banner-list-box" class="space-y-2 max-h-[55vh] overflow-y-auto tkt-scroll pr-0.5 text-xs"></div>
+                            </div>
+                        </div>
+
+                        <div class="lg:col-span-8 min-w-0 space-y-4">
+                            <div class="tkt-card rounded-2xl p-4 sm:p-5 space-y-4 min-w-0">
+                                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                                    <h3 id="banner-form-heading" class="text-sm font-extrabold text-slate-950">Editor Banner Hari Raya &amp; Promo</h3>
+                                    <span id="banner-perm-badge" class="hidden px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-bold">Mode Baca Saja</span>
+                                </div>
+
+                                <!-- Live Visual Preview -->
+                                <div class="space-y-2 min-w-0">
+                                    <span class="block text-[10px] font-bold uppercase text-slate-500">Pratinjau Langsung (Pita Atas &amp; Kartu Beranda)</span>
+                                    <div id="banner-preview-ribbon" class="w-full rounded-xl px-3 py-2 text-white text-[11px] font-semibold text-center border break-words" style="background:linear-gradient(90deg,#1b0b36 0%,#3b1469 50%,#7c183c 100%);border-color:rgba(251,191,36,0.42);">
+                                        Pratinjau Pita Pengumuman
+                                    </div>
+                                    <div id="banner-preview-card" class="relative overflow-hidden rounded-2xl text-white border border-amber-400/40 min-h-[140px]" style="background:linear-gradient(115deg,#180930 0%,#2a0f4d 58%,#4d1344 100%);">
+                                        <img id="banner-prev-img" src="/assets/banners/natal-2026-teknotama.webp" alt="" class="absolute inset-0 w-full h-full object-cover object-right pointer-events-none">
+                                        <div id="banner-prev-ov" class="absolute inset-0 pointer-events-none" style="background:linear-gradient(90deg,rgba(20,7,42,0.94) 0%,rgba(28,10,56,0.82) 48%,rgba(28,10,56,0.22) 100%);"></div>
+                                        <div class="relative z-10 p-4 space-y-1.5 max-w-lg">
+                                            <span id="banner-prev-badge" class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border border-amber-300/50 bg-amber-400/20 text-amber-200">PT Teknotama Prakarsa Mulia</span>
+                                            <h4 id="banner-prev-title" class="text-base sm:text-lg font-extrabold leading-snug break-words">Judul Banner</h4>
+                                            <p id="banner-prev-msg" class="text-[11px] text-slate-100/90 leading-relaxed break-words">Pesan ucapan tampil di sini...</p>
+                                            <span id="banner-prev-cta" class="hidden inline-block mt-1 px-3 py-1 rounded-full bg-[#d9141d] text-white text-[10px] font-bold"></span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <form id="banner-editor-form" class="space-y-3 min-w-0">
+                                    <input id="bn-id" type="hidden" value="">
+                                    <div class="flex flex-wrap gap-3 text-xs font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-xl p-3">
+                                        <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="bn-enabled" type="checkbox" checked> <span>Aktifkan Banner</span></label>
+                                        <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="bn-show-ribbon" type="checkbox" checked> <span>Pita Atas</span></label>
+                                        <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="bn-show-card" type="checkbox" checked> <span>Kartu Beranda</span></label>
+                                        <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="bn-dismissible" type="checkbox" checked> <span>Boleh Ditutup (&times;)</span></label>
+                                    </div>
+
+                                    <div class="space-y-1">
+                                        <span class="block text-[11px] font-bold uppercase text-slate-700">Target Subfolder (Sesuai Izin Anda) *</span>
+                                        <div id="bn-targets-box" class="flex flex-wrap gap-2 text-xs"></div>
+                                    </div>
+
+                                    <div class="grid sm:grid-cols-3 gap-3">
+                                        <div>
+                                            <label for="bn-theme" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Tema Warna</label>
+                                            <select id="bn-theme" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold">
+                                                <option value="holiday_purple_gold">Natal &amp; Tahun Baru (Ungu Emas)</option>
+                                                <option value="crimson">Teknotama Crimson (Merah Gelap)</option>
+                                                <option value="ramadan_emerald">Ramadan / Lebaran (Hijau Emas)</option>
+                                                <option value="imlek_gold">Imlek / Spesial (Merah Emas)</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label for="bn-start" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Mulai Tayang (WIB)</label>
+                                            <input id="bn-start" type="date" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                        </div>
+                                        <div>
+                                            <label for="bn-end" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Berakhir (WIB)</label>
+                                            <input id="bn-end" type="date" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                        </div>
+                                    </div>
+
+                                    <div class="grid sm:grid-cols-12 gap-3 items-end">
+                                        <div class="sm:col-span-7">
+                                            <label for="bn-image-url" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Gambar Poster (/assets/banners/...)</label>
+                                            <input id="bn-image-url" type="text" placeholder="/assets/banners/natal-2026-teknotama.webp" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono">
+                                        </div>
+                                        <div class="sm:col-span-5">
+                                            <label for="bn-image-file" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Unggah Poster Baru (&le; 2 MB)</label>
+                                            <input id="bn-image-file" type="file" accept="image/jpeg,image/png,image/webp" class="w-full text-[11px] text-slate-600 file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border-0 file:bg-slate-900 file:text-white file:text-[10px] file:font-bold">
+                                        </div>
+                                    </div>
+
+                                    <div class="grid sm:grid-cols-2 gap-3">
+                                        <div>
+                                            <label for="bn-badge-id" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Lencana (ID)</label>
+                                            <input id="bn-badge-id" type="text" maxlength="60" placeholder="PT Teknotama Prakarsa Mulia" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                        </div>
+                                        <div>
+                                            <label for="bn-badge-en" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Badge (EN)</label>
+                                            <input id="bn-badge-en" type="text" maxlength="60" placeholder="PT Teknotama Prakarsa Mulia" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                        </div>
+                                        <div>
+                                            <label for="bn-title-id" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Judul Kartu (ID) *</label>
+                                            <input id="bn-title-id" type="text" maxlength="100" placeholder="Selamat Natal 2026 & Tahun Baru 2027" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                        </div>
+                                        <div>
+                                            <label for="bn-title-en" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Card Title (EN)</label>
+                                            <input id="bn-title-en" type="text" maxlength="100" placeholder="Merry Christmas 2026 & Happy New Year 2027" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                        </div>
+                                        <div>
+                                            <label for="bn-ribbon-id" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Teks Pita Atas (ID)</label>
+                                            <input id="bn-ribbon-id" type="text" maxlength="180" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                        </div>
+                                        <div>
+                                            <label for="bn-ribbon-en" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Top Ribbon Text (EN)</label>
+                                            <input id="bn-ribbon-en" type="text" maxlength="180" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                        </div>
+                                        <div>
+                                            <label for="bn-msg-id" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Pesan Ucapan (ID)</label>
+                                            <textarea id="bn-msg-id" rows="2" maxlength="320" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"></textarea>
+                                        </div>
+                                        <div>
+                                            <label for="bn-msg-en" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Message (EN)</label>
+                                            <textarea id="bn-msg-en" rows="2" maxlength="320" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"></textarea>
+                                        </div>
+                                    </div>
+
+                                    <div class="grid sm:grid-cols-3 gap-3">
+                                        <div>
+                                            <label for="bn-cta-id" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Label Tombol (ID, Opsional)</label>
+                                            <input id="bn-cta-id" type="text" maxlength="45" placeholder="Mis: Main Edisi Natal →" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                        </div>
+                                        <div>
+                                            <label for="bn-cta-en" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">Button Label (EN, Optional)</label>
+                                            <input id="bn-cta-en" type="text" maxlength="45" placeholder="e.g. Play Christmas Edition →" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                        </div>
+                                        <div>
+                                            <label for="bn-cta-url" class="block text-[11px] font-bold uppercase text-slate-700 mb-1">URL Tombol (Internal)</label>
+                                            <input id="bn-cta-url" type="text" placeholder="/games/play/fruit-christmas" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono">
+                                        </div>
+                                    </div>
+
+                                    <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                                        <button id="btn-banner-delete" type="button" class="hidden px-4 py-2 rounded-xl bg-white hover:bg-red-50 border border-red-200 text-red-700 text-xs font-bold">Hapus Banner</button>
+                                        <button id="btn-banner-save" type="submit" class="ml-auto px-5 py-2.5 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold shadow-sm">Simpan &amp; Terbitkan Banner</button>
+                                    </div>
+                                </form>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -2465,6 +2619,6 @@ $esc = function ($val) {
     <div id="toast-container" class="hidden fixed bottom-5 right-5 z-[60] bg-[#090d16] text-white border border-red-500/60 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold no-print"></div>
 
     <script src="./assets/app.js?v=20261225" defer></script>
-    <script src="./assets/analytics-hub.js?v=20261227" defer></script>
+    <script src="./assets/analytics-hub.js?v=20261228" defer></script>
 </body>
 </html>

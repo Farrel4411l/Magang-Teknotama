@@ -16,6 +16,7 @@ require_once __DIR__ . '/includes/decision_intelligence.php';
 require_once __DIR__ . '/includes/google_api_client.php';
 require_once __DIR__ . '/includes/seo_registry.php';
 require_once __DIR__ . '/includes/seo_copilot.php';
+require_once __DIR__ . '/includes/banner_cms.php';
 
 $config = tkt_mkt_load_config();
 $action = isset($_GET['action']) ? trim((string) $_GET['action']) : '';
@@ -390,8 +391,8 @@ if ($action === 'bootstrap' && $_SERVER['REQUEST_METHOD'] === 'GET') {
     exit;
 }
 
-// v9.0 Read-only GET endpoints (Analytics Hub, SEO CMS & Copilot)
-if ($_SERVER['REQUEST_METHOD'] === 'GET' && in_array($action, array('analytics_dashboard', 'seo_pages_list', 'seo_page_detail', 'seo_export_git_patch', 'copilot_opportunities'), true)) {
+// v9.0 Read-only GET endpoints (Analytics Hub, SEO CMS, Copilot & Banners)
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && in_array($action, array('analytics_dashboard', 'seo_pages_list', 'seo_page_detail', 'seo_export_git_patch', 'copilot_opportunities', 'banner_list'), true)) {
     $pdo = tkt_mkt_analytics_pdo($config);
     if (!($pdo instanceof PDO)) {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Database PDO SQLite3 tidak aktif di server.'), 500);
@@ -484,6 +485,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && in_array($action, array('analytics_d
         tkt_mkt_send_json(array('ok' => true, 'bundle' => $bundle), 200);
     }
 
+    if ($action === 'banner_list') {
+        if (!tkt_mkt_user_can_access_hub($user)) {
+            tkt_mkt_require_property_scope($user, 'all', $config);
+        }
+        $banners = tkt_banner_list_for_user($user);
+        tkt_mkt_send_json(array(
+            'ok'                 => true,
+            'banners'            => $banners,
+            'themes'             => tkt_banner_allowed_themes(),
+            'allowed_properties' => tkt_mkt_user_allowed_properties($user),
+            'can_manage'         => tkt_mkt_is_supervisor_role(isset($user['role']) ? $user['role'] : 'staff'),
+        ), 200);
+    }
+
     if ($action === 'copilot_opportunities') {
         $reqProp = isset($_GET['property_id']) ? (string) $_GET['property_id'] : 'all';
         $targetProps = tkt_mkt_require_property_scope($user, $reqProp, $config);
@@ -545,6 +560,23 @@ if ($action === 'doc_upload') {
     tkt_mkt_upsert_item('leads', 'lead_id', $lead, false);
     tkt_mkt_log('documents', 'INFO', 'Dokumentasi diunggah ke ' . $lead['lead_id'] . ': ' . $att['title'], $user['username'], $config);
     tkt_mkt_send_json(array('ok' => true, 'attachment' => $att, 'item' => $lead), 200);
+}
+
+// Multipart upload untuk Poster Banner Hari Raya & Promo (JPG/PNG/WebP <= 2MB, GD re-encode)
+if ($action === 'banner_upload_image') {
+    $csrfHeader = isset($_SERVER['HTTP_X_CSRF_TOKEN']) ? (string) $_SERVER['HTTP_X_CSRF_TOKEN'] : '';
+    $csrfPost = isset($_POST['csrf_token']) ? (string) $_POST['csrf_token'] : '';
+    if (!tkt_mkt_verify_csrf($csrfHeader !== '' ? $csrfHeader : $csrfPost)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Token keamanan CSRF tidak valid. Muat ulang halaman.'), 403);
+    }
+    if (!tkt_mkt_check_rate_limit('banner_upload_' . $user['username'], 10, 600)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Batas upload poster banner sementara tercapai.'), 429);
+    }
+    if (empty($_FILES['image'])) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Pilih file gambar JPG, PNG, atau WebP terlebih dahulu.'), 422);
+    }
+    $upRes = tkt_banner_upload_image($_FILES['image'], $user, $config);
+    tkt_mkt_send_json($upRes, !empty($upRes['ok']) ? 200 : (isset($upRes['status']) ? $upRes['status'] : 422));
 }
 
 $raw = file_get_contents('php://input', false, null, 0, 524289);
@@ -994,6 +1026,22 @@ if ($action === 'analytics_ai_brief') {
     $brief = tkt_mkt_di_ai_executive_brief($config, $dash, $targetProps, $includeCrm, $forceRegen);
     tkt_mkt_log('analytics', 'INFO', 'Ringkasan AI Analis v9.1 (' . $brief['engine'] . ($brief['cached'] ? ', cache' : '') . ')', $user['username'], $config);
     tkt_mkt_send_json($brief, 200);
+}
+
+if ($action === 'banner_save') {
+    if (!tkt_mkt_check_rate_limit('banner_save_' . $user['username'], 30, 600)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Batas perubahan banner sementara tercapai.'), 429);
+    }
+    $res = tkt_banner_validate_and_save($input, $user, $config);
+    tkt_mkt_send_json($res, !empty($res['ok']) ? 200 : (isset($res['status']) ? $res['status'] : 422));
+}
+
+if ($action === 'banner_delete') {
+    if (!tkt_mkt_check_rate_limit('banner_save_' . $user['username'], 30, 600)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Batas perubahan banner sementara tercapai.'), 429);
+    }
+    $res = tkt_banner_delete(isset($input['id']) ? $input['id'] : '', $user, $config);
+    tkt_mkt_send_json($res, !empty($res['ok']) ? 200 : (isset($res['status']) ? $res['status'] : 422));
 }
 
 if ($action === 'seo_inventory_scan') {

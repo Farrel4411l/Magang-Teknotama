@@ -55,6 +55,9 @@ $pageDataLayerContext = [
     'pricing_url'     => tkt_url($lang, tkt_auth_slug($lang, 'pricing')),
 ];
 $tktShowAds = tkt_should_show_ads($seo, $tktCurrentUser);
+$tktPromoBanner = (empty($seo['noindex']) && ($seo['tool_id'] ?? '') !== 'kasirku-pos' && function_exists('tkt_get_active_promo_banner'))
+    ? tkt_get_active_promo_banner('teknotools')
+    : null;
 ?>
 <!DOCTYPE html>
 <html lang="<?php echo tkt_e($t['html_lang']); ?>" class="scroll-smooth">
@@ -134,6 +137,8 @@ $tktShowAds = tkt_should_show_ads($seo, $tktCurrentUser);
 </head>
 <body class="min-h-screen flex flex-col">
     <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=<?php echo tkt_e(TKT_GTM_ID); ?>" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+
+    <?php if (is_array($tktPromoBanner)) { tkt_render_promo_ribbon($tktPromoBanner, $lang); } ?>
 
     <!-- ================= NAVBAR ================= -->
     <header class="sticky top-0 z-40 w-full border-b border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-tech-dark/95 backdrop-blur-md">

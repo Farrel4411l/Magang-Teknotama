@@ -1,0 +1,33 @@
+{
+  "version": "1",
+  "updated_at": "2026-12-28 18:35:00",
+  "banners": [
+    {
+      "id": "natal-2026-teknotama",
+      "enabled": true,
+      "theme": "holiday_purple_gold",
+      "targets": [
+        "teknotools",
+        "teknogame"
+      ],
+      "start_date": "2026-12-24",
+      "end_date": "2027-01-05",
+      "show_ribbon": true,
+      "show_hero_card": true,
+      "dismissible": true,
+      "image_url": "/assets/banners/natal-2026-teknotama.webp",
+      "badge_id": "PT Teknotama Prakarsa Mulia",
+      "badge_en": "PT Teknotama Prakarsa Mulia",
+      "ribbon_id": "Selamat Hari Natal 2026 & Tahun Baru 2027! Semoga damai, sukacita, & kesuksesan menyertai kita semua.",
+      "ribbon_en": "Merry Christmas 2026 & Happy New Year 2027! Wishing you joy, peace, and great success ahead.",
+      "title_id": "Selamat Natal 2026 & Tahun Baru 2027",
+      "title_en": "Merry Christmas 2026 & Happy New Year 2027",
+      "message_id": "Semoga kedamaian, kebahagiaan, dan kehangatan bersama keluarga mengiringi perayaan Natal ini, serta membawa peluang dan kesuksesan baru di tahun 2027.",
+      "message_en": "May peace, happiness, and warmth with your loved ones surround you this Christmas, and bring exciting opportunities and success in 2027.",
+      "cta_label_id": "",
+      "cta_label_en": "",
+      "cta_url": "",
+      "updated_at": "2026-12-28 18:35:00"
+    }
+  ]
+}

@@ -217,6 +217,7 @@ function tkt_mkt_data_path($storeKey)
         'ignored_companies' => 'ignored_companies.json',
         'prospector_cache'  => 'prospector_cache.json',
         'search_quota'      => 'search_quota.json',
+        'banners'           => 'banners.json',
     );
     if (!isset($map[$storeKey])) {
         return '';

@@ -24,6 +24,10 @@
         selectedPageRevisions: [],
         faqDraftItems: [],
         copilotData: null,
+        seoSubTab: 'tags',
+        bannersList: [],
+        bannersCanManage: false,
+        editingBannerId: '',
         initialized: false
     };
 
@@ -898,6 +902,193 @@
     }
 
     /* ------------------------------------------------------------------------
+     * MULTI-PORTAL HOLIDAY & PROMO BANNER CMS (v9.2)
+     * ------------------------------------------------------------------------ */
+    const BANNER_THEMES = {
+        holiday_purple_gold: {
+            ribbonBg: 'linear-gradient(90deg,#1b0b36 0%,#3b1469 50%,#7c183c 100%)',
+            ribbonBorder: 'rgba(251,191,36,0.42)',
+            cardBg: 'linear-gradient(115deg,#180930 0%,#2a0f4d 58%,#4d1344 100%)',
+            overlay: 'linear-gradient(90deg,rgba(20,7,42,0.94) 0%,rgba(28,10,56,0.82) 48%,rgba(28,10,56,0.22) 100%)',
+            ctaBg: '#d9141d'
+        },
+        crimson: {
+            ribbonBg: 'linear-gradient(90deg,#090d16 0%,#7f1d1d 55%,#b50e16 100%)',
+            ribbonBorder: 'rgba(248,113,113,0.45)',
+            cardBg: 'linear-gradient(115deg,#090d16 0%,#3b0d14 60%,#7f1d1d 100%)',
+            overlay: 'linear-gradient(90deg,rgba(9,13,22,0.94) 0%,rgba(20,10,16,0.82) 50%,rgba(20,10,16,0.25) 100%)',
+            ctaBg: '#d9141d'
+        },
+        ramadan_emerald: {
+            ribbonBg: 'linear-gradient(90deg,#06281e 0%,#065f46 55%,#047857 100%)',
+            ribbonBorder: 'rgba(251,191,36,0.4)',
+            cardBg: 'linear-gradient(115deg,#04211a 0%,#064e3b 58%,#0f5132 100%)',
+            overlay: 'linear-gradient(90deg,rgba(4,33,26,0.94) 0%,rgba(6,78,59,0.82) 50%,rgba(6,78,59,0.25) 100%)',
+            ctaBg: '#059669'
+        },
+        imlek_gold: {
+            ribbonBg: 'linear-gradient(90deg,#450a0a 0%,#991b1b 52%,#b45309 100%)',
+            ribbonBorder: 'rgba(251,191,36,0.55)',
+            cardBg: 'linear-gradient(115deg,#3b0a0a 0%,#7f1d1d 58%,#92400e 100%)',
+            overlay: 'linear-gradient(90deg,rgba(59,10,10,0.94) 0%,rgba(127,29,29,0.82) 50%,rgba(127,29,29,0.25) 100%)',
+            ctaBg: '#d97706'
+        }
+    };
+
+    function renderBannerTargetCheckboxes(selectedTargets) {
+        const b = B();
+        const box = document.getElementById('bn-targets-box');
+        if (!b || !box) return;
+        const allowed = getAllowedProps();
+        const sel = Array.isArray(selectedTargets) ? selectedTargets : [];
+        box.innerHTML = allowed.map(function (pid) {
+            const chk = sel.indexOf(pid) !== -1 ? ' checked' : '';
+            const dis = hubState.bannersCanManage ? '' : ' disabled';
+            return '<label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold cursor-pointer">'
+                + '<input type="checkbox" name="bn_targets" value="' + b.escapeHtml(pid) + '"' + chk + dis + '> '
+                + '<span>' + b.escapeHtml(getScopeLabel(pid)) + '</span></label>';
+        }).join('') || '<span class="text-slate-400">Tidak ada properti tersedia.</span>';
+    }
+
+    function updateBannerPreview() {
+        const themeKey = (document.getElementById('bn-theme') || {}).value || 'holiday_purple_gold';
+        const th = BANNER_THEMES[themeKey] || BANNER_THEMES.holiday_purple_gold;
+        const ribEl = document.getElementById('banner-preview-ribbon');
+        const cardEl = document.getElementById('banner-preview-card');
+        const ovEl = document.getElementById('banner-prev-ov');
+        const imgEl = document.getElementById('banner-prev-img');
+        const badgeEl = document.getElementById('banner-prev-badge');
+        const titleEl = document.getElementById('banner-prev-title');
+        const msgEl = document.getElementById('banner-prev-msg');
+        const ctaEl = document.getElementById('banner-prev-cta');
+        const val = function (id) { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+
+        if (ribEl) {
+            ribEl.style.background = th.ribbonBg;
+            ribEl.style.borderColor = th.ribbonBorder;
+            ribEl.textContent = '\u2728 ' + (val('bn-ribbon-id') || val('bn-title-id') || 'Pratinjau Pita Pengumuman');
+            ribEl.classList.toggle('opacity-40', !(document.getElementById('bn-show-ribbon') || {}).checked);
+        }
+        if (cardEl) {
+            cardEl.style.background = th.cardBg;
+            cardEl.classList.toggle('opacity-40', !(document.getElementById('bn-show-card') || {}).checked);
+        }
+        if (ovEl) ovEl.style.background = th.overlay;
+        const imgUrl = val('bn-image-url');
+        if (imgEl) {
+            if (/^\/assets\/banners\/[a-zA-Z0-9._\-]+\.(?:webp|jpe?g|png)$/i.test(imgUrl)) {
+                imgEl.src = imgUrl;
+                imgEl.classList.remove('hidden');
+            } else {
+                imgEl.classList.add('hidden');
+            }
+        }
+        if (badgeEl) badgeEl.textContent = val('bn-badge-id') || 'PT Teknotama Prakarsa Mulia';
+        if (titleEl) titleEl.textContent = val('bn-title-id') || 'Judul Banner';
+        if (msgEl) msgEl.textContent = val('bn-msg-id') || 'Pesan ucapan tampil di sini...';
+        const ctaTxt = val('bn-cta-id');
+        if (ctaEl) {
+            ctaEl.textContent = ctaTxt;
+            ctaEl.style.background = th.ctaBg;
+            ctaEl.classList.toggle('hidden', !ctaTxt);
+        }
+    }
+
+    function fillBannerForm(bn) {
+        const setVal = function (id, v) { const el = document.getElementById(id); if (el) el.value = v || ''; };
+        const setChk = function (id, v) { const el = document.getElementById(id); if (el) el.checked = Boolean(v); };
+        const isNew = !bn;
+        const allowed = getAllowedProps();
+        hubState.editingBannerId = isNew ? '' : String(bn.id || '');
+        setVal('bn-id', hubState.editingBannerId);
+        setChk('bn-enabled', isNew ? true : bn.enabled);
+        setChk('bn-show-ribbon', isNew ? true : bn.show_ribbon);
+        setChk('bn-show-card', isNew ? true : bn.show_hero_card);
+        setChk('bn-dismissible', isNew ? true : bn.dismissible);
+        setVal('bn-theme', isNew ? 'holiday_purple_gold' : (bn.theme || 'holiday_purple_gold'));
+        setVal('bn-start', isNew ? new Date().toISOString().slice(0, 10) : (bn.start_date || ''));
+        setVal('bn-end', isNew ? '' : (bn.end_date || ''));
+        setVal('bn-image-url', isNew ? '/assets/banners/natal-2026-teknotama.webp' : (bn.image_url || ''));
+        setVal('bn-badge-id', isNew ? 'PT Teknotama Prakarsa Mulia' : (bn.badge_id || ''));
+        setVal('bn-badge-en', isNew ? 'PT Teknotama Prakarsa Mulia' : (bn.badge_en || ''));
+        setVal('bn-title-id', isNew ? '' : (bn.title_id || ''));
+        setVal('bn-title-en', isNew ? '' : (bn.title_en || ''));
+        setVal('bn-ribbon-id', isNew ? '' : (bn.ribbon_id || ''));
+        setVal('bn-ribbon-en', isNew ? '' : (bn.ribbon_en || ''));
+        setVal('bn-msg-id', isNew ? '' : (bn.message_id || ''));
+        setVal('bn-msg-en', isNew ? '' : (bn.message_en || ''));
+        setVal('bn-cta-id', isNew ? '' : (bn.cta_label_id || ''));
+        setVal('bn-cta-en', isNew ? '' : (bn.cta_label_en || ''));
+        setVal('bn-cta-url', isNew ? '' : (bn.cta_url || ''));
+        renderBannerTargetCheckboxes(isNew ? (allowed.length ? [allowed[0]] : []) : (bn.targets || []));
+
+        const delBtn = document.getElementById('btn-banner-delete');
+        const saveBtn = document.getElementById('btn-banner-save');
+        const permBadge = document.getElementById('banner-perm-badge');
+        const heading = document.getElementById('banner-form-heading');
+        if (heading) heading.textContent = isNew ? 'Buat Banner Baru' : ('Edit Banner: ' + (bn.title_id || bn.id));
+        if (delBtn) delBtn.classList.toggle('hidden', isNew || !hubState.bannersCanManage);
+        if (saveBtn) saveBtn.classList.toggle('hidden', !hubState.bannersCanManage);
+        if (permBadge) permBadge.classList.toggle('hidden', hubState.bannersCanManage);
+        updateBannerPreview();
+    }
+
+    function renderBannersList() {
+        const b = B();
+        const box = document.getElementById('banner-list-box');
+        if (!b || !box) return;
+        const list = hubState.bannersList || [];
+        if (list.length === 0) {
+            box.innerHTML = '<p class="text-slate-400 p-2 text-center">Belum ada banner untuk properti Anda.</p>';
+            return;
+        }
+        box.innerHTML = list.map(function (bn) {
+            const act = bn.id === hubState.editingBannerId;
+            const stCls = bn.enabled ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200';
+            const tLbls = (bn.targets || []).map(getScopeLabel).join(', ');
+            return '<button type="button" data-bn-select="' + b.escapeHtml(bn.id) + '" class="w-full text-left p-2.5 rounded-xl border transition-colors '
+                + (act ? 'bg-red-50/70 border-[#d9141d]/50' : 'bg-slate-50 border-slate-200 hover:bg-slate-100') + '">'
+                + '<div class="flex items-center justify-between gap-1.5">'
+                + '<span class="font-bold text-slate-900 truncate">' + b.escapeHtml(bn.title_id || bn.id) + '</span>'
+                + '<span class="px-1.5 py-0.5 rounded border text-[9px] font-bold flex-shrink-0 ' + stCls + '">' + (bn.enabled ? 'AKTIF' : 'OFF') + '</span>'
+                + '</div>'
+                + '<span class="block text-[10px] text-slate-500 mt-0.5 truncate">' + b.escapeHtml(tLbls) + '</span>'
+                + '<span class="block text-[10px] font-mono text-slate-400">' + b.escapeHtml((bn.start_date || '∞') + ' s.d. ' + (bn.end_date || '∞')) + '</span>'
+                + '</button>';
+        }).join('');
+    }
+
+    async function loadBanners() {
+        const b = B();
+        if (!b || !b.state.workspace || !b.state.workspace.can_access_hub) return;
+        try {
+            const res = await apiGetQuery('banner_list', {});
+            hubState.bannersList = res.banners || [];
+            hubState.bannersCanManage = Boolean(res.can_manage);
+            const newBtn = document.getElementById('btn-banner-new');
+            if (newBtn) newBtn.classList.toggle('hidden', !hubState.bannersCanManage);
+            renderBannersList();
+            const activeItem = hubState.bannersList.find(function (x) { return x.id === hubState.editingBannerId; }) || hubState.bannersList[0] || null;
+            fillBannerForm(activeItem);
+        } catch (err) {
+            b.showToast(err.message, true);
+        }
+    }
+
+    function setSeoSubTab(tab) {
+        hubState.seoSubTab = tab === 'banners' ? 'banners' : 'tags';
+        const btnT = document.getElementById('btn-seo-subtab-tags');
+        const btnB = document.getElementById('btn-seo-subtab-banners');
+        const pT = document.getElementById('seo-panel-tags');
+        const pB = document.getElementById('seo-panel-banners');
+        if (btnT) btnT.className = hubState.seoSubTab === 'tags' ? 'px-3 py-1.5 rounded-lg bg-[#090d16] text-white text-xs font-bold' : 'px-3 py-1.5 rounded-lg text-slate-700 text-xs font-bold';
+        if (btnB) btnB.className = hubState.seoSubTab === 'banners' ? 'px-3 py-1.5 rounded-lg bg-[#090d16] text-white text-xs font-bold' : 'px-3 py-1.5 rounded-lg text-slate-700 text-xs font-bold';
+        if (pT) pT.classList.toggle('hidden', hubState.seoSubTab !== 'tags');
+        if (pB) pB.classList.toggle('hidden', hubState.seoSubTab !== 'banners');
+        if (hubState.seoSubTab === 'banners') loadBanners();
+    }
+
+    /* ------------------------------------------------------------------------
      * SMART HITL SEO COPILOT (PHASE 9D)
      * ------------------------------------------------------------------------ */
     async function loadCopilot() {
@@ -1141,6 +1332,102 @@
         });
         const kwSearch = document.getElementById('hub-kw-search');
         if (kwSearch) kwSearch.addEventListener('input', function () { hubState.kwSearch = this.value; renderKeywordsView(); });
+
+        // SEO CMS Sub-tabs (Tags vs Holiday/Promo Banners v9.2)
+        const subTags = document.getElementById('btn-seo-subtab-tags');
+        const subBanners = document.getElementById('btn-seo-subtab-banners');
+        if (subTags) subTags.addEventListener('click', function () { setSeoSubTab('tags'); });
+        if (subBanners) subBanners.addEventListener('click', function () { setSeoSubTab('banners'); });
+
+        const btnBnNew = document.getElementById('btn-banner-new');
+        if (btnBnNew) btnBnNew.addEventListener('click', function () { fillBannerForm(null); renderBannersList(); });
+        ['bn-theme', 'bn-show-ribbon', 'bn-show-card', 'bn-image-url', 'bn-badge-id', 'bn-title-id', 'bn-ribbon-id', 'bn-msg-id', 'bn-cta-id'].forEach(function (id) {
+            const el = document.getElementById(id);
+            if (el) {
+                el.addEventListener('input', updateBannerPreview);
+                el.addEventListener('change', updateBannerPreview);
+            }
+        });
+        const bnFile = document.getElementById('bn-image-file');
+        if (bnFile) bnFile.addEventListener('change', async function () {
+            const f = bnFile.files && bnFile.files[0];
+            if (!f) return;
+            const fd = new FormData();
+            fd.append('image', f);
+            fd.append('csrf_token', b.state.csrfToken || '');
+            try {
+                const res = await fetch('./api.php?action=banner_upload_image', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'X-CSRF-Token': b.state.csrfToken || '' },
+                    body: fd
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Gagal mengunggah poster.');
+                const urlEl = document.getElementById('bn-image-url');
+                if (urlEl) urlEl.value = data.image_url;
+                updateBannerPreview();
+                b.showToast('Poster banner diunggah & dioptimasi WebP (' + data.filename + ').');
+            } catch (err) {
+                b.showToast(err.message, true);
+            } finally {
+                bnFile.value = '';
+            }
+        });
+        const bnForm = document.getElementById('banner-editor-form');
+        if (bnForm) bnForm.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const val = function (id) { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+            const chk = function (id) { const el = document.getElementById(id); return el ? el.checked : false; };
+            const targets = Array.from(document.querySelectorAll('input[name="bn_targets"]:checked')).map(function (el) { return el.value; });
+            const saveBtn = document.getElementById('btn-banner-save');
+            const restore = saveBtn ? b.setBtnLoading(saveBtn, 'Menyimpan...') : function () {};
+            try {
+                const res = await b.apiPost('banner_save', {
+                    id: val('bn-id'),
+                    enabled: chk('bn-enabled'),
+                    show_ribbon: chk('bn-show-ribbon'),
+                    show_hero_card: chk('bn-show-card'),
+                    dismissible: chk('bn-dismissible'),
+                    targets: targets,
+                    theme: val('bn-theme'),
+                    start_date: val('bn-start'),
+                    end_date: val('bn-end'),
+                    image_url: val('bn-image-url'),
+                    badge_id: val('bn-badge-id'),
+                    badge_en: val('bn-badge-en'),
+                    title_id: val('bn-title-id'),
+                    title_en: val('bn-title-en'),
+                    ribbon_id: val('bn-ribbon-id'),
+                    ribbon_en: val('bn-ribbon-en'),
+                    message_id: val('bn-msg-id'),
+                    message_en: val('bn-msg-en'),
+                    cta_label_id: val('bn-cta-id'),
+                    cta_label_en: val('bn-cta-en'),
+                    cta_url: val('bn-cta-url')
+                });
+                hubState.editingBannerId = res.banner ? res.banner.id : '';
+                b.showToast('Banner disimpan & langsung diterbitkan ke manifest publik!');
+                await loadBanners();
+            } catch (err) {
+                b.showToast(err.message, true);
+            } finally {
+                restore();
+            }
+        });
+        const btnBnDel = document.getElementById('btn-banner-delete');
+        if (btnBnDel) btnBnDel.addEventListener('click', async function () {
+            if (!hubState.editingBannerId) return;
+            if (!window.confirm('Hapus banner "' + hubState.editingBannerId + '" dari publik?')) return;
+            try {
+                await b.apiPost('banner_delete', { id: hubState.editingBannerId });
+                hubState.editingBannerId = '';
+                b.showToast('Banner berhasil dihapus.');
+                await loadBanners();
+            } catch (err) {
+                b.showToast(err.message, true);
+            }
+        });
 
         // SEO CMS controls
         const seoSearch = document.getElementById('seo-page-search');
@@ -1459,6 +1746,13 @@
                     b.showToast('Rollback SEO berhasil dipulihkan.');
                     await selectSeoPage(hubState.selectedPageKey);
                 } catch (err) { b.showToast(err.message, true); }
+                return;
+            }
+            const bnSelBtn = e.target.closest('[data-bn-select]');
+            if (bnSelBtn) {
+                const bid = bnSelBtn.getAttribute('data-bn-select');
+                const found = (hubState.bannersList || []).find(function (x) { return x.id === bid; });
+                if (found) { fillBannerForm(found); renderBannersList(); }
                 return;
             }
             const editScopeBtn = e.target.closest('[data-action="user-edit-scopes"]');

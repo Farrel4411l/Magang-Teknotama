@@ -17,6 +17,7 @@ if (!TKT_DEBUG && PHP_SAPI !== 'cli') {
 require_once __DIR__ . '/../config/site.php';
 require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/seo.php';
+require_once __DIR__ . '/holiday_banner.php';
 require_once __DIR__ . '/ad_slot.php';
 require_once __DIR__ . '/storage.php';
 require_once __DIR__ . '/auth_db.php';

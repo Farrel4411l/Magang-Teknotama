@@ -7,6 +7,12 @@ declare(strict_types=1);
 
 $t = $tktI18n[$lang];
 ?>
+<?php if (is_array($tktPromoBanner ?? null) && !empty($tktPromoBanner['show_hero_card'])): ?>
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6">
+    <?php tkt_render_promo_hero_card($tktPromoBanner, $lang); ?>
+</div>
+<?php endif; ?>
+
 <!-- Hero & Search Section -->
 <section class="border-b border-slate-200/80 dark:border-slate-800 bg-white dark:bg-tech-dark/70">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-6">
