@@ -1368,6 +1368,146 @@ ttx_assert_eq('gemini', $ptkpFoRes['provider_used'], 'v1.1.2: hallucinated Groq 
 ttx_assert_eq(2, $ptkpFoRes['attempts_count'], 'v1.1.2: records attempts_count = 2');
 ttx_assert_eq(250, $ptkpFoRes['tokens_used'], 'v1.1.2: sums cumulative tokens_used (110 + 140 = 250)');
 
+// =========================================================================
+// 16. v1.1.3 FAILOVER STABILITY, NON-PII DIAGNOSTIC LOGGING, & RETRY UX
+// =========================================================================
+$appCfgV113 = ttx_app_config();
+ttx_assert_eq(1400, (int) ($appCfgV113['security']['max_llm_output_tokens'] ?? 0), 'v1.1.3: max_llm_output_tokens raised to 1400');
+
+$fcGroqDefault = FailoverLLMClient::fromConfig(['GROQ_API_KEY' => 'mock-g'])->describeChain();
+ttx_assert_eq(11, $fcGroqDefault[0]['max_timeout'] ?? 0, 'v1.1.3: Groq default max_timeout raised to 11s');
+
+// 16a. Non-PII per-tier diagnostic log on transport_error + verifier rejection -> tertiary recovery
+$v113Logs = [];
+$v113Clock = 200.0;
+$v113SecretGroq = 'mock-groq-secret';
+$v113SecretGemini = 'mock-gemini-secret';
+$v113PromptText = 'Apakah PTKP TK/0 NPWP rahasia saya tahun 2026?';
+$v113Transport = static function (string $url, string $body, int $connT, int $t, array $headers) use (&$v113Clock): array {
+    $v113Clock += 0.25;
+    if (str_contains($url, 'groq.com')) {
+        return ['http_status' => 0, 'body' => '', 'error' => 'Operation timed out'];
+    }
+    if (str_contains($url, 'generativelanguage.googleapis.com')) {
+        return [
+            'http_status' => 200,
+            'body'        => json_encode([
+                'choices' => [['message' => ['content' => json_encode([
+                    'answer'               => 'PTKP TK/0 sebesar Rp58.500.000/tahun.',
+                    'legal_options'        => ['TK/0 Rp58.500.000'],
+                    'next_steps'           => [],
+                    'cited_regulation_ids' => ['PMK-101-2016'],
+                    'abstained'            => false,
+                ])]]],
+                'usage'   => ['total_tokens' => 95],
+            ]) ?: '',
+            'error'       => '',
+        ];
+    }
+    return [
+        'http_status' => 200,
+        'body'        => json_encode([
+            'choices' => [['message' => ['content' => json_encode([
+                'answer'               => 'PTKP TK/0 (Tidak Kawin, 0 tanggungan) adalah Rp54.000.000/tahun.',
+                'legal_options'        => ['PTKP TK/0 Rp54.000.000/tahun'],
+                'next_steps'           => ['Pastikan status pada SPT Tahunan'],
+                'cited_regulation_ids' => ['PMK-101-2016'],
+                'abstained'            => false,
+            ])]]],
+            'usage'   => ['total_tokens' => 120],
+        ]) ?: '',
+        'error'       => '',
+    ];
+};
+$v113Chain = FailoverLLMClient::fromConfig(
+    [
+        'GROQ_API_KEY'       => $v113SecretGroq,
+        'GEMINI_API_KEY'     => $v113SecretGemini,
+        'OPENROUTER_API_KEY' => 'mock-or-secret',
+    ],
+    $v113Transport,
+    static function () use (&$v113Clock): float { return $v113Clock; },
+    static function (string $line) use (&$v113Logs): void { $v113Logs[] = $line; }
+);
+$v113Res = $v113Chain->chatJsonWithVerifier(
+    'system',
+    [['role' => 'user', 'content' => $v113PromptText]],
+    1400,
+    static fn (array $d): array => (new ResponseVerifier($rates['ptkp']))->verify($d, ['PMK-101-2016'])
+);
+ttx_assert_eq(true, $v113Res['ok'], 'v1.1.3: tertiary OpenRouter recovers after Groq timeout and Gemini verifier failure');
+ttx_assert_eq('openrouter', $v113Res['provider_used'], 'v1.1.3: provider_used attributed to openrouter');
+ttx_assert_eq(2, count($v113Logs), 'v1.1.3: emits exactly 2 failure log lines (Tier 1 + Tier 2)');
+ttx_assert_true(
+    str_contains($v113Logs[0] ?? '', 'tier=1 provider=groq error=transport_error'),
+    'v1.1.3: Tier 1 log records tier=1 provider=groq error=transport_error'
+);
+ttx_assert_true(
+    str_contains($v113Logs[1] ?? '', 'tier=2 provider=gemini error=verification_failed')
+    && str_contains($v113Logs[1] ?? '', 'detail=ptkp_amount_mismatch:TK/0:58500000'),
+    'v1.1.3: Tier 2 log records verification_failed + sanitized detail'
+);
+$v113JoinedLogs = implode("\n", $v113Logs);
+ttx_assert_eq(false, str_contains($v113JoinedLogs, $v113SecretGroq), 'v1.1.3: diagnostic logs never contain Groq secret');
+ttx_assert_eq(false, str_contains($v113JoinedLogs, $v113SecretGemini), 'v1.1.3: diagnostic logs never contain Gemini secret');
+ttx_assert_eq(false, str_contains($v113JoinedLogs, 'NPWP rahasia'), 'v1.1.3: diagnostic logs never contain prompt text');
+
+// 16b. budget_exhausted diagnostic log
+$v113BudLogs = [];
+$v113BudNow = 500.0;
+$v113BudChain = new FailoverLLMClient(
+    [
+        [
+            'name'        => 'groq',
+            'max_timeout' => 11,
+            'client'      => new class($v113BudNow) implements LLMClientInterface {
+                private float $c;
+                public function __construct(float &$c) { $this->c = &$c; }
+                public function isConfigured(): bool { return true; }
+                public function chatJson(string $systemPrompt, array $messages, int $maxTokens = 1000): array {
+                    $this->c += 16.0;
+                    return ['ok' => false, 'error_code' => 'transport_error', 'http_status' => 0, 'tokens_used' => 0, 'token_source' => 'none'];
+                }
+            },
+        ],
+        [
+            'name'        => 'gemini',
+            'max_timeout' => 10,
+            'client'      => new class implements LLMClientInterface {
+                public function isConfigured(): bool { return true; }
+                public function chatJson(string $systemPrompt, array $messages, int $maxTokens = 1000): array {
+                    return ['ok' => true, 'decoded' => [], 'tokens_used' => 0, 'token_source' => 'none'];
+                }
+            },
+        ],
+    ],
+    18,
+    4,
+    static function () use (&$v113BudNow): float { return $v113BudNow; },
+    static function (string $line) use (&$v113BudLogs): void { $v113BudLogs[] = $line; }
+);
+$v113BudRes = $v113BudChain->chatJsonWithVerifier('sys', [['role' => 'user', 'content' => 'q']], 1400, null);
+ttx_assert_eq('budget_exhausted', $v113BudRes['error_code'], 'v1.1.3: budget exhaustion sets error_code=budget_exhausted');
+ttx_assert_true(
+    str_contains(implode("\n", $v113BudLogs), 'error=budget_exhausted'),
+    'v1.1.3: budget exhaustion emits error=budget_exhausted diagnostic log'
+);
+
+// 16c. planner.js static invariants (zero .innerHTML, Retry button, clean chatHistory)
+$v113PlannerJs = (string) file_get_contents(TTX_ROOT . '/assets/js/planner.js');
+ttx_assert_eq(0, preg_match('/\.innerHTML\b/i', $v113PlannerJs), 'v1.1.3: planner.js keeps zero .innerHTML DOM sinks');
+ttx_assert_true(
+    str_contains($v113PlannerJs, 'data-retry-ai')
+    && str_contains($v113PlannerJs, 'Coba Lagi dengan AI')
+    && str_contains($v113PlannerJs, 'Retry with AI'),
+    'v1.1.3: planner.js renders bilingual Retry with AI button'
+);
+ttx_assert_true(
+    str_contains($v113PlannerJs, "if (resp.data.mode === 'grounded_ai')")
+    && !str_contains($v113PlannerJs, "if (resp.data.mode !== 'evasion_refused')"),
+    'v1.1.3: planner.js only stores grounded_ai turns in chatHistory (no fallback pollution)'
+);
+
 echo PHP_EOL . "========================================" . PHP_EOL;
 echo "TeknoTaxAI Full CLI Test Suite: {$passed} passed, {$failed} failed." . PHP_EOL;
 echo "========================================" . PHP_EOL;

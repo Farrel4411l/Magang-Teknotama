@@ -16,6 +16,7 @@ return [
     // Ordered Multi-Provider Failover (ADR-006): Tier 1 Groq -> Tier 2 Gemini -> Tier 3 OpenRouter
     'GROQ_API_KEY'             => '',
     'GROQ_MODEL'               => 'qwen/qwen3.8-27b',
+    'GROQ_TIMEOUT_SECONDS'     => '11',
     'GROQ_BASE_URL'            => 'https://api.groq.com/openai/v1',
     'GROQ_JSON_MODE'           => 'true',
 

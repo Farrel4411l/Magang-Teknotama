@@ -29,6 +29,8 @@ final class FailoverLLMClient implements LLMClientInterface
     private int $minRemainingSeconds;
     /** @var callable */
     private $clock;
+    /** @var callable */
+    private $logger;
 
     /**
      * @param array<int, array{
@@ -42,11 +44,17 @@ final class FailoverLLMClient implements LLMClientInterface
         array $providers = [],
         int $totalBudgetSeconds = 18,
         int $minRemainingSeconds = 4,
-        ?callable $clock = null
+        ?callable $clock = null,
+        ?callable $logger = null
     ) {
         $this->totalBudgetSeconds = max(8, min(20, $totalBudgetSeconds));
         $this->minRemainingSeconds = max(3, min(6, $minRemainingSeconds));
         $this->clock = $clock ?? static fn (): float => microtime(true);
+        $this->logger = $logger ?? static function (string $line): void {
+            if (PHP_SAPI !== 'cli') {
+                error_log($line);
+            }
+        };
 
         foreach ($providers as $entry) {
             $client = $entry['client'] ?? null;
@@ -66,7 +74,7 @@ final class FailoverLLMClient implements LLMClientInterface
         }
     }
 
-    public static function fromSecrets(?callable $transport = null, ?callable $clock = null): self
+    public static function fromSecrets(?callable $transport = null, ?callable $clock = null, ?callable $logger = null): self
     {
         $keys = [
             'LLM_TOTAL_BUDGET_SECONDS',
@@ -98,7 +106,7 @@ final class FailoverLLMClient implements LLMClientInterface
             $cfg[$k] = ttx_secret($k, '');
         }
 
-        return self::fromConfig($cfg, $transport, $clock);
+        return self::fromConfig($cfg, $transport, $clock, $logger);
     }
 
     /**
@@ -106,7 +114,7 @@ final class FailoverLLMClient implements LLMClientInterface
      *
      * @param array<string, mixed> $cfg
      */
-    public static function fromConfig(array $cfg, ?callable $transport = null, ?callable $clock = null): self
+    public static function fromConfig(array $cfg, ?callable $transport = null, ?callable $clock = null, ?callable $logger = null): self
     {
         $val = static fn (string $k, string $default = ''): string => isset($cfg[$k]) && trim((string) $cfg[$k]) !== ''
             ? trim((string) $cfg[$k])
@@ -146,7 +154,7 @@ final class FailoverLLMClient implements LLMClientInterface
         // Tier 1: Primary — Groq
         $groqKey = $val('GROQ_API_KEY');
         if ($groqKey !== '') {
-            $groqTimeout = max(4, min(15, (int) $val('GROQ_TIMEOUT_SECONDS', '8')));
+            $groqTimeout = max(4, min(15, (int) $val('GROQ_TIMEOUT_SECONDS', '11')));
             $entries[] = [
                 'name'            => 'groq',
                 'max_timeout'     => $groqTimeout,
@@ -215,7 +223,7 @@ final class FailoverLLMClient implements LLMClientInterface
             ];
         }
 
-        return new self($entries, $totalBudget, 4, $clock);
+        return new self($entries, $totalBudget, 4, $clock, $logger);
     }
 
     public function isConfigured(): bool
@@ -301,17 +309,21 @@ final class FailoverLLMClient implements LLMClientInterface
 
             if ($attempts > 0 && $remaining < $this->minRemainingSeconds) {
                 $lastErrorCode = 'budget_exhausted';
+                $this->logFailure($attempts + 1, $entry['name'], 'budget_exhausted', 0, 0, 'remaining_sec:' . $remaining);
                 break;
             }
 
             $effTimeout = min($entry['max_timeout'], max($this->minRemainingSeconds, $remaining));
             $effConnect = min($entry['connect_timeout'], max(2, $effTimeout - 1));
             $attempts++;
+            $attemptStart = (float) ($this->clock)();
 
             $client = $entry['client'];
             $res = $client instanceof OpenAICompatibleClient
                 ? $client->chatJson($systemPrompt, $messages, $maxTokens, $effTimeout, $effConnect)
                 : $client->chatJson($systemPrompt, $messages, $maxTokens);
+
+            $attemptMs = (int) round(max(0.0, (float) ($this->clock)() - $attemptStart) * 1000.0);
 
             $attemptTokens = max(0, (int) ($res['tokens_used'] ?? 0));
             $attemptTokenSource = (string) ($res['token_source'] ?? 'none');
@@ -327,6 +339,7 @@ final class FailoverLLMClient implements LLMClientInterface
             if (!($res['ok'] ?? false) || !isset($res['decoded']) || !is_array($res['decoded'])) {
                 $lastErrorCode = (string) ($res['error_code'] ?? 'provider_unavailable');
                 $lastHttpStatus = (int) ($res['http_status'] ?? 0);
+                $this->logFailure($attempts, $entry['name'], $lastErrorCode, $lastHttpStatus, $attemptMs, null);
                 continue;
             }
 
@@ -335,6 +348,7 @@ final class FailoverLLMClient implements LLMClientInterface
                 if (!is_array($ver) || !($ver['ok'] ?? false) || !isset($ver['data']) || !is_array($ver['data'])) {
                     $lastErrorCode = 'verification_failed';
                     $lastVerifierReason = (string) ($ver['reason'] ?? 'verification_failed');
+                    $this->logFailure($attempts, $entry['name'], 'verification_failed', (int) ($res['http_status'] ?? 200), $attemptMs, $lastVerifierReason);
                     continue;
                 }
 
@@ -373,6 +387,26 @@ final class FailoverLLMClient implements LLMClientInterface
             'token_source'    => self::combineTokenSource($sawProviderTokens, $sawEstimatedTokens),
             'http_status'     => $lastHttpStatus,
         ];
+    }
+
+    private function logFailure(
+        int $tier,
+        string $provider,
+        string $errorCode,
+        int $httpStatus,
+        int $attemptMs,
+        ?string $detail = null
+    ): void {
+        $cleanProv = (string) preg_replace('/[^a-zA-Z0-9_:\-\/]/', '', $provider);
+        $cleanErr = (string) preg_replace('/[^a-zA-Z0-9_:\-\/]/', '', $errorCode);
+        $line = "[TeknoTaxAI failover] tier={$tier} provider={$cleanProv} error={$cleanErr} http={$httpStatus} ms={$attemptMs}";
+        if ($detail !== null && $detail !== '') {
+            $cleanDetail = substr((string) preg_replace('/[^a-zA-Z0-9_:\-\/]/', '', $detail), 0, 64);
+            if ($cleanDetail !== '') {
+                $line .= " detail={$cleanDetail}";
+            }
+        }
+        ($this->logger)($line);
     }
 
     private static function combineTokenSource(bool $sawProvider, bool $sawEstimated): string

@@ -342,7 +342,7 @@
       chatLog.scrollTop = chatLog.scrollHeight;
     }
 
-    function appendAssistantResponse(data) {
+    function appendAssistantResponse(data, retryPrompt) {
       var wrap = el('div', 'flex justify-start');
       var bubble = el('div', 'w-full rounded-2xl rounded-tl-sm border border-slate-200 bg-white p-3.5 shadow-sm space-y-2.5');
 
@@ -435,6 +435,28 @@
         bubble.appendChild(citWrap);
       }
 
+      // Retry with AI button on transient fallback responses (never shown when unconfigured or rate-limited)
+      if (
+        data.mode === 'deterministic_fallback' &&
+        data.fallback_reason &&
+        data.fallback_reason !== 'ai_not_configured' &&
+        typeof retryPrompt === 'string' &&
+        retryPrompt.trim() !== ''
+      ) {
+        var retryRow = el('div', 'pt-2 border-t border-slate-100 flex items-center gap-2');
+        var retryBtn = el('button', 'ttx-btn-secondary py-1.5 px-3 text-xs', lang === 'en' ? 'Retry with AI' : 'Coba Lagi dengan AI');
+        retryBtn.type = 'button';
+        retryBtn.setAttribute('data-retry-ai', '1');
+        retryBtn.addEventListener('click', function () {
+          if (chatInFlight || !consentChk.checked) return;
+          retryBtn.disabled = true;
+          retryBtn.textContent = lang === 'en' ? 'Retrying...' : 'Mencoba ulang...';
+          sendChat(retryPrompt, true);
+        });
+        retryRow.appendChild(retryBtn);
+        bubble.appendChild(retryRow);
+      }
+
       wrap.appendChild(bubble);
       chatLog.appendChild(wrap);
       chatLog.scrollTop = chatLog.scrollHeight;
@@ -449,14 +471,16 @@
       }
     }
 
-    function sendChat(messageText) {
+    function sendChat(messageText, isRetry) {
       if (chatInFlight || !consentChk.checked) return;
       var trimmed = String(messageText || '').trim();
       if (!trimmed || trimmed.length > 1200) return;
 
       chatInFlight = true;
       updateSendState();
-      appendUserMessage(trimmed);
+      if (!isRetry) {
+        appendUserMessage(trimmed);
+      }
 
       var turnstileInp = document.querySelector('input[name="cf-turnstile-response"]');
       var tsToken = turnstileInp ? turnstileInp.value : '';
@@ -505,20 +529,28 @@
                 modeBadge.textContent = lang === 'en' ? 'Grounded AI Ready' : 'AI Bersitasi Aktif';
               }
             }
-            appendAssistantResponse(resp.data);
+            var safeUserTurn = (typeof resp.data.masked_message === 'string' && resp.data.masked_message.trim() !== '')
+              ? resp.data.masked_message
+              : trimmed;
+            var retryablePrompt = (
+              resp.data.mode === 'deterministic_fallback' &&
+              resp.data.fallback_reason &&
+              resp.data.fallback_reason !== 'ai_not_configured'
+            ) ? safeUserTurn : '';
 
-            // Store only bounded short masked non-evasion turns in browser memory (zero raw PII retained)
-            if (resp.data.mode !== 'evasion_refused') {
-              var safeUserTurn = (typeof resp.data.masked_message === 'string' && resp.data.masked_message.trim() !== '')
-                ? resp.data.masked_message
-                : trimmed;
+            appendAssistantResponse(resp.data, retryablePrompt);
+
+            // Store only bounded short masked grounded AI turns in browser memory (zero fallback pollution / zero raw PII)
+            if (resp.data.mode === 'grounded_ai') {
               chatHistory.push({ role: 'user', content: safeUserTurn.slice(0, 600) });
               chatHistory.push({ role: 'assistant', content: String(resp.data.answer || '').slice(0, 600) });
               if (chatHistory.length > 6) {
                 chatHistory = chatHistory.slice(-6);
               }
             }
-            chatInput.value = '';
+            if (!isRetry || chatInput.value.trim() === trimmed) {
+              chatInput.value = '';
+            }
           } else {
             var errMsg = (resp.data && resp.data.message) ? resp.data.message : (lang === 'en' ? 'Request blocked or failed.' : 'Permintaan gagal diproses.');
             appendAssistantResponse({
@@ -533,9 +565,10 @@
           chatInFlight = false;
           appendAssistantResponse({
             mode: 'deterministic_fallback',
+            fallback_reason: 'network_error',
             answer: lang === 'en' ? 'Network error while reaching chat endpoint.' : 'Gagal menghubungi server chat.',
             cited_regulations: []
-          });
+          }, trimmed);
           updateSendState();
         });
     }

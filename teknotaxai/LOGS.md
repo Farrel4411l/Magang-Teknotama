@@ -238,3 +238,23 @@
   6. `tests/run_tests.php`: **`621 passed, 0 failed`** (`+37` asersi baru Section 15 mencakup retrieval `PMK-101-2016`, injeksi kondisional ID/EN, 7 kasus penolakan termasuk halusinasi live Groq, 5 kasus penerimaan bebas *false positive*, & *end-to-end failover* Groq → Gemini dengan token kumulatif `250`).
   7. `tests/verify_http.php http://127.0.0.1:8088`: **`66 passed, 0 failed`**.
   8. `teknotaxai/data/` dibersihkan (`.gitkeep` saja).
+
+---
+
+## 2026-12-29 — Phase 5.2 (`v1.1.3`): Stabilitas Failover 11s / 1400 Token, Log Diagnostik Non-PII, & Tombol Retry AI
+- **Status:** **SELESAI & TERVERIFIKASI (`4` berkas produksi delta di atas `v1.1.2` live).**
+- **Latar Belakang:** Pada pemakaian live `v1.1.2`, prompt multi-topik dengan riwayat chat panjang sempat turun ke *Mode Referensi Deterministik* (`19.935 ms`, `provider_unavailable`) meski uji ulang langsung normal di Groq (`1.910–5.072 ms`). Diperlukan kelonggaran timeout/output token Tier 1, log diagnostik per-tier bebas PII, tombol retry 1 klik, serta pencegahan polusi *fallback* di `chatHistory`.
+- **Perubahan (`4` berkas produksi delta + `.env.example` lokal):**
+  1. `config/app.php`: menaikkan `max_llm_output_tokens` dari `1000` → `1400`.
+  2. `config/secrets.example.php` & `.env.example`: mendokumentasikan `GROQ_TIMEOUT_SECONDS = '11'`.
+  3. `includes/Ai/FailoverLLMClient.php`: menaikkan default `GROQ_TIMEOUT_SECONDS` dari `8s` → `11s`, menambahkan parameter opsional `$logger` dan metode `logFailure()` tersanitasi (`tier`, `provider`, `error`, `http`, `ms`, `detail` tanpa newline/PII/prompt/API key) ke `error_log` pada non-CLI.
+  4. `assets/js/planner.js`: menambahkan tombol *"Coba Lagi dengan AI"* / *"Retry with AI"* (`data-retry-ai="1"`, murni DOM builder tanpa `.innerHTML`) pada bubble *fallback* transien (tidak tampil saat `ai_not_configured` atau `429` rate limit), tidak menduplikasi bubble pesan pengguna saat retry, serta membatasi penyimpanan `chatHistory` khusus respons `grounded_ai`.
+- **Uji & Verifikasi `v1.1.3`:**
+  1. `php -l`: **`55/55` PASS** (`0` error).
+  2. `check-php83-compat.php`: **`54` PHP files -> `[PASS]`**.
+  3. `validate-knowledge.php`: **`[PASS]`** (`20` aktif, `2` dicabut, `18` deductible).
+  4. `node --check`: **`4/4` JS OK**; **`0` `.innerHTML`** di `planner.js`.
+  5. `audit-seo.php`: **`16/16` halaman bilingual PASS**.
+  6. `tests/run_tests.php`: **`636 passed, 0 failed`** (`+15` asersi baru Section 16).
+  7. `tests/verify_http.php http://127.0.0.1:8088`: **`66 passed, 0 failed`**.
+  8. `teknotaxai/data/` dibersihkan (`.gitkeep` saja).

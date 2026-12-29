@@ -39,7 +39,7 @@ return [
         'chat_min_age_seconds'      => 1,
         'max_simulate_payload_bytes'=> 16384,
         'max_chat_chars'            => 1200,
-        'max_llm_output_tokens'     => 1000,
+        'max_llm_output_tokens'     => 1400,
     ],
 
     'rate_limits' => [
