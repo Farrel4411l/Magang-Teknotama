@@ -13,6 +13,8 @@
 declare(strict_types=1);
 
 $base = $argv[1] ?? 'http://127.0.0.1:8088';
+$appCfgLocal = require dirname(__DIR__) . '/config/app.php';
+$seoPublicIndexing = (bool) ($appCfgLocal['seo_public_indexing'] ?? false);
 $passed = 0;
 $failed = 0;
 
@@ -90,14 +92,24 @@ foreach ($publicRoutes as $r) {
     ttx_http_check($res['status'] === 200, "HTML 200 cross-site allowed: {$r}", "got {$res['status']}");
 }
 
-// Specifically verify promoted /planner/ & /en/planner/ are index, follow (zero noindex)
-foreach (['/teknotaxai/planner/', '/teknotaxai/en/planner/'] as $pl) {
+// Verify robots meta & X-Robots-Tag match config/app.php seo_public_indexing switch
+foreach (['/teknotaxai/', '/teknotaxai/planner/', '/teknotaxai/en/planner/'] as $pl) {
     $res = ttx_http_req('GET', $base . $pl, ['User-Agent' => 'TeknoTaxAI-QA']);
     $xrob = strtolower($res['headers']['x-robots-tag'] ?? '');
-    ttx_http_check(
-        str_contains($res['body'], '<meta name="robots" content="index, follow">') && !str_contains($xrob, 'noindex'),
-        "{$pl} promoted to index, follow"
-    );
+    if ($seoPublicIndexing) {
+        ttx_http_check(
+            str_contains($res['body'], '<meta name="robots" content="index, follow">') && !str_contains($xrob, 'noindex'),
+            "{$pl} serves index, follow when seo_public_indexing=true"
+        );
+    } else {
+        ttx_http_check(
+            str_contains($res['body'], '<meta name="robots" content="noindex, nofollow, noarchive">')
+            && str_contains($xrob, 'noindex')
+            && str_contains($xrob, 'nofollow'),
+            "{$pl} enforces noindex, nofollow, noarchive in pre-launch mode",
+            "x-robots={$xrob}"
+        );
+    }
 }
 
 // 2. Redirects 301 (EN aliases, trailing slash, index.php, /id/)
@@ -162,8 +174,8 @@ ttx_http_check($csrfOk['status'] === 200 && str_contains($cc, 'no-store') && str
 $token = (string) ($csrfJson['csrf_token'] ?? '');
 ttx_http_check($token !== '', 'GET /api/csrf.php returns csrf_token');
 
-// Wait > 1s so chat_min_age_seconds=1 is cleanly respected by api/chat.php & api/consultation.php
-sleep(2);
+// Wait > 3s so chat_min_age_seconds=3 is cleanly respected by api/chat.php & api/consultation.php
+sleep(4);
 
 // 6. POST /api/simulate.php (UMKM, Entity PTKP K/I/1, Deductible CV Override)
 $simCross = ttx_http_req('POST', $base . '/teknotaxai/api/simulate.php', [
@@ -238,6 +250,23 @@ $chatNoConsent = ttx_http_req('POST', $base . '/teknotaxai/api/chat.php', [
 ], json_encode(['message' => 'Apakah CV baru bisa pakai 0,5%?', 'consent_accepted' => false]) ?: '');
 ttx_http_check($chatNoConsent['status'] === 400, 'POST /api/chat.php requires consent_accepted=true (400)');
 
+$chatHoneypot = ttx_http_req('POST', $base . '/teknotaxai/api/chat.php', [
+    'Content-Type'   => 'application/json',
+    'Sec-Fetch-Site' => 'same-origin',
+    'Origin'         => $base,
+    'X-CSRF-Token'   => $token,
+    'User-Agent'     => 'TeknoTaxAI-QA-Client',
+], json_encode([
+    'message'          => 'Spam bot prompt',
+    'consent_accepted' => true,
+    'website_hp'       => 'https://spam.bot.invalid',
+]) ?: '');
+$hpJson = json_decode($chatHoneypot['body'], true);
+ttx_http_check(
+    $chatHoneypot['status'] === 403 && ($hpJson['error_code'] ?? '') === 'bot_detected',
+    'POST /api/chat.php blocks non-empty honeypot website_hp (403 bot_detected, 0 quota/tokens spent)'
+);
+
 $chatEvasion = ttx_http_req('POST', $base . '/teknotaxai/api/chat.php', [
     'Content-Type'   => 'application/json',
     'Sec-Fetch-Site' => 'same-origin',
@@ -306,6 +335,24 @@ ttx_http_check(
     && ($cleanJson['pii_redacted'] ?? true) === false
     && ($cleanJson['pii_categories'] ?? ['x']) === [],
     'POST /api/chat.php resets pii_redacted=false on clean follow-up even if prior history had raw NPWP'
+);
+
+// 8b. 4th chat call within 60s must hit dedicated 3/min burst guard (429 rate_limited)
+$chatBurst4 = ttx_http_req('POST', $base . '/teknotaxai/api/chat.php', [
+    'Content-Type'   => 'application/json',
+    'Sec-Fetch-Site' => 'same-origin',
+    'Origin'         => $base,
+    'X-CSRF-Token'   => $token,
+    'User-Agent'     => 'TeknoTaxAI-QA-Client',
+], json_encode([
+    'lang'             => 'id',
+    'consent_accepted' => true,
+    'message'          => 'Pesan keempat beruntun dalam satu menit',
+]) ?: '');
+$burstJson = json_decode($chatBurst4['body'], true);
+ttx_http_check(
+    $chatBurst4['status'] === 429 && ($burstJson['error_code'] ?? '') === 'rate_limited',
+    'POST /api/chat.php enforces dedicated 3/min per-IP anti-burst limit on 4th rapid request (429)'
 );
 
 // 9. POST /api/consultation.php (Cross-site block + Clean 503 webhook_not_configured when empty)
@@ -391,6 +438,34 @@ ttx_http_check(
 ttx_http_check(
     str_contains($dedPage['body'], '18 pos biaya'),
     'GET /teknotaxai/simulators/deductible-checker/ displays localized "18 pos biaya"'
+);
+
+// 13. v1.2.0 Pre-Launch Verification PDFs & Highlighted Verifier UI checks
+foreach ([
+    '/teknotaxai/assets/docs/TeknoTaxAI-PDF1-Verifikasi-Arsitektur-MVP-vs-Penelitian.pdf' => 50000,
+    '/teknotaxai/assets/docs/TeknoTaxAI-PDF2-Dossier-Validasi-Pajak-BKP-Coretax.pdf'      => 100000,
+] as $pdfUri => $minBytes) {
+    $pdfRes = ttx_http_req('GET', $base . $pdfUri);
+    $ct = strtolower($pdfRes['headers']['content-type'] ?? '');
+    $xr = strtolower($pdfRes['headers']['x-robots-tag'] ?? '');
+    ttx_http_check(
+        $pdfRes['status'] === 200
+        && str_contains($ct, 'application/pdf')
+        && str_starts_with($pdfRes['body'], '%PDF-')
+        && strlen($pdfRes['body']) >= $minBytes
+        && ($seoPublicIndexing || str_contains($xr, 'noindex')),
+        "PDF served (200 application/pdf + %PDF- + noindex): {$pdfUri}"
+    );
+}
+
+$idHome = ttx_http_req('GET', $base . '/teknotaxai/');
+$privPage = ttx_http_req('GET', $base . '/teknotaxai/privacy-disclaimer/');
+ttx_http_check(
+    str_contains($idHome['body'], 'id="ttx-verifier-top-bar"')
+    && str_contains($idHome['body'], 'id="dokumen-verifikasi"')
+    && str_contains($privPage['body'], 'id="dokumen-verifikasi"')
+    && str_contains($enHome['body'], 'id="dokumen-verifikasi"'),
+    'Highlighted Verifier Top Bar & PDF Spotlight Cards render on /, /en/, and /privacy-disclaimer/'
 );
 
 echo PHP_EOL . "========================================" . PHP_EOL;

@@ -25,7 +25,10 @@ final class MetaBuilder
         $catalog = self::catalog();
         $entry = $catalog[$routeKey][$code] ?? $catalog['home'][$code];
 
-        $robots = (string) ($entry['robots'] ?? 'index, follow');
+        $seoPublicIndexing = (bool) ($cfg['seo_public_indexing'] ?? false);
+        $robots = $seoPublicIndexing
+            ? (string) ($entry['robots'] ?? 'index, follow')
+            : 'noindex, nofollow, noarchive';
 
         $breadcrumbs = [
             [

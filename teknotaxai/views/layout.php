@@ -268,6 +268,45 @@ $loadPlannerJs = ($routeKey === 'planner');
     </div>
   </header>
 
+  <?php if (!empty($appConfig['show_validation_docs'])):
+    $navBasePath = rtrim((string) ($appConfig['base_path'] ?? '/teknotaxai'), '/');
+    $navValDocs = $appConfig['validation_docs'] ?? [];
+    $navPdfArch = $navBasePath . (string) ($navValDocs['pdf_arch'] ?? '/assets/docs/TeknoTaxAI-PDF1-Verifikasi-Arsitektur-MVP-vs-Penelitian.pdf');
+    $navPdfTax = $navBasePath . (string) ($navValDocs['pdf_tax'] ?? '/assets/docs/TeknoTaxAI-PDF2-Dossier-Validasi-Pajak-BKP-Coretax.pdf');
+  ?>
+  <!-- Highlighted Global Pre-Launch Verification Strip (Visible immediately on all pages for Mentor & BKP Verifiers) -->
+  <div id="ttx-verifier-top-bar" class="no-print bg-amber-50 border-b-2 border-amber-300 text-slate-900">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-2.5 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-500 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-slate-950">
+          <?= $lang === 'en' ? 'Verifier Access' : 'Dokumen Verifikasi' ?>
+        </span>
+        <span class="font-semibold text-slate-800">
+          <?= $lang === 'en'
+            ? 'Pre-launch Research & Tax Validation Mode — Direct PDF Dossiers:'
+            : 'Mode Riset & Validasi Pra-Rilis — Unduh Langsung Berkas Verifikasi:' ?>
+        </span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <a href="<?= ttx_e($navPdfArch) ?>"
+           target="_blank"
+           rel="noopener"
+           class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 transition shadow-sm">
+          <span>PDF 1: <?= $lang === 'en' ? 'MVP vs Research Arch' : 'Arsitektur MVP vs Riset' ?></span>
+          <span aria-hidden="true">&nearr;</span>
+        </a>
+        <a href="<?= ttx_e($navPdfTax) ?>"
+           target="_blank"
+           rel="noopener"
+           class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-800 transition shadow-sm">
+          <span>PDF 2: <?= $lang === 'en' ? 'Tax & BKP Audit Dossier' : 'Validasi Pajak & BKP' ?></span>
+          <span aria-hidden="true">&nearr;</span>
+        </a>
+      </div>
+    </div>
+  </div>
+  <?php endif; ?>
+
   <!-- Main Content -->
   <main class="flex-1 w-full">
     <?= $contentHtml ?>

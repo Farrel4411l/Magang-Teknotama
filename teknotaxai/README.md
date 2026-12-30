@@ -2,7 +2,7 @@
 
 Platform web asisten simulasi & perencanaan pajak legal berbasis aturan deterministik untuk pengusaha Indonesia (UMKM naik kelas hingga perusahaan menengah) milik **PT Teknotama Prakarsa Mulia**.
 
-> **Status Pengembangan:** **Fase 1–5.2 Selesai (`v1.1.3` — Stabilitas Failover 11s/1400 Token, Log Diagnostik Non-PII, & Retry AI di atas `v1.1.2` Live)**
+> **Status Pengembangan:** **Fase 1–6 Selesai (`v1.2.0` — Mode Riset & Validasi Pra-Komersial: `noindex, nofollow`, Kuota `5 Chat/Hari` + Anti-Bot, & Highlight 2 PDF Verifikasi di Web)**
 > **Panduan Server & Keamanan:** Baca **[AGENTS.md](./AGENTS.md)**, **[../AGENTS.md](../AGENTS.md)**, **[TAX_RULES_UPDATE_GUIDE.md](./TAX_RULES_UPDATE_GUIDE.md)**, dan **[LEGAL_AND_SECURITY_CHECKLIST.md](./LEGAL_AND_SECURITY_CHECKLIST.md)**.
 
 ---
@@ -12,7 +12,7 @@ Platform web asisten simulasi & perencanaan pajak legal berbasis aturan determin
 1. **Deterministic Tax Engine (`includes/Engine/`):**
    Seluruh angka pajak dihitung murni di PHP 8.3 dari satu sumber konfigurasi (`config/tax_rates_id.php`) mencakup 6 modul: PPh Final UMKM 0,5% (`PP 55/2022 jo. PP 20/2026`), NPPN OP (`PER-17/PJ/2015`), PPh Badan `Pasal 17 & 31E`, PPh 21 Tahunan Direktur (`PMK 168/2023`) + Dividen `EAT` + Optimizer berbobot kebutuhan kas minimum, Komparasi Badan Usaha (`OP`/`CV`/`PT Perorangan`/`PT`), serta Ambang PKP/PPN (`PMK 164/2023`, `PMK 81/2024`, `PMK 131/2024`) & *Deductible Checker*.
 2. **Keamanan, Anti-Abuse, & UU PDP (`includes/Security/`, `includes/Storage/`):**
-   - `SqliteStore` di `teknotaxai/data/` (`PRAGMA journal_mode = DELETE`, `PRAGMA busy_timeout = 5000`) untuk rate limit per-IP (`120/menit` simulate, `15/jam` & `40/hari` AI) serta plafon global ganda (`200 req/hari` & `500.000 token/hari`), plus telemetri agregat non-PII (`0%` simpan teks chat).
+   - `SqliteStore` di `teknotaxai/data/` (`PRAGMA journal_mode = DELETE`, `PRAGMA busy_timeout = 5000`) untuk rate limit per-IP (`120/menit` simulate, `3/menit` burst chat, `5/hari` preview AI gratis) serta plafon global ganda (`80 req/hari` pra-rilis & `500.000 token/hari`), *honeypot* anti-bot, `Turnstile` multi-turn reset, plus telemetri agregat non-PII (`0%` simpan teks chat).
    - `ClientIpResolver` memverifikasi `REMOTE_ADDR` terhadap CIDR Cloudflare statis (`config/cloudflare_ips.php`) sebelum membaca `CF-Connecting-IP`.
    - `CsrfGuard` token HMAC-SHA256 *stateless* + cek *Same-Origin* / `Sec-Fetch-Site`.
    - `PiiMasker` (*allowlist* istilah generik + konteks digit + pelindung nominal uang) & `AntiEvasionGuardrail` (*intent + action*, bebas *over-refusal*).
@@ -23,7 +23,7 @@ Platform web asisten simulasi & perencanaan pajak legal berbasis aturan determin
 
 ---
 
-## Struktur Direktori (`v1.1.2` Fase 1–5.1)
+## Struktur Direktori (`v1.2.0` Fase 1–6)
 
 ```text
 teknotaxai/

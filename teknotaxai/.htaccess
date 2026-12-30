@@ -66,11 +66,12 @@ ErrorDocument 404 /teknotaxai/404.php
 </FilesMatch>
 
 # Security headers struktural (selaras teknotools/.htaccess: tanpa script-src statis agar GTM-K8MSKHH7 berjalan 0 console error)
+# Mode Riset & Validasi Pra-Komersial: X-Robots-Tag global mencegah indeksasi HTML, XML, & PDF verifikasi di Google.
+# Saat siap rilis komersial ke pembeli, hapus baris X-Robots-Tag di bawah dan ubah seo_public_indexing => true di config/app.php.
 <IfModule mod_headers.c>
   Header always set Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=()"
+  Header always set X-Robots-Tag "noindex, nofollow, noarchive"
 </IfModule>
-
-# Sub-portal ini bersifat PUBLIK (SEO-ready); JANGAN pasang header global X-Robots-Tag: noindex kecuali pada 404/API/preview.
 
 # Kunci handler PHP subfolder ke ea-php83 (PHP 8.3.37) agar kebal bila .htaccess root ter-revert ke ea-php72
 <IfModule mime_module>

@@ -57,6 +57,13 @@
     var consentChk = document.getElementById('pln-consent-chk');
     var piiBanner = document.getElementById('pln-pii-banner');
     var modeBadge = document.getElementById('pln-chat-mode-badge');
+    var quotaBadge = document.getElementById('pln-quota-badge');
+    var quotaGate = document.getElementById('pln-quota-gate');
+    var quotaHitlBtn = document.getElementById('pln-quota-hitl-btn');
+    var honeypotInp = document.getElementById('pln-website-hp');
+
+    var dailyCap = Math.max(1, parseInt(root.getAttribute('data-daily-cap') || '5', 10) || 5);
+    var quotaLocked = root.getAttribute('data-quota-exhausted') === '1';
 
     var hitlModal = document.getElementById('hitl-modal');
     var hitlOpenBtn = document.getElementById('pln-open-hitl-btn');
@@ -462,17 +469,55 @@
       chatLog.scrollTop = chatLog.scrollHeight;
     }
 
+    function resetTurnstileWidget() {
+      if (window.turnstile && typeof window.turnstile.reset === 'function') {
+        try {
+          window.turnstile.reset();
+        } catch (e) {}
+      }
+    }
+
+    function syncQuotaUi(quotaObj) {
+      if (!quotaObj || typeof quotaObj !== 'object') return;
+      var cap = Math.max(1, parseInt(quotaObj.ip_daily_cap || dailyCap, 10) || dailyCap);
+      dailyCap = cap;
+      var rem = typeof quotaObj.ip_daily_remaining === 'number'
+        ? Math.max(0, quotaObj.ip_daily_remaining)
+        : cap;
+      var globalRem = typeof quotaObj.global_requests_remaining === 'number'
+        ? quotaObj.global_requests_remaining
+        : 999;
+      quotaLocked = Boolean(quotaObj.exhausted) || rem <= 0 || globalRem <= 0;
+
+      if (quotaBadge) {
+        quotaBadge.className = (quotaLocked ? 'ttx-badge-danger' : 'ttx-badge-neutral') + ' ttx-num';
+        quotaBadge.textContent = lang === 'en'
+          ? ('Free Quota: ' + rem + ' / ' + cap + ' today')
+          : ('Kuota Gratis: ' + rem + ' / ' + cap + ' hari ini');
+      }
+      if (quotaGate) {
+        quotaGate.classList.toggle('hidden', !quotaLocked);
+      }
+      if (chatInput) {
+        chatInput.disabled = quotaLocked;
+      }
+      updateSendState();
+    }
+
     function updateSendState() {
       var msg = (chatInput.value || '').trim();
       var len = chatInput.value ? chatInput.value.length : 0;
       if (charCounter) charCounter.textContent = len + ' / 1200';
+      if (chatInput) {
+        chatInput.disabled = quotaLocked;
+      }
       if (chatSendBtn) {
-        chatSendBtn.disabled = chatInFlight || !consentChk.checked || msg.length === 0 || len > 1200;
+        chatSendBtn.disabled = quotaLocked || chatInFlight || !consentChk.checked || msg.length === 0 || len > 1200;
       }
     }
 
     function sendChat(messageText, isRetry) {
-      if (chatInFlight || !consentChk.checked) return;
+      if (quotaLocked || chatInFlight || !consentChk.checked) return;
       var trimmed = String(messageText || '').trim();
       if (!trimmed || trimmed.length > 1200) return;
 
@@ -484,6 +529,7 @@
 
       var turnstileInp = document.querySelector('input[name="cf-turnstile-response"]');
       var tsToken = turnstileInp ? turnstileInp.value : '';
+      var hpVal = honeypotInp ? honeypotInp.value : '';
 
       var scenarioSummary = lastScenario ? {
         current_entity_type: lastScenario.current_entity_type,
@@ -501,12 +547,17 @@
         lang: lang,
         message: trimmed,
         consent_accepted: true,
+        website_hp: hpVal,
         turnstile_token: tsToken,
         history: chatHistory.slice(-6),
         scenario_context: scenarioSummary
       })
         .then(function (resp) {
           chatInFlight = false;
+          resetTurnstileWidget();
+          if (resp.data && resp.data.quota) {
+            syncQuotaUi(resp.data.quota);
+          }
           if (resp.status === 200 && resp.data && resp.data.ok) {
             if (piiBanner) {
               if (resp.data.pii_redacted) {
@@ -563,6 +614,7 @@
         })
         .catch(function () {
           chatInFlight = false;
+          resetTurnstileWidget();
           appendAssistantResponse({
             mode: 'deterministic_fallback',
             fallback_reason: 'network_error',
@@ -639,6 +691,7 @@
       if (hitlModal) hitlModal.classList.add('hidden');
     }
     if (hitlOpenBtn) hitlOpenBtn.addEventListener('click', openModal);
+    if (quotaHitlBtn) quotaHitlBtn.addEventListener('click', openModal);
     if (hitlCloseBtn) hitlCloseBtn.addEventListener('click', closeModal);
     if (hitlModal) {
       hitlModal.addEventListener('click', function (ev) {

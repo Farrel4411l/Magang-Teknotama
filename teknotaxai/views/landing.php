@@ -68,6 +68,14 @@ $activeRegsCount = count($viewData['active_regulations'] ?? []);
   </div>
 </section>
 
+<?php if (!empty($appConfig['show_validation_docs'])): ?>
+<section class="py-8 sm:py-10 bg-slate-100/80 border-b border-slate-200">
+  <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <?php require TTX_ROOT . '/views/partials/validation_docs_spotlight.php'; ?>
+  </div>
+</section>
+<?php endif; ?>
+
 <!-- 3 Core Architecture Pillars -->
 <section class="py-12 sm:py-16 bg-white border-b border-slate-200">
   <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">

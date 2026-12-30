@@ -27,7 +27,9 @@ require_once __DIR__ . '/includes/i18n.php';
 use TeknoTaxAI\Ai\FailoverLLMClient;
 use TeknoTaxAI\Engine\DeductibleChecker;
 use TeknoTaxAI\Rag\LocalJsonRetriever;
+use TeknoTaxAI\Security\ClientIpResolver;
 use TeknoTaxAI\Security\CsrfGuard;
+use TeknoTaxAI\Security\RateLimiter;
 use TeknoTaxAI\Security\TurnstileVerifier;
 use TeknoTaxAI\Seo\MetaBuilder;
 use TeknoTaxAI\Storage\SqliteStore;
@@ -122,12 +124,29 @@ if ($routeKey === 'planner') {
     $viewData['ai_configured'] = FailoverLLMClient::fromSecrets()->isConfigured();
     $viewData['turnstile_site_key'] = $turnstile->isRequired() ? ttx_secret('TURNSTILE_SITE_KEY', '') : '';
     $viewData['hitl_webhook_enabled'] = trim(ttx_secret('HITL_WEBHOOK_URL', '')) !== '';
+    $dailyCapDefault = max(1, (int) ($appConfig['rate_limits']['ai_per_day_per_ip'] ?? 5));
+    try {
+        $ipRes = new ClientIpResolver();
+        $cIp = $ipRes->resolve($_SERVER, (bool) ($appConfig['security']['trust_cloudflare_proxy'] ?? false));
+        $ipH = $ipRes->hashIp($cIp, $store->getAppKey());
+        $lim = new RateLimiter($store, $appConfig['rate_limits'] ?? []);
+        $viewData['chat_quota'] = $lim->peekAiQuota($ipH);
+    } catch (Throwable $ignored) {
+        $viewData['chat_quota'] = [
+            'ip_daily_remaining'        => $dailyCapDefault,
+            'ip_daily_cap'              => $dailyCapDefault,
+            'ip_hourly_remaining'       => $dailyCapDefault,
+            'global_requests_remaining' => max(1, (int) ($appConfig['rate_limits']['ai_global_daily_requests'] ?? 80)),
+            'exhausted'                 => false,
+        ];
+    }
 }
 
 if (!headers_sent()) {
     header('Content-Type: text/html; charset=utf-8');
-    if (str_contains((string) ($meta['robots'] ?? ''), 'noindex')) {
-        header('X-Robots-Tag: noindex, follow');
+    $robotsDirective = (string) ($meta['robots'] ?? '');
+    if (str_contains($robotsDirective, 'noindex')) {
+        header('X-Robots-Tag: ' . $robotsDirective);
     }
 }
 

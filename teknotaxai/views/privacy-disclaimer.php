@@ -28,6 +28,8 @@ $verifiedDate = (string) ($appConfig['last_verified_date'] ?? '2026-12-13');
 
 <section class="py-10 sm:py-14">
   <div class="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 space-y-6">
+    <?php require TTX_ROOT . '/views/partials/validation_docs_spotlight.php'; ?>
+
     <!-- 1. Data Minimization -->
     <article class="ttx-card p-6 sm:p-8 space-y-3">
       <h2 class="text-xl font-bold text-slate-900">

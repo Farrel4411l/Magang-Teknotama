@@ -15,6 +15,17 @@ return [
     'last_verified_date' => '2026-12-13',
     'timezone'         => 'Asia/Jakarta',
 
+    // Mode Riset & Validasi Pra-Komersial:
+    // - seo_public_indexing = false -> paksa noindex, nofollow, noarchive di seluruh halaman
+    // - show_validation_docs = true -> tampilkan highlight unduh 2 PDF verifikasi di web
+    // Ubah seo_public_indexing => true (serta hapus X-Robots-Tag global di .htaccess) saat rilis ke pembeli.
+    'seo_public_indexing'  => false,
+    'show_validation_docs' => true,
+    'validation_docs'      => [
+        'pdf_arch' => '/assets/docs/TeknoTaxAI-PDF1-Verifikasi-Arsitektur-MVP-vs-Penelitian.pdf',
+        'pdf_tax'  => '/assets/docs/TeknoTaxAI-PDF2-Dossier-Validasi-Pajak-BKP-Coretax.pdf',
+    ],
+
     'routes' => [
         'home'           => ['id' => '/',                                'en' => '/en/'],
         'planner'        => ['id' => '/planner/',                        'en' => '/en/planner/'],
@@ -36,7 +47,7 @@ return [
         'trust_cloudflare_proxy'    => false,
         'hmac_max_age_seconds'      => 86400,
         'simulate_min_age_seconds'  => 0,
-        'chat_min_age_seconds'      => 1,
+        'chat_min_age_seconds'      => 3,
         'max_simulate_payload_bytes'=> 16384,
         'max_chat_chars'            => 1200,
         'max_llm_output_tokens'     => 1400,
@@ -44,9 +55,10 @@ return [
 
     'rate_limits' => [
         'simulate_per_minute'     => 120,
-        'ai_per_hour_per_ip'      => 15,
-        'ai_per_day_per_ip'       => 40,
-        'ai_global_daily_requests'=> 200,
+        'chat_per_minute'         => 3,
+        'ai_per_hour_per_ip'      => 5,
+        'ai_per_day_per_ip'       => 5,
+        'ai_global_daily_requests'=> 80,
         'ai_global_daily_tokens'  => 500000,
     ],
 

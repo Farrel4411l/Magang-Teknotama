@@ -20,6 +20,10 @@ $hitlCfg = $appConfig['hitl'] ?? [];
 $consultantWa = preg_replace('/[^0-9]/', '', (string) ($hitlCfg['consultant_whatsapp'] ?? '')) ?: '';
 $consultantEmail = trim((string) ($hitlCfg['consultant_email'] ?? ''));
 $hitlWebhookEnabled = (bool) ($viewData['hitl_webhook_enabled'] ?? false);
+$chatQuota = isset($viewData['chat_quota']) && is_array($viewData['chat_quota']) ? $viewData['chat_quota'] : [];
+$dailyCap = max(1, (int) ($chatQuota['ip_daily_cap'] ?? ($appConfig['rate_limits']['ai_per_day_per_ip'] ?? 5)));
+$dailyRemaining = max(0, min($dailyCap, (int) ($chatQuota['ip_daily_remaining'] ?? $dailyCap)));
+$quotaExhausted = (bool) ($chatQuota['exhausted'] ?? ($dailyRemaining <= 0));
 $ptkpOpts = ['TK/0', 'TK/1', 'TK/2', 'TK/3', 'K/0', 'K/1', 'K/2', 'K/3'];
 $printTitle = ttx_t('planner_h1', $lang);
 ?>
@@ -48,6 +52,9 @@ $printTitle = ttx_t('planner_h1', $lang);
 <section class="py-6 sm:py-8"
          id="ttx-planner-root"
          data-ai-configured="<?= $aiConfigured ? '1' : '0' ?>"
+         data-daily-cap="<?= (int) $dailyCap ?>"
+         data-daily-remaining="<?= (int) $dailyRemaining ?>"
+         data-quota-exhausted="<?= $quotaExhausted ? '1' : '0' ?>"
          data-hitl-wa="<?= ttx_e($consultantWa) ?>"
          data-hitl-email="<?= ttx_e($consultantEmail) ?>"
          data-hitl-webhook="<?= $hitlWebhookEnabled ? '1' : '0' ?>">
@@ -202,11 +209,18 @@ $printTitle = ttx_t('planner_h1', $lang);
             <h2 class="text-sm font-extrabold uppercase tracking-wide text-slate-900">
               <?= $lang === 'en' ? '3. Grounded AI & Statutes' : '3. Asisten & Sitasi Hukum' ?>
             </h2>
-            <span id="pln-chat-mode-badge" class="<?= $aiConfigured ? 'ttx-badge-verified' : 'ttx-badge-warn' ?>">
-              <?= $aiConfigured
-                ? ($lang === 'en' ? 'Grounded AI Ready' : 'AI Bersitasi Aktif')
-                : ($lang === 'en' ? 'Deterministic Reference Mode' : 'Mode Referensi Deterministik') ?>
-            </span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span id="pln-quota-badge" class="<?= $quotaExhausted ? 'ttx-badge-danger' : 'ttx-badge-neutral' ?> ttx-num">
+                <?= $lang === 'en'
+                  ? 'Free Quota: ' . (int) $dailyRemaining . ' / ' . (int) $dailyCap . ' today'
+                  : 'Kuota Gratis: ' . (int) $dailyRemaining . ' / ' . (int) $dailyCap . ' hari ini' ?>
+              </span>
+              <span id="pln-chat-mode-badge" class="<?= $aiConfigured ? 'ttx-badge-verified' : 'ttx-badge-warn' ?>">
+                <?= $aiConfigured
+                  ? ($lang === 'en' ? 'Grounded AI Ready' : 'AI Bersitasi Aktif')
+                  : ($lang === 'en' ? 'Deterministic Reference Mode' : 'Mode Referensi Deterministik') ?>
+              </span>
+            </div>
           </div>
 
           <!-- Permanent Compact Legal Disclaimer inside Panel 3 -->
@@ -246,8 +260,29 @@ $printTitle = ttx_t('planner_h1', $lang);
                aria-live="polite">
           </div>
 
-          <!-- Mandatory UU PDP Consent + Optional Turnstile + Input -->
+          <!-- Freemium Daily Chat Quota Gate Card (shown automatically when 5/5 preview quota is exhausted) -->
+          <div id="pln-quota-gate" class="<?= $quotaExhausted ? '' : 'hidden ' ?>rounded-xl border border-rose-200 bg-rose-50/80 p-3.5 text-xs text-rose-950 space-y-2">
+            <p class="font-extrabold text-rose-900">
+              <?= $lang === 'en'
+                ? 'Free Daily AI Chat Preview Reached (' . (int) $dailyCap . '/' . (int) $dailyCap . ' messages)'
+                : 'Kuota Preview Chat AI Gratis Hari Ini Tercapai (' . (int) $dailyCap . '/' . (int) $dailyCap . ' pesan)' ?>
+            </p>
+            <p class="text-[11px] text-rose-900/90 leading-relaxed">
+              <?= $lang === 'en'
+                ? 'To prevent bot spam and protect API capacity during pre-launch validation, free AI chat is capped at ' . (int) $dailyCap . ' queries per day. All deterministic calculators (Panels 1–2 & Simulators) remain 100% free & unlimited. Pro account access & direct Certified Tax Consultant (BKP) validation are available below.'
+                : 'Untuk mencegah spam bot dan menjaga kuota API selama tahap riset & validasi, Chat AI gratis dibatasi ' . (int) $dailyCap . ' pertanyaan per hari. Seluruh kalkulator pajak deterministik (Panel 1–2 & Simulator) tetap gratis tanpa batas. Akses akun Pro / validasi langsung Konsultan Pajak (BKP) tersedia di bawah.' ?>
+            </p>
+            <button type="button" id="pln-quota-hitl-btn" class="ttx-btn-emerald py-1.5 px-3 text-xs">
+              <?= $lang === 'en' ? 'Escalate Scenario to Certified Tax Consultant (BKP)' : 'Lanjut Validasi Skenario ke Konsultan Pajak (BKP)' ?> &rarr;
+            </button>
+          </div>
+
+          <!-- Mandatory UU PDP Consent + Anti-Bot Honeypot + Optional Turnstile + Input -->
           <form id="pln-chat-form" class="space-y-3" novalidate>
+            <div class="hidden" aria-hidden="true">
+              <label for="pln-website-hp">Company Website</label>
+              <input id="pln-website-hp" name="website_hp" type="text" tabindex="-1" autocomplete="off" value="">
+            </div>
             <label class="flex items-start gap-2 text-[11px] text-slate-700 cursor-pointer">
               <input id="pln-consent-chk" type="checkbox" class="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 text-slate-900">
               <span>

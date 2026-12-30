@@ -21,6 +21,7 @@ require_once dirname(__DIR__) . '/includes/i18n.php';
 use TeknoTaxAI\Seo\MetaBuilder;
 
 $appConfig = ttx_app_config();
+$seoPublicIndexing = (bool) ($appConfig['seo_public_indexing'] ?? false);
 $routes = $appConfig['routes'] ?? [];
 $sitemapPath = TTX_ROOT . '/sitemap.xml';
 $sitemapXml = is_file($sitemapPath) ? (string) file_get_contents($sitemapPath) : '';
@@ -130,14 +131,26 @@ foreach ($routes as $routeKey => $pair) {
             $errors[] = "[{$label}] JSON-LD tidak ditemukan.";
         }
 
-        // 6. Sitemap parity (semua rute indexable wajib ada di sitemap.xml; noindex wajib tidak ada)
+        // 6. Sitemap & robots mode parity (supports both pre-launch noindex mode and public SEO mode)
         $inSitemap = str_contains($sitemapXml, '<loc>' . $canonical . '</loc>');
-        $isIndexable = !str_contains($robots, 'noindex');
-        if ($isIndexable && !$inSitemap) {
-            $errors[] = "[{$label}] Rute indexable tidak ada di sitemap.xml: {$canonical}";
-        }
-        if (!$isIndexable && $inSitemap) {
-            $errors[] = "[{$label}] Rute noindex seharusnya tidak masuk sitemap.xml: {$canonical}";
+        if ($seoPublicIndexing) {
+            $isIndexable = !str_contains($robots, 'noindex');
+            if ($isIndexable && !$inSitemap) {
+                $errors[] = "[{$label}] Rute indexable tidak ada di sitemap.xml: {$canonical}";
+            }
+            if (!$isIndexable && $inSitemap) {
+                $errors[] = "[{$label}] Rute noindex seharusnya tidak masuk sitemap.xml: {$canonical}";
+            }
+        } else {
+            if ($robots !== 'noindex, nofollow, noarchive') {
+                $errors[] = "[{$label}] Mode pra-rilis wajib robots='noindex, nofollow, noarchive', ditemukan '{$robots}'";
+            }
+            if (!str_contains($html, '<meta name="robots" content="noindex, nofollow, noarchive">')) {
+                $errors[] = "[{$label}] Meta robots HTML tidak sesuai noindex, nofollow, noarchive pada mode pra-rilis.";
+            }
+            if (!$inSitemap) {
+                $errors[] = "[{$label}] URL kanonik wajib tetap siap di sitemap.xml untuk rilis komersial: {$canonical}";
+            }
         }
 
         $checked++;

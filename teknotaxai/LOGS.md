@@ -258,3 +258,32 @@
   6. `tests/run_tests.php`: **`636 passed, 0 failed`** (`+15` asersi baru Section 16).
   7. `tests/verify_http.php http://127.0.0.1:8088`: **`66 passed, 0 failed`**.
   8. `teknotaxai/data/` dibersihkan (`.gitkeep` saja).
+
+---
+
+## 2026-12-31 — Phase 6 (`v1.2.0`): Mode Riset & Validasi Pra-Rilis (`noindex`), Kuota Gratis 5 Chat/Hari, Anti-Bot Multi-Lapis, & 2 PDF Verifikasi Highlighted
+- **Status:** **SELESAI & TERVERIFIKASI (`17` berkas produksi delta kumulatif di atas `v1.1.2` live `b726ec0`).**
+- **Latar Belakang & Kebutuhan Mentor:**
+  1. Selama fase verifikasi riset akademik & validasi konsultan pajak (sebelum dibuka komersial ke pembeli), seluruh halaman dan berkas di `/teknotaxai/` wajib dikunci `noindex, nofollow, noarchive` dengan satu saklar konfigurasi yang mudah dikembalikan saat *go-live*.
+  2. Kuota chat AI publik perlu dibatasi ketat agar API tidak habis akibat spam/bot (kuota preview gratis `5 chat / hari` per IP + proteksi anti-bot berlapis + gerbang eskalasi setelah kuota habis).
+  3. Menyediakan dan menonjolkan (*highlight*) **2 dokumen PDF verifikasi resmi** langsung di halaman web agar mentor magang dan Konsultan Pajak Bersertifikat (BKP) dapat langsung mengunduhnya tanpa mencari-cari.
+- **Perubahan Utama (`v1.2.0`):**
+  1. **Global Pre-Launch `noindex` Switch:** `config/app.php` (`'seo_public_indexing' => false`), `includes/Seo/MetaBuilder.php` (memaksa `<meta name="robots" content="noindex, nofollow, noarchive">` pada ke-16 rute bilingual), `router.php` (header `X-Robots-Tag`), dan `.htaccess` (`Header always set X-Robots-Tag "noindex, nofollow, noarchive"` untuk seluruh HTML, `sitemap.xml`, & PDF).
+  2. **Kuota Chat 5/Hari + Anti-Bot Berlapis:**
+     - `includes/Security/RateLimiter.php` & `config/app.php`: memisahkan *burst limit* chat `chat_per_minute => 3` (terisolasi dari kalkulator `simulate_per_minute => 120`), mengunci `ai_per_day_per_ip => 5` & `ai_per_hour_per_ip => 5`, menurunkan plafon FinOps pra-rilis `ai_global_daily_requests => 80` (`500.000` token/hari), menaikkan `chat_min_age_seconds => 3`, serta menambahkan `peekAiQuota()` bebas-tulis untuk SSR `/planner/`.
+     - `api/chat.php`, `views/planner.php`, & `assets/js/planner.js`: menambahkan field honeypot tersembunyi (`website_hp` → HTTP `403 bot_detected`), memperbaiki *multi-turn reset* Cloudflare Turnstile (`resetTurnstileWidget()`), menampilkan badge **`Kuota Gratis: X / 5 hari ini` (`Free Quota: X / 5 today`)**, dan menampilkan kartu gerbang konversi **`#pln-quota-gate`** saat kuota `0 / 5` (`0` `.innerHTML`).
+  3. **Pembangkitan & Highlight 2 PDF Verifikasi Resmi (`assets/docs/`):**
+     - `scripts/build-validation-pdfs.php` mengeksekusi langsung `37/37` *Golden Calculation Vectors* pada engine PHP dan merender HTML sumber terverifikasi menjadi A4 PDF via headless Chrome:
+       - `assets/docs/TeknoTaxAI-PDF1-Verifikasi-Arsitektur-MVP-vs-Penelitian.pdf` (`184.878 B`, 3 halaman — verifikasi 4 pilar MVP PHP vs prototipe riset SINTA 1/2 Python, bebas nama host internal/rahasia, + lembar tanda tangan mentor).
+       - `assets/docs/TeknoTaxAI-PDF2-Dossier-Validasi-Pajak-BKP-Coretax.pdf` (`460.086 B`, 12 halaman — disclaimer jujur pra-rilis non-sertifikat DJP/Coretax, analisis hukum Non-PJAP `PER-5/PJ/2025`, batas SIKoP `PMK 175/PMK.01/2022`, `UU PDP 27/2022 jo. PP 33/2026`, `Permenkominfo 5/2020`, checklist 20 regulasi aktif + 2 dicabut, 12 PTKP, 20 KLU `PER-17/PJ/2015`, 37 *golden test vectors* `100% PASS`, 18 item koreksi fiskal, + lembar pengesahan BKP SIKoP).
+     - **Highlight Ganda untuk Verifikator:** `#ttx-verifier-top-bar` di bawah navbar seluruh halaman (`views/layout.php`) + `#dokumen-verifikasi` spotlight section (`views/partials/validation_docs_spotlight.php`) tepat di bawah Hero `/` (`/en/`) dan di bagian paling atas `/privacy-disclaimer/` (`/en/privacy-disclaimer/`), dikendalikan saklar `'show_validation_docs' => true` + rebuild `assets/css/app.min.css`.
+- **Uji & Verifikasi `v1.2.0`:**
+  1. `php -l`: **`57/57` PASS** (`0` error).
+  2. `check-php83-compat.php`: **`56` PHP files -> `[PASS]`** (`0` fitur PHP `8.4`/`8.5`).
+  3. `validate-knowledge.php`: **`[PASS]`** (`20` aktif, `2` dicabut, `18` deductible).
+  4. `node --check`: **`4/4` JS OK**; **`0` `.innerHTML`** di `planner.js`.
+  5. `audit-seo.php`: **`16/16` halaman bilingual PASS** (memverifikasi `noindex, nofollow, noarchive` saat `seo_public_indexing === false`).
+  6. `tests/run_tests.php`: **`671 passed, 0 failed`** (`+35` asersi baru Section 17).
+  7. `tests/verify_http.php http://127.0.0.1:8088`: **`72 passed, 0 failed`** (mencakup `X-Robots-Tag: noindex, nofollow, noarchive` pada HTML & kedua PDF, `HTTP 200 application/pdf` pada PDF 1 & PDF 2, blokir honeypot `403 bot_detected`, dan blokir burst `429` pada chat ke-4 dalam 1 menit).
+  8. **Browser QA Multi-Viewport (`1440x900`, `1024x768`, `768x1024`, `400x738`, `360x640`):** **`PASS`** (`#ttx-verifier-top-bar` & `#dokumen-verifikasi` tampil menonjol di ID & EN, `#pln-quota-badge` `5 / 5`, `#pln-website-hp` tersembunyi, `0` horizontal overflow, paritas penuh `#mobile-menu`, `0` console error lokal).
+  9. `teknotaxai/data/` dibersihkan (`.gitkeep` saja).

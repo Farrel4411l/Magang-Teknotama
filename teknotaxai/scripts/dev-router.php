@@ -67,6 +67,17 @@ if ($fullPath !== false && $docRoot !== false && str_starts_with($fullPath, $doc
         require $fullPath;
         return true;
     }
+    if (str_ends_with(strtolower($fullPath), '.pdf') || str_ends_with(strtolower($fullPath), '.xml')) {
+        $devAppCfg = require dirname(__DIR__) . '/config/app.php';
+        $isPdf = str_ends_with(strtolower($fullPath), '.pdf');
+        header('Content-Type: ' . ($isPdf ? 'application/pdf' : 'application/xml; charset=utf-8'));
+        header('Content-Length: ' . (string) filesize($fullPath));
+        if (empty($devAppCfg['seo_public_indexing'])) {
+            header('X-Robots-Tag: noindex, nofollow, noarchive');
+        }
+        readfile($fullPath);
+        return true;
+    }
     return false;
 }
 

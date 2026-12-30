@@ -110,6 +110,18 @@ if (empty($payload['consent_accepted'])) {
     ], 400);
 }
 
+// 3b. Server-side Honeypot Anti-Bot Guard (0 tokens spent)
+$honeypotVal = trim((string) ($payload['website_hp'] ?? ''));
+if ($honeypotVal !== '') {
+    ttx_send_json([
+        'ok'         => false,
+        'error_code' => 'bot_detected',
+        'message'    => $lang === 'en'
+            ? 'Automated spam submission rejected.'
+            : 'Permintaan otomatis (spam/bot) ditolak.',
+    ], 403);
+}
+
 // 4. Resolve client IP (Cloudflare CIDR verified) & verify optional Turnstile
 $ipResolver = new ClientIpResolver();
 $clientIp = $ipResolver->resolve($_SERVER, (bool) ($sec['trust_cloudflare_proxy'] ?? false));
@@ -203,17 +215,19 @@ $chatService = new TaxChatService($guardrail, new PiiMasker(), $retriever, $llmC
 $limiter = new RateLimiter($store, $cfg['rate_limits'] ?? []);
 
 try {
-    // Anti-spam per-minute guard for all requests (including fallback & evasion)
-    $simSpam = $limiter->consumeSimulateLimit($ipHash);
-    if (!$simSpam['allowed']) {
+    // Dedicated per-minute anti-burst guard for AI chat (default 3 req/min per IP)
+    $chatBurst = $limiter->consumeChatBurstLimit($ipHash);
+    if (!$chatBurst['allowed']) {
         if (!headers_sent()) {
-            header('Retry-After: ' . (int) $simSpam['retry_after']);
+            header('Retry-After: ' . (int) $chatBurst['retry_after']);
         }
         ttx_send_json([
             'ok'          => false,
             'error_code'  => 'rate_limited',
-            'retry_after' => (int) $simSpam['retry_after'],
-            'message'     => $lang === 'en' ? 'Too many requests. Please wait a moment.' : 'Terlalu banyak permintaan. Silakan tunggu sebentar.',
+            'retry_after' => (int) $chatBurst['retry_after'],
+            'message'     => $lang === 'en'
+                ? 'Please wait a few seconds before sending the next message (max 3 messages/minute).'
+                : 'Mohon jeda sebentar sebelum mengirim pesan berikutnya (maksimal 3 pesan/menit).',
         ], 429);
     }
 } catch (Throwable $e) {
@@ -252,20 +266,35 @@ if ($shouldReserveAiQuota) {
                 'error_code'        => 'ai_quota_exceeded',
                 'reason'            => $aiQuota['reason'],
                 'retry_after'       => (int) $aiQuota['retry_after'],
+                'quota'             => [
+                    'ip_hourly_remaining'       => $aiQuota['ip_hourly_remaining'],
+                    'ip_daily_remaining'        => $aiQuota['ip_daily_remaining'],
+                    'ip_daily_cap'              => $aiQuota['ip_daily_cap'] ?? 5,
+                    'global_requests_remaining' => $aiQuota['global_requests_remaining'],
+                    'global_tokens_remaining'   => $aiQuota['global_tokens_remaining'],
+                    'exhausted'                 => true,
+                ],
                 'cited_regulations' => $fallbackDocs,
                 'message'           => $lang === 'en'
-                    ? 'AI chat quota limit reached for now. You can still use all deterministic simulators and view the verified statutes below.'
-                    : 'Batas kuota AI chat tercapai untuk sementara. Seluruh kalkulator deterministik dan pasal referensi resmi tetap tersedia di bawah.',
+                    ? 'Free daily AI chat preview quota (5/5) reached. All deterministic tax calculators and verified statutes remain unlimited and free.'
+                    : 'Kuota preview Chat AI gratis hari ini (5/5) telah tercapai. Seluruh kalkulator pajak deterministik dan pasal referensi resmi tetap gratis tanpa batas.',
             ], 429);
         }
         $quotaRemaining = [
             'ip_hourly_remaining'       => $aiQuota['ip_hourly_remaining'],
             'ip_daily_remaining'        => $aiQuota['ip_daily_remaining'],
+            'ip_daily_cap'              => $aiQuota['ip_daily_cap'] ?? 5,
             'global_requests_remaining' => $aiQuota['global_requests_remaining'],
             'global_tokens_remaining'   => $aiQuota['global_tokens_remaining'],
+            'exhausted'                 => ($aiQuota['ip_daily_remaining'] <= 0 || $aiQuota['global_requests_remaining'] <= 0),
         ];
     } catch (Throwable $e) {
         error_log('[TeknoTaxAI chat quota] ' . $e->getMessage());
+    }
+} else {
+    try {
+        $quotaRemaining = $limiter->peekAiQuota($ipHash);
+    } catch (Throwable $ignored) {
     }
 }
 

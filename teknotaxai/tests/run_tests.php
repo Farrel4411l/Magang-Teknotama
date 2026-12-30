@@ -14,6 +14,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/includes/bootstrap.php';
+require_once dirname(__DIR__) . '/includes/i18n.php';
 
 use TeknoTaxAI\Ai\FailoverLLMClient;
 use TeknoTaxAI\Ai\LLMClientInterface;
@@ -1507,6 +1508,77 @@ ttx_assert_true(
     && !str_contains($v113PlannerJs, "if (resp.data.mode !== 'evasion_refused')"),
     'v1.1.3: planner.js only stores grounded_ai turns in chatHistory (no fallback pollution)'
 );
+
+// =========================================================================
+// 17. v1.2.0 PRE-LAUNCH NOINDEX, 5/DAY QUOTA, ANTI-BOT, & VERIFICATION PDFS
+// =========================================================================
+$cfg120 = ttx_app_config();
+ttx_assert_eq(false, (bool) ($cfg120['seo_public_indexing'] ?? true), 'v1.2.0: seo_public_indexing defaults to false in pre-launch mode');
+ttx_assert_eq(true, (bool) ($cfg120['show_validation_docs'] ?? false), 'v1.2.0: show_validation_docs enabled for verifiers');
+ttx_assert_eq(3, (int) ($cfg120['security']['chat_min_age_seconds'] ?? 0), 'v1.2.0: chat_min_age_seconds raised to 3s');
+ttx_assert_eq(3, (int) ($cfg120['rate_limits']['chat_per_minute'] ?? 0), 'v1.2.0: dedicated chat_per_minute set to 3');
+ttx_assert_eq(5, (int) ($cfg120['rate_limits']['ai_per_day_per_ip'] ?? 0), 'v1.2.0: free daily AI chat cap set to 5/day per IP');
+ttx_assert_eq(5, (int) ($cfg120['rate_limits']['ai_per_hour_per_ip'] ?? 0), 'v1.2.0: hourly AI chat cap aligned to 5/hr per IP');
+ttx_assert_eq(80, (int) ($cfg120['rate_limits']['ai_global_daily_requests'] ?? 0), 'v1.2.0: global daily AI cap tightened to 80/day');
+
+$metaHome120 = \TeknoTaxAI\Seo\MetaBuilder::forRoute('home', 'id');
+$metaPln120 = \TeknoTaxAI\Seo\MetaBuilder::forRoute('planner', 'en');
+ttx_assert_eq('noindex, nofollow, noarchive', $metaHome120['robots'], 'v1.2.0: MetaBuilder enforces noindex, nofollow, noarchive on /');
+ttx_assert_eq('noindex, nofollow, noarchive', $metaPln120['robots'], 'v1.2.0: MetaBuilder enforces noindex, nofollow, noarchive on /en/planner/');
+
+// 17a. RateLimiter::consumeChatBurstLimit() isolated from consumeSimulateLimit() + peekAiQuota()
+$tmpDb120 = sys_get_temp_dir() . '/ttx_v120_' . bin2hex(random_bytes(5)) . '.sqlite3';
+$store120 = new SqliteStore($tmpDb120);
+$lim120 = new RateLimiter($store120, $cfg120['rate_limits']);
+$ts120 = 1767100000;
+
+$peekInit = $lim120->peekAiQuota('ip-120', $ts120);
+ttx_assert_eq(5, $peekInit['ip_daily_remaining'], 'v1.2.0: peekAiQuota starts at 5/5 remaining');
+ttx_assert_eq(5, $peekInit['ip_daily_cap'], 'v1.2.0: peekAiQuota reports ip_daily_cap=5');
+ttx_assert_eq(false, $peekInit['exhausted'], 'v1.2.0: peekAiQuota starts exhausted=false');
+
+ttx_assert_eq(true, $lim120->consumeChatBurstLimit('ip-120', $ts120)['allowed'], 'v1.2.0: chat burst #1 allowed');
+ttx_assert_eq(true, $lim120->consumeChatBurstLimit('ip-120', $ts120)['allowed'], 'v1.2.0: chat burst #2 allowed');
+ttx_assert_eq(true, $lim120->consumeChatBurstLimit('ip-120', $ts120)['allowed'], 'v1.2.0: chat burst #3 allowed');
+ttx_assert_eq(false, $lim120->consumeChatBurstLimit('ip-120', $ts120)['allowed'], 'v1.2.0: chat burst #4 blocked at 3/min');
+ttx_assert_eq(true, $lim120->consumeSimulateLimit('ip-120', $ts120)['allowed'], 'v1.2.0: deterministic calculator unaffected by chat burst block');
+
+for ($qIdx = 1; $qIdx <= 5; $qIdx++) {
+    $qRes = $lim120->consumeAiRequest('ip-120', 100, $ts120 + ($qIdx * 65));
+    ttx_assert_eq(true, $qRes['allowed'], "v1.2.0: daily free chat #{$qIdx} of 5 allowed");
+}
+$qBlocked = $lim120->consumeAiRequest('ip-120', 100, $ts120 + 500);
+ttx_assert_eq(false, $qBlocked['allowed'], 'v1.2.0: 6th daily chat blocked at 5/day limit');
+ttx_assert_eq('ip_hourly', $qBlocked['reason'], 'v1.2.0: 6th chat within hour hits 5/hr/day cap');
+
+$peekAfter = $lim120->peekAiQuota('ip-120', $ts120 + 500);
+ttx_assert_eq(0, $peekAfter['ip_daily_remaining'], 'v1.2.0: peekAiQuota reports 0 remaining after 5 chats');
+ttx_assert_eq(true, $peekAfter['exhausted'], 'v1.2.0: peekAiQuota reports exhausted=true after 5 chats');
+
+$keyFile120 = $store120->getAppKeyFilePath();
+$store120->close();
+@unlink($tmpDb120);
+@unlink($keyFile120);
+
+// 17b. Both generated PDFs exist, start with %PDF-, and planner.js includes Turnstile reset & quota sync
+$pdf1File = TTX_ROOT . '/assets/docs/TeknoTaxAI-PDF1-Verifikasi-Arsitektur-MVP-vs-Penelitian.pdf';
+$pdf2File = TTX_ROOT . '/assets/docs/TeknoTaxAI-PDF2-Dossier-Validasi-Pajak-BKP-Coretax.pdf';
+ttx_assert_true(is_file($pdf1File) && filesize($pdf1File) > 50000, 'v1.2.0: PDF 1 exists in assets/docs/ (>50 KB)');
+ttx_assert_true(is_file($pdf2File) && filesize($pdf2File) > 100000, 'v1.2.0: PDF 2 exists in assets/docs/ (>100 KB)');
+ttx_assert_eq('%PDF-', (string) file_get_contents($pdf1File, false, null, 0, 5), 'v1.2.0: PDF 1 valid %PDF- header');
+ttx_assert_eq('%PDF-', (string) file_get_contents($pdf2File, false, null, 0, 5), 'v1.2.0: PDF 2 valid %PDF- header');
+
+$htmlSrc1 = (string) file_get_contents(TTX_ROOT . '/docs/pdf1-verifikasi-arsitektur-mvp-vs-penelitian.html');
+$htmlSrc2 = (string) file_get_contents(TTX_ROOT . '/docs/pdf2-dossier-validasi-pajak-bkp-coretax.html');
+ttx_assert_eq(false, str_contains(strtolower($htmlSrc1 . $htmlSrc2), 'baciro'), 'v1.2.0: PDF sources contain zero internal hosting hostname');
+
+$v120PlannerJs = (string) file_get_contents(TTX_ROOT . '/assets/js/planner.js');
+ttx_assert_eq(0, preg_match('/\.innerHTML\b/i', $v120PlannerJs), 'v1.2.0: planner.js maintains zero .innerHTML DOM sinks');
+ttx_assert_true(str_contains($v120PlannerJs, 'resetTurnstileWidget'), 'v1.2.0: planner.js resets Turnstile token after each chat turn');
+ttx_assert_true(str_contains($v120PlannerJs, 'syncQuotaUi') && str_contains($v120PlannerJs, 'website_hp'), 'v1.2.0: planner.js syncs 5/5 quota badge & sends honeypot field');
+
+$v120Htaccess = (string) file_get_contents(TTX_ROOT . '/.htaccess');
+ttx_assert_true(str_contains($v120Htaccess, 'Header always set X-Robots-Tag "noindex, nofollow, noarchive"'), 'v1.2.0: .htaccess enforces global X-Robots-Tag noindex, nofollow, noarchive');
 
 echo PHP_EOL . "========================================" . PHP_EOL;
 echo "TeknoTaxAI Full CLI Test Suite: {$passed} passed, {$failed} failed." . PHP_EOL;

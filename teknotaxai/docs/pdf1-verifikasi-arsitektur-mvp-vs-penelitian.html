@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>TeknoTaxAI — Dokumen Verifikasi Arsitektur MVP vs Desain Penelitian</title>
+  <style>  @page {
+    size: A4 portrait;
+    margin: 13mm 14mm 14mm 14mm;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+    color: #0f172a;
+    background: #ffffff;
+    font-size: 9.4pt;
+    line-height: 1.44;
+  }
+  h1, h2, h3, p { margin: 0; }
+  .banner-top {
+    background: #0f172a;
+    color: #ffffff;
+    padding: 14px 18px;
+    border-radius: 8px;
+    border-left: 6px solid #10b981;
+    margin-bottom: 12px;
+  }
+  .banner-top .eyebrow {
+    font-size: 7.8pt;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: #6ee7b7;
+    font-weight: 700;
+  }
+  .banner-top h1 {
+    font-size: 14.5pt;
+    font-weight: 800;
+    margin-top: 4px;
+    line-height: 1.22;
+  }
+  .banner-top .meta {
+    margin-top: 6px;
+    font-size: 8pt;
+    color: #cbd5e1;
+  }
+  .legal-notice {
+    background: #fffbeb;
+    border: 1.2px solid #f59e0b;
+    border-radius: 6px;
+    padding: 9px 12px;
+    font-size: 8.2pt;
+    color: #78350f;
+    margin-bottom: 12px;
+  }
+  .legal-notice strong { color: #92400e; }
+  .sec-title {
+    font-size: 11pt;
+    font-weight: 800;
+    color: #0f172a;
+    border-bottom: 2px solid #0f172a;
+    padding-bottom: 3px;
+    margin-top: 14px;
+    margin-bottom: 8px;
+    page-break-after: avoid;
+  }
+  .sub-title {
+    font-size: 9.6pt;
+    font-weight: 700;
+    color: #065f46;
+    margin-top: 9px;
+    margin-bottom: 5px;
+    page-break-after: avoid;
+  }
+  p.body { margin-bottom: 7px; text-align: justify; }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .card {
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 9px 11px;
+    background: #f8fafc;
+    break-inside: avoid;
+  }
+  .card h3 {
+    font-size: 9.2pt;
+    font-weight: 700;
+    color: #0f172a;
+    margin-bottom: 4px;
+  }
+  .card p, .card li { font-size: 8.3pt; color: #334155; }
+  ul.tight { margin: 4px 0 6px 16px; padding: 0; }
+  ul.tight li { margin-bottom: 3px; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 10px;
+    font-size: 7.9pt;
+  }
+  th, td {
+    border: 1px solid #cbd5e1;
+    padding: 4.5px 6px;
+    vertical-align: top;
+    text-align: left;
+  }
+  th {
+    background: #f1f5f9;
+    font-weight: 700;
+    color: #0f172a;
+  }
+  tr { break-inside: avoid; page-break-inside: avoid; }
+  .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .badge-ok {
+    display: inline-block;
+    background: #ecfdf5;
+    color: #065f46;
+    border: 1px solid #a7f3d0;
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-size: 7.3pt;
+    font-weight: 700;
+  }
+  .badge-warn {
+    display: inline-block;
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fcd34d;
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-size: 7.3pt;
+    font-weight: 700;
+  }
+  .flow-box {
+    border: 1.2px solid #0f172a;
+    border-radius: 6px;
+    padding: 9px 11px;
+    background: #ffffff;
+    margin-bottom: 10px;
+    break-inside: avoid;
+    font-size: 8.2pt;
+  }
+  .sign-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-top: 10px;
+    break-inside: avoid;
+  }
+  .sign-box {
+    border: 1.2px solid #334155;
+    border-radius: 6px;
+    padding: 10px 12px;
+    min-height: 170px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .page-break { page-break-before: always; }
+  .chk {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border: 1.1px solid #334155;
+    margin-right: 3px;
+    vertical-align: middle;
+  }</style>
+</head>
+<body>
+  <div class="banner-top">
+    <div class="eyebrow">PT Teknotama Prakarsa Mulia &middot; Dokumen Verifikasi Rekayasa &amp; Riset (Dokumen 1 dari 2)</div>
+    <h1>Spesifikasi &amp; Verifikasi Arsitektur TeknoTaxAI (v1.2.0):<br>Pemisahan Sistem MVP Produksi vs Arsitektur Eksperimen Penelitian</h1>
+    <div class="meta">URL Uji Validasi: https://teknotama.com/teknotaxai/ &middot; Basis Hukum v2026.12 (Terverifikasi 2026-12-13) &middot; Status SEO: noindex, nofollow (Pra-Rilis)</div>
+  </div>
+
+  <div class="legal-notice">
+    <strong>Tujuan Dokumen (Untuk Mentor Magang &amp; Reviewer Teknis):</strong> Dokumen ini memverifikasi arsitektur teknis yang berjalan pada MVP <strong>TeknoTaxAI</strong>, menjelaskan pembatasan kuota &amp; anti-bot pra-komersial, serta mendokumentasikan secara jujur <strong>perbedaan arsitektural</strong> antara sistem MVP produksi (berfokus pada keandalan bisnis &amp; privasi UU PDP) dan sistem eksperimen penelitian ilmiah (target publikasi SINTA 1 / SINTA 2). Dokumen ini bebas dari informasi rahasia server.
+  </div>
+
+  <h2 class="sec-title">1. Empat Pilar Arsitektur Inti MVP Produksi (TeknoTaxAI v1.2.0)</h2>
+  <p class="body">
+    TeknoTaxAI dirancang sebagai asisten simulasi dan edukasi perencanaan pajak legal Indonesia untuk pelaku UMKM naik kelas hingga perusahaan menengah. Untuk mencegah halusinasi angka yang lazim terjadi pada <em>Large Language Models (LLM)</em> polos, sistem menerapkan arsitektur hibrida deterministik:
+  </p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3>Pilar 1 — Deterministic Tax Calculation Engine</h3>
+      <ul class="tight">
+        <li>Seluruh perhitungan Rupiah &amp; tarif dieksekusi 100% oleh 6 modul kode deterministik teruji (<strong>LLM dilarang menghitung pajak</strong>).</li>
+        <li>Mencakup: PPh Final UMKM 0,5% (<code>PP 55/2022 jo. PP 20/2026</code>), NPPN (20 KLU <code>PER-17/PJ/2015</code>), PPh Badan <code>Ps. 17 &amp; 31E</code>, PPh 21 Direktur (<code>PMK 168/2023</code>) + Dividen EAT, Komparasi 4 Badan Usaha, &amp; PKP/PPN (<code>PMK 164/2023</code>, <code>PMK 131/2024</code>).</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Pilar 2 — Time-Aware Curated Statutory Corpus</h3>
+      <ul class="tight">
+        <li>Memuat <strong>20 regulasi aktif</strong> + <strong>2 peringatan aturan dicabut</strong> (<code>PP 23/2018</code> &amp; <code>PMK 197/2013</code>) berproperti <code>superseded_by</code> sesuai asas <em>Lex Posterior</em>.</li>
+        <li>Setiap kartu dasar hukum terhubung langsung ke dokumen primer resmi <strong>JDIH BPK RI</strong>.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Pilar 3 — Multi-Provider Failover &amp; Gate-1 Verifier</h3>
+      <ul class="tight">
+        <li>Rantai cadangan otomatis terurut (Tier 1 &rarr; Tier 2 &rarr; Tier 3 &rarr; <em>Mode Referensi Deterministik</em>) dalam anggaran waktu ketat.</li>
+        <li><strong>Gate-1 Verifier</strong> memvalidasi skema JSON, <em>Citation ID Whitelist</em> (0% pasal fiktif), dan konsistensi tabel 12 kode PTKP <code>PMK 101/2016</code> sebelum jawaban tampil ke layar.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Pilar 4 — UU PDP Privacy-by-Design &amp; Anti-Spam FinOps</h3>
+      <ul class="tight">
+        <li><strong>0% penyimpanan teks chat &amp; angka keuangan</strong> di database server (sesuai <code>UU No. 27/2022</code> jo. <code>PP No. 33/2026</code>).</li>
+        <li>Sensor otomatis <code>PiiMasker</code> (NPWP, NIK, rekening, kontak, nama PT/CV) sebelum keluar ke API LLM + penolakan edukatif penggelapan pajak (<code>AntiEvasionGuardrail</code>).</li>
+        <li><strong>Proteksi Kuota &amp; Anti-Bot:</strong> Batas preview gratis <strong>5 chat/hari/pengunjung</strong>, <em>burst limit</em> 3 pesan/menit, <em>honeypot</em>, jeda token HMAC, plafon harian global, &amp; dukungan penuh <em>Cloudflare Turnstile</em>.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="flow-box">
+    <strong>Alur Eksekusi Permintaan Pengguna di MVP Produksi:</strong><br>
+    1) <em>Input Keuangan Terstruktur</em> &rarr; <strong>Mesin Deterministik PHP</strong> (2 ms, Rp 0 biaya API) &rarr; Kartu Komparasi Angka Resmi &amp; Sitasi Otomatis.<br>
+    2) <em>Pertanyaan Strategi Chat</em> &rarr; Cek Persetujuan UU PDP + Honeypot + Turnstile + Kuota Gratis (5/hari) &rarr; <strong>Anti-Evasion Filter</strong> &rarr; <strong>Server-Side PII Masking</strong> &rarr; <strong>Time-Aware Retrieval</strong> &rarr; <strong>Failover LLM + Gate-1 Verifier</strong> &rarr; Jawaban Bersitasi JDIH (atau Fallback Deterministik Jujur).
+  </div>
+
+  <h2 class="sec-title">2. Perbedaan Tegas: Arsitektur MVP Produksi vs Arsitektur Penelitian Ilmiah</h2>
+  <p class="body">
+    Sesuai prinsip rekayasa perangkat lunak yang sehat, <strong>MVP Produksi</strong> dan <strong>Proyek Penelitian Ilmiah (SINTA 1 / SINTA 2)</strong> sengaja dipisahkan agar MVP tetap ringan, cepat, dan aman bagi pengguna bisnis, sementara penelitian dapat menjalankan instrumen eksperimen ilmiah secara mendalam tanpa membebani server produksi:
+  </p>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:20%;">Dimensi Arsitektur</th>
+        <th style="width:40%;">MVP Produk Bisnis (<code>teknotaxai/</code> Live)</th>
+        <th style="width:40%;">Sistem &amp; Demo Produk Penelitian (Repo Riset Terpisah)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Tujuan Utama</strong></td>
+        <td>Stabilitas layanan produksi 24/7, latensi kalkulasi &sim;2 ms, pengendalian biaya API, kepatuhan ketat UU PDP, dan eskalasi ke Konsultan Pajak (HITL).</td>
+        <td>Pembuktian hipotesis ilmiah yang <em>reproducible</em>, <em>Ablation Study</em> terkontrol 5 konfigurasi, evaluasi multi-model, dan uji signifikansi statistik.</td>
+      </tr>
+      <tr>
+        <td><strong>Stack &amp; Infrastruktur</strong></td>
+        <td>PHP 8.3 deterministik + SQLite3 transaksi tunggal + Tailwind/Vanilla JS ringan (kompatibel penuh dengan lingkungan <em>shared hosting</em> perusahaan tanpa daemon berat).</td>
+        <td>Python 3.11+ Scientific Stack + <em>Interactive Research Workbench Demo</em> (mis. Streamlit/Gradio/FastAPI di Cloud/HF Spaces) dengan dukungan indeks vektor &amp; BM25.</td>
+      </tr>
+      <tr>
+        <td><strong>Lapisan Retrieval</strong></td>
+        <td><code>LocalJsonRetriever</code> deterministik cepat berbasis pencocokan token berbatas kata, grup sinonim bilingual, <em>replacement boost</em> aturan cabutan, &amp; <em>noise floor</em>.</td>
+        <td>Perbandingan eksperimental: <em>Dense Vector RAG</em> vs <em>BM25</em> vs <em>Hybrid Temporal-Hierarchical Statutory Graph/Reranker</em> untuk mengukur kegagalan <em>Lex Posterior</em>.</td>
+      </tr>
+      <tr>
+        <td><strong>Perlakuan Error LLM</strong></td>
+        <td><strong>Menyembunyikan kegagalan vendor:</strong> otomatis beralih antar-provider hingga <em>Mode Referensi Deterministik</em> agar pengguna tidak pernah mengalami gangguan layanan.</td>
+        <td><strong>Mengukur kegagalan murni tiap model:</strong> failover dibuka per konfigurasi (<code>B0</code> Pure LLM s.d. <code>Full</code>) agar <em>hallucination rate</em> tiap komponen terukur objektif.</td>
+      </tr>
+      <tr>
+        <td><strong>Pencatatan Log Data</strong></td>
+        <td><strong>0% penyimpanan teks chat pengguna</strong> (hanya penghitung agregat anonim harian demi kepatuhan UU PDP).</td>
+        <td><strong>Menyimpan seluruh jejak input-output eksperimen</strong> pada <em>dataset benchmark sintetis</em> (bebas data pribadi) untuk keperluan audit reviewer jurnal.</td>
+      </tr>
+      <tr>
+        <td><strong>Wujud Antarmuka (UI)</strong></td>
+        <td>Workspace perencanaan pajak 3-panel ramah pengusaha + 3 kalkulator gratis + cetak PDF ringkasan non-PII + tombol eskalasi BKP.</td>
+        <td><em>Research X-Ray Workbench</em>: menampilkan inspeksi skor retrieval, perbandingan berdampingan (<em>Baseline vs Proposed</em>), dan dasbor metrik benchmark <code>IndoTaxBench</code>.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="page-break"></div>
+
+  <h2 class="sec-title">3. Jembatan Kontrak Data Portabel (Single Source of Truth Bersama)</h2>
+  <p class="body">
+    Walaupun kode runtime MVP dan penelitian terpisah 100% (<em>Zero Blast Radius</em>), keduanya diikat oleh tiga kontrak data JSON terverifikasi yang sama sehingga kebenaran aturan pajak tidak pernah menyimpang:
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:32%;">Kontrak Berkas Terverifikasi</th>
+        <th style="width:18%;">Cakupan Saat Ini</th>
+        <th style="width:50%;">Peran Ganda (MVP Produksi &amp; Penelitian)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>knowledge/regulations.json</code></td>
+        <td class="num">20 Aktif + 2 Dicabut</td>
+        <td>Sumber dasar hukum &amp; sitasi JDIH BPK di MVP; menjadi korpus dasar eksperimen <em>Temporal-Hierarchical Retrieval</em> di repo penelitian.</td>
+      </tr>
+      <tr>
+        <td><code>knowledge/deductible_items.json</code></td>
+        <td class="num">18 Pos Biaya Fiskal</td>
+        <td>Katalog pengecek koreksi fiskal Pasal 6 &amp; 9 UU PPh (termasuk natura <code>PMK 66/2023</code> &amp; anti-suap <code>Ps. 20A PP 20/2026</code>).</td>
+      </tr>
+      <tr>
+        <td><code>tests/fixtures/tax_test_vectors.json</code></td>
+        <td class="num">37 Vektor Emas</td>
+        <td><em>Automated Regression Test</em> pada mesin PHP MVP; menjadi benih <em>Ground-Truth Math Oracle</em> yang diperluas menjadi ratusan soal <code>IndoTaxBench</code> di penelitian.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 class="sec-title">4. Bukti Verifikasi Rekayasa &amp; Keamanan Sistem MVP (Quality Gates)</h2>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:30%;">Kategori Pengujian Otomatis</th>
+        <th style="width:22%;">Status Terverifikasi</th>
+        <th style="width:48%;">Rincian Cakupan Verifikasi</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Kompatibilitas Sintaks &amp; PHP 8.3</strong></td>
+        <td><span class="badge-ok">100% LULUS</span></td>
+        <td>Seluruh berkas PHP lolos <code>php -l</code> &amp; pemindai AST/token ketat bebas fitur khusus PHP 8.4/8.5; seluruh berkas JS lolos <code>node --check</code>.</td>
+      </tr>
+      <tr>
+        <td><strong>Akurasi Kalkulator &amp; Unit Test CLI</strong></td>
+        <td><span class="badge-ok">37/37 Vektor &middot; &gt;640 Uji</span></td>
+        <td>100% cocok terhadap perhitungan pasal resmi: UMKM 0,5% <code>PP 20/2026</code>, 20 KLU NPPN, proporsi <code>Ps. 31E</code>, 12 PTKP (termasuk <code>K/I/0..3</code>), optimizer gaji vs dividen, PII Masker, &amp; Anti-Evasion.</td>
+      </tr>
+      <tr>
+        <td><strong>Keamanan HTTP, Anti-XSS, &amp; Isolasi</strong></td>
+        <td><span class="badge-ok">100% LULUS</span></td>
+        <td>Stateless HMAC CSRF, blokir lintas-origin pada <code>/api/*</code>, HTTP <code>403</code> pada direktori internal, <strong>0 penggunaan <code>innerHTML</code></strong> pada perender chat AI, serta <code>X-Robots-Tag: noindex, nofollow, noarchive</code> aktif selama tahap validasi.</td>
+      </tr>
+      <tr>
+        <td><strong>Paritas Bilingual &amp; Responsif UI</strong></td>
+        <td><span class="badge-ok">16/16 Rute ID &amp; EN</span></td>
+        <td>Teruji lintas viewport mobile (<code>360x640</code>), tablet (<code>768x1024</code>), dan desktop (<code>1440x900</code>) tanpa luapan horizontal dan tanpa error konsol lokal.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 class="sec-title">5. Lembar Pemeriksaan &amp; Persetujuan Mentor Magang / Reviewer Teknis</h2>
+  <p class="body">
+    Dengan ini menyatakan bahwa arsitektur MVP <strong>TeknoTaxAI (v1.2.0)</strong>, mekanisme pembatasan kuota &amp; proteksi anti-bot, mode pra-rilis <code>noindex, nofollow</code>, serta pemisahan arsitekturnya dari proyek penelitian ilmiah telah diperiksa:
+  </p>
+
+  <div class="sign-grid">
+    <div class="sign-box">
+      <div>
+        <strong>Disusun &amp; Diverifikasi Teknis Oleh:</strong><br>
+        Lead Developer (Program Magang)<br>
+        PT Teknotama Prakarsa Mulia
+        <div style="margin-top:8px; font-size:8pt; color:#475569;">
+          Status Gate Otomatis: <span class="badge-ok">LULUS PENUH</span><br>
+          Versi Rilis MVP: <code>v1.2.0</code> (Basis Hukum <code>v2026.12</code>)
+        </div>
+      </div>
+      <div style="font-size:8.2pt; border-top:1px solid #cbd5e1; padding-top:5px;">
+        Nama: ........................................................<br>
+        Tanggal: .....................................................
+      </div>
+    </div>
+
+    <div class="sign-box">
+      <div>
+        <strong>Diperiksa &amp; Disetujui Oleh Mentor Magang:</strong><br>
+        PT Teknotama Prakarsa Mulia
+        <div style="margin-top:8px; font-size:8pt; color:#0f172a; line-height:1.6;">
+          <span class="chk"></span> Arsitektur MVP &amp; Pembatas Kuota Chat Disetujui<br>
+          <span class="chk"></span> Pemisahan Demo Penelitian vs MVP Bisnis Disetujui<br>
+          <span class="chk"></span> Lanjut ke Tahap Validasi Substansi Pajak (Dokumen 2)
+        </div>
+      </div>
+      <div style="font-size:8.2pt; border-top:1px solid #cbd5e1; padding-top:5px;">
+        Nama &amp; Jabatan: ..............................................<br>
+        Tanggal &amp; Tanda Tangan: ......................................
+      </div>
+    </div>
+  </div>
+</body>
+</html>

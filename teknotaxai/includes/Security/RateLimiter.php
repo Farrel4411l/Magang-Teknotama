@@ -18,6 +18,7 @@ final class RateLimiter
 {
     private SqliteStore $store;
     private int $simulatePerMinute;
+    private int $chatPerMinute;
     private int $aiPerHourPerIp;
     private int $aiPerDayPerIp;
     private int $aiGlobalDailyRequests;
@@ -30,9 +31,10 @@ final class RateLimiter
     {
         $this->store = $store;
         $this->simulatePerMinute     = max(1, (int) ($limits['simulate_per_minute'] ?? 120));
-        $this->aiPerHourPerIp        = max(1, (int) ($limits['ai_per_hour_per_ip'] ?? 15));
-        $this->aiPerDayPerIp         = max(1, (int) ($limits['ai_per_day_per_ip'] ?? 40));
-        $this->aiGlobalDailyRequests = max(1, (int) ($limits['ai_global_daily_requests'] ?? 200));
+        $this->chatPerMinute         = max(1, (int) ($limits['chat_per_minute'] ?? 3));
+        $this->aiPerHourPerIp        = max(1, (int) ($limits['ai_per_hour_per_ip'] ?? 5));
+        $this->aiPerDayPerIp         = max(1, (int) ($limits['ai_per_day_per_ip'] ?? 5));
+        $this->aiGlobalDailyRequests = max(1, (int) ($limits['ai_global_daily_requests'] ?? 80));
         $this->aiGlobalDailyTokens   = max(1, (int) ($limits['ai_global_daily_tokens'] ?? 500000));
     }
 
@@ -42,6 +44,58 @@ final class RateLimiter
     public function consumeSimulateLimit(string $ipHash, ?int $now = null): array
     {
         return $this->consumeWindow('sim', $ipHash, 60, $this->simulatePerMinute, $now);
+    }
+
+    /**
+     * Dedicated per-minute anti-burst limit for AI chat endpoint (default 3/min per IP).
+     *
+     * @return array{allowed: bool, hits: int, remaining: int, retry_after: int}
+     */
+    public function consumeChatBurstLimit(string $ipHash, ?int $now = null): array
+    {
+        return $this->consumeWindow('chat_min', $ipHash, 60, $this->chatPerMinute, $now);
+    }
+
+    /**
+     * Read-only peek of current remaining AI chat quota for UI counter rendering (0 writes).
+     *
+     * @return array{
+     *     ip_daily_remaining: int,
+     *     ip_daily_cap: int,
+     *     ip_hourly_remaining: int,
+     *     global_requests_remaining: int,
+     *     exhausted: bool
+     * }
+     */
+    public function peekAiQuota(string $ipHash, ?int $now = null): array
+    {
+        $ts = $now ?? time();
+        $today = $this->store->jakartaDate($ts);
+        $hourStart = (int) (floor($ts / 3600) * 3600);
+        $dayStart = (int) (floor($ts / 86400) * 86400);
+
+        $pdo = $this->store->pdo();
+        $gStmt = $pdo->prepare('SELECT requests_count, tokens_used FROM daily_ai_usage WHERE usage_date = ?');
+        $gStmt->execute([$today]);
+        $gRow = $gStmt->fetch();
+        $gRequests = is_array($gRow) ? (int) $gRow['requests_count'] : 0;
+        $gTokens = is_array($gRow) ? (int) $gRow['tokens_used'] : 0;
+
+        $ipHrHits = $this->readHits($pdo, 'ai_hr:' . $ipHash, $hourStart);
+        $ipDayHits = $this->readHits($pdo, 'ai_day:' . $ipHash, $dayStart);
+
+        $ipDailyRem = max(0, $this->aiPerDayPerIp - $ipDayHits);
+        $ipHourlyRem = max(0, $this->aiPerHourPerIp - $ipHrHits);
+        $globalReqRem = max(0, $this->aiGlobalDailyRequests - $gRequests);
+        $globalTokRem = max(0, $this->aiGlobalDailyTokens - $gTokens);
+
+        return [
+            'ip_daily_remaining'        => $ipDailyRem,
+            'ip_daily_cap'              => $this->aiPerDayPerIp,
+            'ip_hourly_remaining'       => $ipHourlyRem,
+            'global_requests_remaining' => $globalReqRem,
+            'exhausted'                 => ($ipDailyRem <= 0 || $ipHourlyRem <= 0 || $globalReqRem <= 0 || $globalTokRem <= 0),
+        ];
     }
 
     /**
@@ -206,6 +260,7 @@ final class RateLimiter
                     'retry_after'               => max(60, ($dayStart + $dayWindow) - $ts),
                     'ip_hourly_remaining'       => max(0, $this->aiPerHourPerIp - $ipHrHits),
                     'ip_daily_remaining'        => max(0, $this->aiPerDayPerIp - $ipDayHits),
+                    'ip_daily_cap'              => $this->aiPerDayPerIp,
                     'global_requests_remaining' => 0,
                     'global_tokens_remaining'   => max(0, $this->aiGlobalDailyTokens - $gTokens),
                 ];
@@ -219,6 +274,7 @@ final class RateLimiter
                     'retry_after'               => max(60, ($dayStart + $dayWindow) - $ts),
                     'ip_hourly_remaining'       => max(0, $this->aiPerHourPerIp - $ipHrHits),
                     'ip_daily_remaining'        => max(0, $this->aiPerDayPerIp - $ipDayHits),
+                    'ip_daily_cap'              => $this->aiPerDayPerIp,
                     'global_requests_remaining' => max(0, $this->aiGlobalDailyRequests - $gRequests),
                     'global_tokens_remaining'   => max(0, $this->aiGlobalDailyTokens - $gTokens),
                 ];
@@ -232,6 +288,7 @@ final class RateLimiter
                     'retry_after'               => max(1, ($hourStart + $hourWindow) - $ts),
                     'ip_hourly_remaining'       => 0,
                     'ip_daily_remaining'        => max(0, $this->aiPerDayPerIp - $ipDayHits),
+                    'ip_daily_cap'              => $this->aiPerDayPerIp,
                     'global_requests_remaining' => max(0, $this->aiGlobalDailyRequests - $gRequests),
                     'global_tokens_remaining'   => max(0, $this->aiGlobalDailyTokens - $gTokens),
                 ];
@@ -245,6 +302,7 @@ final class RateLimiter
                     'retry_after'               => max(1, ($dayStart + $dayWindow) - $ts),
                     'ip_hourly_remaining'       => max(0, $this->aiPerHourPerIp - $ipHrHits),
                     'ip_daily_remaining'        => 0,
+                    'ip_daily_cap'              => $this->aiPerDayPerIp,
                     'global_requests_remaining' => max(0, $this->aiGlobalDailyRequests - $gRequests),
                     'global_tokens_remaining'   => max(0, $this->aiGlobalDailyTokens - $gTokens),
                 ];
@@ -270,6 +328,7 @@ final class RateLimiter
                 'retry_after'               => 0,
                 'ip_hourly_remaining'       => max(0, $this->aiPerHourPerIp - ($ipHrHits + 1)),
                 'ip_daily_remaining'        => max(0, $this->aiPerDayPerIp - ($ipDayHits + 1)),
+                'ip_daily_cap'              => $this->aiPerDayPerIp,
                 'global_requests_remaining' => max(0, $this->aiGlobalDailyRequests - ($gRequests + 1)),
                 'global_tokens_remaining'   => max(0, $this->aiGlobalDailyTokens - ($gTokens + $safeEstTokens)),
             ];
