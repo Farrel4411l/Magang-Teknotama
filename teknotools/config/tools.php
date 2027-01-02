@@ -564,4 +564,53 @@ return [
             ],
         ],
     ],
+
+    'ai-art-photo-shield' => [
+        'id'              => 'ai-art-photo-shield',
+        'category'        => 'image-media',
+        'status'          => 'active',
+        'featured'        => true,
+        'icon'            => 'shield-check',
+        'execution_mode'  => 'client',
+        'slugs'           => [
+            'id' => 'pelindung-karya-foto-ai',
+            'en' => 'ai-art-photo-protector',
+        ],
+        'schema_category' => 'MultimediaApplication',
+        'js_module'       => 'assets/js/tools/ai-art-photo-shield.js',
+        'vendor_scripts'  => ['assets/vendor/jspdf.umd.min.js', 'assets/vendor/qrcode.min.js'],
+        'view_partial'    => 'views/tools/ai-art-photo-shield.php',
+        'related_tools'   => ['image-compressor', 'qr-whatsapp-generator', 'password-hash-generator'],
+        'workflow_next'   => [
+            [
+                'tool_id' => 'qr-whatsapp-generator',
+                'label'   => [
+                    'id' => 'Buat QR Code portofolio atau tanda verifikasi karya Anda',
+                    'en' => 'Create a QR code linking to your protected portfolio',
+                ],
+            ],
+            [
+                'tool_id' => 'image-compressor',
+                'label'   => [
+                    'id' => 'Ubah ukuran aset gambar biasa lainnya ke format WebP',
+                    'en' => 'Resize and convert regular web assets to WebP',
+                ],
+            ],
+        ],
+        'cta_teknotama'   => null,
+        'date_published'  => '2027-01-02',
+        'date_modified'   => '2027-01-02',
+        'card'            => [
+            'id' => [
+                'name'     => 'TeknoShield — Pelindung Karya & Foto dari AI',
+                'tagline'  => 'Lindungi lukisan & foto pribadi dari AI: cloak neural WebGPU lokal, invisible watermark tahan kompresi, & tag Do-Not-Train.',
+                'keywords' => ['pelindung karya ai', 'anti ai art', 'anti deepfake foto', 'invisible watermark', 'glaze alternatif web', 'do not train'],
+            ],
+            'en' => [
+                'name'     => 'TeknoShield — AI Art & Photo Protector',
+                'tagline'  => 'Protect digital art & personal photos from AI: local WebGPU neural cloak, compression-proof invisible watermark, & Do-Not-Train tags.',
+                'keywords' => ['ai art protector', 'anti ai cloak', 'photo deepfake shield', 'invisible watermark', 'do not train xmp', 'anti scraping'],
+            ],
+        ],
+    ],
 ];

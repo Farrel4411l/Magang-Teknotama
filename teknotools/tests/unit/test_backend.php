@@ -15,6 +15,7 @@ require_once dirname(__DIR__, 2) . '/api/requests.php';
 require_once dirname(__DIR__, 2) . '/api/pr-kol-dss.php';
 require_once dirname(__DIR__, 2) . '/api/auth.php';
 require_once dirname(__DIR__, 2) . '/api/wedding.php';
+require_once dirname(__DIR__, 2) . '/api/ai-shield.php';
 
 $passed = 0;
 $failed = 0;
@@ -335,6 +336,103 @@ tkt_wed_delete_slug_dir('raka-nadia', $tmpWedUploads);
 @unlink($tmpWedUploads . '/.htaccess');
 @unlink($tmpWedUploads . '/index.php');
 @rmdir($tmpWedUploads);
+
+// 8. Tool #13 TeknoShield (Zero-Upload Certificates, Blind Lookup, dHash Similarity, Scrambled 6x6 Showcase, Free Cap 3 & RBAC)
+$tmpShdDb = sys_get_temp_dir() . '/tkt_shd_unit_' . bin2hex(random_bytes(4)) . '.sqlite3';
+$tmpShdUploads = sys_get_temp_dir() . '/tkt_shd_up_' . bin2hex(random_bytes(4));
+$shdPdo = tkt_shield_pdo($tmpShdDb);
+
+tkt_assert(
+    tkt_shield_sanitize_slug('p')['ok'] === false
+    && tkt_shield_sanitize_slug('senja--01')['ok'] === false
+    && tkt_shield_sanitize_slug('senja-nusantara-01')['ok'] === true,
+    'TeknoShield slug validation blocks reserved & double-dash slugs'
+);
+
+$origSha = hash('sha256', 'original-artwork-bytes');
+$protSha = hash('sha256', 'protected-artwork-bytes');
+$certReg = tkt_shield_handle_api('POST', ['action' => 'register_cert'], [
+    'creator_name'     => '<b>Studio Senja</b>',
+    'work_title'       => 'Lukisan Garuda #1',
+    'orig_sha256'      => $origSha,
+    'protected_sha256' => $protSha,
+    'perceptual_dhash' => 'a1b2c3d4e5f60718',
+    'wm_token'         => 'CAFE2027',
+    'protection_mode'  => 'tier2_art',
+    'image_dims'       => '1920x1080',
+], $freshTok, $shdPdo, null, $memberIp, true, $tmpShdUploads);
+$certCode = (string) ($certReg['body']['certificate']['cert_code'] ?? '');
+tkt_assert(
+    $certReg['status_code'] === 201
+    && str_starts_with($certCode, 'TKT-SHD-')
+    && ($certReg['body']['certificate']['creator_name'] ?? '') === 'Studio Senja'
+    && ($certReg['body']['certificate']['signature_valid'] ?? false) === true,
+    'TeknoShield registers zero-upload certificate, strips HTML tags, and verifies HMAC signature'
+);
+
+$verWm = tkt_shield_handle_api('GET', ['action' => 'verify', 'wm_token' => 'CAFE2027'], [], '', $shdPdo, null, $memberIp, true, $tmpShdUploads);
+$verNearDhash = tkt_shield_handle_api('GET', ['action' => 'verify', 'perceptual_dhash' => 'a1b2c3d4e5f60719'], [], '', $shdPdo, null, $memberIp, true, $tmpShdUploads);
+tkt_assert(
+    $verWm['status_code'] === 200 && ($verWm['body']['found'] ?? false) === true
+    && $verNearDhash['status_code'] === 200 && ($verNearDhash['body']['found'] ?? false) === true
+    && ($verNearDhash['body']['matches'][0]['dhash_hamming_distance'] ?? 99) === 1,
+    'TeknoShield verifies certificate by invisible watermark token and 1-bit perceptual dHash similarity'
+);
+
+// Build valid 96x96 (divisible by 6) PNG + non-identity 36-tile permutation
+$gd96 = imagecreatetruecolor(96, 96);
+$col96 = imagecolorallocate($gd96, 30, 64, 175);
+imagefilledrectangle($gd96, 0, 0, 96, 96, $col96);
+ob_start();
+imagepng($gd96);
+$png96Uri = 'data:image/png;base64,' . base64_encode((string) ob_get_clean());
+imagedestroy($gd96);
+
+$identityPerm = range(0, 35);
+$shuffledPerm = array_reverse($identityPerm);
+
+$unauthPub = tkt_shield_handle_api('POST', ['action' => 'publish_showcase'], ['slug' => 'senja-01'], $freshTok, $shdPdo, null, $memberIp, true, $tmpShdUploads);
+tkt_assert($unauthPub['status_code'] === 401 && ($unauthPub['body']['code'] ?? '') === 'LOGIN_REQUIRED', 'TeknoShield showcase requires login (401)');
+
+$identReject = tkt_shield_handle_api('POST', ['action' => 'publish_showcase'], [
+    'slug'            => 'senja-01',
+    'work_title'      => 'Senja 1',
+    'creator_name'    => 'Raka',
+    'perm'            => $identityPerm,
+    'scrambled_image' => $png96Uri,
+], $freshTok, $shdPdo, $ownerA, $memberIp, true, $tmpShdUploads);
+tkt_assert($identReject['status_code'] === 422, 'TeknoShield rejects unscrambled identity tile permutation');
+
+$s1 = tkt_shield_handle_api('POST', ['action' => 'publish_showcase'], ['slug' => 'senja-01', 'work_title' => 'Senja 1', 'creator_name' => 'Raka', 'perm' => $shuffledPerm, 'scrambled_image' => $png96Uri], $freshTok, $shdPdo, $ownerA, $memberIp, true, $tmpShdUploads);
+$s2 = tkt_shield_handle_api('POST', ['action' => 'publish_showcase'], ['slug' => 'senja-02', 'work_title' => 'Senja 2', 'creator_name' => 'Raka', 'perm' => $shuffledPerm, 'scrambled_image' => $png96Uri], $freshTok, $shdPdo, $ownerA, $memberIp, true, $tmpShdUploads);
+$s3 = tkt_shield_handle_api('POST', ['action' => 'publish_showcase'], ['slug' => 'senja-03', 'work_title' => 'Senja 3', 'creator_name' => 'Raka', 'perm' => $shuffledPerm, 'scrambled_image' => $png96Uri], $freshTok, $shdPdo, $ownerA, $memberIp, true, $tmpShdUploads);
+$s4Cap = tkt_shield_handle_api('POST', ['action' => 'publish_showcase'], ['slug' => 'senja-04', 'work_title' => 'Senja 4', 'creator_name' => 'Raka', 'perm' => $shuffledPerm, 'scrambled_image' => $png96Uri], $freshTok, $shdPdo, $ownerA, $memberIp, true, $tmpShdUploads);
+tkt_assert(
+    $s1['status_code'] === 201 && $s2['status_code'] === 201 && $s3['status_code'] === 201
+    && $s4Cap['status_code'] === 402 && ($s4Cap['body']['code'] ?? '') === 'UPGRADE_REQUIRED',
+    'TeknoShield allows 3 free anti-scraper showcases and caps 4th with 402 UPGRADE_REQUIRED'
+);
+
+$badTicket = tkt_shield_handle_api('GET', ['action' => 'showcase_key', 'slug' => 'senja-01', 'ticket' => 'invalid'], [], '', $shdPdo, null, $memberIp, true, $tmpShdUploads);
+$goodTicket = tkt_shield_handle_api('GET', ['action' => 'showcase_key', 'slug' => 'senja-01', 'ticket' => tkt_shield_issue_view_ticket('senja-01')], [], '', $shdPdo, null, $memberIp, true, $tmpShdUploads);
+tkt_assert($badTicket['status_code'] === 403 && $goodTicket['status_code'] === 200 && count($goodTicket['body']['perm'] ?? []) === 36, 'TeknoShield enforces short-lived signed view tickets for tile key');
+
+$nonOwnerShdDel = tkt_shield_handle_api('POST', ['action' => 'delete_showcase'], ['slug' => 'senja-01'], $freshTok, $shdPdo, $ownerB, $memberIp, true, $tmpShdUploads);
+$ownerShdDel = tkt_shield_handle_api('POST', ['action' => 'delete_showcase'], ['slug' => 'senja-01'], $freshTok, $shdPdo, $ownerA, $memberIp, true, $tmpShdUploads);
+tkt_assert($nonOwnerShdDel['status_code'] === 403 && $ownerShdDel['status_code'] === 200 && count($ownerShdDel['body']['showcases'] ?? []) === 2, 'Only owner can delete protected showcase');
+
+$shdPdo = null;
+@unlink($tmpShdDb);
+@unlink($tmpShdDb . '-wal');
+@unlink($tmpShdDb . '-shm');
+foreach (['senja-01', 'senja-02', 'senja-03'] as $sl) {
+    tkt_shield_delete_slug_dir($sl, $tmpShdUploads);
+}
+@unlink($tmpShdUploads . '/shield/index.php');
+@rmdir($tmpShdUploads . '/shield');
+@unlink($tmpShdUploads . '/.htaccess');
+@unlink($tmpShdUploads . '/index.php');
+@rmdir($tmpShdUploads);
 
 // Clean up temp sqlite
 $authPdo = null;

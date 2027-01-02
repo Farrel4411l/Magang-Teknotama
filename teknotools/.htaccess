@@ -41,6 +41,15 @@ Options -Indexes
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
   RewriteRule ^u/([a-z0-9][a-z0-9-]{2,48})/$ invite.php?slug=$1 [L,QSA]
+
+  # 8. Clean URL pameran karya/foto anti-scraper (/teknotools/p/<slug>/)
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^p/([a-z0-9][a-z0-9-]{2,48})$ https://teknotama.com/teknotools/p/$1/ [R=301,L,QSA]
+
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^p/([a-z0-9][a-z0-9-]{2,48})/$ protect-view.php?slug=$1 [L,QSA]
 </IfModule>
 
 # Custom 404 bilingual (mengembalikan HTTP 404 + X-Robots-Tag: noindex, nofollow)
@@ -60,4 +69,6 @@ ErrorDocument 404 /teknotools/404.php
 # Kunci handler PHP subfolder ke ea-php83 (PHP 8.3.37) agar kebal bila .htaccess root ter-revert ke ea-php72
 <IfModule mime_module>
   AddHandler application/x-httpd-ea-php83 .php .php7 .phtml
+  AddType application/wasm .wasm
+  AddType application/octet-stream .onnx
 </IfModule>

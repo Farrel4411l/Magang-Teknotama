@@ -224,6 +224,12 @@ async function main() {
   const rInviteNoSlash = await fetch(`${baseUrl}/teknotools/u/e2e-raka-nadia`, { redirect: 'manual' });
   assert(rInviteNoSlash.status === 301 && rInviteNoSlash.headers.get('location') === '/teknotools/u/e2e-raka-nadia/', 'u/<slug> redirects 301 with trailing slash');
 
+  const rShieldDb = await fetch(`${baseUrl}/teknotools/data/teknotools_shield.sqlite3`, { redirect: 'manual' });
+  assert(rShieldDb.status === 403, 'data/teknotools_shield.sqlite3 returns 403');
+
+  const rShieldNoSlash = await fetch(`${baseUrl}/teknotools/p/e2e-senja-01`, { redirect: 'manual' });
+  assert(rShieldNoSlash.status === 301 && rShieldNoSlash.headers.get('location') === '/teknotools/p/e2e-senja-01/', 'p/<slug> redirects 301 with trailing slash');
+
   const rKasirNoSlash = await fetch(`${baseUrl}/teknotools/kasirku`, { redirect: 'manual' });
   assert(rKasirNoSlash.status === 301 && rKasirNoSlash.headers.get('location') === '/teknotools/kasirku/', 'kasirku without trailing slash returns 301');
 
@@ -272,6 +278,8 @@ async function main() {
     '/teknotools/en/pos-cashier-app/',
     '/teknotools/id/undangan-pernikahan-digital/',
     '/teknotools/en/digital-wedding-invitation/',
+    '/teknotools/id/pelindung-karya-foto-ai/',
+    '/teknotools/en/ai-art-photo-protector/',
     '/teknotools/id/harga/',
     '/teknotools/en/pricing/',
     '/teknotools/id/masuk/',
@@ -844,6 +852,88 @@ async function main() {
 
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
 
+  // 16. Tool #13 TeknoShield (Lazy ONNX check, Tier 2 Neural Cloak + Tier 1A DCT-QIM + XMP Do-Not-Train, Blind Extraction, & 6x6 Anti-Scraper Showcase)
+  cdp.events = [];
+  await navigateAndWait(`${baseUrl}/teknotools/id/pelindung-karya-foto-ai/`);
+  const initialOnnxLoads = cdp.events.filter((ev) => ev.method === 'Network.responseReceived' && (ev.params?.response?.url || '').includes('.onnx'));
+  assert(initialOnnxLoads.length === 0, 'Tool #13 loads 0 KB ONNX models on initial page load (lazy on-demand)');
+
+  const shieldRun = await cdp.eval(`(async function(){
+    document.getElementById('shd-sample-btn').click();
+    for (var i = 0; i < 30; i++) {
+      if (!document.getElementById('shd-protect-btn').disabled) break;
+      await new Promise(r => setTimeout(r, 80));
+    }
+    document.getElementById('shd-mode').value = 'tier2_art';
+    document.getElementById('shd-protect-btn').click();
+    for (var k = 0; k < 120; k++) {
+      if (!document.getElementById('shd-result-panel').classList.contains('hidden')) break;
+      await new Promise(r => setTimeout(r, 100));
+    }
+    var psnrTxt = (document.getElementById('shd-metric-psnr') || {}).textContent || '';
+    var survTxt = (document.getElementById('shd-metric-survival') || {}).textContent || '';
+    var wmTok = (document.getElementById('shd-metric-token') || {}).textContent || '';
+    var dlHref = (document.getElementById('shd-download-btn') || {}).href || '';
+
+    // Feed the actual muxed protected Blob into Tab 2 Blind Forensic Verifier!
+    var blob = await fetch(dlHref).then(r => r.blob());
+    var dt = new DataTransfer();
+    dt.items.add(new File([blob], 'protected.png', { type: 'image/png' }));
+    document.querySelector('[data-shd-tab="verify"]').click();
+    var vf = document.getElementById('shd-verify-file');
+    vf.files = dt.files;
+    vf.dispatchEvent(new Event('change', { bubbles: true }));
+    for (var v = 0; v < 40; v++) {
+      var outBox = document.getElementById('shd-verify-output');
+      if (outBox && !outBox.classList.contains('hidden') && outBox.textContent.length > 20) break;
+      await new Promise(r => setTimeout(r, 100));
+    }
+    var verifyTxt = (document.getElementById('shd-verify-output') || {}).textContent || '';
+    return {
+      psnrTxt: psnrTxt,
+      survOk: survTxt.includes('LULUS'),
+      wmTok: wmTok,
+      blindMatch: wmTok.length === 8 && verifyTxt.includes(wmTok) && verifyTxt.includes('AKTIF')
+    };
+  })()`);
+  assert(
+    shieldRun.survOk && shieldRun.blindMatch,
+    `Tool #13 Tier 2 ONNX cloak + 2D-DCT QIM (${shieldRun.psnrTxt}) passes JPEG-75 survival & blind XMP/pixel verification`
+  );
+
+  // Publish 6x6 Scrambled Anti-Scraper Showcase & verify /teknotools/p/e2e-senja-01/
+  await cdp.eval(`(function(){
+    document.querySelector('[data-shd-tab="showcase"]').click();
+    document.getElementById('shd-show-slug').value = 'e2e-senja-01';
+    document.getElementById('shd-show-creator').value = 'Studio Teknotama';
+    document.getElementById('shd-show-title').value = 'Senja Nusantara E2E';
+    document.getElementById('shd-publish-showcase-btn').click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 1200));
+
+  await navigateAndWait(`${baseUrl}/teknotools/p/e2e-senja-01/`);
+  await new Promise((r) => setTimeout(r, 600));
+  const showcaseLive = await cdp.eval(`({
+    html: document.documentElement.innerHTML,
+    text: document.body.textContent || '',
+    canvasVisible: document.getElementById('shd-canvas') && document.getElementById('shd-canvas').style.display === 'block',
+    overflow1440: document.documentElement.scrollWidth > window.innerWidth
+  })`);
+  assert(
+    showcaseLive.html.includes('noai, noimageai')
+      && !showcaseLive.html.includes('adsbygoogle.js')
+      && showcaseLive.text.includes('Senja Nusantara E2E')
+      && showcaseLive.canvasVisible
+      && !showcaseLive.overflow1440,
+    'Protected Showcase /p/e2e-senja-01/ enforces noai/noimageai, 0 AdSense, reassembles 6x6 canvas, and 0 overflow @ 1440x900'
+  );
+
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 640, deviceScaleFactor: 1, mobile: true });
+  await new Promise((r) => setTimeout(r, 250));
+  const shdOverflow360 = await cdp.eval('document.documentElement.scrollWidth > window.innerWidth');
+  assert(!shdOverflow360, 'Protected Showcase /p/e2e-senja-01/ has zero horizontal overflow @ 360x640');
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+
   cdp.close();
   console.log(`E2E Browser Tests: ${passed} PASS, ${failed} FAIL`);
   if (failed > 0) process.exitCode = 1;
@@ -885,10 +975,11 @@ main().catch((err) => {
     if (fs.existsSync(liveShipFile)) {
       fs.unlinkSync(liveShipFile);
     }
-    // Bersihkan database auth, weddings, uploads, & sesi E2E Fase B / Tool #12
+    // Bersihkan database auth, weddings, shield, uploads, & sesi E2E Fase B / Tool #12 / Tool #13
     for (const af of [
       'teknotools_auth.sqlite3', 'teknotools_auth.sqlite3-wal', 'teknotools_auth.sqlite3-shm',
-      'teknotools_weddings.sqlite3', 'teknotools_weddings.sqlite3-wal', 'teknotools_weddings.sqlite3-shm'
+      'teknotools_weddings.sqlite3', 'teknotools_weddings.sqlite3-wal', 'teknotools_weddings.sqlite3-shm',
+      'teknotools_shield.sqlite3', 'teknotools_shield.sqlite3-wal', 'teknotools_shield.sqlite3-shm'
     ]) {
       const p = path.join(liveDataDir, af);
       if (fs.existsSync(p)) fs.unlinkSync(p);
@@ -896,6 +987,10 @@ main().catch((err) => {
     const wedUpDir = path.join(teknotoolsRoot, 'uploads', 'weddings');
     if (fs.existsSync(wedUpDir)) {
       fs.rmSync(wedUpDir, { recursive: true, force: true });
+    }
+    const shdUpDir = path.join(teknotoolsRoot, 'uploads', 'shield');
+    if (fs.existsSync(shdUpDir)) {
+      fs.rmSync(shdUpDir, { recursive: true, force: true });
     }
     const tktSessDir = path.join(liveDataDir, 'sessions');
     if (fs.existsSync(tktSessDir)) {
