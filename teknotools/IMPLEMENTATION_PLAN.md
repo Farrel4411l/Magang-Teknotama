@@ -6,7 +6,7 @@
 **Repository:** `Magang-Teknotama` (branch `main`, baseline commit `bfd23ed`)  
 **Status Dokumen:** Implementasi `v1.0.0` Selesai (Minggu 1 & Minggu 2 — Siap Upload via Deployment Manifest)  
 **Target Timeline:** Sprint 2 Minggu (Hari 1–14)  
-**Dokumen Terkait:** [README.md](./README.md) &bull; [AGENTS.md](./AGENTS.md) &bull; [LOGS.md](./LOGS.md) &bull; [../AGENTS.md](../AGENTS.md)
+**Dokumen Terkait:** [README.md](./README.md) &bull; [MONETIZATION_PLAN.md](./MONETIZATION_PLAN.md) &bull; [AI_SHIELD_PLAN.md](./AI_SHIELD_PLAN.md) &bull; [AGENTS.md](./AGENTS.md) &bull; [LOGS.md](./LOGS.md) &bull; [../AGENTS.md](../AGENTS.md)
 
 > Dokumen ini adalah **satu sumber kebenaran (*single source of truth*)** bagi seluruh tim developer, QA, SEO, dan AI Coding Assistant dalam membangun TeknoTools. Seluruh keputusan arsitektur, kontrak SEO bilingual, keamanan endpoint PHP 8.3, standar penulisan tool, hingga pembagian kerja paralel Sprint 2 Minggu dikunci di sini.
 
@@ -631,7 +631,9 @@ Untuk memaksimalkan kecepatan tim, pekerjaan dibagi ke dalam **4 Track Paralel**
 
 ## 9. Roadmap Fase 2 (Pasca-Sprint 2 Minggu — Disiapkan Sejak Hari 1)
 
-> **Blueprint Lengkap Fase 2 (Monetisasi, GA4 Terpisah, Auth, Kuota, & Payment Gateway):** Lihat dokumen khusus **[MONETIZATION_PLAN.md](./MONETIZATION_PLAN.md)** yang memuat hasil audit akun Google Analytics `Teknotama (417137224)`, strategi penempatan AdSense non-intrusif (`ca-pub-3146007647541379`), matriks tiering 11 tool, perbandingan mendalam 6 Payment Gateway Indonesia (Midtrans, Duitku, DOKU, Xendit, TriPay, Mayar), skema 9 tabel MySQL cPanel, serta tahapan eksekusi **Fase A → Fase B → Fase C**.
+> **Blueprint Lengkap Fase 2 & Ekspansi Flagship Berikutnya:**
+> - **[MONETIZATION_PLAN.md](./MONETIZATION_PLAN.md)** — Audit akun Google Analytics `Teknotama (417137224)` (`G-BLDXETL0LY`), strategi penempatan AdSense non-intrusif (`ca-pub-3146007647541379`), matriks tiering tool, perbandingan mendalam 6 Payment Gateway Indonesia (Midtrans, Duitku, DOKU, Xendit, TriPay, Mayar), skema 9 tabel MySQL cPanel, serta tahapan eksekusi **Fase A → Fase B → Fase C** (Fase A & B telah live di `v1.14.0`).
+> - **[AI_SHIELD_PLAN.md](./AI_SHIELD_PLAN.md)** — Rancangan arsitektur matang **Tool #13: TeknoShield (`ai-art-photo-shield`, target `v1.16.0`)** untuk perlindungan karya seni & foto pribadi dari AI melalui **Tier 1** (*Invisible Frequency Watermark `2D-DCT QIM + ECC`*, injeksi biner metadata *`Do-Not-Train`*, Sertifikat Bukti Prioritas Waktu `SHA-256/dHash`, & Pameran Puzzle `6×6` Anti-Scraper `/teknotools/p/<slug>/`) dan **Tier 2** (*100% Client-Side Neural Adversarial Cloak* berbasis `ONNX Runtime Web` + `WebGPU` / `WASM SIMD` dengan `ADR-08` tanpa konflik `COEP` terhadap AdSense/GA4), disertai evaluasi ROI & syarat *Go-Gate* **Tier 3** (*Cloud Run NVIDIA L4 GPU*).
 
 Untuk menjaga fokus Sprint 2 Minggu tanpa *overengineering*, fitur berikut sengaja ditunda ke Fase 2 tetapi jalur ekstensinya sudah dipersiapkan:
 1. **Single-Intent Landing Page Expansion (Playbook Trafik Organik Kompetitor):** Memecah aksi bernilai pencarian tinggi menjadi halaman *single-intent* khusus (mis. `/id/gabung-pdf/` terpisah dari `/id/pisah-pdf/`, `/id/jpg-ke-webp/`, `/id/png-ke-webp/`, `/id/buat-link-whatsapp/`) yang berbagi mesin JS inti yang sama tetapi memiliki preset default, editorial, dan FAQ unik masing-masing (pola yang digunakan Smallpdf, Convertio, & 11zon).

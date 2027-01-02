@@ -3,6 +3,7 @@
 Pusat utilitas web gratis, cepat, dan ramah privasi (*Lokal Browser & Live API Transparan*) milik **PT Teknotama Prakarsa Mulia**.
 
 > **Dokumentasi Lengkap & SOP:**
+> - **[AI_SHIELD_PLAN.md](./AI_SHIELD_PLAN.md)** — **Blueprint Arsitektur Tool #13: TeknoShield (Pelindung Karya Seni & Foto Pribadi dari AI)** — spesifikasi teknis **Tier 1** (*Invisible Frequency Watermark `2D-DCT QIM + ECC`*, metadata biner *`Do-Not-Train`*, Sertifikat Hash `SHA-256/dHash`, & Pameran Puzzle Anti-Scraper `/p/<slug>/`) + **Tier 2** (*Client-Side WebGPU / ONNX Neural Adversarial Cloak* + `ADR-08` kompatibilitas AdSense/GA4) + evaluasi unit economics & ROI **Tier 3** (*Cloud Run NVIDIA L4 GPU*).
 > - **[MONETIZATION_PLAN.md](./MONETIZATION_PLAN.md)** — **Rencana Implementasi & Riset Monetisasi Hybrid v2.0** (audit GA4 terpisah, strategi AdSense non-intrusif, *Unified Auth & Quota Gate*, perbandingan mendalam 6 Payment Gateway Indonesia, skema MySQL ledger, & roadmap Fase A–C).
 > - **[TOOL_BUILDER_GUIDE.md](./TOOL_BUILDER_GUIDE.md)** — **Tool Builder Manifest** wajib untuk anggota tim & AI Agent pembuat tool baru (kontrak registry, i18n, CSS/JS, `GTM-K8MSKHH7`, SEO, & format handoff).
 > - **[GITHUB_INTAKE_SOP.md](./GITHUB_INTAKE_SOP.md)** — **SOP Pengecekan & Porting Link GitHub** dari kontributor (pola repositori, *safety audit* via `scripts/intake-audit.php`, konversi ke PHP `8.3.37`/Static Export, & QA gate).
@@ -13,7 +14,7 @@ Pusat utilitas web gratis, cepat, dan ramah privasi (*Lokal Browser & Live API T
 
 ---
 
-## Katalog Tool Aktif (`v1.15.0`)
+## Katalog Tool Aktif (`v1.15.1`)
 
 | # | Tool | URL Indonesia (`/id/`) | URL Inggris (`/en/`) | Mode Eksekusi |
 | :-: | :--- | :--- | :--- | :--- |
