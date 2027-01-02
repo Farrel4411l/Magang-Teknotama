@@ -61,3 +61,11 @@ Dokumen ini berisi **profil server production yang sebenarnya, kapabilitas, limi
    - Jalankan `php -l` pada seluruh file `.php` dan pastikan bebas sintaks/fungsi PHP `8.4`/`8.5` (kompatibel `8.3.37`).
    - Jalankan `node --check` pada seluruh file `.js` dan uji responsif bersih di **`360x640`**, **`768x1024`**, dan **`1440x900`** (nol horizontal overflow, nol console error).
    - Catat rencana & rilis di `teknoresearch/IMPLEMENTATION_PLAN.md`, `teknoresearch/LOGS.md`, & `teknoresearch/README.md` (semua `*.md` masuk `[EXCLUDED_FILES]` pada Deployment Manifest dan diblokir `403` oleh `.htaccess`).
+
+---
+
+## 4. Backlog Remediasi Audit IEEE 1028 Khusus AI Agent `/teknoresearch/` (`IEEE-1028-SAR-TKT-2026-001`)
+
+- **PERINGATAN BLOCKER PUBLIKASI (`MAJ-03 [P0]`):** Ketiga publikasi seed di `content/papers/*/` saat ini masih berstatus `"published"` dengan klaim 11–18 halaman pada meta tag Google Scholar (`citation_pdf_url`), padahal berkas fisik `paper.pdf` masing-masing hanya PDF stub 1 halaman (~2,2 KB) dengan penulis contoh di `content/authors.json`. **DILARANG** mendaftarkan `/teknoresearch/sitemap.xml` ke `../robots.txt` atau indeks publik Google Scholar sebelum `MAJ-03` diselesaikan!
+- Sebelum mengubah kode atau menyiapkan rilis produksi `/teknoresearch/`, **WAJIB membaca Bagian 9 di [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md)** (*Backlog Remediasi Audit IEEE 1028 — Zona D*) yang merinci perbaikan **`MAJ-03 [P0]`** dan **`MIN-09 [P2]`** (`src/AdminAuth.php` dummy BCRYPT & `src/AdminController.php` `php://input` length cap).
+- **JANGAN** menyentuh `/games/` (sudah diserahkan ke tim developer game eksternal) atau sub-portal lainnya.

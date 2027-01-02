@@ -2,9 +2,9 @@
 
 Portal publikasi riset resmi bergaya *corporate research lab* milik **PT Teknotama Prakarsa Mulia & Anak Perusahaan** untuk mempublikasikan *academic paper*, *technical whitepaper*, *preprint*, dan *engineering benchmark* secara **HTML-First**, bilingual (**ID / EN**) dengan **metadata SEO & Google Scholar berbahasa Inggris**, serta dilengkapi **Research Publishing Studio (`/admin/`)** untuk upload paper dan pengelolaan anak perusahaan langsung dari UI.
 
-> **Status Proyek:** `v1.0.0 Selesai & Terverifikasi QA — Siap Upload via Deployment Manifest`  
+> **Status Proyek:** `v1.0.0 Kode Selesai — HOLD PUBLIKASI INDEKS (Menunggu Penutupan Audit P0 MAJ-03 PDF Stub & Hardening MIN-09)`  
 > **Dokumentasi Lengkap & SOP Wajib Dibaca:**
-> - **[IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md)** — Blueprint arsitektur lengkap, *Layered Flat-File Storage* (`content/` + `data/store/`), skema JSON, kontrak SEO/Google Scholar, keamanan Studio `/admin/`, `ADR-01` s.d. `ADR-09`, dan rencana eksekusi 4 Fase.
+> - **[IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md)** — Blueprint arsitektur lengkap, *Layered Flat-File Storage* (`content/` + `data/store/`), skema JSON, kontrak SEO/Google Scholar, keamanan Studio `/admin/`, `ADR-01` s.d. `ADR-09`, serta **Bagian 9: Backlog Remediasi Audit IEEE 1028 (`MAJ-03 [P0]`, `MIN-09 [P2]`, `MIN-05 [P2]`)**.
 > - **[PUBLISHING_GUIDE.md](./PUBLISHING_GUIDE.md)** — Panduan operasional <5 menit bagi staf non-teknis & developer untuk menambah anak perusahaan, profil peneliti, dan mengunggah paper baru.
 > - **[LOGS.md](./LOGS.md)** — Log kronologis rilis, *thought process*, hasil QA terukur, & *lessons learned*.
 > - **[AGENTS.md](./AGENTS.md)** — Kontrak teknis server riil (**cPanel / CloudLinux EL8 `baciro.idweb.host` + LiteSpeed HTTP/3 + PHP `8.3.37` `ea-php83`**; awas CLI lokal PHP `8.5.5`), limitasi keras, & SOP Deployment Manifest.

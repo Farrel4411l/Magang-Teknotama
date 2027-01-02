@@ -92,3 +92,11 @@ Sebelum mendesain UI, auth, atau skema SEO, pastikan kejelasan 4 poin ini:
    - Selalu perbarui `teknotools/README.md`, `teknotools/IMPLEMENTATION_PLAN.md`, dan `teknotools/LOGS.md` untuk setiap perubahan fitur/rilis — file `*.md` diblokir HTTP `403` oleh `.htaccess` dan tetap dikecualikan dari upload produksi.
 4. **Siapkan Deployment Manifest untuk Ops Agent:**
    - Setelah siap naik ke `https://teknotama.com/teknotools/`, serahkan **Deployment Manifest** sesuai protokol di `../AGENTS.md` agar Ops Agent mengunggah file dengan aman ke `/public_html/teknotools/`.
+
+---
+
+## 4. Backlog Remediasi Audit IEEE 1028 Khusus AI Agent `/teknotools/` (`IEEE-1028-SAR-TKT-2026-001`)
+
+- Sebelum mengerjakan perbaikan keamanan/audit atau ekspansi fitur akun, Wedding Maker, maupun KasirKu POS, **WAJIB membaca Bagian 11 di [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md)** (*Backlog Remediasi Audit IEEE 1028 — Zona C*).
+- Cakupan tanggung jawab AI Agent `/teknotools/` mencakup **`MAJ-05 [P1]`** (*Pre-Account Takeover OAuth*), **`MAJ-08 [P1]`** (*Monetisasi & SSO KasirKu — tanya konfirmasi `CFM-06` ke user*), **`MAJ-09 [P1]`** (*Kuota Kamera Tamu Pro & pembersihan `.webp` yatim Wedding Maker*), **`MIN-08 [P2]`** (*filter IPv6 NAT64 `dns-ssl.php`, path cookie `KASIRKU_SESS`, & migrasi `storage_key.php` ke `data/.app_key`*), serta **`MIN-09 [P2]`** (*batas `maxlen` `php://input` pada `api/dns-ssl.php`, `api/requests.php`, dan `kasirku/api.php`*).
+- **JANGAN** mengerjakan atau mengubah folder `/games/` (sudah diserahkan ke tim developer game eksternal) maupun zona sub-portal lainnya.

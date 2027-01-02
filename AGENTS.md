@@ -17,12 +17,12 @@ Dokumen ini adalah panduan wajib bagi seluruh **Developer, Ops Agent, QC Agent, 
 Saat mengunggah pembaruan via FileZilla atau Ops Agent ke `/public_html/`, **DILARANG MENIMPA atau MENGHAPUS**:
 1. **`/public_html/teknotama_secrets.php`** (berisi API key AI & `cms_admin_key` — tidak ada di Git).
 2. **`/public_html/testimonials_data.json`** (data ulasan klien asli).
-3. **`/public_html/ads.txt`** (`117 B` live memuat **2 publisher** AdSense: `pub-3146007647541379` & `pub-2185327779136938`, sedangkan versi Git lebih lama hanya `58 B`).
-4. **`/public_html/marketing/data/`** (seluruh file JSON live: `users.json`, `leads.json`, `trash.json`, `password_resets.json`, `pricing.json`, `outbound.json`, `research_accounts.json`, `rss_feeds.json`, `market_signals.json`, `funnel_traffic.json`, `integrations.json`, `outbound_quota.json`, `system_logs.json`, `ratelimit/`, `sessions/`, serta **`uploads/`** berisi foto/PDF BAST/video dokumentasi lapangan!) — **menimpa folder ini akan menghapus akun login admin, data CRM, dan seluruh dokumentasi proyek production!**
-5. **`/public_html/marketing/config/portal_config.php`** (bila dibuat manual di server).
-6. **`/public_html/teknotools/data/`** (`teknotools.sqlite3`, `.app_key`, `.htaccess`) & **`/public_html/teknotools/config/dss_secrets.php`**.
-7. **`/public_html/teknoresearch/data/`**, **`/public_html/teknotaxai/data/`**, & file **`*secrets*.php`** masing-masing sub-portal bila dibuat di server.
-8. **`/public_html/games/`** bila belum disinkronkan khusus (live server dapat lebih baru dari branch lokal).
+3. **`/public_html/ads.txt`** *(Catatan per 2 Jan 2027: ukuran live terbaca `58 B`, turun dari `117 B` dual-publisher `pub-3146007647541379` & `pub-2185327779136938` per 31 Des 2026 — tetap dilarang menimpa otomatis tanpa konfirmasi user!)*.
+4. **`/public_html/assets/banners/active_banners.json`** & poster hasil unggahan Banner CMS di `/public_html/assets/banners/`.
+5. **`/public_html/marketing/data/`** (seluruh file JSON/SQLite live: `users.json`, `leads.json`, `trash.json`, `password_resets.json`, `pricing.json`, `outbound.json`, `research_accounts.json`, `rss_feeds.json`, `market_signals.json`, `funnel_traffic.json`, `integrations.json`, `outbound_quota.json`, `system_logs.json`, `analytics_hub.sqlite3*`, `tas_buffer/`, `seo_compiled/`, `seo_backups/`, `fp_root_events.json`, `.app_key`, `ratelimit/`, `sessions/`, serta **`uploads/`** berisi foto/PDF BAST/video dokumentasi lapangan!) & **`/public_html/marketing/config/portal_config.php`**.
+6. **`/public_html/teknotools/data/`** (`teknotools.sqlite3`, `teknotools_auth.sqlite3`, `teknotools_weddings.sqlite3`, `teknotools_shield.sqlite3`, `sessions/`, `.app_key`, `.htaccess`), **`/public_html/teknotools/uploads/{weddings,shield}/`**, **`/public_html/teknotools/config/{dss_secrets,auth_secrets}.php`**, serta **`/public_html/teknotools/kasirku/{data/,config/storage_key.php}`**.
+7. **`/public_html/teknoresearch/data/`**, **`/public_html/teknotaxai/data/`**, & file **`*secrets*.php`** masing-masing sub-portal (`teknoresearch/config/admin_secrets.php`, `teknotaxai/config/secrets.php`).
+8. **`/public_html/games/`** (dikelola sinkronisasi CI `ImmanuelValentino/Teknogames`) serta **`/public_html/teknoplan/`** & **`/public_html/ai/`** (sub-portal eksternal aktif di server yang tidak berada di workspace lokal ini — dilarang disentuh/dihapus).
 
 ---
 
@@ -30,13 +30,15 @@ Saat mengunggah pembaruan via FileZilla atau Ops Agent ke `/public_html/`, **DIL
 
 ### A. Root Company Profile (`/` — B2B Public Site)
 - Halaman aktif: `index.html`, `tentang.html`, `kontak.html`, `kalkulator-boq-it.html`, dan 6 halaman layanan `jasa-*.html`.
-- **Integrasi Wajib Dipertahankan:** GTM **`GTM-K8MSKHH7`**, dual Google Search Console verification, AdSense `ca-pub-3146007647541379`, dan kanonik non-`www` HTTPS (`.htaccess`).
+- **Wajib Dibaca AI Developer Agent Zona A:** Lihat [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) untuk rincian status & spesifikasi teknis perbaikan **Audit IEEE 1028 (`MAJ-04`, `MAJ-07`, `MAJ-10`, `MIN-01`..`05`, `MIN-10`)** di Company Profile.
+- **Integrasi Wajib Dipertahankan:** GTM **`GTM-K8MSKHH7`**, dual Google Search Console verification, AdSense `ca-pub-3146007647541379` *(atau sesuai keputusan manajemen `CFM-02`)*, sensor `/assets/tas/tas-client.js`, dan kanonik non-`www` HTTPS (`.htaccess`).
 - **Kebijakan Konten B2B:** Kalkulator & AI publik (`kalkulator-boq-it.html`, `script.js`, `teknotama_api.php?action=chat`) **dilarang menampilkan nominal harga Rupiah** (hanya BOQ teknis).
 - **Sinkronisasi CRM:** Form survei di `kontak.html` mengirim ke `teknotama_api.php?action=booking` yang otomatis meneruskan lead baru ke `/marketing/data/leads.json` (non-blocking, skip honeypot).
 - **CMS Admin Testimoni:** `admin-testimoni.html` berstatus `noindex, nofollow, noarchive` — **dilarang** menautkannya dari navbar atau footer publik.
 
 ### B. Sub-Portal Internal (`/marketing/` — Tekno AI Marketing)
-- Portal internal B2B RevOps, AI Account Researcher, RSS Market Radar, Outbound Console (HITL), Master Harga Internal, Case Study AI, & Marketing Funnel Analytics.
+- Portal internal B2B RevOps, AI Account Researcher, RSS Market Radar, Outbound Console (HITL), Master Harga Internal, Case Study AI, Unified Analytics Hub (`TeknoAnalyticSystem` + GA4/GSC), & Multi-Portal SEO CMS.
+- **Wajib Dibaca AI Developer Agent Zona B:** Lihat [marketing/AGENTS.md](marketing/AGENTS.md), [marketing/README.md](marketing/README.md), dan [marketing/IMPLEMENTATION_PLAN.md](marketing/IMPLEMENTATION_PLAN.md) (khususnya **Bagian 14: Backlog Remediasi Audit IEEE 1028**).
 - **Keamanan & SEO:**
   - Wajib tetap `noindex, nofollow, noarchive` (`<meta>`, `X-Robots-Tag`, `marketing/robots.txt`) dan diwajibkan login (BCRYPT + CSRF + `HttpOnly; SameSite=Strict`).
   - Memakai property GTM terpisah **`GTM-NK99NBN3`** (jangan campurkan dengan `GTM-K8MSKHH7`).
@@ -79,3 +81,18 @@ Saat mengunggah pembaruan via FileZilla atau Ops Agent ke `/public_html/`, **DIL
 2. Pastikan **tidak ada** file rahasia (`teknotama_secrets.php`, `marketing/config/portal_config.php`, `marketing/data/*.json`, `marketing/data/uploads/*`, `{teknotools,teknoresearch,teknotaxai}/data/*`, `.env`, atau `{teknotools,teknoresearch,teknotaxai}/config/*secrets*.php` / `config/local.php`) yang masuk ke `git status` atau `git diff --cached`.
 3. Untuk perubahan UI publik, wajib verifikasi **lintas ukuran layar & perangkat** (`360x640`, `400x738`, `768x1024`, `1024x768`, dan `1440x900`) tanpa *horizontal overflow*, tanpa elemen bertumpuk/terpotong (termasuk widget melayang vs CTA hero/footer & tinggi `100dvh`), tanpa *console error* lokal, serta **paritas 1:1 seluruh menu & fitur** antara navigasi Desktop, dropdown sentuh (`hover: none`), dan `#mobile-menu` (termasuk `Layanan IT`, `Lainnya`, dan `Tekno AI & WhatsApp CS`).
 4. Untuk deploy ke `/public_html/marketing/`, selalu kecualikan `marketing/data/` dan `marketing/config/portal_config.php`; untuk deploy ke `/public_html/{teknotools,teknoresearch,teknotaxai}/`, kecualikan `*.md`, `data/`, `node_modules/`, `src/`, `scripts/`, `tests/`, serta file config rahasia (`config/*secrets*.php`, `config/local.php`), dan serahkan **Deployment Manifest** ke Ops Agent.
+
+---
+
+## 4. PETA TUGAS REMEDIASI AUDIT IEEE 1028 PER AI AGENT SPESIALIS (`IEEE-1028-SAR-TKT-2026-001`)
+
+Agar setiap AI Agent yang ditugaskan pada masing-masing subfolder bekerja secara terisolasi dan tidak saling tumpang-tindih, ikuti pembagian dokumen rencana kerja berikut:
+
+| Zona / Subfolder | Dokumen Panduan & Backlog Wajib Agent | Cakupan Issue Audit IEEE 1028 yang Dikerjakan |
+| :--- | :--- | :--- |
+| **Zona A — Root (`/`)** | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | `MAJ-04 [P0]`, `MAJ-07 [P1]` *(sisi B2B)*, `MAJ-10 [P1]` *(CDN root)*, `MIN-01..04 [P2]`, `MIN-10 [P2]` *(`ads.txt` root)*, & `MIN-05 [P2]` *(setelah Zona D & E siap go-live)*. |
+| **Zona B — `/marketing/`** | [marketing/AGENTS.md](marketing/AGENTS.md) & [marketing/IMPLEMENTATION_PLAN.md](marketing/IMPLEMENTATION_PLAN.md) **(§14)** | `MAJ-01 [P0]`, `MAJ-07 [P1]` *(SOP Git patch SEO CMS)*, `MIN-06 [P2]`, `MIN-07 [P2]`. *(Catatan: `MAJ-06 [P1]` sudah terfix di `v10.0` `39c3fa5`).* |
+| **Zona C — `/teknotools/` (+ `kasirku/`)** | [teknotools/AGENTS.md](teknotools/AGENTS.md) & [teknotools/IMPLEMENTATION_PLAN.md](teknotools/IMPLEMENTATION_PLAN.md) **(§11)** | `MAJ-05 [P1]`, `MAJ-08 [P1]`, `MAJ-09 [P1]`, `MIN-08 [P2]`, & `MIN-09 [P2]` *(3 endpoint `api/dns-ssl.php`, `api/requests.php`, `kasirku/api.php`)*. |
+| **Zona D — `/teknoresearch/`** | [teknoresearch/AGENTS.md](teknoresearch/AGENTS.md) & [teknoresearch/IMPLEMENTATION_PLAN.md](teknoresearch/IMPLEMENTATION_PLAN.md) **(§9)** | `MAJ-03 [P0]` *(3 paper PDF stub)* & `MIN-09 [P2]` *(`src/AdminAuth.php` dummy BCRYPT & `src/AdminController.php` `php://input` cap)*. |
+| **Zona E — `/teknotaxai/`** | [teknotaxai/AGENTS.md](teknotaxai/AGENTS.md) & [teknotaxai/IMPLEMENTATION_PLAN.md](teknotaxai/IMPLEMENTATION_PLAN.md) **(§5)** | `MIN-09 [P2]` *(stream length cap `api/{chat,consultation,simulate}.php`)* & gate sign-off BKP `MAJ-10 [P1]` *(sudah dimitigasi `noindex` & PDF Dossier di `v1.2.0` `ab03a6d`)*. |
+| **Zona F — `/games/`** | **DIKELOLA TIM DEVELOPER GAME EKSTERNAL** | **JANGAN DIKERJAKAN OLEH AI AGENT REPO INI.** Laporan audit (`MAJ-02` & `games/ads.txt`) telah diserahkan langsung ke tim pengembang `ImmanuelValentino/Teknogames`. |

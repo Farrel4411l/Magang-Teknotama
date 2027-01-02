@@ -59,3 +59,13 @@ Dokumen ini berisi **profil server production yang sebenarnya, kapabilitas, limi
 4. **Isolasi Zona & Gate Kualitas Wajib:**
    - **DILARANG menyentuh/menimpa:** `teknotama_secrets.php`, `testimonials_data.json`, `ads.txt` (`117 B` live dual-publisher), `marketing/data/*`, `marketing/config/portal_config.php`, `teknotools/data/*`, `teknotools/config/dss_secrets.php`, `/games/`, `/ai/`, serta folder legacy.
    - Sebelum menyerahkan **Deployment Manifest**, wajib lulus `php -l`, audit PHP `8.3.37` (bebas sintaks `8.4`/`8.5` dari CLI lokal `8.5.5`), `node --check`, uji API/rate-limit/XSS/HMAC, uji responsif **`360x640`**, **`768x1024`**, **`1440x900`**, serta update `teknotaxai/IMPLEMENTATION_PLAN.md`, `teknotaxai/LOGS.md`, & `teknotaxai/README.md` (semua `*.md` masuk `[EXCLUDED_FILES]`).
+
+---
+
+## 4. Status Pra-Rilis `v1.2.0` & Backlog Remediasi Audit IEEE 1028 (`/teknotaxai/`)
+
+- **Benchmark Arsitektur & Mode Pra-Rilis Aktif:** Pada Audit `IEEE-1028-SAR-TKT-2026-001`, `/teknotaxai/` ditetapkan sebagai *Gold-Standard Reference Architecture* (`92,90/100`, `0` temuan P0). Sejak rilis `v1.2.0` (`ab03a6d`), portal dikunci sementara ke **`noindex, nofollow, noarchive`** (`'seo_public_indexing' => false` di `config/app.php` + header `.htaccess`) dengan kuota `5 chat/hari` dan **2 PDF Dossier Verifikasi** selama proses penandatanganan Mitra Konsultan Pajak Bersertifikat (**BKP**).
+- Sebelum mengubah kode atau membuka saklar indexing publik, **WAJIB membaca Bagian 5 di [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md)** (*Backlog Remediasi Audit IEEE 1028 — Zona E*) yang merinci:
+  1. **`MIN-09 [P2]`** — Pembatasan parameter `length` langsung pada `file_get_contents('php://input', false, null, 0, $maxBytes + 1)` di `api/chat.php`, `api/consultation.php`, dan `api/simulate.php`.
+  2. **`MAJ-10 [P1]` (`CFM-05`) & `MIN-05 [P2]`** — Prosedur penutupan label `[NEEDS_TAX_EXPERT_VERIFICATION]` pada `knowledge/regulations.json:219` dan pembukaan `seo_public_indexing => true` setelah lembar pengesahan BKP ditandatangani.
+- **JANGAN** menyentuh `/games/` (sudah diserahkan ke tim developer game eksternal) atau sub-portal lainnya.
