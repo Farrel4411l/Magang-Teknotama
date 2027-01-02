@@ -531,6 +531,45 @@ def inject_holiday_banner_script(games: list[dict], active_categories: list[str]
     return updated
 
 
+def inject_tas_client_script(games: list[dict], active_categories: list[str]) -> int:
+    """Idempotently inject TeknoAnalyticSystem (TAS) first-party telemetry client on public TeknoGame HTML pages."""
+    tas_src = "/assets/tas/tas-client.js?v=20270102"
+    script_tag = f'<script defer src="{tas_src}"></script>'
+    old_re = re.compile(r'<script[^>]+src=["\']/assets/tas/tas-client\.js(?:\?[^"\']*)?["\'][^>]*></script>', flags=re.IGNORECASE)
+
+    targets = [GAMES_DIR / "index.html"]
+    for cat in active_categories:
+        cat_html = GAMES_DIR / "category" / f"{cat}.html"
+        if cat_html.is_file():
+            targets.append(cat_html)
+    for g in games:
+        play_html = GAMES_DIR / "play" / f"{g['slug']}.html"
+        if play_html.is_file():
+            targets.append(play_html)
+    for trust_slug in ("about", "privacy-policy", "terms", "contact"):
+        t_html = GAMES_DIR / f"{trust_slug}.html"
+        if t_html.is_file():
+            targets.append(t_html)
+
+    updated = 0
+    for fpath in targets:
+        if not fpath.is_file():
+            continue
+        txt = fpath.read_text(encoding="utf-8")
+        if script_tag in txt:
+            continue
+        if old_re.search(txt):
+            new_txt = old_re.sub(script_tag, txt)
+        elif "</body>" in txt:
+            new_txt = txt.replace("</body>", f"{script_tag}</body>", 1)
+        else:
+            continue
+        if new_txt != txt:
+            fpath.write_text(new_txt, encoding="utf-8")
+            updated += 1
+    return updated
+
+
 def apply_seo_overrides(games: list[dict], active_categories: list[str]) -> int:
     """Apply persistent SEO CMS overrides (games/seo_overrides.json or marketing compiled cache) across HTML & RSC."""
     override_candidates = [
@@ -841,16 +880,17 @@ def main() -> int:
         patch_manage,
     )
 
-    # 5. Apply persistent SEO CMS overrides (if any), holiday banner loader, raw iframes & clean sitemap
+    # 5. Apply persistent SEO CMS overrides (if any), holiday banner loader, TAS client, raw iframes & clean sitemap
     ov_count = apply_seo_overrides(games, active_categories)
     banner_count = inject_holiday_banner_script(games, active_categories)
+    tas_count = inject_tas_client_script(games, active_categories)
     raw_count = optimize_raw_game_iframes(games)
     write_sitemap(games, active_categories)
 
     print(
         f"TeknoGame SEO optimized: {len(games)} games, {len(active_categories)} active categories "
         f"(noindexed empty: {empty_categories}), {raw_count} raw game iframes tagged noindex+canonical, "
-        f"{banner_count} pages updated with holiday banner loader"
+        f"{banner_count} pages updated with holiday banner, {tas_count} pages updated with TAS client"
         + (f", {ov_count} SEO overrides applied." if ov_count else ".")
     )
     return 0

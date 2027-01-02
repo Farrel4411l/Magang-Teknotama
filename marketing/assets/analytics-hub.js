@@ -10,6 +10,8 @@
         selectedProperty: 'all',
         seoProperty: '',
         rangeDays: 28,
+        engineMode: 'compare',
+        liveDrawerOpen: false,
         kwTab: 'queries',
         kwFilter: 'all',
         kwSearch: '',
@@ -145,12 +147,21 @@
         }
     }
 
+    function formatWibDate(dt) {
+        try {
+            return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(dt);
+        } catch (e) {
+            const wib = new Date(dt.getTime() + (7 * 3600000));
+            return wib.toISOString().slice(0, 10);
+        }
+    }
+
     function computeDateWindow(days) {
         const end = new Date();
         const start = new Date(end.getTime() - (Math.max(1, days - 1) * 86400000));
         return {
-            start: start.toISOString().slice(0, 10),
-            end: end.toISOString().slice(0, 10)
+            start: formatWibDate(start),
+            end: formatWibDate(end)
         };
     }
 
@@ -171,6 +182,35 @@
         const fcMetric = fcOk ? (forecastData.metric || 'ga4_active_users') : 'ga4_active_users';
         const totalPoints = rows.length + fcRows.length;
 
+        const tasDataReady = Boolean(hubState.dashboard && hubState.dashboard.tas && hubState.dashboard.tas.has_data);
+        const mode = hubState.engineMode || 'compare';
+        let redMetric = 'gsc_clicks';
+        let blueMetric = 'ga4_active_users';
+        let redLabel = 'Klik Organik (GSC)';
+        let blueLabel = 'Pengunjung Aktif (GA4)';
+        let chartTitle = 'Tren Klik Organik & Pengunjung Aktif';
+
+        if (mode === 'compare' && tasDataReady) {
+            redMetric = 'tas_unique_visitors';
+            blueMetric = 'ga4_active_users';
+            redLabel = 'Manusia Asli (TAS)';
+            blueLabel = 'Pengunjung Aktif (GA4)';
+            chartTitle = 'Perbandingan Harian: TeknoAnalyticSystem vs GA4 + Proyeksi 14 Hari';
+        } else if (mode === 'tas' && tasDataReady) {
+            redMetric = 'tas_unique_visitors';
+            blueMetric = 'tas_deep_engaged';
+            redLabel = 'Manusia Asli (TAS)';
+            blueLabel = 'Sesi Mendalam (Deep Engaged)';
+            chartTitle = 'Tren Manusia Terverifikasi & Konsumsi Mendalam (TeknoAnalyticSystem)';
+        }
+
+        const titleEl = document.getElementById('hub-chart-title');
+        if (titleEl) titleEl.textContent = chartTitle;
+        const legRedEl = document.getElementById('hub-chart-leg-red');
+        if (legRedEl) legRedEl.textContent = redLabel;
+        const legBlueEl = document.getElementById('hub-chart-leg-blue');
+        if (legBlueEl) legBlueEl.textContent = blueLabel;
+
         const W = 720, H = 228;
         const padL = 42, padR = 16, padT = 22, padB = 34;
         const plotW = W - padL - padR;
@@ -178,8 +218,11 @@
 
         let maxVal = 10;
         rows.forEach(function (r) {
-            if (r.gsc_clicks > maxVal) maxVal = r.gsc_clicks;
-            if (r.ga4_active_users > maxVal) maxVal = r.ga4_active_users;
+            const rv = Number(r[redMetric]) || 0;
+            const bv = Number(r[blueMetric]) || 0;
+            if (rv > maxVal) maxVal = rv;
+            if (bv > maxVal) maxVal = bv;
+            if ((Number(r[fcMetric]) || 0) > maxVal) maxVal = Number(r[fcMetric]) || 0;
         });
         fcRows.forEach(function (f) {
             if (Number(f.upper_80) > maxVal) maxVal = Number(f.upper_80);
@@ -190,8 +233,8 @@
         const xPos = function (idx) { return padL + (idx * stepX); };
         const yPos = function (val) { return padT + plotH - ((val / maxVal) * plotH); };
 
-        const clkPts = rows.map(function (r, i) { return xPos(i).toFixed(1) + ',' + yPos(r.gsc_clicks).toFixed(1); }).join(' ');
-        const usrPts = rows.map(function (r, i) { return xPos(i).toFixed(1) + ',' + yPos(r.ga4_active_users).toFixed(1); }).join(' ');
+        const clkPts = rows.map(function (r, i) { return xPos(i).toFixed(1) + ',' + yPos(Number(r[redMetric]) || 0).toFixed(1); }).join(' ');
+        const usrPts = rows.map(function (r, i) { return xPos(i).toFixed(1) + ',' + yPos(Number(r[blueMetric]) || 0).toFixed(1); }).join(' ');
 
         let grid = '';
         for (let g = 0; g <= 3; g++) {
@@ -369,6 +412,8 @@
             remBox.innerHTML = rems.join('');
         }
 
+        renderTasSovereignPanel(d.tas || null, k);
+
         const di = d.decision_intelligence || null;
         renderDualLineSvgChart(
             document.getElementById('hub-trend-chart'),
@@ -382,16 +427,19 @@
         const pBody = document.getElementById('hub-property-table');
         if (pBody) {
             pBody.innerHTML = (d.property_breakdown || []).map(function (p) {
+                const tasUv = Number(p.tas_unique_visitors) || 0;
+                const tasSh = Number(p.tas_adblock_recovery_pct) || 0;
                 return '<tr class="hover:bg-slate-50">'
                     + '<td class="py-2 pr-3 font-bold text-slate-900">' + b.escapeHtml(p.label) + ' <span class="text-[10px] font-mono text-slate-400">' + b.escapeHtml(p.path_prefix) + '</span></td>'
                     + '<td class="py-2 px-2 text-right font-mono">' + fmtNum(p.gsc_impressions) + '</td>'
                     + '<td class="py-2 px-2 text-right font-mono font-bold text-[#d9141d]">' + fmtNum(p.gsc_clicks) + '</td>'
                     + '<td class="py-2 px-2 text-right font-mono">' + p.gsc_ctr + '%</td>'
                     + '<td class="py-2 px-2 text-right font-mono">' + p.gsc_avg_position + '</td>'
+                    + '<td class="py-2 px-2 text-right font-mono font-bold text-emerald-700">' + fmtNum(tasUv) + (tasSh > 0 ? (' <span class="text-[9px] text-emerald-600">(+' + tasSh + '% AB)</span>') : '') + '</td>'
                     + '<td class="py-2 px-2 text-right font-mono text-sky-700">' + fmtNum(p.ga4_active_users) + '</td>'
                     + '<td class="py-2 pl-2 text-right font-mono font-bold text-emerald-700">' + fmtNum(p.fp_conversions) + '</td>'
                     + '</tr>';
-            }).join('') || '<tr><td colspan="7" class="py-4 text-center text-slate-400">Belum ada data subfolder.</td></tr>';
+            }).join('') || '<tr><td colspan="8" class="py-4 text-center text-slate-400">Belum ada data subfolder.</td></tr>';
         }
 
         const fBox = document.getElementById('hub-funnel-box');
@@ -427,18 +475,172 @@
             }).join('');
         };
 
-        renderMiniList('hub-channels-box', (d.sources && d.sources.length ? d.sources : d.channels),
-            function (r) { return r.dim_key; },
-            function (r) { return fmtNum(r.sessions) + ' sesi'; },
-            'Menunggu sinkronisasi GA4.');
-        renderMiniList('hub-devices-box', d.devices,
-            function (r) { return r.dim_key; },
-            function (r) { return fmtNum(r.active_users) + ' user'; },
-            'Menunggu sinkronisasi GA4.');
+        const tasSrc = (d.tas && d.tas.has_data && d.tas.channels && d.tas.channels.length) ? d.tas.channels : null;
+        const tasDev = (d.tas && d.tas.has_data && d.tas.devices && d.tas.devices.length) ? d.tas.devices : null;
+
+        if (hubState.engineMode === 'tas' && tasSrc) {
+            renderMiniList('hub-channels-box', tasSrc,
+                function (r) { return r.dim_key + ' (TAS)'; },
+                function (r) { return fmtNum(r.sessions) + ' sesi'; },
+                'Menunggu sinyal first-party TAS.');
+        } else {
+            renderMiniList('hub-channels-box', (d.sources && d.sources.length ? d.sources : (tasSrc || d.channels)),
+                function (r) { return r.dim_key; },
+                function (r) { return fmtNum(r.sessions) + ' sesi'; },
+                'Menunggu sinkronisasi GA4 / TAS.');
+        }
+
+        if (hubState.engineMode === 'tas' && tasDev) {
+            renderMiniList('hub-devices-box', tasDev,
+                function (r) { return r.dim_key + ' (TAS)'; },
+                function (r) { return fmtNum(r.visitors) + ' manusia'; },
+                'Menunggu sinyal first-party TAS.');
+        } else {
+            renderMiniList('hub-devices-box', (d.devices && d.devices.length ? d.devices : tasDev),
+                function (r) { return r.dim_key; },
+                function (r) { return fmtNum(r.active_users !== undefined ? r.active_users : r.visitors) + ' user'; },
+                'Menunggu sinkronisasi GA4 / TAS.');
+        }
+
         renderMiniList('hub-conversions-box', d.conversions,
             function (r) { return getScopeLabel(r.property_id) + ' • ' + r.event_key; },
             function (r) { return fmtNum(r.total_hits); },
             'Belum ada konversi internal tercatat.');
+    }
+
+    function renderTasSovereignPanel(tas, ga4Kpis) {
+        const b = B();
+        if (!b) return;
+        const mode = hubState.engineMode || 'compare';
+
+        document.querySelectorAll('[data-tas-engine-mode]').forEach(function (btn) {
+            const act = btn.getAttribute('data-tas-engine-mode') === mode;
+            btn.className = 'px-3 py-1.5 rounded-xl text-[11px] font-bold transition-colors '
+                + (act ? 'bg-[#090d16] text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700');
+        });
+
+        const sovPanel = document.getElementById('tas-sovereign-panel');
+        const recCard = document.getElementById('tas-reconcile-card');
+        const ecoCard = document.getElementById('tas-ecosystem-card');
+        const baseStrip = document.getElementById('hub-baseline-kpi-strip');
+        if (sovPanel) sovPanel.classList.toggle('hidden', mode === 'classic');
+        if (recCard) recCard.classList.toggle('hidden', mode === 'tas');
+        if (ecoCard) {
+            ecoCard.className = (mode === 'tas' ? 'lg:col-span-12' : 'lg:col-span-5') + ' tkt-card rounded-2xl p-4 sm:p-5 space-y-3.5 min-w-0';
+        }
+        if (baseStrip) baseStrip.classList.toggle('opacity-80', mode === 'tas');
+
+        const setText = function (id, txt) { const el = document.getElementById(id); if (el) el.textContent = txt; };
+
+        // Live 5-minute active pulse
+        const live = (tas && tas.live_5m) || { active_humans: 0, shielded_live: 0, active_pages: [] };
+        setText('tas-live-count', fmtNum(live.active_humans || 0));
+        const drawer = document.getElementById('tas-live-pages-drawer');
+        if (drawer) {
+            drawer.classList.toggle('hidden', !hubState.liveDrawerOpen);
+            const lPages = Array.isArray(live.active_pages) ? live.active_pages : [];
+            if (lPages.length === 0) {
+                drawer.innerHTML = '<p class="text-[11px] text-slate-500">Belum ada pengunjung manusia aktif dalam 5 menit terakhir pada cakupan properti Anda.</p>';
+            } else {
+                drawer.innerHTML = '<div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-800">'
+                    + '<span>Halaman Aktif Saat Ini (5 Menit Terakhir)</span>'
+                    + '<span class="text-emerald-700">' + fmtNum(live.shielded_live || 0) + ' memakai AdBlocker</span></div>'
+                    + '<div class="grid sm:grid-cols-2 gap-1.5">'
+                    + lPages.map(function (lp) {
+                        return '<div class="flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px]">'
+                            + '<span class="font-mono truncate text-slate-800">' + b.escapeHtml(lp.page_path) + ' <span class="text-slate-400">(' + b.escapeHtml(getScopeLabel(lp.property_id)) + ')</span></span>'
+                            + '<span class="font-mono font-extrabold text-emerald-700 flex-shrink-0">' + fmtNum(lp.active_humans) + ' aktif</span></div>';
+                    }).join('') + '</div>';
+            }
+        }
+
+        if (!tas) return;
+        const tk = tas.kpis || {};
+        const ns = tas.north_star || {};
+        const rec = tas.reconciliation || {};
+
+        setText('tas-kpi-uv', fmtNum(tk.unique_visitors || 0));
+        const gaUv = Number((ga4Kpis && ga4Kpis.ga4_active_users) || 0);
+        setText('tas-sub-adblock',
+            (Number(tk.ga_blocked_visitors) || 0) + ' AdBlock (' + (tk.adblock_recovery_pct || 0) + '%)'
+            + (mode === 'compare' ? (' • GA4: ' + fmtNum(gaUv)) : '')
+        );
+
+        const aatSec = Number(tk.avg_aat_sec) || 0;
+        setText('tas-kpi-aat', aatSec >= 90 ? ((aatSec / 60).toFixed(1) + ' mnt') : (aatSec + ' dtk'));
+        setText('tas-sub-qei', 'Skor Kualitas QEI: ' + (tk.avg_qei || 0) + '/100');
+
+        setText('tas-kpi-deep', (tk.deep_engaged_rate_pct || 0) + '%');
+        setText('tas-sub-bounce', 'Skimmer ' + (tk.skimmer_rate_pct || 0) + '% • Bounce ' + (tk.hard_bounce_rate_pct || 0) + '%');
+
+        setText('tas-kpi-purity', (tk.human_purity_pct !== undefined ? tk.human_purity_pct : 100) + '%');
+        setText('tas-sub-bots', fmtNum(tk.suspected_bots || 0) + ' Scraper • ' + fmtNum(tk.search_ai_bots || 0) + ' Bot AI/Search');
+
+        setText('tas-kpi-northstar-lbl', ns.label || 'KPI Utama Zona');
+        setText('tas-kpi-northstar', ns.value !== undefined ? String(ns.value) : '0');
+        setText('tas-sub-northstar', ns.subtitle || 'Adaptif per subfolder');
+
+        setText('tas-kpi-ux', (tk.friction_free_pct !== undefined ? tk.friction_free_pct : 100) + '%');
+        setText('tas-sub-friction', fmtNum(tk.rage_sessions || 0) + ' Rage • ' + fmtNum(tk.dead_click_sessions || 0) + ' Dead-Click');
+
+        // Reconciliation table (TAS vs GA4)
+        setText('tas-reconcile-headline', rec.headline || '');
+        const recBody = document.getElementById('tas-reconcile-tbody');
+        if (recBody) {
+            recBody.innerHTML = (rec.rows || []).map(function (r) {
+                return '<tr class="hover:bg-slate-50">'
+                    + '<td class="py-2 pr-2 font-bold text-slate-900">' + b.escapeHtml(r.metric) + '</td>'
+                    + '<td class="py-2 px-2 text-right font-mono font-extrabold text-emerald-700">' + b.escapeHtml(r.tas) + '</td>'
+                    + '<td class="py-2 px-2 text-right font-mono text-sky-700">' + b.escapeHtml(r.ga4) + '</td>'
+                    + '<td class="py-2 px-2 text-right font-mono font-bold text-slate-900">' + b.escapeHtml(r.delta) + '</td>'
+                    + '<td class="py-2 pl-2 text-[11px] text-slate-600">' + b.escapeHtml(r.reason) + '</td>'
+                    + '</tr>';
+            }).join('') || '<tr><td colspan="5" class="py-4 text-center text-slate-400">Menunggu data perbandingan.</td></tr>';
+        }
+
+        // Cross-Subfolder Ecosystem Halo (hidden for single-scope users per SEC-V10-04)
+        const allowed = getAllowedProps();
+        const haloSec = document.getElementById('tas-halo-section');
+        const haloBox = document.getElementById('tas-halo-box');
+        if (haloSec) haloSec.classList.toggle('hidden', allowed.length < 2);
+        if (haloBox && allowed.length >= 2) {
+            const flows = Array.isArray(tas.ecosystem_halo) ? tas.ecosystem_halo : [];
+            if (flows.length === 0) {
+                haloBox.innerHTML = '<p class="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-2.5">Belum tercatat perpindahan pengunjung lintas-subfolder pada rentang ini.</p>';
+            } else {
+                haloBox.innerHTML = flows.slice(0, 5).map(function (fl) {
+                    return '<div class="flex flex-wrap items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200 text-[11px]">'
+                        + '<span class="font-bold text-slate-900">' + b.escapeHtml(getScopeLabel(fl.from_property)) + ' &rarr; ' + b.escapeHtml(getScopeLabel(fl.to_property)) + '</span>'
+                        + '<span class="font-mono text-slate-700">' + fmtNum(fl.visitors) + ' orang (' + fmtNum(fl.transitions) + 'x)'
+                        + (fl.attention_credit > 0 ? (' • <strong class="text-emerald-700">Kredit AAT ' + fl.attention_credit + '</strong>') : '')
+                        + '</span></div>';
+                }).join('');
+            }
+        }
+
+        // UX Friction Radar & AI/Search Bot Crawler Summary
+        const fbBox = document.getElementById('tas-friction-bots-box');
+        if (fbBox) {
+            const fricPages = (tas.top_pages || []).filter(function (p) { return (Number(p.friction_events) || 0) > 0; }).slice(0, 3);
+            const bots = Array.isArray(tas.bot_crawlers) ? tas.bot_crawlers.slice(0, 5) : [];
+            let fbHtml = '';
+            if (fricPages.length > 0) {
+                fbHtml += '<div class="space-y-1">' + fricPages.map(function (fp) {
+                    return '<div class="p-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-950 break-words">'
+                        + '<strong>Friksi UX:</strong> <span class="font-mono">' + b.escapeHtml(fp.page_path) + '</span> (' + fp.rage_clicks + ' rage, ' + fp.dead_clicks + ' dead'
+                        + (fp.top_friction_target ? (' pada <code>' + b.escapeHtml(fp.top_friction_target) + '</code>') : '') + ')</div>';
+                }).join('') + '</div>';
+            } else {
+                fbHtml += '<p class="text-[11px] text-emerald-700 font-semibold">0 titik frustrasi Rage-Click / Dead-Click terdeteksi.</p>';
+            }
+            if (bots.length > 0) {
+                fbHtml += '<div class="flex flex-wrap gap-1.5 pt-1">' + bots.map(function (bt) {
+                    return '<span class="px-2 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-sky-900 text-[10px] font-mono font-bold">'
+                        + b.escapeHtml(bt.bot_family) + ': ' + fmtNum(bt.total_hits) + '</span>';
+                }).join('') + '</div>';
+            }
+            fbBox.innerHTML = fbHtml;
+        }
     }
 
     function renderDecisionIntelligence(di) {
@@ -647,6 +849,18 @@
                 return '<tr><td class="py-1 pr-2 font-bold">' + b.escapeHtml(hp.label) + '</td><td class="py-1 px-2 text-right font-mono font-bold">' + hp.score + '</td><td class="py-1 px-2 text-right font-mono">' + hp.momentum + '</td><td class="py-1 px-2 text-right font-mono">' + hp.serp_ctr + '</td><td class="py-1 px-2 text-right font-mono">' + hp.engagement_action + '</td><td class="py-1 pl-2 text-right font-mono">' + hp.stability + '</td></tr>';
             }).join('') + '</tbody></table></div>'
             + '</div>';
+
+        // Section 5: TeknoAnalyticSystem (TAS v10.0) White-Box Formulas Proof
+        const tas = hubState.dashboard && hubState.dashboard.tas ? hubState.dashboard.tas : null;
+        if (tas && Array.isArray(tas.formulas_catalog)) {
+            html += '<div class="space-y-2 min-w-0 pt-2 border-t border-slate-200">'
+                + '<h4 class="font-extrabold text-slate-900">E. Spesifikasi Rumus White-Box TeknoAnalyticSystem (TAS v10.0)</h4>'
+                + '<div class="overflow-x-auto max-w-full"><table class="w-full text-[11px] text-left min-w-[500px]"><thead class="text-[10px] uppercase text-slate-500 border-b border-slate-200"><tr><th class="py-1 pr-2">Komponen</th><th class="py-1 px-2">Rumus Deterministik</th><th class="py-1 pl-2">Tata Kelola</th></tr></thead><tbody>'
+                + tas.formulas_catalog.map(function (fcRow) {
+                    return '<tr><td class="py-1.5 pr-2 font-bold text-slate-900">' + b.escapeHtml(fcRow.metric) + '</td><td class="py-1.5 px-2 font-mono text-[10px] break-all">' + b.escapeHtml(fcRow.formula) + '</td><td class="py-1.5 pl-2 text-slate-600">' + b.escapeHtml(fcRow.note) + '</td></tr>';
+                }).join('') + '</tbody></table></div>'
+                + '</div>';
+        }
 
         box.innerHTML = html;
     }
@@ -1646,6 +1860,24 @@
 
         // Delegated Click Handlers for dynamic Hub elements
         document.addEventListener('click', async function (e) {
+            const modeBtn = e.target.closest('[data-tas-engine-mode]');
+            if (modeBtn) {
+                hubState.engineMode = modeBtn.getAttribute('data-tas-engine-mode') || 'compare';
+                renderDashboard();
+                return;
+            }
+            const livePill = e.target.closest('#tas-live-pulse-pill');
+            if (livePill) {
+                hubState.liveDrawerOpen = !hubState.liveDrawerOpen;
+                try {
+                    const pulseRes = await apiGetQuery('tas_live_pulse', { property_id: hubState.selectedProperty });
+                    if (hubState.dashboard && hubState.dashboard.tas && pulseRes.live_5m) {
+                        hubState.dashboard.tas.live_5m = pulseRes.live_5m;
+                    }
+                } catch (err) {}
+                renderDashboard();
+                return;
+            }
             const markPubBtn = e.target.closest('[data-hub-mark-oauth-published]');
             if (markPubBtn) {
                 const restore = b.setBtnLoading(markPubBtn, 'Menyimpan...');

@@ -17,6 +17,7 @@ data/*-journal
 data/seo_compiled/
 data/seo_backups/
 data/fp_root_events.json
+data/tas_buffer/
 *.log
 .DS_Store
 Thumbs.db

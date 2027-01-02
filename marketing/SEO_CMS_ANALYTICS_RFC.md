@@ -1,9 +1,9 @@
-# RFC Arsitektur & Riset Industri (`v9.0` Live + Blueprint `v9.1` Decision Intelligence): Multi-Portal SEO Governance CMS, Smart Trend/CTR Copilot, Unified Analytics Hub & Augmented Analytics Engine
+# RFC Arsitektur & Riset Industri (`v9.0–v9.2` Live + Blueprint `v10.0` `TeknoAnalyticSystem`): Multi-Portal SEO Governance CMS, Smart Trend/CTR Copilot, Unified Analytics Hub, Decision Intelligence & Sovereign First-Party Analytics Engine
 
 **Proyek:** Ekosistem `teknotama.com` (`/`, `/marketing/`, `/games/`, `/teknotools/`, `/teknoresearch/`, `/teknotaxai/`)  
 **Perusahaan:** PT Teknotama Prakarsa Mulia  
-**Status Dokumen:** `v9.0–v9.1 IMPLEMENTED & TERVERIFIKASI LOKAL` (`v9.0–v9.0.1` Live, `v9.0.2` Siap Deploy, `v9.1` Siap Commit & Deploy)  
-**Tanggal Penyusunan:** 25 Desember 2026 (Diperbarui: 27 Desember 2026 — Implementasi & Verifikasi `v9.1` Decision Intelligence)  
+**Status Dokumen:** `v9.0–v9.2.1 LIVE` &bull; **`v10.0 TeknoAnalyticSystem (TAS) — IMPLEMENTED & TERVERIFIKASI LOKAL (Siap Commit & Deploy FTPS)`**  
+**Tanggal Penyusunan:** 25 Desember 2026 (Diperbarui: 2 Januari 2027 — Implementasi & Verifikasi Penuh `v10.0` `TeknoAnalyticSystem`)  
 **Dokumen Terkait:** [README.md](./README.md) &bull; [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) &bull; [DESIGN.md](./DESIGN.md) &bull; [SECURITY.md](./SECURITY.md) &bull; [LOGS.md](./LOGS.md) &bull; [../AGENTS.md](../AGENTS.md)
 
 > [!IMPORTANT]
@@ -24,6 +24,7 @@
 10. [Blueprint Implementasi Teknis Menyeluruh (`Fase 9A → 9B → 9C → 9D`)](#10-blueprint-implementasi-teknis-menyeluruh-fase-9a--9b--9c--9d)
 11. [Ringkasan Implementasi, Inventaris File & Hasil Verifikasi (`v9.0`–`v9.0.2`)](#11-ringkasan-implementasi-inventaris-file--hasil-verifikasi-v90--25-des-2026)
 12. [Blueprint Arsitektur `v9.1` — Augmented Analytics & Decision Intelligence Engine (*Automated Data Analyst & Data Scientist*)](#12-blueprint-arsitektur-v91--augmented-analytics--decision-intelligence-engine-automated-data-analyst--data-scientist)
+13. [Blueprint Arsitektur & Spesifikasi Matematika `v10.0` — `TeknoAnalyticSystem` (`TAS`) (*Sovereign First-Party Analytics Engine + Side-by-Side GA4 Benchmark*)](#13-blueprint-arsitektur--spesifikasi-matematika-v100--teknoanalyticsystem-tas-sovereign-first-party-analytics-engine--side-by-side-ga4-benchmark)
 
 ---
 
@@ -776,3 +777,186 @@ Seluruh kelima mesin diimplementasikan di `marketing/includes/decision_intellige
 2. **Suite Unit Matematika & Keamanan Baru (`test_v91_decision_intelligence.php`):** **`35/35 PASS`** — identitas Kitagawa-Oaxaca & driver `demand`/`ctr_rank`, `abs_weight_pct`, MAD weekday vs weekend (Sabtu/Minggu normal aman, Selasa drop & Kamis spike terdeteksi), GSC H-2 latency guard, Tracking Gap TeknoGame, Content Decay 3-window, Damped Holt (`N < 14` ditolak, `N = 28` 14 langkah pita 80% non-negatif), bukti **`SHA-256` 100% identik** sebelum/sesudah baca (`SEC-V91-02`), graceful degradation saat DB sibling dihapus, **`0` byte kebocoran lintas-scope/PII** (`SEC-V91-01`/`03`), `viewer` `403` pada `analytics_ai_brief`, cache 12 jam, serta netralisasi CSV `=cmd|` & header `nosniff`/`default-src 'none'` (`SEC-V91-05`).
 3. **Chrome Headless E2E & 5-Viewport (`test_v9_ui_e2e.mjs` Diperluas):** **`47/47 PASS`** — Lapis 1 Bahasa Bisnis, Banner `#hub-di-disclaimer` non-dismissible, `<details id="hub-analyst-workbench">` terbuka penuh, tautan CSV workbench, 4 tab kuadran, grafik SVG tepat **2 `<polyline>`** + `<polygon>` pita 80% + `<path>` proyeksi 14 hari, **`0px` horizontal overflow** di seluruh `360×640`–`1440×900`, `0` pelanggaran CSP / CDN / console error JS.
 4. **Regresi Penuh Suite Eksisting:** `test_v9_full.php` (**77/77**), `test_v901_oauth.php` (**28/28**), `test_v902_fixes.php` (**10/10**), `test_v81_security.php` (**87/87**), `test_v81_security_e2e.mjs` (**36/36**), `test_v8_prospecting.php` (**48/48**), `test_v8_ui_e2e.mjs` (**49/49**), `test_v7_automation.php` (**50/50**), `test_v6_rbac_trash.php` (**104/104**), `test_v6_ui_e2e.mjs` (**33/33**), plus `test_research_unit`, `test_v2_backend`, `test_v3_backend`, `test_v4_unit`, & `test_v5_session` seluruhnya **PASS**. *(Perbaikan kecil harness `scratch/test_v4_forgot_pw.mjs`: tambahkan `-t SIM_ROOT` & tunggu `readyState === 'complete'` agar aset lokal `login.js` termuat di PHP built-in server.)*
+
+---
+
+## 13. Blueprint Arsitektur & Spesifikasi Matematika `v10.0` — `TeknoAnalyticSystem` (`TAS`) (*Sovereign First-Party Analytics Engine + Side-by-Side GA4 Benchmark*)
+
+**Tanggal Perancangan & Implementasi:** 2 Januari 2027  
+**Status:** `IMPLEMENTED & TERVERIFIKASI LOKAL (test_v10_tas_engine.php 31/31 PASS + test_v10_tas_e2e.mjs 29/29 PASS + Seluruh Regresi Lulus 100%)`  
+**Keputusan Kunci yang Telah Disepakati bersama User (2 Jan 2027):**
+1. **Nama Resmi Mesin Analitik Mandiri:** **`TeknoAnalyticSystem` (`TAS`)**.
+2. **Posisi terhadap Google Analytics 4 (Prototipe Awal):** **GA4 tetap dipertahankan aktif sebagai pembanding (*Side-by-Side Variance Benchmark*)** di samping angka mandiri `TeknoAnalyticSystem`, lengkap dengan tabel rekonsiliasi otomatis yang membuktikan secara matematis mengapa angka `TAS` berbeda dari GA4 (`% pemakai AdBlocker terselamatkan`, `% bot/scraper tersaring`, dan `selisih definisi Waktu Perhatian Aktif vs tab menganggur`).
+3. **Cakupan Pelacakan First-Party:** Dipasang menyeluruh di **5 zona publik** (`/` Company Profile, `/teknotools/`, `/games/`, `/teknoresearch/`, dan `/teknotaxai/`), patuh isolasi RBAC 2-Dimensi (`Role × Property Scope`), bebas cookie pihak ketiga (*cookieless*), dan `0` PII (patuh UU PDP No. 27/2022).
+4. **Ruang Lingkup Metrik & Algoritma:** Mengadopsi penuh **6 Kelompok Algoritma Inti `TAS` + 5 KPI Nilai Utama Spesifik Zona (*Zone-Adaptive North-Star Utility*)**.
+
+---
+
+### 13.1 Mengapa `TeknoAnalyticSystem` Menghasilkan Angka Berbeda dari GA4 (*White-Box Methodology*)
+
+Pada rilis `v9.0–v9.1`, dashboard analitik membaca perilaku pengunjung pasca-klik melalui `GA4 Data API`. Walaupun efektif untuk tahap awal, GA4 memiliki **5 keterbatasan struktural** yang tidak dapat diperbaiki jika kita hanya menjadi konsumen API Google:
+
+| Dimensi Pengukuran | Kelemahan Struktural Google Analytics 4 (`Black-Box`) | Keunggulan Algoritma Mandiri `TeknoAnalyticSystem` (`White-Box`) |
+| :--- | :--- | :--- |
+| **1. Visibilitas terhadap Pemblokir Iklan (*AdBlocker*)** | Browser Brave, Firefox ETP, Safari ITP, uBlock Origin, & AdGuard memblokir `googletagmanager.com` / `google-analytics.com` (menghilangkan `20%–45%` audiens developer `/teknotools/` & gamer `/games/`). | Sensor & kolektor berjalan *first-party same-origin* pada path netral (`/assets/tas/tas-client.js` $\rightarrow$ `/assets/tas/pulse.php`), **100% lolos filter EasyList/EasyPrivacy** + mendeteksi secara pasif berapa sesi manusia nyata yang memblokir GA4 (`ga_blocked`). |
+| **2. Kemurnian Trafik (*Bot vs Human vs AI Crawler*)** | Penyaringan bot GA4 tertutup; kita tidak tahu berapa scraper headless yang tembus atau berapa kali bot AI (`GPTBot`, `ClaudeBot`, `PerplexityBot`) merayapi konten kita. | Menghitung **Human Authenticity Score (`HAS 0–100`)** dari kinematika interaksi + visibilitas + tanda tangan server, memisahkan trafik secara transparan ke **3 Ember**: *Manusia Terverifikasi*, *Bot Search/AI Indexer*, dan *Tersangka Scraper*. |
+| **3. Kualitas Waktu & Konsumsi Konten** | Sesi dianggap *Engaged* hanya karena tab terbuka `> 10 detik`, dan durasi sering terdistorsi oleh *single-page bounce* atau tab latar belakang yang ditinggal menganggur. | Arloji **Active Attention Time (`AAT`)** hanya berdetak ketika tab benar-benar `visible` di layar dan ada input manusia dalam jendela aktif (`<= 30s`, atau `<= 90s` di kanvas `/games/play/*`), dipadukan dengan kecepatan gulir (*Pembaca Utuh vs Skimmer*). |
+| **4. Deteksi Friksi UX (*Rage & Dead Clicks*)** | GA4 tidak mendeteksi frustrasi antarmuka (tombol macet / elemen menipu yang diklik berkali-kali). | Sensor mikro mendeteksi **Rage Click** ($\ge 3$ klik dalam `< 800\text{ ms}$ di radius $40\text{ px}$) dan **Dead Click** tanpa merekam layar pengunjung (`0` beban video, `100%` privasi terjaga). |
+| **5. Perjalanan Lintas-Subfolder & Atribusi** | `/games/` terpisah di properti `G-BB3GKDLTSQ`, cookie `_ga` terputus ITP/AdBlock, dan atribusi GA4 sulit diaudit. | Menyatukan kelima subfolder di bawah 1 identitas harian *cookieless* ber-salt rotasi (`v_d`), memetakan **Matriks Efek Halo Lintas-Subfolder** dan **Atribusi Multi-Sentuh Berbobot Waktu Perhatian (`Attention-Weighted Attribution`)**. |
+
+> **Batas Kejujuran Ilmiah yang Tetap Dijaga:** Data **pra-klik di halaman hasil pencarian `google.com`** (*Impressions SERP, Posisi Ranking 1–100, & Query sebelum pengunjung mengklik masuk ke `teknotama.com`*) secara fisika internet hanya dimiliki oleh mesin pencari Google dan tetap ditarik dari **Google Search Console API** (`v9.0.1`), kemudian disambungkan secara mulus dengan data pasca-klik `TeknoAnalyticSystem`.
+
+---
+
+### 13.2 Arsitektur 3-Stage Micro-Telemetry Pipeline (Aman 100% di Shared Hosting cPanel)
+
+Pada Bagian 1 dokumen ini, dijelaskan mengapa *raw hit tracker naif* (menjalankan `INSERT/UPDATE` SQLite + memuat session PHP di setiap klik pengunjung publik) dilarang di shared hosting cPanel karena akan memicu `SQLITE_BUSY` dan menghabiskan *CloudLinux Entry Processes*.
+
+Untuk mengatasi batasan tersebut secara permanen, `TeknoAnalyticSystem` menggunakan arsitektur **3-Stage Decoupled Micro-Telemetry Pipeline** (pola industri yang setara dengan arsitektur *collector $\rightarrow$ log buffer $\rightarrow$ batch worker* pada Snowplow & Matomo High-Traffic):
+
+```mermaid
+flowchart LR
+    subgraph PublicWeb["Stage 1: 5 Zona Publik teknotama.com (0 ms Load Impact)"]
+        Sensor["/assets/tas/tas-client.js (~4 KB defer)\n• Active Attention Clock (1s visible tick)\n• Scroll Quartiles & Velocity\n• Kinematic Entropy & Rage/Dead Click\n• Passive GA4-Blocked Probe (2.5s)\n• sendBeacon on pagehide/visibility + 45s pulse"]
+    end
+
+    subgraph Collector["Stage 2: Ultra-Fast Micro-Collector (< 3–5 ms, 0 DB Lock)"]
+        Ingest["/assets/tas/pulse.php (ea-php83)\n• Tanpa session_start() & tanpa buka SQLite!\n• Validasi Origin/Schema (<= 4 KB) + Rate-Limit\n• Cookieless Daily Salt Hash (0 Raw IP / 0 PII)\n• Atomic FILE_APPEND (LOCK_EX) -> HTTP 204"]
+        Buffer[("marketing/data/tas_buffer/ (HTTP 403)\n• events_YYYYMMDD_HH.jsonl\n• live_5m.json (Detak Realtime)")]
+    end
+
+    subgraph Processor["Stage 3: Dual-Trigger Batch Rollup & TAS Algorithms"]
+        Worker["marketing/includes/tas_engine.php\n• Pemicu A: litespeed_finish_request (tiap 5 mnt)\n• Pemicu B: Lazy Micro-Drain saat buka Dashboard\n• Hitung HAS, AAT, QEI, Halo Matrix, & Zone KPI\n• 1 Transaksi Batch SQLite + Auto-Prune Buffer"]
+        Warehouse[("marketing/data/analytics_hub.sqlite3\n5 Tabel Baru tas_* + 8 Tabel Eksisting\n+ Rekonsiliasi Side-by-Side vs GA4")]
+    end
+
+    Sensor -->|"POST JSON (sendBeacon)"| Ingest
+    Ingest --> Buffer
+    Buffer --> Worker
+    Worker --> Warehouse
+```
+
+#### Karakteristik Beban Server Shared Hosting (`baciro.idweb.host`):
+1. **Beban Saat Pengunjung Publik Membuka Halaman:**
+   - File statis `/assets/tas/tas-client.js` (`~4 KB`, `Cache-Control: public, max-age=604800`, terkompresi Gzip `~1.6 KB`) dilayani langsung oleh LiteSpeed C-engine (`0` proses PHP saat halaman dibuka!).
+   - Pengiriman sinyal hanya terjadi saat tab disembunyikan/berpindah halaman (`visibilitychange` / `pagehide`) atau detak ringan setiap `45 detik` **hanya jika tab sedang aktif digunakan manusia**.
+2. **Beban Kolektor `/assets/tas/pulse.php`:**
+   - Tidak memanggil `session_start()`, tidak memuat `bootstrap.php` CRM, dan **tidak membuka koneksi SQLite sama sekali**.
+   - Hanya memvalidasi JSON `<= 4 KB`, menghitung `hash_hmac('sha256', ...)`, menulis 1 baris `~200 byte` dengan `FILE_APPEND | LOCK_EX`, dan mengembalikan `HTTP 204 No Content` dalam **`< 3–5 ms`** (RAM `< 2 MB`). Bahkan `50` pengunjung bersamaan selesai dalam sekejap tanpa antrean *Entry Processes*.
+3. **Beban Pemroses Batch (`includes/tas_engine.php`):**
+   - Menguras (*drain*) `events_*.jsonl` secara inkremental memakai pointer byte/file atomik ke dalam `1` transaksi `BEGIN IMMEDIATE ... COMMIT` di `analytics_hub.sqlite3` (`< 15–40 ms` untuk ratusan event), lalu **menghapus otomatis shard `.jsonl` yang sudah selesai diproses** sehingga ruang disk cPanel selalu bersih (`< 2 MB`).
+
+---
+
+### 13.3 Spesifikasi Matematika Eksak 6 Kelompok Algoritma `TeknoAnalyticSystem` (*"Show Your Work"*)
+
+Seluruh konstanta dan rumus di bawah ini bersifat deterministik `100%`, bebas tebakan acak, dan diekspos secara terbuka di laci **Meja Kerja Analis (`#hub-analyst-workbench`)**.
+
+#### Algoritma 1 — Identitas Pengunjung *Cookieless* Harian & Pemulihan AdBlocker (*True Reach & Shielded Recovery*)
+- **Hash Pengunjung Harian Tanpa Cookie ($v_d$, Patuh UU PDP No. 27/2022):**
+  $$K_d = \text{HMAC-SHA256}(\text{AppKey}_{256}, \text{"tas-salt:"} \parallel \text{YYYY-MM-DD}_{\text{WIB}})$$
+  $$v_d = \text{trunc}_{128}\Big(\text{HMAC-SHA256}\big(K_d,\; \text{IP}_{\text{masked}} \parallel \text{UA}_{\text{norm}} \parallel \text{Lang} \parallel \text{ScreenBucket}\big)\Big)$$
+  di mana $\text{IP}_{\text{masked}}$ memotong oktet terakhir IPv4 (`/24`) atau `/48` IPv6 di memori sebelum di-hash dan **IP mentah langsung dibuang** (tidak pernah ditulis ke disk). Karena $K_d$ berputar setiap pergantian tanggal WIB, mustahil melacak profil individu lintas hari secara invasif, namun presisi menghitung *Daily Unique Visitors*, *Session Stitching* (`30 menit` *inactivity window*), dan *Cross-Subfolder Journey* pada hari yang sama.
+- **Deteksi Pasif Pemblokir GA4 (`ga_blocked`) & Rekonsiliasi Varians vs GA4:**
+  - Pada $t = 2500\text{ ms}$ setelah `load` di halaman yang memasang GTM/GA4 publik, `tas-client.js` memeriksa apakah container GTM/gtag berhasil terinisialisasi (`Boolean(window.google_tag_manager && Object.keys(window.google_tag_manager).length > 0)`). Jika gagal padahal `navigator.onLine === true`, sesi ditandai `ga_blocked = 1`.
+  - **Rasio Trafik Terselamatkan dari AdBlocker ($R_{\text{shield}}$):**
+    $$R_{\text{shield}} = \frac{UV_{\text{TAS, ga\_blocked}=1}}{\max(1,\; UV_{\text{TAS, human}})} \times 100\%$$
+  - **Identitas Rekonsiliasi Varians (`TAS vs GA4`):**
+    $$\Delta UV = UV_{\text{TAS, human}} - UV_{\text{GA4}} = \underbrace{UV_{\text{TAS, ga\_blocked}=1}}_{\text{+ Pemakai AdBlocker/Shield}} + \underbrace{\varepsilon_{\text{session/tz}}}_{\text{Selisih Cookie vs Cookieless & Jeda Finalisasi GA4}}$$
+
+#### Algoritma 2 — Skor Keaslian Manusia (`Human Authenticity Score` / `HAS 0–100`) & 3-Ember Kemurnian Trafik
+Setiap sesi dinilai secara deterministik pada rentang $[0, 100]$:
+$$\text{HAS} = \text{clamp}_{0, 100}\Big(30 I_{\text{kin}} + 25 I_{\text{vis}} + 20 I_{\text{geom}} + 15 I_{\text{dwell}} + 10 I_{\text{hdr}} - P_{\text{auto}}\Big)$$
+- $I_{\text{kin}} \in [0, 1]$: Entropi kinematik manusia — bernilai $1.0$ bila terdapat $\ge 3$ variasi arah/kecepatan `pointermove`/`touchmove`/`wheel`/`keydown` alami; $0.5$ bila hanya `1–2` event sentuh/klik singkat; $0$ bila nol sinyal input fisik sama sekali.
+- $I_{\text{vis}} \in \{0, 1\}$: Bernilai $1$ bila halaman pernah berstatus `document.visibilityState === 'visible'` dengan `requestAnimationFrame` aktif (menangkap *prerender hantu* & *headless background scraper*).
+- $I_{\text{geom}} \in \{0, 1\}$: Geometri perangkat wajar (`screen.width >= 240`, `innerWidth > 0`, `devicePixelRatio` $\in [0.5, 6.0]$).
+- $I_{\text{dwell}} \in [0, 1]$: Ritme waktu manusia ($\min(1,\; \text{AAT} / 4\text{ detik})$ atau navigasi internal $\ge 2$ halaman dengan jeda $> 1.2\text{ detik}$).
+- $I_{\text{hdr}} \in \{0, 1\}$: Header HTTP browser lengkap (`Accept-Language` ada & bukan library CLI `curl`/`python-requests`/`Go-http-client`).
+- $P_{\text{auto}} \in [0, 100]$: Penalti otomasi — $+65$ bila `navigator.webdriver === true` atau signature *HeadlessChrome/Phantom/Playwright/Puppeteer*; $+50$ bila laju tembak subnet melampaui batas manusia ($> 25$ halaman dalam $10\text{ detik}$).
+- **Klasifikasi 3 Ember Kemurnian:**
+  1. **Ember 1 — Bot Pencari & AI Indexer Teridentifikasi (`search_ai_bot`):** User-Agent cocok dengan pola crawler resmi (`Googlebot`, `Bingbot`, `Applebot`, `DuckDuckBot`, `GPTBot`, `OAI-SearchBot`, `ClaudeBot`, `PerplexityBot`, `Meta-ExternalAgent`) $\rightarrow$ dicatat terpisah di `tas_bot_crawlers_daily` untuk intelijen rayapan SEO!
+  2. **Ember 2 — Manusia Terverifikasi (`verified_human`):** Bukan `search_ai_bot` dan **$\text{HAS} \ge 55$** $\rightarrow$ **menjadi angka utama seluruh KPI bisnis `TeknoAnalyticSystem`**.
+  3. **Ember 3 — Tersangka Otomasi / Scraper (`suspected_bot`):** Bukan `search_ai_bot` dan **$\text{HAS} < 55$** $\rightarrow$ dipisahkan dari pembagi rasio konversi agar metrik bisnis tidak tercemar.
+
+#### Algoritma 3 — Waktu Perhatian Aktif (`AAT`), Klasifikasi Konsumsi, & `Quality Engagement Index` (`QEI 0–100`)
+- **Active Attention Time (`AAT`, dalam detik):**
+  $$\text{AAT} = \sum_{t=1}^{T_{\text{open}}} \mathbb{I}\Big(\text{visibilityState}_t = \text{'visible'} \;\land\; (t - t_{\text{last\_input}}) \le \tau_{\text{zone}}\Big)$$
+  di mana ambang perhatian aktif $\tau_{\text{zone}} = 30\text{ detik}$ pada halaman baca/aplikasi umum, dan diperluas menjadi $\tau_{\text{zone}} = 90\text{ detik}$ saat fokus berada di dalam elemen `<iframe` / `<canvas>` permainan pada `/games/play/*`.
+- **Klasifikasi Kedalaman Konsumsi Halaman (3 Kelas Mutually Exclusive):**
+  1. **Hard Bounce (`hard_bounce`):** $\text{AAT} < 5\text{ detik}$, kedalaman gulir maksimum $D_{\max} \le 25\%$, dan $0$ aksi interaktif.
+  2. **Skimmer / Pemindai Cepat (`skimmer`):** Bukan *Hard Bounce*, namun kecepatan gulir puncak terlalu cepat untuk membaca ($D_{\max} \ge 75\%$ dicapai dalam $\text{AAT} < 8\text{ detik}$ tanpa aksi konversi).
+  3. **Pembaca / Pengguna Mendalam (`deep_engaged`):** $\text{AAT} \ge 15\text{ detik}$ dengan progres gulir bertahap ($D_{\max} \ge 50\%$) **atau** mengeksekusi minimal $1$ aksi utilitas/konversi produk.
+- **Skor Indeks Kualitas Keterlibatan (`QEI 0–100`) per Halaman / Subfolder:**
+  $$\text{QEI} = \text{round}\left(0.45 \cdot \min\left(100,\; \frac{\text{AAT}}{T_{\text{target, zone}}} \times 100\right) + 0.30 \cdot D_{\max} + 0.25 \cdot \min(100,\; 50 \cdot N_{\text{utility\_actions}})\right)$$
+  dengan target durasi sehat per zona: $T_{\text{target}} = 45\text{s}$ (`company_profile`), $60\text{s}$ (`teknotools` & `teknotaxai`), $90\text{s}$ (`teknoresearch`), dan $120\text{s}$ (`teknogame`).
+
+#### Algoritma 4 — Deteksi Friksi UX Tanpa Rekaman Layar (*Rage-Click & Dead-Click Telemetry*)
+- **Rage Click:** Terjadi apabila pengguna melakukan $\ge 3$ klik dalam jendela waktu $\le 800\text{ ms}$ dengan jarak Euclidean antar-klik $\sqrt{\Delta x^2 + \Delta y^2} \le 40\text{ px}$. Sensor hanya mengirim **tag semantik elemen anonim** (mis. `button#btn-submit` atau `div.card-pricing`, **tanpa** pernah membaca teks pribadi/isi input user!).
+- **Dead Click:** Klik pada elemen non-interaktif (bukan `<a>`, `<button>`, `<input>`, `<select>`, `<textarea>`, `<summary>`, `[role="button"]`) yang dalam $450\text{ ms}$ tidak memicu navigasi URL, perubahan hash, maupun mutasi visibilitas modal.
+- **Skor Friksi UX Halaman (`UX Friction Rate`):**
+  $$\text{Friction Rate}_p = \frac{\text{Views}_{p,\; (\text{rage}>0 \;\lor\; \text{dead}\ge 2)}}{\max(1,\; \text{Human Views}_p)} \times 100\%$$
+  Halaman dengan $\text{Human Views}_p \ge 15$ dan $\text{Friction Rate}_p \ge 12\%$ otomatis dinaikkan ke antrean peringatan teknis UI/UX.
+
+#### Algoritma 5 — Matriks Efek Halo Lintas-Subfolder & Atribusi Berbobot Waktu Perhatian (*Ecosystem Synergy*)
+- **Transisi Lintas-Subfolder ($M_{A \to B}$):** Setiap kali pengunjung unik harian $v_d$ berpindah dari zona $A$ ke zona $B$ ($A \neq B$, baik melalui klik tautan internal `?ref=teknotamacom` maupun navigasi berurutan dalam hari yang sama), mesin mencatat pasangan transisi $(A \to B)$ ke `tas_cross_zone_flows`.
+- **Attention-Weighted Multi-Touch Attribution ($W_z$) Menuju Aksi Bisnis B2B:**
+  Untuk setiap pengunjung $v_d$ yang mencapai aksi bernilai tinggi di `company_profile` (mis. menghitung `kalkulator-boq-it.html`, klik WA konsultasi, atau kirim form survei `kontak.html`) setelah mengunjungi rangkaian zona $Z(v_d) = \{z_1, \dots, z_m\}$:
+  $$w_{z_k}(v_d) = \frac{\text{AAT}_{z_k}(v_d)}{\max\left(1,\; \sum_{j=1}^{m} \text{AAT}_{z_j}(v_d)\right)}$$
+  Sehingga kontribusi asistensi nyata dari `/teknoresearch/`, `/teknotools/`, `/teknotaxai/`, atau `/games/` terhadap perolehan prospek korporat PT Teknotama terukur secara adil!
+
+#### Algoritma 6 — KPI Nilai Utama Adaptif untuk 5 Zona (`Zone-Adaptive North-Star Utility`)
+| Zona (`property_id`) | Nama KPI Utama `TAS` | Rumus Deterministik & Sinyal yang Digabungkan |
+| :--- | :--- | :--- |
+| **`company_profile`** (`/`) | **B2B Buying-Intent Score (`BIS 0–100`)** | Rata-rata tertimbang skor niat beli sesi: $+25$ kunjungan jam kerja korporat (`Sen–Jum 08:00–17:30 WIB`), $+25$ membuka $\ge 2$ halaman `jasa-*.html`, $+30$ interaksi `kalkulator-boq-it.html` / `kontak.html`, $+20$ klik CTA WhatsApp/Telepon/Survei. |
+| **`teknotools`** (`/teknotools/`) | **Tool Utility Execution Rate (`TUER %`)** | $\frac{\text{Sesi Manusia yang Mengeksekusi Tool / Unduh Output}}{\max(1,\; \text{Sesi Manusia di Halaman Tool})} \times 100\%$ (menggabungkan sinyal aksi tool di `tas-client.js` & jembatan DB baca-saja `teknotools.sqlite3`). |
+| **`teknogame`** (`/games/`) | **Active Play Ratio & Avg Play Minutes** | $\text{Play-to-Browse} = \frac{\text{Sesi Aktif di } /games/play/* \; (\text{AAT} \ge 20\text{s})}{\max(1,\; \text{Total Sesi Manusia } /games/)} \times 100\%$ beserta rata-rata menit bermain nyata ($\overline{\text{AAT}}_{\text{play}} / 60$). |
+| **`teknoresearch`** (`/teknoresearch/`) | **Scholarly Deep-Read & Citation Rate (`%`)** | $\frac{\text{Pembaca Mendalam } (\text{AAT} \ge 45\text{s} \land D_{\max} \ge 70\%) \text{ atau Unduh PDF / Salin Sitasi}}{\max(1,\; \text{Sesi Manusia di Halaman Paper})} \times 100\%$. |
+| **`teknotaxai`** (`/teknotaxai/`) | **Tax Simulation & Planner Completion (`%`)** | $\frac{\text{Sesi Manusia yang Menyelesaikan Hitung Simulator / Tanya Planner AI}}{\max(1,\; \text{Sesi Manusia di Simulator/Planner})} \times 100\%$ (diselaraskan dengan agregat `teknotaxai.sqlite3`). |
+
+---
+
+### 13.4 Skema 5 Tabel Baru `tas_*` di `analytics_hub.sqlite3` & Peta Integrasi Non-Destruktif 5 Zona
+
+Seluruh 8 tabel eksisting `v9.0` (`analytics_daily_overview`, `analytics_gsc_page_queries`, `analytics_ga4_dimensions`, dll.) **dipertahankan 100% tanpa perubahan breaking**. `tkt_mkt_analytics_ensure_schema()` cukup menambahkan 5 tabel berindeks berikut (kompatibel `PDO SQLite3` & `MySQL/MariaDB`):
+
+1. **`tas_daily_rollup`** — `PRIMARY KEY (property_id, metric_date)`:
+   - Menyimpan `tas_unique_visitors`, `tas_sessions`, `tas_pageviews`, `tas_ga_blocked_visitors`, `tas_suspected_bots`, `tas_search_ai_bots`, `tas_total_aat_sec`, `tas_deep_engaged_sessions`, `tas_skimmer_sessions`, `tas_hard_bounce_sessions`, `tas_qei_sum`, `tas_rage_sessions`, `tas_dead_click_sessions`, `tas_utility_actions`, `tas_north_star_num`, `tas_north_star_den`, `updated_at`.
+2. **`tas_page_daily`** — `PRIMARY KEY (property_id, metric_date, page_path)`:
+   - Menyimpan `unique_visitors`, `views`, `total_aat_sec`, `scroll_sum_pct`, `qei_sum`, `deep_reads`, `skimmers`, `bounces`, `rage_clicks`, `dead_clicks`, `top_friction_target`, `utility_actions`.
+3. **`tas_dimensions_daily`** — `PRIMARY KEY (property_id, metric_date, dim_type, dim_key)`:
+   - Menyimpan distribusi `source_channel` (`Direct`, `Organic Search`, `Internal Ecosystem`, `Social`, `Referral`), `device_class` (`Mobile`, `Desktop`, `Tablet`), `os_family`, `browser_family`, dan `work_hours_bucket` (`Jam Kerja B2B` vs `Luar Jam Kerja`) lengkap dengan `visitors`, `sessions`, `total_aat_sec`, `utility_actions`.
+4. **`tas_cross_zone_flows`** — `PRIMARY KEY (metric_date, from_property, to_property)`:
+   - Menyimpan `transition_count`, `unique_visitors`, `assisted_conversions`, dan `attention_credit_sum` untuk Matriks Efek Halo Lintas-Subfolder & Atribusi Multi-Sentuh.
+5. **`tas_bot_crawlers_daily`** — `PRIMARY KEY (property_id, metric_date, bot_family)`:
+   - Menyimpan frekuensi kunjungan crawler pencari & AI (`Googlebot`, `Bingbot`, `GPTBot`, `ClaudeBot`, `PerplexityBot`, `Other Bot`) per subfolder.
+
+#### Peta Integrasi Sensor `/assets/tas/tas-client.js` pada 5 Zona Publik (*Zero Regresi & CI-Safe*):
+| Zona Publik | Titik Pemasangan `<script defer src="/assets/tas/tas-client.js?v=20270102"></script>` | Jaminan Keamanan & Anti-Regresi |
+| :--- | :--- | :--- |
+| **`/` (`company_profile`)** | 10 halaman HTML B2B publik (`index.html`, `tentang.html`, `kontak.html`, `kalkulator-boq-it.html`, 6 `jasa-*.html`) tepat sebelum `</body>` (**tidak** dipasang di `admin-testimoni.html`). | `GTM-K8MSKHH7`, dual GSC, AdSense, tepat `1 <h1>`, dan `sitemap.xml` 10 URL tetap utuh 100%. |
+| **`/teknotools/`** | 1 baris di `teknotools/views/layouts/footer.php` sebelum `</body>`. | Otomatis mencakup seluruh 48+ URL bilingual tool & hub; lulus `audit-seo.php` & `check-php83-compat.php`. |
+| **`/games/` (`teknogame`)** | Fungsi idempoten `inject_tas_client_script()` di `.github/scripts/optimize_games_seo.py` (persis mendampingi `inject_holiday_banner_script()`). | **Tahan `rsync -a --delete` CI harian**, tidak mengedit komponen React, **`0` React 19 hydration error**, & langsung mengatasi masalah `0` trafik TeknoGame di GA4 `Tekno Main`! |
+| **`/teknoresearch/`** | 1 baris di `teknoresearch/templates/layout.php` (hanya layout publik; `admin-layout.php` tidak disentuh). | Tag Google Scholar `citation_*`, metadata bahasa Inggris, & `audit-seo.php` tetap utuh 100%. |
+| **`/teknotaxai/`** | 1 baris di `teknotaxai/views/layout.php` sebelum `</body>`. | Zero-PII (tidak pernah membaca nilai Rupiah/NPWP di form simulator pajak), lulus `check-php83-compat.php`. |
+
+---
+
+### 13.5 Inventaris File `v10.0` & Hasil Verifikasi Otomatis (`2 Januari 2027 — SEMUA GERBANG LULUS 100%`)
+
+| Path File | Aksi | Ukuran Lokal | Peran & Jaminan Keamanan |
+| :--- | :---: | ---: | :--- |
+| `assets/tas/.htaccess` | **UPLOAD** | `530 B` | Mengunci `ea-php83`, `Options -Indexes`, `nosniff`, `noindex` untuk `.php`, & cache 7 hari untuk `tas-client.js`. |
+| `assets/tas/pulse.php` | **UPLOAD** | `17.792 B` | Mikro-kolektor tanpa session/DB (`< 3–5 ms`), *cookieless daily-rotating HMAC salt*, subnet mask `/24`/`/48` (`0` IP mentah/`0` PII), rate-limit `90/mnt` (`429`), clamping numerik anti-poisoning, atomic append `tas_buffer/*.jsonl` + `live_5m.json`. |
+| `assets/tas/tas-client.js` | **UPLOAD** | `16.201 B` | Sensor first-party `defer` (`0` mutasi DOM, `0` cookie, `100%` React 19 hydration-safe), arloji `AAT`, probe pasif AdBlock `google_tag_manager`, deteksi *Rage/Dead-Click*, & sinyal utilitas 5 zona. |
+| `marketing/includes/tas_engine.php` | **UPLOAD** | `70.355 B` | Pemroses batch atomik `.jsonl -> .proc -> SQLite` + auto-pruning shard, 6 mesin algoritma `TAS` (`HAS`, `AAT/QEI`, `R_shield`, `UX Friction`, `Ecosystem Halo & Attention Attribution`, `GA4 Reconciliation`) + 5 KPI adaptif zona + `live_5m` ber-filter scope. |
+| `marketing/includes/analytics_store.php` | `UPDATE` | `52.312 B` | DDL 6 tabel baru `tas_*` (`tas_sessions_daily`, `tas_daily_rollup`, `tas_page_daily`, `tas_dimensions_daily`, `tas_cross_zone_flows`, `tas_bot_crawlers_daily`) & integrasi payload `tas` ke `tkt_mkt_analytics_query_dashboard()`. |
+| `marketing/includes/decision_intelligence.php` | `UPDATE` | `87.038 B` | Perluasan disclaimer wajib *cross-check* & Seksi 7 bukti rekonsiliasi + rumus white-box `TAS v10.0` pada `Ekspor Bukti Hitungan (CSV)`. |
+| `marketing/api.php` & `marketing/cron.php` | `UPDATE` | `225.645 B` / `3.567 B` | Endpoint `GET ?action=tas_live_pulse` (RBAC 2D `403`), drain non-blocking di `bootstrap`/`auto_tick`/`analytics_sync_now` + `--task=tas` di `cron.php`. |
+| `marketing/index.php`, `assets/analytics-hub.js`, `assets/tailwind.min.css` | `UPDATE` | `247.134 B` / `132.365 B` / `40.825 B` | UI 3-Mode (`Bandingkan TAS vs GA4`, `TeknoAnalyticSystem (Mandiri)`, `GA4 + GSC Klasik`), pill `Live Pulse 5m` + drawer halaman aktif, 6 KPI `TAS`, tabel Rekonsiliasi Varians, panel Efek Halo & Friksi/Bot, Seksi E Meja Kerja Analis, & rebuild Tailwind (`?v=20270102`). |
+| Hook 5 Zona Publik (`10` HTML B2B root, `teknotools/views/layouts/footer.php`, `teknoresearch/templates/layout.php`, `teknotaxai/views/layout.php`, `.github/scripts/optimize_games_seo.py` + `39` HTML `games/`) | `UPDATE` | *lihat git* | Injeksi non-blocking `<script src="/assets/tas/tas-client.js?v=20270102" defer></script>` (`admin-testimoni.html`, `/marketing/`, `/teknoresearch/admin/`, & `/games/manage-games` dikecualikan). |
+
+#### Ringkasan Hasil Pengujian:
+1. **Kompatibilitas PHP & Lint:** `verify_php72_all.php` (`23/23` file PHP kompatibel `7.2.34`–`8.3.37` **PASS**), `check_mkt_php83.php` (`21/21` **PASS**), `teknotools` (`107` PHP + `48` URL SEO **PASS**), `teknoresearch` (`36` PHP + `24` rute SEO **PASS**), `teknotaxai` (`56` PHP **PASS**), audit 10 HTML B2B root + `admin-testimoni.html` (**PASS**).
+2. **Unit Matematika & Keamanan `TAS` (`test_v10_tas_engine.php`):** **`31/31 PASS`** (`405`/`403`/`413`/`429`, `0` PII/IP/token di `.jsonl`, clamping `99999 -> 120s`, `100%` AdBlock recovery, pemisahan `GPTBot` & `Headless` `HAS < 55`, *Attention-Weighted Attribution* `0.76`, auto-prune shard, blokir `403` lintas-scope `gamepic`, & Seksi 7 CSV `nosniff`).
+3. **E2E Chrome 5-Portal & 5-Viewport (`test_v10_tas_e2e.mjs`):** **`29/29 PASS`** (kunjungan nyata ber-AdBlocker lintas 5 portal tertangkap `tasUv=5` vs `GA4=0`, `0` React 19 hydration error di `/games/`, 3 mode switch mulus, `<= 1` Primary CTA `#d9141d`, `0px` horizontal overflow di `360×640`..`1440×900`, `0` CSP/JS error).
+4. **Regresi Penuh:** `test_v9_ui_e2e.mjs` (**50/50**), `test_v81_security_e2e.mjs` (**36/36**), `test_v92_banners_e2e.mjs` (**18/18**), `test_v91_decision_intelligence.php` (**35/35**), `test_v92_banners.php` (**11/11**), `test_v9_full.php` (**77/77**), `teknotools/tests/unit/test_backend.php` (**61/61**), & `teknoresearch/tests/run_tests.php` (**47/47**).

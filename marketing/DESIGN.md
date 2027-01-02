@@ -3,7 +3,7 @@
 **Proyek:** Tekno AI Marketing (`https://teknotama.com/marketing/`)  
 **Perusahaan:** PT Teknotama Prakarsa Mulia  
 **Repository:** `Magang-Teknotama` (branch `main`)  
-**Status Dokumen:** Acuan Resmi Frontend, Arsitektur Informasi, Ergonomi Interaksi & QA Visual — **Baseline `v8.0` + `v9.0` Workspace 2 + `v9.1` Decision Intelligence 2-Lapis & Meja Kerja Analis IMPLEMENTED & TERVERIFIKASI (`27 Des 2026`)**  
+**Status Dokumen:** Acuan Resmi Frontend, Arsitektur Informasi, Ergonomi Interaksi & QA Visual — **Baseline `v8.0` + `v9.0–v9.2` Live + `v10.0` `TeknoAnalyticSystem` (`TAS`) 3-Mode UI IMPLEMENTED & TERVERIFIKASI (`2 Jan 2027`)**  
 **Dokumen Terkait:** [README.md](./README.md) &bull; [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) &bull; [SECURITY.md](./SECURITY.md) &bull; [SEO_CMS_ANALYTICS_RFC.md](./SEO_CMS_ANALYTICS_RFC.md) &bull; [LOGS.md](./LOGS.md) &bull; [../AGENTS.md](../AGENTS.md)
 
 > Dokumen ini memisahkan secara khusus seluruh perencanaan, standar desain antarmuka (*User Interface*), dan rekayasa pengalaman pengguna (*User Experience*) dari arsitektur backend. Setiap penambahan fitur, tombol, modal, atau perubahan tata letak pada `/marketing/` **wajib** mematuhi aturan di dokumen ini agar portal selalu intuitif bagi staf marketing lapangan maupun direksi tanpa perlu bertanya cara memakainya.
@@ -310,3 +310,58 @@ Urutan vertikal pada tab **`Trafik & Konversi`** diatur agar alur berpikir menga
 5. **Aturan Anti-Overflow Mobile `360×640` & Hasil QA (`27 Des 2026`):**
    - Seluruh tabel pembuktian statistik di dalam *Meja Kerja Analis* dibungkus `overflow-x-auto max-w-full` dengan kolom rumus memakai `break-words`, sehingga `document.documentElement.scrollWidth <= window.innerWidth` terjaga di seluruh 5 ukuran layar (`360×640` s.d. `1440×900`).
    - Terverifikasi di `test_v9_ui_e2e.mjs` **`47/47 PASS`** (termasuk saat `<details id="hub-analyst-workbench">` terbuka penuh, grafik SVG tetap 2 `<polyline>` + `<polygon>`/`<path>` proyeksi 14 hari, banner disclaimer permanen `#hub-di-disclaimer`, `0` pelanggaran CSP / CDN / error JS).
+
+---
+
+## 10. Spesifikasi UI/UX `v10.0` — `TeknoAnalyticSystem` (`TAS`) & Mode Pembanding Side-by-Side vs GA4 (`STATUS: IMPLEMENTED & TERVERIFIKASI — 2 Jan 2027`)
+
+Bagian ini mendefinisikan bagaimana mesin analitik mandiri **`TeknoAnalyticSystem` (`TAS`)** (`[SEO_CMS_ANALYTICS_RFC.md Bagian 13](./SEO_CMS_ANALYTICS_RFC.md)`) disajikan di dalam **`Workspace 2: SEO & Analitik`** agar **jelas perbedaannya dari GA4, tidak membingungkan CEO/Mentor, tetap patuh aturan *1 Primary Brand CTA*, dan `0px` horizontal overflow di `360×640`**.
+
+### 10.1 Prinsip UX Utama: *3-Mode Engine Switcher* tanpa Menumpuk Dua Dashboard
+Menampilkan seluruh kartu `TeknoAnalyticSystem` dan seluruh kartu `GA4` sekaligus secara vertikal akan menggandakan tinggi halaman dan memicu kelelahan kognitif (*cognitive overload*). Sesuai prinsip **Intent-Driven Modes** (Bagian 1.2), header kontrol `#view-hub_overview` dilengkapi **Bar Pemilih Mesin Analitik (`Segmented Engine Bar`)** + **Indikator Detak Pengunjung Aktif (`Live Pulse 5m`)**:
+
+1. **Mode Default — `TeknoAnalyticSystem (Utama)`:**
+   - Menampilkan metrik kedaulatan *first-party* `TAS` sebagai angka utama (*Manusia Terverifikasi `HAS >= 55`*, *Waktu Perhatian Aktif `AAT` & `QEI`*, *Kemurnian Trafik & `% AdBlock Terselamatkan`*, *KPI Utama Spesifik Zona*, *Kesehatan Friksi UX*, ditambah *Klik/Tayangan Pra-Klik GSC*).
+2. **Mode Prototipe / Audit — `Bandingkan TAS vs GA4` (*Side-by-Side Benchmark*):**
+   - Setiap kartu KPI dan grafik SVG menampilkan perbandingan langsung **`Angka TAS` vs `Angka GA4`** beserta selisih (`Δ %`) dan membuka **Panel Rekonsiliasi Varians `TeknoAnalyticSystem vs GA4`** yang menjelaskan *mengapa* angkanya berbeda dalam Bahasa Bisnis polos (*mis. "+31% pengunjung di TAS karena 24 pengunjung memakai AdBlocker yang memblokir GA4; durasi TAS 1m 18d lebih realistis karena tidak menghitung tab menganggur"*).
+3. **Mode Referensi — `GA4 + GSC Klasik`:**
+   - Mempertahankan tampilan murni `v9.1` (`GA4 Data API + GSC API`) kapan saja tim ingin mencocokkan angka mentah `1:1` terhadap layar konsol Google Analytics.
+
+- **Pill Detak Aktif Realtime (`#tas-live-pulse-pill`):**
+  - Menempel di kanan bar kontrol: titik hijau berdenyut halus (`bg-emerald-500`) + teks **`X Manusia Aktif (5 mnt)`** (hanya menghitung subfolder yang diizinkan di `user.scopes`). Klik pada pill membuka popover/baris ringkas halaman yang sedang dilihat pengunjung saat ini.
+
+### 10.2 Anatomi Kartu & Panel Baru `TeknoAnalyticSystem` (Tetap 2-Lapis: Bahasa Bisnis $\rightarrow$ Meja Kerja Analis)
+
+1. **Strip 6 Kartu KPI `TeknoAnalyticSystem` (`grid-cols-2 lg:grid-cols-6 gap-3 min-w-0`):**
+   - **Kartu 1 — Manusia Terverifikasi (`UV_TAS`):** Angka pengunjung unik manusia (`HAS >= 55`) + sub-badge Emerald `🛡️ +X% Terselamatkan dari AdBlock`. *(Di mode Bandingkan: menampilkan `GA4: Y user` di baris pembanding).*
+   - **Kartu 2 — Waktu Perhatian Aktif (`AAT` & `QEI`):** Rata-rata menit/detik perhatian nyata di layar + skor `QEI (0–100)` (`Pembaca/Pemakai Mendalam` vs `Skimmer`).
+   - **Kartu 3 — Kemurnian Trafik (`3-Bucket Purity`):** Persentase `Manusia Asli` vs `Bot Search/AI` (`Googlebot`/`GPTBot`) vs `Scraper Tersaring` (`HAS < 55`).
+   - **Kartu 4 — KPI Nilai Utama Zona (*Zone-Adaptive North-Star*):** Otomatis berubah kontekstual mengikuti pill subfolder aktif:
+     - `Semua Ekosistem`: *Total Aksi Utilitas & Konversi Produk*
+     - `Web Utama (/)`: *Skor Niat Beli B2B (`BIS 0–100`)*
+     - `TeknoTools`: *Rasio Eksekusi Tool (`TUER %`)*
+     - `TeknoGame`: *Rasio Main Nyata & Rata-Rata Menit Main*
+     - `TeknoResearch`: *Rasio Baca Mendalam & Unduh/Sitasi (`%`)*
+     - `TeknoTax AI`: *Rasio Selesai Simulasi / Konsultasi Pajak (`%`)*
+   - **Kartu 5 — Kesehatan UX (`Bebas Friksi`):** Persentase sesi bebas frustrasi (`100% - Friction Rate`) + jumlah peringatan *Rage-Click / Dead-Click*.
+   - **Kartu 6 — Visibilitas Google Pra-Klik (`GSC`):** Klik & Tayangan Organik SERP + CTR rata-rata.
+
+2. **Grafik Tren SVG Lokal (Menjaga Invarian `2 <polyline>` + Pita Proyeksi 14 Hari):**
+   - Tetap dirender 100% dengan SVG lokal di `assets/analytics-hub.js` (0 CDN eksternal, patuh Strict CSP `v8.1`):
+     - Pada mode `TeknoAnalyticSystem`: Garis 1 = **Manusia Terverifikasi (`TAS`)**, Garis 2 = **Sesi Berkualitas Mendalam (`Deep Engaged`)** + pita proyeksi 14 hari *Damped Holt*.
+     - Pada mode `Bandingkan TAS vs GA4`: Garis 1 (Crimson `#d9141d`) = **Manusia Terverifikasi (`TAS`)**, Garis 2 (Slate/Sky putus-putus) = **Pengunjung Aktif (`GA4`)**, sehingga jurang *blind-spot* AdBlocker GA4 langsung terlihat secara visual dari hari ke hari!
+
+3. **Grid Analitik Ekosistem & Diagnostik UX (`grid-cols-1 lg:grid-cols-2 gap-4 min-w-0`):**
+   - **Panel A — `Rekonsiliasi TeknoAnalyticSystem vs GA4` & `3-Ember Kemurnian Trafik + Rayapan Bot AI`:**
+     - Tabel ringkas dekomposisi selisih angka `TAS` vs `GA4` + rincian aktivitas `Googlebot` / `Bingbot` / `GPTBot` / `ClaudeBot` pada subfolder terpilih.
+   - **Panel B — `Sinergi Lintas-Subfolder (Efek Halo)` & `Radar Friksi UX (Rage/Dead Click)`:**
+     - Untuk `CEO / Admin IT` (atau user dengan $\ge 2$ scope): menampilkan matriks perpindahan antar-zona (mis. `TeknoTools → Web Utama`) & kredit *Attention-Weighted Attribution*.
+     - Untuk PIC 1 zona (mis. `teknogame`): otomatis menampilkan **Peringkat Halaman menurut Skor Kualitas `QEI` & Titik Friksi UX** tanpa membocorkan nama/angka zona lain (`SEC-V10-04`).
+
+4. **Perluasan Laci `<details id="hub-analyst-workbench">` (*Meja Kerja Analis*) & Disclaimer Permanen:**
+   - Menambahkan tab/tabel bukti rumus `TeknoAnalyticSystem` (`HAS`, `AAT`, `QEI`, `R_shield`, `UX Friction`, dan bukti rekonsiliasi harian `TAS vs GA4`) lengkap dengan ekspor CSV (`analytics_export_workbench&engine=tas`).
+   - Banner permanen **`#hub-di-disclaimer` (Wajib Cross-Check)** diperluas teksnya agar mencakup catatan metodologi *cookieless daily-rotating hash* `TeknoAnalyticSystem` vs cookie `_ga` milik GA4.
+
+### 10.3 Kontrak Anti-Regresi Visual & Responsif (`360×640` s.d. `1440×900`)
+- Segmented Engine Bar dan `#tas-live-pulse-pill` wajib memakai `flex-wrap` + `min-w-0` agar pada layar `360×640` turun rapi menjadi 2 baris tanpa mendorong lebar viewport (`scrollWidth <= innerWidth`).
+- Tetap menjaga **maksimal 1 tombol merah `bg-[#d9141d]`** yang terlihat pada setiap view aktif, serta mempertahankan seluruh ID DOM kontrak pengujian regresi `test_v9_ui_e2e.mjs`.

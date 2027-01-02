@@ -12,6 +12,7 @@ require_once __DIR__ . '/includes/ai_proxy.php';
 require_once __DIR__ . '/includes/researcher.php';
 require_once __DIR__ . '/includes/projects.php';
 require_once __DIR__ . '/includes/analytics_store.php';
+require_once __DIR__ . '/includes/tas_engine.php';
 require_once __DIR__ . '/includes/decision_intelligence.php';
 require_once __DIR__ . '/includes/google_api_client.php';
 require_once __DIR__ . '/includes/seo_registry.php';
@@ -384,18 +385,34 @@ if ($action === 'bootstrap' && $_SERVER['REQUEST_METHOD'] === 'GET') {
         if ($canCrm) {
             tkt_mkt_maybe_run_auto_tasks($config, $business, 'auto_bootstrap', 180);
         }
-        if ($canHub && tkt_mkt_google_has_credentials($config)) {
-            tkt_mkt_maybe_run_analytics_sync($config, 'auto_bootstrap', 14400);
+        if ($canHub) {
+            $bgPdo = tkt_mkt_analytics_pdo($config);
+            if ($bgPdo instanceof PDO) {
+                tkt_tas_drain_buffer($bgPdo, 12);
+            }
+            if (tkt_mkt_google_has_credentials($config)) {
+                tkt_mkt_maybe_run_analytics_sync($config, 'auto_bootstrap', 14400);
+            }
         }
     }
     exit;
 }
 
-// v9.0 Read-only GET endpoints (Analytics Hub, SEO CMS, Copilot & Banners)
-if ($_SERVER['REQUEST_METHOD'] === 'GET' && in_array($action, array('analytics_dashboard', 'seo_pages_list', 'seo_page_detail', 'seo_export_git_patch', 'copilot_opportunities', 'banner_list'), true)) {
+// v9.0 / v10.0 Read-only GET endpoints (Analytics Hub, TeknoAnalyticSystem, SEO CMS, Copilot & Banners)
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && in_array($action, array('analytics_dashboard', 'tas_live_pulse', 'seo_pages_list', 'seo_page_detail', 'seo_export_git_patch', 'copilot_opportunities', 'banner_list'), true)) {
     $pdo = tkt_mkt_analytics_pdo($config);
     if (!($pdo instanceof PDO)) {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Database PDO SQLite3 tidak aktif di server.'), 500);
+    }
+
+    if ($action === 'tas_live_pulse') {
+        $reqProp = isset($_GET['property_id']) ? (string) $_GET['property_id'] : 'all';
+        $targetProps = tkt_mkt_require_property_scope($user, $reqProp, $config);
+        tkt_tas_drain_buffer($pdo, 6);
+        tkt_mkt_send_json(array(
+            'ok'      => true,
+            'live_5m' => tkt_tas_read_live_pulse($targetProps),
+        ), 200);
     }
 
     if ($action === 'analytics_dashboard') {
@@ -983,6 +1000,9 @@ if ($action === 'analytics_sync_now') {
     }
     $days = isset($input['days']) ? max(7, min(90, (int) $input['days'])) : 28;
     $pdo = tkt_mkt_analytics_pdo($config);
+    if ($pdo instanceof PDO) {
+        tkt_tas_drain_buffer($pdo, 24);
+    }
     $res = tkt_mkt_google_run_sync($config, $pdo, $days, $user['username']);
     tkt_mkt_send_json($res, !empty($res['ok']) ? 200 : 400);
 }
@@ -2365,12 +2385,20 @@ if ($action === 'auto_tick') {
     $res = tkt_mkt_user_can_access_crm($user)
         ? tkt_mkt_maybe_run_auto_tasks($config, $business, 'auto_heartbeat_' . $user['username'], 180)
         : array('ok' => true, 'ran' => false);
-    $resAn = (tkt_mkt_user_can_access_hub($user) && !empty($config['google_sa_json']))
+    $tasDrain = array('ok' => true, 'drained_lines' => 0);
+    if (tkt_mkt_user_can_access_hub($user)) {
+        $tickPdo = tkt_mkt_analytics_pdo($config);
+        if ($tickPdo instanceof PDO) {
+            $tasDrain = tkt_tas_drain_buffer($tickPdo, 12);
+        }
+    }
+    $resAn = (tkt_mkt_user_can_access_hub($user) && tkt_mkt_google_has_credentials($config))
         ? tkt_mkt_maybe_run_analytics_sync($config, 'auto_tick_' . $user['username'], 14400)
         : array('ok' => true, 'ran' => false);
     tkt_mkt_send_json(array(
         'ok'             => true,
         'result'         => $res,
+        'tas_drain'      => $tasDrain,
         'analytics_sync' => $resAn,
         'auto_scheduler' => tkt_mkt_user_can_access_crm($user) ? tkt_mkt_read_auto_scheduler_status($config) : null,
     ), 200);

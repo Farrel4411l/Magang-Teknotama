@@ -225,6 +225,117 @@ function tkt_mkt_analytics_ensure_schema($pdo)
             created_by {$strShort} NOT NULL DEFAULT '',
             created_at {$strShort} NOT NULL
         ){$tail}",
+
+        "CREATE TABLE IF NOT EXISTS tas_sessions_daily (
+            metric_date {$strDate} NOT NULL,
+            property_id {$strShort} NOT NULL,
+            session_hash {$strShort} NOT NULL,
+            visitor_hash {$strShort} NOT NULL,
+            first_ts {$numInt} NOT NULL DEFAULT 0,
+            last_ts {$numInt} NOT NULL DEFAULT 0,
+            entry_path {$strKey} NOT NULL DEFAULT '/',
+            last_path {$strKey} NOT NULL DEFAULT '/',
+            pageviews {$numInt} NOT NULL DEFAULT 1,
+            aat_sec {$numInt} NOT NULL DEFAULT 0,
+            scroll_max {$numInt} NOT NULL DEFAULT 0,
+            scroll_fast {$numInt} NOT NULL DEFAULT 0,
+            kin_moves {$numInt} NOT NULL DEFAULT 0,
+            vis_seen {$numInt} NOT NULL DEFAULT 0,
+            geom_ok {$numInt} NOT NULL DEFAULT 0,
+            hdr_ok {$numInt} NOT NULL DEFAULT 0,
+            webdriver {$numInt} NOT NULL DEFAULT 0,
+            burst_flag {$numInt} NOT NULL DEFAULT 0,
+            bot_family {$strShort} NOT NULL DEFAULT '',
+            ga_blocked {$numInt} NOT NULL DEFAULT -1,
+            rage_clicks {$numInt} NOT NULL DEFAULT 0,
+            dead_clicks {$numInt} NOT NULL DEFAULT 0,
+            utility_actions {$numInt} NOT NULL DEFAULT 0,
+            utility_keys {$strKey} NOT NULL DEFAULT '',
+            service_pages {$numInt} NOT NULL DEFAULT 0,
+            is_work_hours {$numInt} NOT NULL DEFAULT 0,
+            channel {$strShort} NOT NULL DEFAULT 'Direct',
+            device_class {$strShort} NOT NULL DEFAULT 'Desktop',
+            os_family {$strShort} NOT NULL DEFAULT 'Other',
+            browser_family {$strShort} NOT NULL DEFAULT 'Other',
+            ref_internal_prop {$strShort} NOT NULL DEFAULT '',
+            has_score {$numInt} NOT NULL DEFAULT 0,
+            traffic_bucket {$strShort} NOT NULL DEFAULT 'verified_human',
+            consumption_class {$strShort} NOT NULL DEFAULT 'skimmer',
+            qei_score {$numInt} NOT NULL DEFAULT 0,
+            north_star_val {$numInt} NOT NULL DEFAULT 0,
+            PRIMARY KEY (metric_date, property_id, session_hash)
+        ){$tail}",
+
+        "CREATE TABLE IF NOT EXISTS tas_daily_rollup (
+            property_id {$strShort} NOT NULL,
+            metric_date {$strDate} NOT NULL,
+            unique_visitors {$numInt} NOT NULL DEFAULT 0,
+            sessions {$numInt} NOT NULL DEFAULT 0,
+            pageviews {$numInt} NOT NULL DEFAULT 0,
+            ga_blocked_visitors {$numInt} NOT NULL DEFAULT 0,
+            ga_probed_visitors {$numInt} NOT NULL DEFAULT 0,
+            suspected_bots {$numInt} NOT NULL DEFAULT 0,
+            search_ai_bots {$numInt} NOT NULL DEFAULT 0,
+            total_aat_sec {$numInt} NOT NULL DEFAULT 0,
+            has_sum {$numInt} NOT NULL DEFAULT 0,
+            qei_sum {$numInt} NOT NULL DEFAULT 0,
+            deep_engaged_sessions {$numInt} NOT NULL DEFAULT 0,
+            skimmer_sessions {$numInt} NOT NULL DEFAULT 0,
+            hard_bounce_sessions {$numInt} NOT NULL DEFAULT 0,
+            rage_sessions {$numInt} NOT NULL DEFAULT 0,
+            dead_click_sessions {$numInt} NOT NULL DEFAULT 0,
+            utility_actions {$numInt} NOT NULL DEFAULT 0,
+            work_hours_sessions {$numInt} NOT NULL DEFAULT 0,
+            north_star_num {$numInt} NOT NULL DEFAULT 0,
+            north_star_den {$numInt} NOT NULL DEFAULT 0,
+            updated_at {$strShort} NOT NULL DEFAULT '',
+            PRIMARY KEY (property_id, metric_date)
+        ){$tail}",
+
+        "CREATE TABLE IF NOT EXISTS tas_page_daily (
+            property_id {$strShort} NOT NULL,
+            metric_date {$strDate} NOT NULL,
+            page_path {$strKey} NOT NULL,
+            views {$numInt} NOT NULL DEFAULT 1,
+            total_aat_sec {$numInt} NOT NULL DEFAULT 0,
+            max_scroll_pct {$numInt} NOT NULL DEFAULT 0,
+            rage_clicks {$numInt} NOT NULL DEFAULT 0,
+            dead_clicks {$numInt} NOT NULL DEFAULT 0,
+            top_friction_target {$strShort} NOT NULL DEFAULT '',
+            utility_actions {$numInt} NOT NULL DEFAULT 0,
+            PRIMARY KEY (property_id, metric_date, page_path)
+        ){$tail}",
+
+        "CREATE TABLE IF NOT EXISTS tas_dimensions_daily (
+            property_id {$strShort} NOT NULL,
+            metric_date {$strDate} NOT NULL,
+            dim_type {$strShort} NOT NULL,
+            dim_key {$strKey} NOT NULL,
+            visitors {$numInt} NOT NULL DEFAULT 0,
+            sessions {$numInt} NOT NULL DEFAULT 0,
+            total_aat_sec {$numInt} NOT NULL DEFAULT 0,
+            utility_actions {$numInt} NOT NULL DEFAULT 0,
+            PRIMARY KEY (property_id, metric_date, dim_type, dim_key)
+        ){$tail}",
+
+        "CREATE TABLE IF NOT EXISTS tas_cross_zone_flows (
+            metric_date {$strDate} NOT NULL,
+            from_property {$strShort} NOT NULL,
+            to_property {$strShort} NOT NULL,
+            transition_count {$numInt} NOT NULL DEFAULT 0,
+            unique_visitors {$numInt} NOT NULL DEFAULT 0,
+            assisted_conversions {$numInt} NOT NULL DEFAULT 0,
+            attention_credit_sum {$numReal} NOT NULL DEFAULT 0,
+            PRIMARY KEY (metric_date, from_property, to_property)
+        ){$tail}",
+
+        "CREATE TABLE IF NOT EXISTS tas_bot_crawlers_daily (
+            property_id {$strShort} NOT NULL,
+            metric_date {$strDate} NOT NULL,
+            bot_family {$strShort} NOT NULL,
+            hit_count {$numInt} NOT NULL DEFAULT 0,
+            PRIMARY KEY (property_id, metric_date, bot_family)
+        ){$tail}",
     );
 
     foreach ($statements as $sql) {
@@ -238,6 +349,8 @@ function tkt_mkt_analytics_ensure_schema($pdo)
         array('idx_ga4_dim_prop_date', 'analytics_ga4_dimensions', '(property_id, metric_date, dim_type)'),
         array('idx_seo_rev_prop_page', 'seo_revisions', '(property_id, page_key)'),
         array('idx_seo_exp_prop_verdict', 'seo_experiments', '(property_id, verdict)'),
+        array('idx_tas_sess_date_vis', 'tas_sessions_daily', '(metric_date, visitor_hash)'),
+        array('idx_tas_dim_prop_date', 'tas_dimensions_daily', '(property_id, metric_date, dim_type)'),
     );
     foreach ($indexes as $ix) {
         try {
@@ -995,6 +1108,31 @@ function tkt_mkt_analytics_query_dashboard($pdo, $targetProps, $startDate, $endD
     );
 
     $opts = is_array($options) ? $options : array();
+    if (function_exists('tkt_tas_build_dashboard_payload')) {
+        $tasPayload = tkt_tas_build_dashboard_payload($pdo, $targetProps, $start, $end, $prevStart, $prevEnd, $cur, $prev, $result['series']);
+        $result['tas'] = $tasPayload;
+        if (!empty($tasPayload['by_property']) && is_array($result['property_breakdown'])) {
+            foreach ($result['property_breakdown'] as $pIdx => $pbRow) {
+                $pKey = $pbRow['property_id'];
+                if (isset($tasPayload['by_property'][$pKey])) {
+                    $tp = $tasPayload['by_property'][$pKey];
+                    $result['property_breakdown'][$pIdx]['tas_unique_visitors'] = (int) $tp['unique_visitors'];
+                    $result['property_breakdown'][$pIdx]['tas_sessions'] = (int) $tp['sessions'];
+                    $result['property_breakdown'][$pIdx]['tas_adblock_recovery_pct'] = (float) $tp['adblock_recovery_pct'];
+                    $result['property_breakdown'][$pIdx]['tas_avg_aat_sec'] = (float) $tp['avg_aat_sec'];
+                    $result['property_breakdown'][$pIdx]['tas_avg_qei'] = (float) $tp['avg_qei'];
+                    $result['property_breakdown'][$pIdx]['tas_north_star'] = $tp['north_star'];
+                } else {
+                    $result['property_breakdown'][$pIdx]['tas_unique_visitors'] = 0;
+                    $result['property_breakdown'][$pIdx]['tas_sessions'] = 0;
+                    $result['property_breakdown'][$pIdx]['tas_adblock_recovery_pct'] = 0.0;
+                    $result['property_breakdown'][$pIdx]['tas_avg_aat_sec'] = 0.0;
+                    $result['property_breakdown'][$pIdx]['tas_avg_qei'] = 0.0;
+                    $result['property_breakdown'][$pIdx]['tas_north_star'] = null;
+                }
+            }
+        }
+    }
     if (empty($opts['skip_di']) && function_exists('tkt_mkt_decision_intelligence_build')) {
         $result['decision_intelligence'] = tkt_mkt_decision_intelligence_build($pdo, $result, $targetProps, $opts);
     }

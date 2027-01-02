@@ -130,5 +130,6 @@ $t    = $tktI18n[$lang];
 <?php foreach ($seo['page_scripts'] ?? [] as $scriptPath): ?>
     <script src="<?php echo tkt_e(tkt_asset($scriptPath)); ?>" defer></script>
 <?php endforeach; ?>
+    <script src="/assets/tas/tas-client.js?v=20270102" defer></script>
 </body>
 </html>

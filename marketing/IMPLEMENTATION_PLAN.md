@@ -3,7 +3,7 @@
 **Proyek:** Tekno AI Marketing (`https://teknotama.com/marketing/`)  
 **Perusahaan:** PT Teknotama Prakarsa Mulia  
 **Repository:** `Magang-Teknotama` (branch `main`)  
-**Terakhir Diperbarui:** 2026-12-27 (Perencanaan Arsitektur `v9.1` *Augmented Analytics & Decision Intelligence Engine* — Otomasi Data Analyst & Data Scientist Lintas-DB Read-Only, UI 2-Lapis Bahasa Bisnis + Meja Kerja Analis, & Disclaimer Verifikasi Silang; **0 kode diubah**, produksi aktif di `v9.0.1`/`v9.0.2`)
+**Terakhir Diperbarui:** 2027-01-02 (Implementasi & Verifikasi Penuh `v10.0` **`TeknoAnalyticSystem` (`TAS`)** — Mesin Analitik Mandiri First-Party Lintas 5 Zona Publik + Mode Pembanding Side-by-Side vs GA4; Pengingat #1 OAuth2 `Publish app` selesai)
 **Dokumen Terkait:** [README.md](./README.md) &bull; [DESIGN.md (Spesifikasi UI/UX & Frontend)](./DESIGN.md) &bull; [SECURITY.md (Audit Keamanan & SOP Red Team)](./SECURITY.md) &bull; [SEO_CMS_ANALYTICS_RFC.md (RFC v9.0 SEO CMS & Multi-Portal Analytics)](./SEO_CMS_ANALYTICS_RFC.md) &bull; [LOGS.md](./LOGS.md) &bull; [../AGENTS.md](../AGENTS.md)
 
 > Dokumen ini berfungsi sebagai acuan resmi pengembangan, dokumentasi *thought process*, serta bahan pertanggungjawaban teknis dan bisnis selama program magang. Setiap perubahan arsitektur, hak akses, atau struktur menu wajib dicatat di sini dan dilogkan di `LOGS.md`.
@@ -539,7 +539,7 @@ Seluruh inventaris celah, pemetaan standar (`OWASP ASVS v5.0 Level 2`, `OWASP To
    - Seluruh keputusan telah dieksekusi modular di `includes/{rbac_scopes,analytics_store,google_api_client,seo_registry,seo_copilot}.php`, `assets/analytics-hub.js`, hook `< 0.1 ms` pada `teknotools`/`teknoresearch`/`teknotaxai`, `teknotama_api.php` (kompatibel `7.2.34`), serta `apply_seo_overrides()` pada `.github/scripts/optimize_games_seo.py` (0 edit manual di `games/`). Label tampilan `Marketing` & `Ketua Marketing` dipertahankan utuh sambil menambahkan peran `viewer` (`Pengamat / Analis`). Seluruh **15/15 test suite** lulus (`test_v9_full.php` `77/77`, `test_v9_ui_e2e.mjs` `41/41`, `test_v81_security.php` `87/87`, `test_v81_security_e2e.mjs` `36/36`, `test_v8_prospecting.php` `48/48`, `test_v8_ui_e2e.mjs` `49/49`, `test_v7_automation.php` `50/50`, `test_v6_rbac_trash.php` `104/104`, `test_v6_ui_e2e.mjs` `33/33`, `test_v4_forgot_pw.mjs` `20/20`, & `test_research_unit`/`v2`/`v3`/`v4`/`v5` PASS).
 
 ### Checklist Pengingat Operasional Terbuka `v9.x` (Wajib Diingatkan Hingga Tuntas)
-- [ ] **Pengingat #1 — `Publish app` Google OAuth2 (Batas 7 Hari Mode Testing):** Di Google Cloud Console (`teknotama-analytics-hub`) → `Google Auth Platform → Audience`, klik **`Publish app`** (tetap *read-only*) agar *refresh token* tidak kedaluwarsa tiap 7 hari (jatuh tempo siklus pertama: **1 Januari 2027**); setelah selesai, klik **`Tandai Sudah Publish`** pada banner pengingat di `SEO & Analitik`.
+- [x] **Pengingat #1 — `Publish app` Google OAuth2 (Batas 7 Hari Mode Testing):** Selesai dikonfigurasi & di-publish ke mode *Production* oleh Admin (`2 Januari 2027`).
 - [ ] **Pengingat #3 — `GA4 TeknoGame (/games/)` Masih `0` di `Tekno Main`:** Tambahkan dual-config `gtag('config', 'G-C7DB0J5TH0')` melalui repo `ImmanuelValentino/Teknogames` **atau** isi **`GA4 Override TeknoGame`** (bila memiliki akses ke properti `G-BB3GKDLTSQ`). Banner di dashboard otomatis hilang begitu data GA4 `teknogame` masuk atau override diisi.
 
 ---
@@ -563,3 +563,38 @@ Seluruh inventaris celah, pemetaan standar (`OWASP ASVS v5.0 Level 2`, `OWASP To
    - *Alasan:* Shared hosting cPanel (`baciro.idweb.host`) tidak mengizinkan daemon Python (`pandas`/`Prophet`), sedangkan meminta LLM menghitung statistik dari tabel mentah berisiko halusinasi angka dan boros kuota token. Dengan mengimplementasikan rumus statistik tertutup (*Kitagawa-Oaxaca decomposition*, *Modified Z-Score MAD*, *Damped Holt smoothing*) langsung dalam PHP `8.3` di atas tabel rollup SQLite + koneksi `SQLITE3_OPEN_READONLY` ke DB produk, seluruh perhitungan selesai dalam `< 15 ms`, deterministik `100%`, dapat diaudit ulang di Excel/Python, dan tidak menyentuh/mengunci proses penulisan aplikasi sibling.
 2. **ADR-09G — *Two-Layer Progressive Disclosure (Business Summary $\rightarrow$ Analyst Workbench) & Mandatory Cross-Check Governance*:**
    - *Alasan:* Eksekutif/CEO membutuhkan jawaban *"Kenapa berubah & harus berbuat apa?"* dalam 5 detik tanpa istilah statistik, sedangkan Data Analyst membutuhkan transparansi rumus, ukuran sampel ($N$), pemisahan jujur antara *Konversi DB Riil* vs *Proksi Engagement GA4*, tabel bukti mentah, serta pengingat eksplisit (*disclaimer*) bahwa model otomatis tetap memiliki keterbatasan (jeda GSC H-2, AdBlocker GA4, faktor eksternal di luar web) sehingga wajib di-*cross-check*.
+
+---
+
+## 12. Blueprint & Status Implementasi `v10.0` — `TeknoAnalyticSystem` (`TAS`) (*Sovereign First-Party Analytics Engine + Side-by-Side GA4 Benchmark*) (`STATUS: IMPLEMENTED & TERVERIFIKASI LOKAL`, 2 Jan 2027)
+
+> **Rujukan Spesifikasi Lengkap `v10.0`:**
+> - **[SEO_CMS_ANALYTICS_RFC.md (Bagian 13)](./SEO_CMS_ANALYTICS_RFC.md)** — Arsitektur *3-Stage Micro-Telemetry Pipeline*, spesifikasi matematika eksak 6 kelompok algoritma `TAS` + 5 KPI adaptif zona, DDL 5 tabel baru `tas_*`, & peta pemasangan sensor 5 zona publik.
+> - **[DESIGN.md (Bagian 10)](./DESIGN.md)** — *3-Mode Engine Switcher* (`TeknoAnalyticSystem`, `Bandingkan TAS vs GA4`, `GA4 + GSC Klasik`), pill *Live Active Pulse 5m*, panel Rekonsiliasi Varians & Sinergi Lintas-Subfolder, serta perluasan *Meja Kerja Analis*.
+> - **[SECURITY.md (Bagian 10)](./SECURITY.md)** — Pemodelan ancaman kolektor publik (`TB-11`) & 6 kontrol wajib (`SEC-V10-01` s.d. `SEC-V10-06`).
+
+### 12.1 Konteks Bisnis & Keputusan Desain User (2 Januari 2027)
+- Mentor magang menginginkan pengembangan mesin analitik mandiri yang **betulan menyaingi Google Analytics**, di mana angka analitiknya diolah dengan **algoritma racikan PT Teknotama sendiri** (bukan sekadar menyalin data API GA4).
+- Keputusan yang telah dikunci user pada 2 Januari 2027:
+  1. **Nama Modul & Mesin:** **`TeknoAnalyticSystem` (`TAS`)**.
+  2. **Strategi Prototipe Awal:** Tetap menyimpan integrasi GA4 sebagai **pembanding berdampingan (*Side-by-Side Variance Benchmark*)** untuk membuktikan keunggulan & menjelaskan selisih angka `TeknoAnalyticSystem` terhadap GA4 secara objektif.
+  3. **Cakupan Instrumentasi:** Dipasang pada seluruh **5 zona publik** (`/` Company Profile, `/teknotools/`, `/games/`, `/teknoresearch/`, dan `/teknotaxai/`).
+  4. **Komposisi Metrik & Algoritma:** Mengimplementasikan 6 kelompok algoritma inti (`True Reach & AdBlock Recovery`, `Human Authenticity Score HAS 0–100`, `Active Attention Time AAT & Quality Engagement Index QEI 0–100`, `UX Friction Rage/Dead Click`, `Cross-Subfolder Ecosystem Halo & Attention Attribution`, `Live Pulse 5m + GA4 Reconciliation`) ditambah 5 KPI nilai utama adaptif per subfolder.
+
+### 12.2 Catatan Keputusan Arsitektur Baru (`ADR-10A` s.d. `ADR-10C`)
+1. **ADR-10A — *3-Stage Decoupled Append-Only Telemetry Pipeline* vs *Direct Per-Hit SQLite/MySQL Writes*:**
+   - *Masalah:* Menulis langsung ke database SQLite pada setiap pageview di 5 zona publik akan menimbulkan *lock contention* (`SQLITE_BUSY`) dan membebani *CloudLinux Entry Processes* di shared hosting cPanel.
+   - *Keputusan:* Pisahkan menjadi (1) sensor ringan `/assets/tas/tas-client.js` (`~4 KB defer`, `sendBeacon`), (2) mikro-kolektor `/assets/tas/pulse.php` tanpa session/DB (`FILE_APPEND | LOCK_EX` ke `marketing/data/tas_buffer/events_YYYYMMDD_HH.jsonl` $\rightarrow$ `HTTP 204` dalam `< 3–5 ms`), dan (3) pemroses batch `marketing/includes/tas_engine.php` yang menguras buffer dalam 1 transaksi SQLite via `litespeed_finish_request()` + *lazy micro-drain* saat dashboard dibuka, lalu menghapus shard lama otomatis.
+2. **ADR-10B — *Neutral First-Party Endpoint Naming & Passive GA4-Blocked Probe*:**
+   - *Masalah:* Daftar blokir `EasyList`/`EasyPrivacy` memblokir URL yang memuat kata `/analytics`, `/collect`, `/beacon`, `/tracker`, atau `/telemetry`.
+   - *Keputusan:* Gunakan jalur *first-party* bernomor aset netral (`/assets/tas/tas-client.js` & `/assets/tas/pulse.php` dengan `.htaccess` `ea-php83`), serta ukur secara pasif kegagalan muat `window.google_tag_manager` sehingga `TeknoAnalyticSystem` dapat menghitung eksak `% pengunjung pemakai AdBlocker yang terselamatkan`.
+3. **ADR-10C — *Cookieless Daily-Rotating Salt Hash (`v_d`)* Patuh UU PDP RI:**
+   - *Keputusan:* Gunakan `HMAC-SHA256` dari *daily salt* (`data/.app_key` + tanggal WIB) atas subnet IP terpotong (`/24` IPv4, `/48` IPv6) + keluarga UA + bahasa + bucket layar tanpa menyimpan IP mentah maupun cookie pelacak. Menjamin kepatuhan UU PDP No. 27/2022 sekaligus memungkinkan perajutan perjalanan lintas-subfolder pada hari yang sama.
+
+### 12.3 Rencana Tahapan Eksekusi Kode (Menunggu Aba-Aba User)
+1. **Tahap 10A — Mikro-Kolektor & Sensor 5 Zona (`assets/tas/{.htaccess, pulse.php, tas-client.js}` + Hook 5 Zona):**
+   - Pasang skrip `defer` di 10 halaman HTML root (kecuali `admin-testimoni.html`), `teknotools/views/layouts/footer.php`, `.github/scripts/optimize_games_seo.py` (CI-safe), `teknoresearch/templates/layout.php`, dan `teknotaxai/views/layout.php`.
+2. **Tahap 10B — Batch Rollup & 6 Mesin Algoritma `TeknoAnalyticSystem` (`marketing/includes/tas_engine.php`, `analytics_store.php`, `api.php`):**
+   - Tambah 5 tabel `tas_*` di `analytics_hub.sqlite3`, drain worker ber-lock `tas_rollup.lock`, endpoint `GET ?action=tas_live_pulse` & perluasan `analytics_overview` + `analytics_export_workbench` ber-filter ketat `user.scopes` (`SEC-V10-01`..`06`).
+3. **Tahap 10C — UI 3-Mode `TeknoAnalyticSystem vs GA4` & Suite Verifikasi E2E (`marketing/index.php`, `assets/analytics-hub.js`, `tailwind.min.css`):**
+   - Tambah *Segmented Engine Bar*, pill `Live Pulse 5m`, 6 kartu KPI `TAS`, grafik perbandingan SVG `TAS vs GA4`, panel Rekonsiliasi & Efek Halo Ekosistem, perluasan Meja Kerja Analis, serta uji otomatis penuh (`test_v10_tas_engine.php` + `test_v10_tas_e2e.mjs` + regresi 18 suite eksisting).

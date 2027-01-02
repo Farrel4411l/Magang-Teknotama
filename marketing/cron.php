@@ -14,6 +14,9 @@ require_once __DIR__ . '/includes/mailer_notifier.php';
 require_once __DIR__ . '/includes/ai_proxy.php';
 require_once __DIR__ . '/includes/researcher.php';
 require_once __DIR__ . '/includes/projects.php';
+require_once __DIR__ . '/includes/rbac_scopes.php';
+require_once __DIR__ . '/includes/analytics_store.php';
+require_once __DIR__ . '/includes/tas_engine.php';
 
 $config = tkt_mkt_load_config();
 $business = tkt_mkt_get_business_profile();
@@ -66,6 +69,13 @@ if ($task === 'all' || $task === 'reminders') {
     } else {
         $out['reminders'] = array('ok' => true, 'skipped' => true, 'reason' => 'Menunggu jendela pagi (>= 07:30 WIB).');
     }
+}
+
+if ($task === 'all' || $task === 'tas') {
+    $cronPdo = tkt_mkt_analytics_pdo($config);
+    $out['tas_rollup'] = ($cronPdo instanceof PDO)
+        ? tkt_tas_drain_buffer($cronPdo, 48)
+        : array('ok' => false, 'reason' => 'no_pdo');
 }
 
 $json = json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

@@ -49,5 +49,6 @@ declare(strict_types=1);
   <?php echo $app->renderPartial('footer', ['lang' => $lang, 't' => $t]); ?>
 
   <script defer src="<?php echo tr_e(tr_asset('assets/js/app.js')); ?>"></script>
+  <script defer src="/assets/tas/tas-client.js?v=20270102"></script>
 </body>
 </html>

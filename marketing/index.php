@@ -32,11 +32,11 @@ $esc = function ($val) {
     <meta name="csrf-token" content="<?php echo $esc($csrfToken); ?>">
     <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
 
-    <link rel="stylesheet" href="./assets/tailwind.min.css?v=20261228">
+    <link rel="stylesheet" href="./assets/tailwind.min.css?v=20270102">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./assets/style.css?v=20261228">
+    <link rel="stylesheet" href="./assets/style.css?v=20270102">
     <script src="./assets/vendor/lucide.min.js?v=20261214" defer></script>
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
@@ -1412,7 +1412,96 @@ $esc = function ($val) {
                         </div>
                     </div>
                     <p id="hub-sync-meta" class="text-[11px] text-slate-500">Memuat status koneksi Google Search Console &amp; GA4...</p>
+
+                    <!-- v10.0 TEKNOANALYTICSYSTEM (TAS) 3-MODE ENGINE SWITCHER + LIVE 5M PULSE -->
+                    <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 min-w-0">
+                        <div id="tas-engine-bar" class="flex flex-wrap items-center gap-1.5 min-w-0" role="tablist" aria-label="Mode Mesin Analitik">
+                            <button type="button" data-tas-engine-mode="compare" class="px-3 py-1.5 rounded-xl bg-[#090d16] text-white text-[11px] font-bold transition-colors">Bandingkan TAS vs GA4</button>
+                            <button type="button" data-tas-engine-mode="tas" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition-colors">TeknoAnalyticSystem (Mandiri)</button>
+                            <button type="button" data-tas-engine-mode="classic" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition-colors">GA4 + GSC Klasik</button>
+                        </div>
+                        <button id="tas-live-pulse-pill" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[11px] font-bold transition-colors max-w-full">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500 flex-shrink-0"></span>
+                            <span class="truncate"><strong id="tas-live-count">0</strong> Manusia Aktif (5 mnt)</span>
+                        </button>
+                    </div>
+                    <div id="tas-live-pages-drawer" class="hidden p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5 min-w-0"></div>
+
                     <div id="hub-ops-reminders" class="hidden space-y-2 pt-1"></div>
+                </div>
+
+                <!-- v10.0 TEKNOANALYTICSYSTEM (TAS) SOVEREIGN METRICS & GA4 RECONCILIATION -->
+                <div id="tas-sovereign-panel" class="space-y-4 min-w-0">
+                    <div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 min-w-0">
+                        <div class="tkt-card rounded-2xl p-4 min-w-0 border-l-4 border-l-emerald-500">
+                            <span class="text-[10px] font-bold uppercase text-slate-500 block">Manusia Asli (TAS)</span>
+                            <span id="tas-kpi-uv" class="block text-xl font-extrabold text-slate-950 mt-1">0</span>
+                            <span id="tas-sub-adblock" class="block text-[10px] font-bold text-emerald-700 mt-0.5 break-words">0% AdBlock terselamatkan</span>
+                        </div>
+                        <div class="tkt-card rounded-2xl p-4 min-w-0">
+                            <span class="text-[10px] font-bold uppercase text-slate-500 block">Perhatian Aktif (AAT)</span>
+                            <span id="tas-kpi-aat" class="block text-xl font-extrabold text-sky-700 mt-1">0 dtk</span>
+                            <span id="tas-sub-qei" class="block text-[10px] font-bold text-slate-600 mt-0.5 break-words">Skor QEI: 0/100</span>
+                        </div>
+                        <div class="tkt-card rounded-2xl p-4 min-w-0">
+                            <span class="text-[10px] font-bold uppercase text-slate-500 block">Konsumsi Mendalam</span>
+                            <span id="tas-kpi-deep" class="block text-xl font-extrabold text-slate-950 mt-1">0%</span>
+                            <span id="tas-sub-bounce" class="block text-[10px] font-semibold text-slate-500 mt-0.5 break-words">Skimmer 0% &bull; Bounce 0%</span>
+                        </div>
+                        <div class="tkt-card rounded-2xl p-4 min-w-0">
+                            <span class="text-[10px] font-bold uppercase text-slate-500 block">Kemurnian Trafik</span>
+                            <span id="tas-kpi-purity" class="block text-xl font-extrabold text-emerald-700 mt-1">100%</span>
+                            <span id="tas-sub-bots" class="block text-[10px] font-semibold text-slate-500 mt-0.5 break-words">0 Scraper &bull; 0 Bot AI</span>
+                        </div>
+                        <div class="tkt-card rounded-2xl p-4 min-w-0">
+                            <span id="tas-kpi-northstar-lbl" class="text-[10px] font-bold uppercase text-slate-500 block break-words">KPI Utama Zona</span>
+                            <span id="tas-kpi-northstar" class="block text-xl font-extrabold text-[#d9141d] mt-1">0</span>
+                            <span id="tas-sub-northstar" class="block text-[10px] font-semibold text-slate-500 mt-0.5 break-words">Adaptif per subfolder</span>
+                        </div>
+                        <div class="tkt-card rounded-2xl p-4 min-w-0">
+                            <span class="text-[10px] font-bold uppercase text-slate-500 block">Kesehatan UX</span>
+                            <span id="tas-kpi-ux" class="block text-xl font-extrabold text-slate-950 mt-1">100%</span>
+                            <span id="tas-sub-friction" class="block text-[10px] font-semibold text-slate-500 mt-0.5 break-words">0 Rage &bull; 0 Dead-Click</span>
+                        </div>
+                    </div>
+
+                    <div id="tas-compare-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start min-w-0">
+                        <div id="tas-reconcile-card" class="lg:col-span-7 tkt-card rounded-2xl p-4 sm:p-5 space-y-3 min-w-0">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">Audit Varians White-Box</span>
+                                    <h3 class="text-sm font-extrabold text-slate-950">Rekonsiliasi TeknoAnalyticSystem vs Google Analytics 4</h3>
+                                </div>
+                                <span class="px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-bold">Cookieless &bull; UU PDP RI</span>
+                            </div>
+                            <p id="tas-reconcile-headline" class="text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-xl p-3 leading-relaxed break-words">Memuat perbandingan metrik TeknoAnalyticSystem vs GA4...</p>
+                            <div class="overflow-x-auto max-w-full">
+                                <table class="w-full text-xs text-left min-w-[540px]">
+                                    <thead class="text-[10px] uppercase text-slate-500 border-b border-slate-200">
+                                        <tr>
+                                            <th class="py-2 pr-2">Metrik</th>
+                                            <th class="py-2 px-2 text-right">TAS (1st-Party)</th>
+                                            <th class="py-2 px-2 text-right">GA4</th>
+                                            <th class="py-2 px-2 text-right">Selisih</th>
+                                            <th class="py-2 pl-2">Penyebab Algoritma</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tas-reconcile-tbody" class="divide-y divide-slate-100"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div id="tas-ecosystem-card" class="lg:col-span-5 tkt-card rounded-2xl p-4 sm:p-5 space-y-3.5 min-w-0">
+                            <div id="tas-halo-section" class="space-y-2 min-w-0">
+                                <h3 class="text-sm font-extrabold text-slate-950">Sinergi Lintas-Subfolder (Efek Halo &amp; Atribusi AAT)</h3>
+                                <div id="tas-halo-box" class="space-y-1.5 text-xs"></div>
+                            </div>
+                            <div class="pt-2 border-t border-slate-100 space-y-2 min-w-0">
+                                <h3 class="text-xs font-extrabold uppercase text-slate-700">Radar Friksi UX &amp; Rayapan Bot AI/Search</h3>
+                                <div id="tas-friction-bots-box" class="space-y-1.5 text-xs"></div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- v9.1 AUGMENTED ANALYTICS & DECISION INTELLIGENCE (2-LAYER + MANDATORY CROSS-CHECK) -->
@@ -1464,8 +1553,8 @@ $esc = function ($val) {
                     </details>
                 </div>
 
-                <!-- 6 KPI Cards -->
-                <div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
+                <!-- 6 Baseline GSC & GA4 KPI Cards -->
+                <div id="hub-baseline-kpi-strip" class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
                     <div class="tkt-card rounded-2xl p-4 min-w-0">
                         <span class="text-[10px] font-bold uppercase text-slate-500 block">Tayangan Google</span>
                         <span id="hub-kpi-imp" class="block text-xl font-extrabold text-slate-950 mt-1">0</span>
@@ -1502,12 +1591,12 @@ $esc = function ($val) {
                 <div class="tkt-card rounded-2xl p-4 sm:p-5 space-y-3 min-w-0">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                            <h2 class="text-sm font-extrabold text-slate-950">Tren Klik Organik &amp; Pengunjung Aktif</h2>
+                            <h2 id="hub-chart-title" class="text-sm font-extrabold text-slate-950">Tren Klik Organik &amp; Pengunjung Aktif</h2>
                             <p class="text-[11px] text-slate-500">Garis putus-putus vertikal menandai tanggal perubahan SEO yang diterbitkan dari CMS (bebas CDN, patuh CSP ketat).</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-3 text-[11px] font-bold">
-                            <span class="inline-flex items-center gap-1.5 text-[#d9141d]"><span class="w-2.5 h-2.5 rounded-full bg-[#d9141d]"></span>Klik Organik (GSC)</span>
-                            <span class="inline-flex items-center gap-1.5 text-sky-700"><span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span>Pengunjung Aktif (GA4)</span>
+                            <span class="inline-flex items-center gap-1.5 text-[#d9141d]"><span class="w-2.5 h-2.5 rounded-full bg-[#d9141d]"></span><span id="hub-chart-leg-red">Klik Organik (GSC)</span></span>
+                            <span class="inline-flex items-center gap-1.5 text-sky-700"><span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span><span id="hub-chart-leg-blue">Pengunjung Aktif (GA4)</span></span>
                             <span class="inline-flex items-center gap-1.5 text-slate-600"><span class="w-3 h-0.5 border-t-2 border-dashed border-sky-600"></span>Proyeksi 14 Hari (Pita 80%)</span>
                             <span class="inline-flex items-center gap-1.5 text-rose-700"><span class="w-2.5 h-2.5 rounded-full bg-rose-600"></span>Anomali</span>
                             <span class="inline-flex items-center gap-1.5 text-amber-700"><span class="w-2.5 h-2.5 rounded-sm bg-amber-400"></span>Perubahan SEO</span>
@@ -1561,7 +1650,8 @@ $esc = function ($val) {
                                         <th class="py-2 px-2 text-right">Klik</th>
                                         <th class="py-2 px-2 text-right">CTR</th>
                                         <th class="py-2 px-2 text-right">Pos</th>
-                                        <th class="py-2 px-2 text-right">Users</th>
+                                        <th class="py-2 px-2 text-right">Users TAS</th>
+                                        <th class="py-2 px-2 text-right">Users GA4</th>
                                         <th class="py-2 pl-2 text-right">Konversi</th>
                                     </tr>
                                 </thead>
@@ -2619,6 +2709,6 @@ $esc = function ($val) {
     <div id="toast-container" class="hidden fixed bottom-5 right-5 z-[60] bg-[#090d16] text-white border border-red-500/60 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold no-print"></div>
 
     <script src="./assets/app.js?v=20261225" defer></script>
-    <script src="./assets/analytics-hub.js?v=20261228" defer></script>
+    <script src="./assets/analytics-hub.js?v=20270102" defer></script>
 </body>
 </html>

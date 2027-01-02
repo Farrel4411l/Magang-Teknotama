@@ -382,5 +382,6 @@ $loadPlannerJs = ($routeKey === 'planner');
   <?php if ($loadPlannerJs): ?>
   <script src="<?= ttx_e($plannerJsUrl) ?>" defer></script>
   <?php endif; ?>
+  <script src="/assets/tas/tas-client.js?v=20270102" defer></script>
 </body>
 </html>

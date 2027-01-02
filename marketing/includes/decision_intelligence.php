@@ -28,7 +28,7 @@ if (!defined('TEKNOTAMA_MARKETING_INTERNAL')) {
 
 function tkt_mkt_di_disclaimer_text()
 {
-    return 'Kesimpulan otomatis, deteksi anomali, kuadran konversi, dan proyeksi 14 hari dihitung secara statistik dari data GSC (jeda finalisasi Google ~48 jam), GA4 (terpengaruh AdBlocker browser), serta agregat database internal. Data Analyst / PIC terkait wajib melakukan cross-check (verifikasi silang) terhadap tabel bukti hitungan mentah dan konteks operasional lapangan sebelum mengambil keputusan strategis, kampanye, atau anggaran.';
+    return 'Kesimpulan otomatis, metrik mandiri TeknoAnalyticSystem (cookieless daily-rotating salt), deteksi anomali, kuadran konversi, dan proyeksi 14 hari dihitung secara statistik dari telemetri first-party, GSC (jeda finalisasi Google ~48 jam), GA4 (terpengaruh AdBlocker browser), serta agregat database internal. Data Analyst / PIC terkait wajib melakukan cross-check (verifikasi silang) terhadap tabel bukti hitungan mentah dan konteks operasional lapangan sebelum mengambil keputusan strategis, kampanye, atau anggaran.';
 }
 
 function tkt_mkt_di_median($values)
@@ -1788,6 +1788,23 @@ function tkt_mkt_di_build_workbench_csv_rows($dash)
     $hsList = isset($di['health_scores']['by_property']) ? $di['health_scores']['by_property'] : array();
     foreach ($hsList as $hs) {
         $rows[] = array($safe($hs['property_id']), $hs['score'], $safe($hs['tier_label']), $hs['momentum'], $hs['serp_ctr'], $hs['engagement_action'], $hs['stability']);
+    }
+
+    // Section 7: TeknoAnalyticSystem (TAS v10.0) Proof & Side-by-Side GA4 Reconciliation
+    if (isset($dash['tas']) && is_array($dash['tas'])) {
+        $tas = $dash['tas'];
+        $rows[] = array('');
+        $rows[] = array('SEKSI 7: TEKNOANALYTICSYSTEM (TAS v10.0) — REKONSILIASI VS GA4 & RUMUS WHITE-BOX');
+        $rows[] = array('Metrik Pembanding', 'Nilai TAS', 'Nilai GA4', 'Selisih / Delta', 'Penjelasan Metodologi');
+        $recRows = isset($tas['reconciliation']['rows']) && is_array($tas['reconciliation']['rows']) ? $tas['reconciliation']['rows'] : array();
+        foreach ($recRows as $rr) {
+            $rows[] = array($safe($rr['metric']), $safe($rr['tas']), $safe($rr['ga4']), $safe($rr['delta']), $safe($rr['reason']));
+        }
+        $rows[] = array('Komponen Algoritma TAS', 'Rumus Deterministik', 'Catatan Kepatuhan');
+        $fCat = isset($tas['formulas_catalog']) && is_array($tas['formulas_catalog']) ? $tas['formulas_catalog'] : array();
+        foreach ($fCat as $fcRow) {
+            $rows[] = array($safe($fcRow['metric']), $safe($fcRow['formula']), $safe($fcRow['note']));
+        }
     }
 
     return $rows;
