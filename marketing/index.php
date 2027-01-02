@@ -32,7 +32,7 @@ $esc = function ($val) {
     <meta name="csrf-token" content="<?php echo $esc($csrfToken); ?>">
     <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
 
-    <link rel="stylesheet" href="./assets/tailwind.min.css?v=20270102">
+    <link rel="stylesheet" href="./assets/tailwind.min.css?v=20270102b">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -1998,12 +1998,13 @@ $esc = function ($val) {
                 </div>
             </section>
 
-            <!-- HUB VIEW 4: PELUANG & TREN AI (SMART HITL COPILOT — FASE 9D) -->
+            <!-- HUB VIEW 4: PELUANG & TREN AI (SMART HITL COPILOT — FASE 9D + v10.1 PRODUCT RADAR) -->
             <section id="view-hub_copilot" class="portal-view hidden space-y-4 min-w-0">
                 <div class="tkt-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2 min-w-0">
-                    <div class="inline-flex rounded-xl bg-slate-100 p-1 gap-1">
+                    <div class="flex flex-wrap rounded-xl bg-slate-100 p-1 gap-1 min-w-0">
                         <button id="btn-cop-tab-ctr" type="button" class="px-3 py-1.5 rounded-lg bg-[#090d16] text-white text-xs font-bold">Peluang CTR (Posisi 4–20)</button>
                         <button id="btn-cop-tab-trends" type="button" class="px-3 py-1.5 rounded-lg text-slate-700 text-xs font-bold">Tangkap Tren Google (FAQ &amp; Brief)</button>
+                        <button id="btn-cop-tab-radar" type="button" class="px-3 py-1.5 rounded-lg text-slate-700 text-xs font-bold">Radar Ide Game &amp; Tool</button>
                     </div>
                     <span class="text-[11px] text-slate-500">Zero-Auto-Risk: seluruh perubahan menunggu <strong>1-Click Approve</strong> &amp; dipantau 14 hari.</span>
                 </div>
@@ -2037,6 +2038,40 @@ $esc = function ($val) {
                     </form>
                     <div id="cop-trends-list" class="grid md:grid-cols-2 gap-3 text-xs"></div>
                     <div id="cop-brief-result" class="hidden tkt-card rounded-2xl p-4 sm:p-5 space-y-3 text-xs"></div>
+                </div>
+
+                <!-- v10.1: PRODUCT TREND & CATALOG-GAP ROADMAP RADAR (TEKNOGAME & TEKNOTOOLS) -->
+                <div id="cop-panel-radar" class="hidden space-y-4 min-w-0">
+                    <div class="tkt-card rounded-2xl p-4 space-y-3 min-w-0">
+                        <div class="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                            <div id="radar-prop-pills" class="flex flex-wrap items-center gap-1.5 min-w-0"></div>
+                            <div class="flex flex-wrap items-center gap-2 min-w-0">
+                                <span id="radar-sync-meta" class="text-[11px] text-slate-500">Memindai katalog &amp; sinyal pasar...</span>
+                                <button id="btn-radar-refresh" type="button" class="px-3.5 py-1.5 rounded-xl bg-[#d9141d] hover:bg-[#b50e16] text-white text-xs font-bold flex-shrink-0">Segarkan Radar Pasar</button>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 min-w-0">
+                            <div id="radar-filter-chips" class="flex flex-wrap items-center gap-1.5 min-w-0"></div>
+                            <span class="text-[10px] font-mono text-slate-500 break-words">BOS (0–100) = 35% Pasar + 25% Audiens TAS/GSC + 25% Celah Katalog + 15% Kelayakan</span>
+                        </div>
+                    </div>
+
+                    <div id="radar-kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-3 min-w-0"></div>
+
+                    <div id="radar-spec-box" class="hidden tkt-card rounded-2xl p-4 sm:p-5 space-y-3 border-2 border-slate-900/15 text-xs min-w-0"></div>
+
+                    <form id="radar-custom-form" class="tkt-card rounded-2xl p-4 flex flex-col sm:flex-row gap-2 min-w-0">
+                        <input id="radar-custom-title" type="text" required maxlength="120" placeholder="Punya ide game / tool sendiri? Ketik konsepnya untuk cek celah katalog &amp; buat Mini-GDD / Mini-PRD..." class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                        <input id="radar-custom-cat" type="text" maxlength="60" placeholder="Genre / Kategori (opsional)" class="sm:w-48 min-w-0 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                        <button id="btn-radar-custom-submit" type="submit" class="px-4 py-2 rounded-xl bg-[#090d16] hover:bg-slate-800 text-white text-xs font-bold flex-shrink-0">Uji Celah &amp; Buat Spesifikasi</button>
+                    </form>
+
+                    <div id="radar-ideas-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-3.5 text-xs min-w-0"></div>
+
+                    <details id="radar-catalog-drawer" class="tkt-card rounded-2xl p-4 text-xs min-w-0">
+                        <summary class="cursor-pointer font-extrabold text-slate-900">Bukti Pemindaian Katalog Aktif, Sinyal Mentah &amp; Catatan Tata Kelola Tim Produk</summary>
+                        <div id="radar-catalog-evidence" class="mt-3 space-y-3 text-slate-700 min-w-0"></div>
+                    </details>
                 </div>
             </section>
         </main>
@@ -2709,6 +2744,6 @@ $esc = function ($val) {
     <div id="toast-container" class="hidden fixed bottom-5 right-5 z-[60] bg-[#090d16] text-white border border-red-500/60 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold no-print"></div>
 
     <script src="./assets/app.js?v=20261225" defer></script>
-    <script src="./assets/analytics-hub.js?v=20270102" defer></script>
+    <script src="./assets/analytics-hub.js?v=20270102b" defer></script>
 </body>
 </html>

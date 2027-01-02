@@ -17,6 +17,7 @@ require_once __DIR__ . '/includes/decision_intelligence.php';
 require_once __DIR__ . '/includes/google_api_client.php';
 require_once __DIR__ . '/includes/seo_registry.php';
 require_once __DIR__ . '/includes/seo_copilot.php';
+require_once __DIR__ . '/includes/product_radar.php';
 require_once __DIR__ . '/includes/banner_cms.php';
 
 $config = tkt_mkt_load_config();
@@ -398,8 +399,8 @@ if ($action === 'bootstrap' && $_SERVER['REQUEST_METHOD'] === 'GET') {
     exit;
 }
 
-// v9.0 / v10.0 Read-only GET endpoints (Analytics Hub, TeknoAnalyticSystem, SEO CMS, Copilot & Banners)
-if ($_SERVER['REQUEST_METHOD'] === 'GET' && in_array($action, array('analytics_dashboard', 'tas_live_pulse', 'seo_pages_list', 'seo_page_detail', 'seo_export_git_patch', 'copilot_opportunities', 'banner_list'), true)) {
+// v9.0 / v10.0 / v10.1 Read-only GET endpoints (Analytics Hub, TeknoAnalyticSystem, SEO CMS, Copilot, Product Radar & Banners)
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && in_array($action, array('analytics_dashboard', 'tas_live_pulse', 'seo_pages_list', 'seo_page_detail', 'seo_export_git_patch', 'copilot_opportunities', 'product_radar_overview', 'banner_list'), true)) {
     $pdo = tkt_mkt_analytics_pdo($config);
     if (!($pdo instanceof PDO)) {
         tkt_mkt_send_json(array('ok' => false, 'error' => 'Database PDO SQLite3 tidak aktif di server.'), 500);
@@ -529,6 +530,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && in_array($action, array('analytics_d
             'trends'            => $trends,
             'experiments'       => $exps,
         ), 200);
+    }
+
+    if ($action === 'product_radar_overview') {
+        $reqProp = isset($_GET['property_id']) ? trim((string) $_GET['property_id']) : '';
+        if ($reqProp !== 'teknogame' && $reqProp !== 'teknotools') {
+            $allowed = tkt_mkt_user_allowed_properties($user);
+            if (in_array('teknogame', $allowed, true)) {
+                $reqProp = 'teknogame';
+            } elseif (in_array('teknotools', $allowed, true)) {
+                $reqProp = 'teknotools';
+            } else {
+                tkt_mkt_log('radar', 'SECURITY', 'Akses product_radar_overview ditolak (403) untuk @' . $user['username'], $user['username'], $config);
+                tkt_mkt_send_json(array('ok' => false, 'error' => 'Akses ditolak. Radar Ide Produk khusus pemegang label TeknoGame atau TeknoTools.'), 403);
+            }
+        }
+        $targetProps = tkt_mkt_require_property_scope($user, $reqProp, $config);
+        if ($pdo instanceof PDO) {
+            tkt_tas_drain_buffer($pdo, 6);
+        }
+        $res = tkt_radar_build_opportunities($pdo, $targetProps[0], $config, false);
+        tkt_mkt_send_json($res, !empty($res['ok']) ? 200 : (isset($res['status']) ? $res['status'] : 422));
     }
 }
 
@@ -1190,6 +1212,50 @@ if ($action === 'copilot_trend_brief') {
     $force = !empty($input['force_regenerate']);
     $targetProps = tkt_mkt_require_property_scope($user, $reqProp, $config);
     $res = tkt_copilot_generate_trend_brief($config, $targetProps[0], $topic, $force);
+    tkt_mkt_send_json($res, !empty($res['ok']) ? 200 : (isset($res['status']) ? $res['status'] : 422));
+}
+
+if ($action === 'product_radar_refresh') {
+    if (!tkt_mkt_is_editor_role(isset($user['role']) ? $user['role'] : 'viewer')) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Akun Pengamat bersifat read-only.'), 403);
+    }
+    $reqProp = isset($input['property_id']) ? trim((string) $input['property_id']) : '';
+    if ($reqProp !== 'teknogame' && $reqProp !== 'teknotools') {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Pilih properti teknogame atau teknotools.'), 422);
+    }
+    $targetProps = tkt_mkt_require_property_scope($user, $reqProp, $config);
+    if (!tkt_mkt_check_rate_limit('radar_refresh_' . $user['username'], 8, 3600)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Batas penyegaran sinyal pasar eksternal tercapai (maks 8x/jam).'), 429);
+    }
+    $pdo = tkt_mkt_analytics_pdo($config);
+    if ($pdo instanceof PDO) {
+        tkt_tas_drain_buffer($pdo, 8);
+    }
+    $res = tkt_radar_build_opportunities($pdo, $targetProps[0], $config, true);
+    tkt_mkt_log('radar', 'INFO', 'Segarkan Radar Ide Produk (' . $targetProps[0] . ')', $user['username'], $config);
+    tkt_mkt_send_json($res, !empty($res['ok']) ? 200 : (isset($res['status']) ? $res['status'] : 422));
+}
+
+if ($action === 'product_radar_spec') {
+    if (!tkt_mkt_is_editor_role(isset($user['role']) ? $user['role'] : 'viewer')) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Akun Pengamat bersifat read-only.'), 403);
+    }
+    $reqProp = isset($input['property_id']) ? trim((string) $input['property_id']) : '';
+    if ($reqProp !== 'teknogame' && $reqProp !== 'teknotools') {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Pilih properti teknogame atau teknotools.'), 422);
+    }
+    $targetProps = tkt_mkt_require_property_scope($user, $reqProp, $config);
+    if (!tkt_mkt_check_rate_limit('radar_spec_' . $user['username'], 20, 600)) {
+        tkt_mkt_send_json(array('ok' => false, 'error' => 'Batas pembuatan spesifikasi produk sementara tercapai. Tunggu beberapa menit.'), 429);
+    }
+    $ideaTitle = isset($input['idea_title']) ? (string) $input['idea_title'] : '';
+    $catLabel = isset($input['category_label']) ? (string) $input['category_label'] : '';
+    $arcId = isset($input['archetype_id']) ? (string) $input['archetype_id'] : '';
+    $force = !empty($input['force_regenerate']);
+    $res = tkt_radar_generate_product_spec($config, $targetProps[0], $ideaTitle, $catLabel, $force, '', $arcId);
+    if (!empty($res['ok'])) {
+        tkt_mkt_log('radar', 'INFO', 'Buat spesifikasi produk (' . $targetProps[0] . '): ' . $res['idea_title'] . ($res['cached'] ? ' [cache]' : ''), $user['username'], $config);
+    }
     tkt_mkt_send_json($res, !empty($res['ok']) ? 200 : (isset($res['status']) ? $res['status'] : 422));
 }
 

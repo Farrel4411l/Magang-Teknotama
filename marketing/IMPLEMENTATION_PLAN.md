@@ -598,3 +598,24 @@ Seluruh inventaris celah, pemetaan standar (`OWASP ASVS v5.0 Level 2`, `OWASP To
    - Tambah 5 tabel `tas_*` di `analytics_hub.sqlite3`, drain worker ber-lock `tas_rollup.lock`, endpoint `GET ?action=tas_live_pulse` & perluasan `analytics_overview` + `analytics_export_workbench` ber-filter ketat `user.scopes` (`SEC-V10-01`..`06`).
 3. **Tahap 10C — UI 3-Mode `TeknoAnalyticSystem vs GA4` & Suite Verifikasi E2E (`marketing/index.php`, `assets/analytics-hub.js`, `tailwind.min.css`):**
    - Tambah *Segmented Engine Bar*, pill `Live Pulse 5m`, 6 kartu KPI `TAS`, grafik perbandingan SVG `TAS vs GA4`, panel Rekonsiliasi & Efek Halo Ekosistem, perluasan Meja Kerja Analis, serta uji otomatis penuh (`test_v10_tas_engine.php` + `test_v10_tas_e2e.mjs` + regresi 18 suite eksisting).
+
+---
+
+## 13. Blueprint & Status Implementasi `v10.1` — `Product Trend & Catalog-Gap Roadmap Radar` (`TeknoGame` & `TeknoTools`) (`STATUS: IMPLEMENTED & TERVERIFIKASI LOKAL`, 2 Jan 2027)
+
+> **Rujukan Spesifikasi Lengkap `v10.1`:**
+> - **[SEO_CMS_ANALYTICS_RFC.md (Bagian 14)](./SEO_CMS_ANALYTICS_RFC.md)** — Arsitektur Triangulasi 3 Sinyal (*External Market/Autocomplete + Live Dynamic Catalog-Gap & User Request Board + `TeknoAnalyticSystem` `AAT`/`QEI` & GSC*), rumus `BOS (0–100)`, & struktur `Mini-GDD / Mini-PRD`.
+> - **[DESIGN.md (Bagian 11)](./DESIGN.md)** — Sub-tab ke-3 `Radar Ide Game & Tool` (`#btn-cop-tab-radar` / `#cop-panel-radar`) di dalam `#view-hub_copilot`, aturan `<= 1` Primary CTA `#d9141d`, & tata letak anti-overflow `360×640`.
+> - **[SECURITY.md (Bagian 11)](./SECURITY.md)** — Kontrol `SEC-V101-01` s.d. `SEC-V101-04` (isolasi RBAC 2D `teknogame`/`teknotools`, allowlist SSRF hardcoded, `SQLITE3_OPEN_READONLY` zero-PII pada `tool_requests`, & `<untrusted_data>` anti-prompt-injection).
+
+### 13.1 Konteks Kebutuhan Tim Developer & Keputusan User (2 Januari 2027)
+- User menanyakan kemungkinan menambahkan fitur analisis tren khusus produk agar tim developer mengetahui **game atau web tool apa yang sedang hangat/dibutuhkan** sebagai acuan pembuatan produk berikutnya, sekaligus meminta agar deployment produksi `v10.0` digabung menjadi satu manifest bersama `v10.1`.
+- Dua keputusan desain yang telah dikunci user:
+  1. **Penempatan UI:** Sebagai sub-tab baru **`Radar Ide Game & Tool`** di dalam menu **`Peluang & Tren AI`** (`#view-hub_copilot`), menjaga sidebar `Workspace 2` tetap bersih 4 menu.
+  2. **Cakupan Target:** Mendukung **`TeknoGame` dan `TeknoTools` sekaligus**, terpartisi ketat mengikuti label `user.scopes` masing-masing anggota tim.
+
+### 13.2 Catatan Keputusan Arsitektur (`ADR-10D` & `ADR-10E`)
+1. **ADR-10D — *3-Signal Product Opportunity Triangulation* vs *Generic Keyword Trend Scraping*:**
+   - *Alasan:* Daftar trending umum (seperti berita selebriti/politik di Google Trends harian) tidak berguna bagi developer game HTML5 maupun pembuat web tool. Dengan mengawinkan (1) sinyal pasar spesifik domain (itch.io HTML5 RSS, Google Autocomplete seed game/utilitas Indonesia, & vote nyata pengguna di tabel `tool_requests` `teknotools.sqlite3`), (2) pemindaian katalog aktif otomatis dari disk (`26` game di `games/play/*.html` & `11+` tool di `teknotools/config/tools.php`) untuk memisahkan **`Celah Baru (new_gap)`** vs **`Ekspansi Katalog (expansion)`** serta mencegah kanibalisasi SEO terhadap `kalkulator-boq-it.html` dan `teknotaxai`, serta (3) metrik `AAT`/`QEI` `TeknoAnalyticSystem` + `GSC`, setiap rekomendasi memiliki dasar pasar, bukti kekosongan katalog, dan jaminan kelayakan teknis di shared hosting cPanel / HTML5 browser.
+2. **ADR-10E — *Zero-Waste 24h Cached Mini-GDD & Mini-PRD Spec Builder*:**
+   - *Alasan:* Agar rekomendasi tren langsung siap dibawa ke sprint diskusi developer tanpa membuang kuota token LLM berulang, tombol 1-klik `Buat Mini-GDD` / `Buat Mini-PRD` menyimpan spesifikasi terstruktur di `data/seo_copilot_cache.json` selama `24 jam` dan dilengkapi generator spesifikasi deterministik lokal apabila API LLM eksternal sedang mencapai batas kuota.

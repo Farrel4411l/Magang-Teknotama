@@ -960,3 +960,54 @@ Seluruh 8 tabel eksisting `v9.0` (`analytics_daily_overview`, `analytics_gsc_pag
 2. **Unit Matematika & Keamanan `TAS` (`test_v10_tas_engine.php`):** **`31/31 PASS`** (`405`/`403`/`413`/`429`, `0` PII/IP/token di `.jsonl`, clamping `99999 -> 120s`, `100%` AdBlock recovery, pemisahan `GPTBot` & `Headless` `HAS < 55`, *Attention-Weighted Attribution* `0.76`, auto-prune shard, blokir `403` lintas-scope `gamepic`, & Seksi 7 CSV `nosniff`).
 3. **E2E Chrome 5-Portal & 5-Viewport (`test_v10_tas_e2e.mjs`):** **`29/29 PASS`** (kunjungan nyata ber-AdBlocker lintas 5 portal tertangkap `tasUv=5` vs `GA4=0`, `0` React 19 hydration error di `/games/`, 3 mode switch mulus, `<= 1` Primary CTA `#d9141d`, `0px` horizontal overflow di `360×640`..`1440×900`, `0` CSP/JS error).
 4. **Regresi Penuh:** `test_v9_ui_e2e.mjs` (**50/50**), `test_v81_security_e2e.mjs` (**36/36**), `test_v92_banners_e2e.mjs` (**18/18**), `test_v91_decision_intelligence.php` (**35/35**), `test_v92_banners.php` (**11/11**), `test_v9_full.php` (**77/77**), `teknotools/tests/unit/test_backend.php` (**61/61**), & `teknoresearch/tests/run_tests.php` (**47/47**).
+
+---
+
+## 14. Blueprint Arsitektur & Spesifikasi Matematika `v10.1` — `Product Trend & Catalog-Gap Roadmap Radar` (`TeknoGame` & `TeknoTools`)
+
+**Tanggal Perancangan & Implementasi:** 2 Januari 2027  
+**Status:** `IMPLEMENTED & TERVERIFIKASI LOKAL (Siap Rilis Terpadu bersama v10.0)`  
+**Keputusan Kunci yang Telah Dikunci User (2 Jan 2027):**
+1. **Penempatan UI:** Ditempatkan sebagai **Sub-Tab ke-3 (`Radar Ide Game & Tool`, `#btn-cop-tab-radar`)** di dalam menu **`Peluang & Tren AI`** (`#view-hub_copilot`), otomatis muncul bagi akun yang memiliki akses `teknogame` dan/atau `teknotools` sehingga sidebar `Workspace 2` tetap ringkas `4` menu.
+2. **Cakupan Produk:** Mencakup **keduanya sekaligus — `TeknoGame` (`/games/`) dan `TeknoTools` (`/teknotools/`)** dalam satu mesin *Product Trend & Catalog-Gap Engine* yang dipartisi ketat menurut `user.scopes` (developer game berlabel `["teknogame"]` hanya melihat radar game; developer tool berlabel `["teknotools"]` hanya melihat radar tool; CEO/Admin IT melihat keduanya lewat toggle properti).
+
+---
+
+### 14.1 Perbedaan *SEO Content Trend* (`v9.0`) vs *Product Roadmap & Catalog-Gap Intelligence* (`v10.1`)
+
+Fitur `Tangkap Tren Google` pada `v9.0` dirancang untuk *optimasi halaman yang sudah ada* (menambah FAQ Schema pada artikel/layanan). Sebaliknya, tim developer `TeknoGame` dan `TeknoTools` membutuhkan jawaban strategis produk: **"Game HTML5 atau Web Tool apa yang sedang ramai dicari pengguna, cocok dengan audiens kita, layak jalan di infrastruktur kita, dan BELUM ada di katalog kita saat ini?"**
+
+Untuk menjawab pertanyaan tersebut tanpa bias tebakan semata, `marketing/includes/product_radar.php` melakukan **Triangulasi 3 Sinyal Deterministik**:
+
+1. **Sinyal 1 — Pemindai Pasar Eksternal & Niat Pencarian Indonesia (*External Market & Autocomplete Harvester*):**
+   - **`TeknoGame`:** Memadukan feed game HTML5 web populer (`https://itch.io/games/tag-html5.xml`), *Google Search Autocomplete Indonesia* (`suggestqueries.google.com`, seed niat pemain browser Indonesia), serta matriks arketipe game browser HTML5 retensi tinggi `2026–2027` (*Daily Word/Tebak Kata RI*, *2D Roguelite Survivor*, *Idle Tycoon Minimarket/UMKM*, *Tower Defense Nusantara*, *2-Player Mini-Sports Billiard/Mini-Golf*, *Cozy Unpacking/Sorting*, *Trivia & Kuis Daerah Mabar*, *Drawing & Guess Party*, *Mahjong/Tile Connect*, *Rhythm Musik Tradisional*).
+   - **`TeknoTools`:** Memadukan *Google Search Autocomplete Indonesia* (seed utilitas dokumen, UMKM, kreator, & developer), **Suara Pengguna Asli dari tabel `tool_requests` di `teknotools/data/teknotools.sqlite3`** (dibaca *read-only* `0` PII), serta matriks arketipe *high-traffic browser utilities* yang `100%` kompatibel dengan batasan shared hosting cPanel (*tanpa daemon Node/Python/FFmpeg berat*, seperti *Image ↔ PDF & Tanda Tangan PDF Lokal `pdf-lib`*, *Kalkulator HPP & Margin Harga Jual UMKM*, *Generator Kwitansi & Surat Jalan PDF*, *YAML ↔ JSON ↔ CSV & JWT Decoder*, *Bulk Watermark & Resize Foto Produk Marketplace*, *Pas Foto Warna Latar Client-Side*, *Generator Slip Gaji UMKM*, *Regex & Cron Tester*).
+   - **Cache Hemat Kuota:** Sinyal eksternal disimpan selama `12 jam` di `marketing/data/product_radar_cache.json` (mendukung flag `_skip_external_trends` untuk isolasi pengujian offline).
+2. **Sinyal 2 — Pemindai Katalog Aktif & Klasifikasi Celah (*Dynamic Live Catalog-Gap & Anti-Cannibalization Classifier*):**
+   - Memindai katalog aktif secara dinamis langsung dari disk (baca-saja):
+     - `games/play/*.html` $\rightarrow$ mengekstrak JSON-LD `VideoGame` (`name`, `genre`, `description`, slug) dari seluruh game aktif (`26` game saat ini).
+     - `teknotools/config/tools.php` $\rightarrow$ membaca metadata array murni seluruh tool aktif (`id`, `category`, `execution_mode`, `card.id.name`, `keywords`) + top usulan komunitas dari `tool_requests` (`SQLITE3_OPEN_READONLY`).
+   - Setiap kandidat diklasifikasikan secara otomatis:
+     - **`new_gap` (`Celah Baru — Prioritas Buat`):** Mekanik inti / fungsi utilitas belum ada padanan langsung di katalog aktif ($S_{\text{catalog\_gap}} = 95\text{–}100$).
+     - **`expansion` (`Ekspansi / Mode Baru Katalog`):** Beririsan sebagian dengan game/tool yang sudah ada $\rightarrow$ merekomendasikan pembuatan *mode baru, sekuel, atau upgrade fitur* pada produk eksisting yang disebutkan namanya ($S_{\text{catalog\_gap}} = 55\text{–}72$).
+   - **Guardrail Anti-Kanibalisasi SEO Ekosistem (`AGENTS.md`):** Otomatis menolak/menyaring ide tool yang berbenturan dengan keyword utama B2B root (`kalkulator-boq-it.html`) maupun spesialis pajak (`teknotaxai` — PPh/PPN/Coretax).
+3. **Sinyal 3 — Validasi Selera Audiens Internal (`TeknoAnalyticSystem` `AAT`/`QEI` + `GSC` Demand):**
+   - Mengukur rata-rata **Active Attention Time (`AAT`)**, **Quality Engagement Index (`QEI`)**, dan tayangan organik **GSC** pada kategori/genre berdekatan di `analytics_hub.sqlite3` untuk membuktikan apakah pengunjung `teknotama.com` memiliki ketertarikan tinggi pada rumpun tersebut.
+
+---
+
+### 14.2 Rumus White-Box `Build Opportunity Score` (`BOS 0–100`) & Generator `Mini-GDD / Mini-PRD`
+
+Setiap kartu ide produk diurutkan berdasarkan skor peluang komposit terbuka (**`BOS 0–100`**):
+
+$$\text{BOS} = \text{round}\Big(0.35\, S_{\text{market\_trend}} + 0.25\, S_{\text{internal\_appetite}} + 0.25\, S_{\text{catalog\_gap}} + 0.15\, S_{\text{build\_feasibility}}\Big)$$
+
+- $S_{\text{market\_trend}} \in [0, 100]$: Kekuatan sinyal tren eksternal (kemunculan di itch.io HTML5 / Google Autocomplete ID / jumlah vote nyata `tool_requests` pengguna TeknoTools).
+- $S_{\text{internal\_appetite}} \in [0, 100]$: Skor minat audiens internal dari `TAS` (`AAT` & `QEI` genre/kategori serumpun) + pertumbuhan impresi `GSC` (memakai baseline netral transparan bila data historis baru berjalan).
+- $S_{\text{catalog\_gap}} \in [0, 100]$: Skor kekosongan katalog (`95–100` untuk `new_gap` murni; `55–72` untuk `expansion` produk eksisting).
+- $S_{\text{build\_feasibility}} \in [0, 100]$: Kelayakan teknis terhadap arsitektur produksi (`100` untuk murni client-side HTML5 Canvas / Vanilla JS tanpa beban server; `85` untuk PHP `8.3` + SQLite ringan di cPanel).
+
+#### Generator 1-Klik `Mini-GDD` (`TeknoGame`) & `Mini-PRD` (`TeknoTools`) (`POST ?action=product_radar_spec`)
+- Tersimpan di *Zero-Waste Cache* `24 jam` (`marketing/data/seo_copilot_cache.json`, `0` pemborosan token saat dibuka ulang oleh anggota tim lain) dengan fallback deterministik kaya bila kuota LLM sedang penuh:
+  - **Untuk `TeknoGame` (`Mini-GDD`):** *Konsep & Core Gameplay Loop 30 Detik*, *Sentuhan Unik Lokal/Nusantara*, *Skema Kontrol HP Sentuh (`360px`) & Keyboard PC*, *Arsitektur Teknis HTML5 Ringan (Canvas/WebAudio/localStorage)*, serta *Target Keyword SEO Non-Kanibal*.
+  - **Untuk `TeknoTools` (`Mini-PRD`):** *Nama & Slug Bilingual (`/id/...` & `/en/...`)*, *Alur Input $\rightarrow$ Proses $\rightarrow$ Output Instan*, *Arsitektur Aman Shared Hosting cPanel (`Client-Side JS` / `PHP 8.3 + SQLite` tanpa Node/Python daemon)*, *Checklist Privasi Zero-Upload & Responsif `360px`*, serta *Target Keyword SEO Bebas Bentrok B2B/Pajak*.

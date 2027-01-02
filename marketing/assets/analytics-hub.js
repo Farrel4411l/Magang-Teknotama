@@ -16,6 +16,10 @@
         kwFilter: 'all',
         kwSearch: '',
         copTab: 'ctr',
+        radarProperty: '',
+        radarFilter: 'all',
+        radarData: null,
+        radarSpec: null,
         serpDevice: 'desktop',
         dashboard: null,
         selectedQuadrant: 'hidden_gems',
@@ -144,6 +148,24 @@
             briefProp.innerHTML = allowed.map(function (pid) {
                 return '<option value="' + b.escapeHtml(pid) + '">' + b.escapeHtml(getScopeLabel(pid)) + '</option>';
             }).join('');
+        }
+
+        const radarProps = allowed.filter(function (pid) { return pid === 'teknogame' || pid === 'teknotools'; });
+        const radarTabBtn = document.getElementById('btn-cop-tab-radar');
+        if (radarTabBtn) {
+            radarTabBtn.classList.toggle('hidden', radarProps.length === 0);
+        }
+        if (radarProps.length > 0) {
+            if (!hubState.radarProperty || radarProps.indexOf(hubState.radarProperty) === -1) {
+                hubState.radarProperty = (hubState.selectedProperty === 'teknogame' || hubState.selectedProperty === 'teknotools') && radarProps.indexOf(hubState.selectedProperty) !== -1
+                    ? hubState.selectedProperty
+                    : radarProps[0];
+            }
+        } else {
+            hubState.radarProperty = '';
+            if (hubState.copTab === 'radar') {
+                setCopilotTab('ctr');
+            }
         }
     }
 
@@ -1375,6 +1397,316 @@
         }
     }
 
+    /* ------------------------------------------------------------------------
+     * v10.1 PRODUCT TREND & CATALOG-GAP ROADMAP RADAR (TEKNOGAME & TEKNOTOOLS)
+     * ------------------------------------------------------------------------ */
+    function getAllowedRadarProps() {
+        return getAllowedProps().filter(function (pid) {
+            return pid === 'teknogame' || pid === 'teknotools';
+        });
+    }
+
+    function setCopilotTab(tab) {
+        const valid = (tab === 'trends' || tab === 'radar') ? tab : 'ctr';
+        hubState.copTab = valid;
+        const cTabCtr = document.getElementById('btn-cop-tab-ctr');
+        const cTabTr = document.getElementById('btn-cop-tab-trends');
+        const cTabRd = document.getElementById('btn-cop-tab-radar');
+        const actCls = 'px-3 py-1.5 rounded-lg bg-[#090d16] text-white text-xs font-bold';
+        const idleCls = 'px-3 py-1.5 rounded-lg text-slate-700 text-xs font-bold';
+        if (cTabCtr) cTabCtr.className = valid === 'ctr' ? actCls : idleCls;
+        if (cTabTr) cTabTr.className = valid === 'trends' ? actCls : idleCls;
+        if (cTabRd) {
+            const hasRadar = getAllowedRadarProps().length > 0;
+            cTabRd.className = (valid === 'radar' ? actCls : idleCls) + (hasRadar ? '' : ' hidden');
+        }
+        const pCtr = document.getElementById('cop-panel-ctr');
+        const pTr = document.getElementById('cop-panel-trends');
+        const pRd = document.getElementById('cop-panel-radar');
+        if (pCtr) pCtr.classList.toggle('hidden', valid !== 'ctr');
+        if (pTr) pTr.classList.toggle('hidden', valid !== 'trends');
+        if (pRd) pRd.classList.toggle('hidden', valid !== 'radar');
+        if (valid === 'radar') {
+            loadProductRadar();
+        }
+    }
+
+    async function loadProductRadar() {
+        const b = B();
+        if (!b || !b.state.workspace || !b.state.workspace.can_access_hub) return;
+        const radarProps = getAllowedRadarProps();
+        if (radarProps.length === 0) return;
+        if (!hubState.radarProperty || radarProps.indexOf(hubState.radarProperty) === -1) {
+            hubState.radarProperty = radarProps[0];
+        }
+        if (hubState.radarProperty !== 'teknotools' && hubState.radarFilter === 'user_board') {
+            hubState.radarFilter = 'all';
+        }
+        try {
+            const res = await apiGetQuery('product_radar_overview', { property_id: hubState.radarProperty });
+            hubState.radarData = res;
+            renderProductRadar();
+        } catch (err) {
+            b.showToast(err.message, true);
+        }
+    }
+
+    function renderRadarSpecBox() {
+        const b = B();
+        const box = document.getElementById('radar-spec-box');
+        if (!b || !box) return;
+        const sp = hubState.radarSpec;
+        if (!sp || !sp.ok) {
+            box.classList.add('hidden');
+            box.innerHTML = '';
+            return;
+        }
+        const canEdit = Boolean(b.state.permissions && b.state.permissions.can_edit_seo_draft);
+        const gapBadge = sp.gap_type === 'new_gap'
+            ? '<span class="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-bold">Celah Baru — Belum Ada di Katalog</span>'
+            : '<span class="px-2 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-sky-900 text-[10px] font-bold">Ekspansi / Mode Baru Katalog</span>';
+        const overlapLine = (sp.overlaps && sp.overlaps.length > 0)
+            ? '<p class="text-[11px] text-sky-900 bg-sky-50/80 border border-sky-200 rounded-xl px-3 py-2 break-words"><strong>Produk Aktif Terkait:</strong> '
+                + sp.overlaps.map(function (o) { return b.escapeHtml(o.name) + ' (<code class="font-mono">' + b.escapeHtml(o.url_path) + '</code>)'; }).join(', ')
+                + '</p>'
+            : '';
+
+        box.classList.remove('hidden');
+        box.innerHTML = '<div class="flex flex-wrap items-start justify-between gap-2 min-w-0">'
+            + '<div class="space-y-1 min-w-0">'
+            + '<div class="flex flex-wrap items-center gap-1.5">'
+            + '<span class="px-2 py-0.5 rounded-full bg-slate-900 text-white text-[10px] font-bold">' + b.escapeHtml(sp.spec_type || 'Spesifikasi Produk') + '</span>'
+            + gapBadge
+            + '<span class="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-bold">' + (sp.cached ? 'Tersimpan Cache 24j (0 Token)' : b.escapeHtml(sp.engine || 'deterministic')) + '</span>'
+            + '</div>'
+            + '<h4 class="text-sm sm:text-base font-extrabold text-slate-950 break-words">' + b.escapeHtml(sp.idea_title) + '</h4>'
+            + '</div>'
+            + '<div class="flex flex-wrap items-center gap-1.5 flex-shrink-0">'
+            + '<button type="button" id="btn-radar-copy-spec" class="px-3 py-1.5 rounded-xl bg-[#090d16] hover:bg-slate-800 text-white text-[11px] font-bold">Salin Spesifikasi</button>'
+            + (canEdit ? '<button type="button" data-radar-regen-spec="1" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold">Buat Ulang</button>' : '')
+            + '<button type="button" id="btn-radar-close-spec" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold">Tutup</button>'
+            + '</div>'
+            + '</div>'
+            + overlapLine
+            + '<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 min-w-0">'
+            + (sp.sections || []).map(function (sec) {
+                return '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1 min-w-0">'
+                    + '<strong class="block text-[11px] font-extrabold text-slate-900 break-words">' + b.escapeHtml(sec.heading || '') + '</strong>'
+                    + '<p class="text-xs text-slate-700 leading-relaxed break-words">' + b.escapeHtml(sec.body || '') + '</p>'
+                    + '</div>';
+            }).join('')
+            + '</div>'
+            + ((sp.seo_keywords && sp.seo_keywords.length > 0)
+                ? '<div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 min-w-0">'
+                    + '<span class="text-[10px] font-extrabold uppercase text-slate-600">Target Keyword SEO Rilis:</span>'
+                    + sp.seo_keywords.map(function (kw) {
+                        return '<span class="px-2 py-0.5 rounded-lg bg-slate-100 border border-slate-200 font-mono text-[10px] text-slate-800 break-all">' + b.escapeHtml(kw) + '</span>';
+                    }).join('')
+                    + '</div>'
+                : '');
+    }
+
+    function renderProductRadar() {
+        const b = B();
+        const d = hubState.radarData;
+        if (!b || !d || !d.ok) return;
+        const canEdit = Boolean(b.state.permissions && b.state.permissions.can_edit_seo_draft);
+        const radarProps = getAllowedRadarProps();
+        const isGame = d.property_id === 'teknogame';
+        const sum = d.summary || {};
+
+        const refreshBtn = document.getElementById('btn-radar-refresh');
+        if (refreshBtn) refreshBtn.classList.toggle('hidden', !canEdit);
+        const customForm = document.getElementById('radar-custom-form');
+        if (customForm) customForm.classList.toggle('hidden', !canEdit);
+        const customInput = document.getElementById('radar-custom-title');
+        if (customInput) {
+            customInput.placeholder = isGame
+                ? 'Punya ide game HTML5 baru? Ketik konsepnya (mis: Game Parkour Bajigur / Kuis Provinsi Mabar) untuk cek katalog & buat Mini-GDD...'
+                : 'Punya ide web tool baru? Ketik konsepnya (mis: Generator Slip Gaji PDF / Kalkulator Diskon Grosir) untuk cek katalog & buat Mini-PRD...';
+        }
+
+        const pillBox = document.getElementById('radar-prop-pills');
+        if (pillBox) {
+            pillBox.innerHTML = radarProps.map(function (pid) {
+                const act = pid === d.property_id;
+                const lbl = pid === 'teknogame' ? 'TeknoGame (/games/)' : 'TeknoTools (/teknotools/)';
+                return '<button type="button" data-radar-prop="' + b.escapeHtml(pid) + '" class="px-3 py-1.5 rounded-xl text-xs font-bold transition-colors '
+                    + (act ? 'bg-[#090d16] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200') + '">' + b.escapeHtml(lbl) + '</button>';
+            }).join('');
+        }
+
+        const syncMeta = document.getElementById('radar-sync-meta');
+        if (syncMeta) {
+            syncMeta.textContent = (d.cached_ext ? 'Cache 12j • ' : 'Segar • ') + (d.generated_at || '-');
+        }
+
+        const chipBox = document.getElementById('radar-filter-chips');
+        if (chipBox) {
+            const chips = [
+                { key: 'all', label: 'Semua (' + (d.opportunities || []).length + ')' },
+                { key: 'new_gap', label: 'Celah Baru (' + (sum.new_gap_count || 0) + ')' },
+                { key: 'expansion', label: 'Ekspansi Katalog (' + (sum.expansion_count || 0) + ')' }
+            ];
+            if (!isGame) {
+                chips.push({ key: 'user_board', label: 'Usulan User (' + (sum.user_backed_ideas || 0) + ')' });
+            }
+            chipBox.innerHTML = chips.map(function (c) {
+                const act = hubState.radarFilter === c.key;
+                return '<button type="button" data-radar-filter="' + b.escapeHtml(c.key) + '" class="px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors '
+                    + (act ? 'bg-[#090d16] text-white' : 'bg-slate-100 border border-slate-200 text-slate-700 hover:bg-slate-200') + '">' + b.escapeHtml(c.label) + '</button>';
+            }).join('');
+        }
+
+        const kpiBox = document.getElementById('radar-kpi-grid');
+        if (kpiBox) {
+            const catUnit = isGame ? 'Game Aktif' : 'Tool Aktif';
+            const thirdTitle = isGame ? 'Sumber Tren Pasar' : 'Vote Request Board User';
+            const thirdVal = isGame ? fmtNum((sum.sources_active || []).length) + ' Sumber' : fmtNum(sum.user_votes_total || 0) + ' Vote';
+            const thirdSub = isGame
+                ? ((sum.external_signals_cnt || 0) + ' sinyal pasar + matriks HTML5')
+                : ((sum.user_requests_count || 0) + ' usulan publik di teknotools.sqlite3');
+
+            kpiBox.innerHTML = '<div class="tkt-card rounded-2xl p-3.5 min-w-0">'
+                + '<span class="block text-[10px] font-bold uppercase text-slate-500">Katalog Dipindai Otomatis</span>'
+                + '<strong class="block text-lg font-extrabold text-slate-950 mt-0.5">' + fmtNum(sum.active_catalog_count || 0) + ' ' + catUnit + '</strong>'
+                + '<span class="block text-[11px] text-slate-500 truncate">' + b.escapeHtml(isGame ? 'Dari games/play/*.html JSON-LD' : 'Dari teknotools/config/tools.php') + '</span>'
+                + '</div>'
+                + '<div class="tkt-card rounded-2xl p-3.5 min-w-0">'
+                + '<span class="block text-[10px] font-bold uppercase text-emerald-700">Celah Produk Baru</span>'
+                + '<strong class="block text-lg font-extrabold text-emerald-800 mt-0.5">' + fmtNum(sum.new_gap_count || 0) + ' Prioritas Buat</strong>'
+                + '<span class="block text-[11px] text-slate-500 truncate">+' + fmtNum(sum.expansion_count || 0) + ' ide ekspansi produk eksisting</span>'
+                + '</div>'
+                + '<div class="tkt-card rounded-2xl p-3.5 min-w-0">'
+                + '<span class="block text-[10px] font-bold uppercase text-slate-500">' + thirdTitle + '</span>'
+                + '<strong class="block text-lg font-extrabold text-slate-950 mt-0.5">' + thirdVal + '</strong>'
+                + '<span class="block text-[11px] text-slate-500 truncate">' + b.escapeHtml(thirdSub) + '</span>'
+                + '</div>'
+                + '<div class="tkt-card rounded-2xl p-3.5 min-w-0">'
+                + '<span class="block text-[10px] font-bold uppercase text-sky-700">Rumpun Terkuat di TAS</span>'
+                + '<strong class="block text-xs sm:text-sm font-extrabold text-slate-950 mt-1 break-words">' + b.escapeHtml(sum.top_appetite_note || '-') + '</strong>'
+                + '</div>';
+        }
+
+        const gridBox = document.getElementById('radar-ideas-grid');
+        if (gridBox) {
+            const list = (d.opportunities || []).filter(function (op) {
+                if (hubState.radarFilter === 'new_gap') return op.gap_type === 'new_gap';
+                if (hubState.radarFilter === 'expansion') return op.gap_type === 'expansion';
+                if (hubState.radarFilter === 'user_board') return Boolean(op.from_user_board);
+                return true;
+            });
+
+            const btnSpecLabel = isGame ? 'Buat Mini-GDD' : 'Buat Mini-PRD Tool';
+            gridBox.innerHTML = list.map(function (op) {
+                const isNew = op.gap_type === 'new_gap';
+                const gapBadge = isNew
+                    ? '<span class="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-bold">Celah Baru &bull; Prioritas Buat</span>'
+                    : '<span class="px-2 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-sky-900 text-[10px] font-bold">Ekspansi Katalog</span>';
+                const voteBadge = op.from_user_board
+                    ? '<span class="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-bold">Request User (' + fmtNum(op.user_votes || 0) + ' vote)</span>'
+                    : '';
+                const bosCls = op.bos_score >= 90
+                    ? 'bg-emerald-900 text-white'
+                    : 'bg-slate-900 text-white';
+                const ss = op.sub_scores || {};
+                const overlapNotice = (!isNew && op.overlaps && op.overlaps.length > 0)
+                    ? '<div class="px-2.5 py-1.5 rounded-xl bg-sky-50/80 border border-sky-200 text-[11px] text-sky-950 break-words"><strong>Upgrade di atas produk aktif:</strong> '
+                        + op.overlaps.map(function (o) { return b.escapeHtml(o.name); }).join(', ') + '</div>'
+                    : '';
+
+                return '<div class="tkt-card rounded-2xl p-4 flex flex-col justify-between gap-3 min-w-0">'
+                    + '<div class="space-y-2.5 min-w-0">'
+                    + '<div class="flex flex-wrap items-start justify-between gap-2 min-w-0">'
+                    + '<div class="flex flex-wrap items-center gap-1.5 min-w-0">'
+                    + gapBadge
+                    + voteBadge
+                    + '<span class="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-semibold">' + b.escapeHtml(op.category_label || '') + '</span>'
+                    + '</div>'
+                    + '<span class="px-2.5 py-1 rounded-xl font-mono text-xs font-extrabold flex-shrink-0 ' + bosCls + '">BOS ' + fmtNum(op.bos_score) + '/100</span>'
+                    + '</div>'
+                    + '<h4 class="text-sm font-extrabold text-slate-950 leading-snug break-words">' + b.escapeHtml(op.title) + '</h4>'
+                    + '<p class="text-xs text-slate-700 leading-relaxed break-words">' + b.escapeHtml(op.summary) + '</p>'
+                    + '<p class="text-[11px] text-slate-500 leading-relaxed break-words"><strong>Mengapa Potensial:</strong> ' + b.escapeHtml(op.why_hot) + '</p>'
+                    + overlapNotice
+                    + '<div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1 text-[10px] min-w-0">'
+                    + '<div class="p-1.5 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-500 block">Pasar (35%)</span><strong class="text-slate-900 font-mono">' + fmtNum(ss.market_trend) + '</strong></div>'
+                    + '<div class="p-1.5 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-500 block">Audiens TAS (25%)</span><strong class="text-slate-900 font-mono">' + fmtNum(ss.internal_appetite) + '</strong></div>'
+                    + '<div class="p-1.5 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-500 block">Celah (25%)</span><strong class="text-slate-900 font-mono">' + fmtNum(ss.catalog_gap) + '</strong></div>'
+                    + '<div class="p-1.5 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-500 block">Kelayakan (15%)</span><strong class="text-slate-900 font-mono">' + fmtNum(ss.build_feasibility) + '</strong></div>'
+                    + '</div>'
+                    + '<div class="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-600">'
+                    + '<span class="px-2 py-0.5 rounded-lg bg-slate-100 font-semibold">' + b.escapeHtml(op.effort_badge || '') + '</span>'
+                    + '<span class="px-2 py-0.5 rounded-lg bg-slate-100 font-mono break-words">' + b.escapeHtml(op.tech_badge || '') + '</span>'
+                    + '<span class="px-2 py-0.5 rounded-lg bg-slate-100 break-words">' + b.escapeHtml(op.mobile_badge || '') + '</span>'
+                    + '</div>'
+                    + '<ul class="space-y-0.5 text-[11px] text-slate-600 list-disc pl-4 break-words">'
+                    + (op.evidence || []).map(function (ev) { return '<li>' + b.escapeHtml(ev) + '</li>'; }).join('')
+                    + '</ul>'
+                    + '</div>'
+                    + '<div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100 min-w-0">'
+                    + '<span class="text-[10px] font-mono text-slate-500 truncate max-w-full">SEO: ' + b.escapeHtml((op.target_keywords && op.target_keywords[0]) || '-') + '</span>'
+                    + (canEdit
+                        ? '<button type="button" data-radar-build-spec="1" data-arc-id="' + b.escapeHtml(op.id || '') + '" data-idea="' + b.escapeHtml(op.title) + '" data-cat="' + b.escapeHtml(op.category_label || '') + '" class="px-3 py-1.5 rounded-xl bg-[#090d16] hover:bg-slate-800 text-white text-[11px] font-bold flex-shrink-0">' + btnSpecLabel + '</button>'
+                        : '<span class="text-[10px] text-slate-400">Mode Pengamat</span>')
+                    + '</div>'
+                    + '</div>';
+            }).join('') || '<div class="lg:col-span-2 tkt-card rounded-2xl p-6 text-center text-slate-500">Tidak ada peluang yang cocok dengan filter ini. Pilih filter Semua untuk melihat seluruh rekomendasi.</div>';
+        }
+
+        const evBox = document.getElementById('radar-catalog-evidence');
+        if (evBox) {
+            const cb = d.catalog_brief || {};
+            const rs = d.raw_signals || {};
+            const cats = cb.categories || {};
+            const catPills = Object.keys(cats).map(function (k) {
+                return '<span class="px-2 py-0.5 rounded-lg bg-slate-100 border border-slate-200 text-[11px]">' + b.escapeHtml(k) + ': <strong>' + fmtNum(cats[k]) + '</strong></span>';
+            }).join(' ');
+            const rawList = [].concat(rs.itch_sample || [], rs.autocomplete_sample || [], (rs.gsc_rising_sample || []).map(function (g) { return g.query + ' (' + g.impressions + ' imp)'; }));
+
+            evBox.innerHTML = '<div class="space-y-1.5 min-w-0">'
+                + '<strong class="block text-[11px] uppercase text-slate-600">Distribusi Katalog Aktif (' + fmtNum(cb.total_active || 0) + ' Produk):</strong>'
+                + '<div class="flex flex-wrap gap-1.5">' + (catPills || '<span class="text-slate-400">-</span>') + '</div>'
+                + '<p class="text-[11px] text-slate-500 break-words">Contoh produk terdeteksi: ' + b.escapeHtml((cb.sample_names || []).join(', ') || '-') + '</p>'
+                + '</div>'
+                + (rawList.length > 0
+                    ? '<div class="space-y-1 min-w-0"><strong class="block text-[11px] uppercase text-slate-600">Sampel Sinyal Eksternal &amp; Pencarian:</strong>'
+                        + '<p class="text-[11px] font-mono text-slate-600 break-words">' + b.escapeHtml(rawList.slice(0, 10).join(' • ')) + '</p></div>'
+                    : '')
+                + '<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-950 leading-relaxed break-words">'
+                + '<strong>Catatan Cross-Check Tim Developer &amp; Product Lead:</strong> ' + b.escapeHtml(d.formula_note || '')
+                + '</div>';
+        }
+
+        renderRadarSpecBox();
+    }
+
+    async function requestRadarSpec(ideaTitle, categoryLabel, forceRegen, triggerBtn, archetypeId) {
+        const b = B();
+        if (!b || !hubState.radarProperty) return;
+        const restore = triggerBtn ? b.setBtnLoading(triggerBtn, 'Menyusun...') : function () {};
+        try {
+            const res = await b.apiPost('product_radar_spec', {
+                property_id: hubState.radarProperty,
+                idea_title: ideaTitle,
+                category_label: categoryLabel || '',
+                archetype_id: archetypeId || '',
+                force_regenerate: Boolean(forceRegen)
+            });
+            hubState.radarSpec = res;
+            renderRadarSpecBox();
+            const specEl = document.getElementById('radar-spec-box');
+            if (specEl) {
+                specEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+            b.showToast((res.spec_type || 'Spesifikasi') + ' siap dipakai!');
+        } catch (err) {
+            b.showToast(err.message, true);
+        } finally {
+            restore();
+        }
+    }
+
     function hydrateAdminAnalyticsCard() {
         const b = B();
         if (!b) return;
@@ -1721,19 +2053,34 @@
         // Copilot tabs & brief form
         const cTabCtr = document.getElementById('btn-cop-tab-ctr');
         const cTabTr = document.getElementById('btn-cop-tab-trends');
-        if (cTabCtr) cTabCtr.addEventListener('click', function () {
-            hubState.copTab = 'ctr';
-            cTabCtr.className = 'px-3 py-1.5 rounded-lg bg-[#090d16] text-white text-xs font-bold';
-            if (cTabTr) cTabTr.className = 'px-3 py-1.5 rounded-lg text-slate-700 text-xs font-bold';
-            document.getElementById('cop-panel-ctr').classList.remove('hidden');
-            document.getElementById('cop-panel-trends').classList.add('hidden');
+        const cTabRd = document.getElementById('btn-cop-tab-radar');
+        if (cTabCtr) cTabCtr.addEventListener('click', function () { setCopilotTab('ctr'); });
+        if (cTabTr) cTabTr.addEventListener('click', function () { setCopilotTab('trends'); });
+        if (cTabRd) cTabRd.addEventListener('click', function () { setCopilotTab('radar'); });
+
+        const btnRadarRefresh = document.getElementById('btn-radar-refresh');
+        if (btnRadarRefresh) btnRadarRefresh.addEventListener('click', async function () {
+            if (!hubState.radarProperty) return;
+            const restore = b.setBtnLoading(btnRadarRefresh, 'Menyegarkan...');
+            try {
+                const res = await b.apiPost('product_radar_refresh', { property_id: hubState.radarProperty });
+                hubState.radarData = res;
+                renderProductRadar();
+                b.showToast('Sinyal tren pasar & katalog ' + getScopeLabel(hubState.radarProperty) + ' diperbarui.');
+            } catch (err) { b.showToast(err.message, true); }
+            finally { restore(); }
         });
-        if (cTabTr) cTabTr.addEventListener('click', function () {
-            hubState.copTab = 'trends';
-            cTabTr.className = 'px-3 py-1.5 rounded-lg bg-[#090d16] text-white text-xs font-bold';
-            if (cTabCtr) cTabCtr.className = 'px-3 py-1.5 rounded-lg text-slate-700 text-xs font-bold';
-            document.getElementById('cop-panel-trends').classList.remove('hidden');
-            document.getElementById('cop-panel-ctr').classList.add('hidden');
+
+        const radarCustomForm = document.getElementById('radar-custom-form');
+        if (radarCustomForm) radarCustomForm.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const titleEl = document.getElementById('radar-custom-title');
+            const catEl = document.getElementById('radar-custom-cat');
+            const subBtn = document.getElementById('btn-radar-custom-submit');
+            const idea = titleEl ? titleEl.value.trim() : '';
+            const cat = catEl ? catEl.value.trim() : '';
+            if (!idea) return;
+            await requestRadarSpec(idea, cat, false, subBtn);
         });
         const briefForm = document.getElementById('cop-manual-brief-form');
         if (briefForm) briefForm.addEventListener('submit', async function (e) {
@@ -1920,8 +2267,14 @@
             const scopeBtn = e.target.closest('[data-hub-scope]');
             if (scopeBtn) {
                 hubState.selectedProperty = scopeBtn.getAttribute('data-hub-scope');
+                if ((hubState.selectedProperty === 'teknogame' || hubState.selectedProperty === 'teknotools') && getAllowedRadarProps().indexOf(hubState.selectedProperty) !== -1) {
+                    hubState.radarProperty = hubState.selectedProperty;
+                }
                 await loadDashboard();
-                if (b.state.activeView === 'hub_copilot') await loadCopilot();
+                if (b.state.activeView === 'hub_copilot') {
+                    await loadCopilot();
+                    if (hubState.copTab === 'radar') await loadProductRadar();
+                }
                 return;
             }
             const seoScopeBtn = e.target.closest('[data-seo-scope]');
@@ -2056,6 +2409,63 @@
                 document.getElementById('cop-brief-prop').value = runTrBtn.getAttribute('data-prop');
                 document.getElementById('cop-brief-topic').value = runTrBtn.getAttribute('data-topic');
                 if (briefForm) briefForm.dispatchEvent(new Event('submit', { cancelable: true }));
+                return;
+            }
+            const rPropBtn = e.target.closest('[data-radar-prop]');
+            if (rPropBtn) {
+                hubState.radarProperty = rPropBtn.getAttribute('data-radar-prop');
+                hubState.radarFilter = 'all';
+                hubState.radarSpec = null;
+                await loadProductRadar();
+                return;
+            }
+            const rFiltBtn = e.target.closest('[data-radar-filter]');
+            if (rFiltBtn) {
+                hubState.radarFilter = rFiltBtn.getAttribute('data-radar-filter') || 'all';
+                renderProductRadar();
+                return;
+            }
+            const rSpecBtn = e.target.closest('[data-radar-build-spec]');
+            if (rSpecBtn) {
+                await requestRadarSpec(
+                    rSpecBtn.getAttribute('data-idea') || '',
+                    rSpecBtn.getAttribute('data-cat') || '',
+                    false,
+                    rSpecBtn,
+                    rSpecBtn.getAttribute('data-arc-id') || ''
+                );
+                return;
+            }
+            const rRegenBtn = e.target.closest('[data-radar-regen-spec]');
+            if (rRegenBtn && hubState.radarSpec) {
+                await requestRadarSpec(
+                    hubState.radarSpec.idea_title || '',
+                    hubState.radarSpec.category_label || '',
+                    true,
+                    rRegenBtn,
+                    hubState.radarSpec.archetype_id || ''
+                );
+                return;
+            }
+            if (e.target.closest('#btn-radar-close-spec')) {
+                hubState.radarSpec = null;
+                renderRadarSpecBox();
+                return;
+            }
+            if (e.target.closest('#btn-radar-copy-spec') && hubState.radarSpec) {
+                const sp = hubState.radarSpec;
+                const txt = '[' + (sp.spec_type || 'Spec') + '] ' + sp.idea_title + '\n'
+                    + (sp.sections || []).map(function (s) { return '\n' + s.heading + '\n' + s.body; }).join('\n')
+                    + ((sp.seo_keywords && sp.seo_keywords.length) ? ('\n\nTarget Keyword SEO: ' + sp.seo_keywords.join(', ')) : '');
+                try {
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        await navigator.clipboard.writeText(txt);
+                    }
+                    b.showToast('Spesifikasi disalin ke clipboard.');
+                } catch (err) {
+                    b.showToast('Gagal menyalin otomatis.', true);
+                }
+                return;
             }
         });
     }
@@ -2076,6 +2486,9 @@
             loadSeoPages();
         } else if (viewName === 'hub_copilot') {
             loadCopilot();
+            if (hubState.copTab === 'radar') {
+                loadProductRadar();
+            }
         }
     };
 })();

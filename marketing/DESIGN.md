@@ -365,3 +365,28 @@ Menampilkan seluruh kartu `TeknoAnalyticSystem` dan seluruh kartu `GA4` sekaligu
 ### 10.3 Kontrak Anti-Regresi Visual & Responsif (`360×640` s.d. `1440×900`)
 - Segmented Engine Bar dan `#tas-live-pulse-pill` wajib memakai `flex-wrap` + `min-w-0` agar pada layar `360×640` turun rapi menjadi 2 baris tanpa mendorong lebar viewport (`scrollWidth <= innerWidth`).
 - Tetap menjaga **maksimal 1 tombol merah `bg-[#d9141d]`** yang terlihat pada setiap view aktif, serta mempertahankan seluruh ID DOM kontrak pengujian regresi `test_v9_ui_e2e.mjs`.
+
+---
+
+## 11. Spesifikasi UI/UX `v10.1` — Sub-Tab `Radar Ide Game & Tool` (`#cop-panel-radar`)
+
+### 11.1 Penempatan Navigasi Bebas Beban Kognitif (*Zero Extra Sidebar Menu*)
+- Sesuai keputusan yang dikunci user pada `2 Januari 2027`, fitur intelijen roadmap produk ditempatkan sebagai **Sub-Tab ke-3 (`#btn-cop-tab-radar`: `Radar Ide Game & Tool`)** di dalam menu **`Peluang & Tren AI`** (`#view-hub_copilot`).
+- **Visibilitas Adaptif Berbasis Scope:**
+  - Tombol `#btn-cop-tab-radar` otomatis tampil jika `user.allowed_properties` memuat `teknogame` dan/atau `teknotools` (dan disembunyikan otomatis bagi akun yang hanya memegang `company_profile`, `teknoresearch`, atau `teknotaxai`).
+  - Tab default saat membuka `#view-hub_copilot` tetap `Peluang CTR (Posisi 4–20)` (`#cop-panel-ctr`) agar alur SEO harian dan kontrak regresi `test_v9_ui_e2e.mjs` tidak terganggu.
+
+### 11.2 Tata Letak & Anatomi Komponen `#cop-panel-radar`
+1. **Bar Kontrol Properti & Penyegaran Sinyal (`flex-wrap min-w-0`):**
+   - **Toggle Properti Produk:** Pill `🎮 TeknoGame` dan `🛠️ TeknoTools` (otomatis hanya merender properti yang diizinkan pada `user.scopes`; akun developer game hanya melihat `TeknoGame`).
+   - **Filter Klasifikasi:** Chip `Semua Peluang`, `Celah Baru (Prioritas Buat)`, `Ekspansi Katalog`, serta `Usulan User Terpopuler` (khusus `TeknoTools` dari tabel `tool_requests`).
+   - **Satu-Satunya Primary Brand CTA (`<= 1` tombol `bg-[#d9141d]`):** Tombol `#btn-radar-refresh` (**`Segarkan Radar Pasar`**) menggunakan `bg-[#d9141d]`, sementara seluruh tombol aksi pada kartu ide dan generator kustom menggunakan *Secondary Dark* (`bg-[#090d16]`) atau *Tertiary Neutral* (`bg-slate-100`).
+2. **Strip 4 Kartu Ringkasan Katalog & Sinyal (`grid-cols-2 lg:grid-cols-4 gap-3 min-w-0`):**
+   - *Produk Aktif Terdeteksi* (`26 Game` / `11+ Tool` langsung dari katalog disk), *Peluang Celah Baru (`new_gap`)*, *Sinyal Pasar & Vote User*, serta *Rumpun Terkuat di `TeknoAnalyticSystem` (`AAT`/`QEI`)*.
+3. **Kartu Ide Produk Berperingkat `BOS (0–100)` (`grid-cols-1 lg:grid-cols-2 gap-3.5 min-w-0`):**
+   - Header kartu: Badge tipe (`[Celah Baru — Prioritas Buat]` hijau Emerald atau `[Ekspansi Katalog]` biru Sky), kategori/genre, estimasi waktu bangun (`Ringan 3–5 Hari` / `Menengah 1–2 Minggu`), dan lencana skor **`BOS XX/100`**.
+   - Bukti 4 Sub-Skor Terbuka: Bar ringkas *Tren Pasar (35%)*, *Minat Audiens TAS/GSC (25%)*, *Kekosongan Katalog (25%)*, dan *Kelayakan Teknis HTML5/cPanel (15%)* + daftar sumber sinyal nyata (mis. *itch.io HTML5*, *Google Autocomplete ID*, atau *X Vote User di Request Board*).
+   - Baris Aksi: Tombol `bg-[#090d16]` **`Buat Mini-GDD`** (untuk game) atau **`Buat Mini-PRD Tool`** (untuk tool) yang membuka spesifikasi teknis siap pakai tanpa keluar halaman.
+4. **Form Uji Ide Kustom & Panel Hasil `Mini-GDD / Mini-PRD` + Catatan Cross-Check:**
+   - Memungkinkan ketua tim/developer mengetik ide game/tool sendiri untuk dicek tumpang-tindih katalognya dan dibuatkan draf `Mini-GDD / Mini-PRD` ter-cache 24 jam, ditutup dengan catatan tata kelola bahwa tim produk tetap wajib melakukan *playtest / validasi teknis* sebelum masuk sprint pengembangan.
+   - Seluruh kontainer memakai `min-w-0`, `flex-wrap`, dan `break-words` sehingga bebas *horizontal overflow* (`0px`) pada viewport `360×640` s.d. `1440×900`.
